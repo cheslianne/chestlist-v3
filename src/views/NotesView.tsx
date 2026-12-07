@@ -258,6 +258,20 @@ export const NotesView: React.FC<NotesViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [deletingEntryId]);
 
+  // Close open editor popovers on Escape
+  useEffect(() => {
+    if (!isMoodPickerOpen && !isEmojiPickerOpen && !isStickerPickerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMoodPickerOpen(false);
+        setIsEmojiPickerOpen(false);
+        setIsStickerPickerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMoodPickerOpen, isEmojiPickerOpen, isStickerPickerOpen]);
+
   const handleContentChange = (val: string) => {
     setEditorContent(val);
     if (readingNotice && readingNotice.type === 'error') {
@@ -662,10 +676,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
       onMouseUp={handlePaperMouseUp}
     >
       {/* SCREEN 2: NOTES HUB HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--color-border)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-[14px] bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
-            <FileText className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-[14px] bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] shrink-0">
+            <FileText className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
@@ -678,13 +692,19 @@ export const NotesView: React.FC<NotesViewProps> = ({
         </div>
 
         {/* Tab Switcher & Lock Now */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {/* Pill Tabs: Diary and Checklist */}
-          <div className="p-1 rounded-full bg-white border border-[var(--color-border)] flex items-center shadow-xs">
+          <div
+            className="p-1 rounded-full bg-white border border-[var(--color-border)] flex items-center shadow-xs"
+            role="tablist"
+            aria-label="Notes sections"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'diary'}
               onClick={() => onTabChange('diary')}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-4 py-1.5 min-h-[34px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'diary'
                   ? 'bg-[var(--color-primary)] text-white shadow-xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -694,8 +714,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'checklist'}
               onClick={() => onTabChange('checklist')}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-4 py-1.5 min-h-[34px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === 'checklist'
                   ? 'bg-[var(--color-primary)] text-white shadow-xs'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -710,10 +732,11 @@ export const NotesView: React.FC<NotesViewProps> = ({
             <button
               type="button"
               onClick={onLockNow}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[var(--color-border)] text-[var(--color-text)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/50 text-xs font-medium shadow-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-white border border-[var(--color-border)] text-[var(--color-text)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/50 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               title="Lock your diary"
+              aria-label="Lock your diary now"
             >
-              <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
               <span className="hidden sm:inline">Lock now</span>
             </button>
           )}
@@ -723,10 +746,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
       {notesError && (
         <div
           role="alert"
-          className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+          className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="font-semibold">{notesError.message}</span>
           </div>
           <button
@@ -736,7 +759,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               setNotesError(null);
               fn();
             }}
-            className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0"
+            className="px-2.5 py-1 rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer shrink-0"
           >
             Retry
           </button>
@@ -762,38 +785,42 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
       {activeTab === 'diary' && isDiaryUnlocked && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN: ~35% (lg:col-span-4 or 5) */}
+          {/* LEFT COLUMN: ~35% */}
           <div className="lg:col-span-5 space-y-4">
             {/* 1. Weekly Mood Summary Card */}
             <div className="chest-card p-4 sm:p-5 bg-white space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]/60">
-                <span className="text-xs font-bold text-[var(--color-text)] uppercase tracking-wider">
-                  Weekly Mood Summary
-                </span>
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--color-border)]/60">
+                <h2 className="text-sm font-bold text-[var(--color-text)]">
+                  Weekly mood summary
+                </h2>
                 {/* Week switcher */}
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
+                    type="button"
                     onClick={() => setWeekOffset((prev) => prev - 1)}
-                    className="p-1 rounded-full text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors"
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer"
+                    aria-label="Previous week"
                     title="Previous week"
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
-                  <span className="text-[11px] font-medium text-[var(--color-muted)] px-1">
+                  <span className="text-xs font-medium text-[var(--color-muted)] px-1">
                     {weekOffset === 0 ? 'This week' : weekOffset === -1 ? 'Last week' : `${weekOffset}w`}
                   </span>
                   <button
+                    type="button"
                     onClick={() => setWeekOffset((prev) => Math.min(0, prev + 1))}
                     disabled={weekOffset >= 0}
-                    className="p-1 rounded-full text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors disabled:opacity-30"
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                    aria-label="Next week"
                     title="Next week"
                   >
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              <div className="text-[11px] text-[var(--color-muted)]">
+              <div className="text-xs text-[var(--color-muted)]">
                 {currentWeekLabel}
               </div>
 
@@ -811,7 +838,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         <div
                           key={moodKey}
                           style={{ width: `${pct}%`, backgroundColor: cfg.bg }}
-                          className="h-full border-r border-white/50 first:rounded-l-full last:rounded-r-full transition-all"
+                          className="h-full border-r border-white/50 first:rounded-l-full last:rounded-r-full transition-[width]"
                           title={`${cfg.label}: ${count} (${pct}%)`}
                           aria-label={`${cfg.label} ${pct}%`}
                         />
@@ -833,7 +860,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                           }}
                           className="px-2 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1"
                         >
-                          <span>{cfg.emoji}</span>
+                          <span aria-hidden="true">{cfg.emoji}</span>
                           <span>{cfg.label}</span>
                           <span className="opacity-80">· {pct}%</span>
                         </span>
@@ -847,25 +874,41 @@ export const NotesView: React.FC<NotesViewProps> = ({
             {/* 2. Search & Mood Filter */}
             <div className="space-y-2">
               <div className="relative">
-                <Search className="w-4 h-4 text-[var(--color-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <label htmlFor="diary-search-input" className="sr-only">
+                  Search diary entries
+                </label>
+                <Search className="w-4 h-4 text-[var(--color-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
+                  id="diary-search-input"
                   type="text"
+                  role="searchbox"
                   placeholder="Search diary entries..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="chest-input w-full pl-9 pr-3 py-2 text-xs"
+                  className="chest-input w-full pl-9 pr-8 py-2 text-xs"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 cursor-pointer"
+                    aria-label="Clear diary search"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
               {/* Mood Filter Dropdown */}
               <div className="flex items-center gap-2">
-                <label className="text-[11px] text-[var(--color-muted)] shrink-0 font-medium">
+                <label htmlFor="diary-mood-filter" className="text-xs text-[var(--color-muted)] shrink-0 font-medium">
                   Mood:
                 </label>
                 <select
+                  id="diary-mood-filter"
                   value={selectedMoodFilter}
                   onChange={(e) => setSelectedMoodFilter(e.target.value)}
-                  className="chest-input flex-1 px-2.5 py-1.5 text-xs bg-white cursor-pointer"
+                  className="chest-input flex-1 px-2.5 py-2 text-xs bg-white cursor-pointer"
                 >
                   <option value="all">All moods</option>
                   {(Object.keys(api.MOOD_CONFIGS) as DiaryMood[]).map((m) => (
@@ -877,157 +920,175 @@ export const NotesView: React.FC<NotesViewProps> = ({
               </div>
             </div>
 
-            {/* 3. "New Note" Card that expands on hover/tap */}
-            <div
+            {/* 3. "New Note" Card */}
+            <button
+              type="button"
               onClick={handleStartNewDraft}
-              className="chest-card p-4 bg-[var(--color-container)]/30 border-dashed border-2 border-[var(--color-primary)]/40 hover:border-[var(--color-primary)] hover:bg-[var(--color-container)]/50 transition-all cursor-pointer group flex items-center justify-between"
+              className="chest-card w-full text-left p-4 bg-[var(--color-container)]/35 border-dashed border-2 border-[var(--color-primary)]/40 hover:border-[var(--color-primary)] hover:bg-[var(--color-container)]/55 transition-colors cursor-pointer group flex items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <Plus className="w-4 h-4" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center shrink-0">
+                  <Plus className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold text-[var(--color-text)]">
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-[var(--color-text)] block">
                     Write a new entry
-                  </h4>
-                  <p className="text-[11px] text-[var(--color-muted)]">
+                  </span>
+                  <span className="text-[11px] text-[var(--color-muted)] block truncate">
                     Reflect on your day, campus thoughts, or small wins
-                  </p>
+                  </span>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-[var(--color-primary)] group-hover:translate-x-1 transition-transform">
+              <span className="text-xs font-semibold text-[var(--color-primary)] group-hover:translate-x-1 transition-transform shrink-0" aria-hidden="true">
                 →
               </span>
-            </div>
+            </button>
 
             {/* 4. Entries List */}
             {filteredEntries.length === 0 ? (
               <div className="chest-card p-8 text-center bg-white">
-                <Smile className="w-7 h-7 text-[var(--color-muted)] mx-auto mb-2 opacity-50" />
-                <h5 className="text-sm font-bold text-[var(--color-text)]">
-                  No entries yet. Write your first one.
-                </h5>
+                <Smile className="w-7 h-7 text-[var(--color-muted)] mx-auto mb-2 opacity-50" aria-hidden="true" />
+                <h3 className="text-sm font-bold text-[var(--color-text)]">
+                  {searchQuery || selectedMoodFilter !== 'all'
+                    ? 'No matching entries'
+                    : 'No entries yet. Write your first one.'}
+                </h3>
                 <p className="text-xs text-[var(--color-muted)] mt-1">
-                  Documenting your days brings peace and clarity.
+                  {searchQuery || selectedMoodFilter !== 'all'
+                    ? 'Try clearing your search or switching the mood filter.'
+                    : 'Documenting your days brings peace and clarity.'}
                 </p>
-                <button
-                  type="button"
-                  onClick={handleStartNewDraft}
-                  className="chest-button-primary mt-3 px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                >
-                  Write first entry
-                </button>
+                {searchQuery || selectedMoodFilter !== 'all' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedMoodFilter('all');
+                    }}
+                    className="chest-button-secondary mt-3 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Clear filters
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleStartNewDraft}
+                    className="chest-button-primary mt-3 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Write first entry
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
+              <ul className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
                 {filteredEntries.map((entry) => {
                   const isSelected = selectedEntryId === entry.id;
                   const cfg = api.MOOD_CONFIGS[entry.mood] || api.MOOD_CONFIGS.Calm;
                   return (
-                    <div
-                      key={entry.id}
-                      onClick={() => handleSelectEntry(entry)}
-                      className={`chest-card p-4 bg-white transition-all cursor-pointer hover:border-[var(--color-primary)]/60 ${
-                        isSelected
-                          ? 'border-[var(--color-primary)] ring-2 ring-[var(--ring-focus)] shadow-md'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <span className="text-xs font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
-                          {entry.formattedDate}
-                        </span>
-
-                        {/* Mood & Language Pills */}
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {entry.detectedLanguage && entry.moodSource === 'ai' && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-[var(--color-muted)] border border-slate-200">
-                              {entry.detectedLanguage}
+                    <li key={entry.id}>
+                      <article
+                        className={`chest-card bg-white transition-[border-color,box-shadow] duration-200 hover:border-[var(--color-primary)]/60 overflow-hidden ${
+                          isSelected
+                            ? 'border-[var(--color-primary)] ring-2 ring-[var(--ring-focus)] shadow-md'
+                            : ''
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectEntry(entry)}
+                          className="w-full text-left p-4 pb-2.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]"
+                        >
+                          <div className="flex items-start justify-between gap-2 mb-1.5">
+                            <span className="text-xs font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+                              {entry.formattedDate}
                             </span>
-                          )}
-                          <span
-                            style={{
-                              backgroundColor: cfg.bg,
-                              color: cfg.text,
-                              borderColor: cfg.border,
-                            }}
-                            className="px-2 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1 shrink-0"
-                          >
-                            <span>{cfg.emoji}</span>
-                            <span>{cfg.label}</span>
-                          </span>
-                        </div>
-                      </div>
 
-                      {/* Line clamp 2 of content */}
-                      <p className="text-xs text-[var(--color-text)]/80 line-clamp-2 leading-relaxed">
-                        {entry.content}
-                      </p>
-
-                      {/* Footer: location, song, stickers & always-visible edit/delete actions */}
-                      <div className="flex items-center justify-between gap-2 pt-2.5 mt-2 border-t border-[var(--color-border)]/40 text-[11px] text-[var(--color-muted)]">
-                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                          {entry.location && (
-                            <span className="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded text-[10px] text-[var(--color-muted)] border border-slate-200">
-                              <MapPin className="w-2.5 h-2.5 text-[var(--color-primary)]" />
-                              <span>{entry.location}</span>
-                            </span>
-                          )}
-                          {entry.attachedSong && (
-                            <span
-                              className="flex items-center gap-1 bg-[var(--color-container)]/70 text-[var(--color-primary)] px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-[var(--color-border)]"
-                              title={`Attached song: ${entry.attachedSong.title} by ${entry.attachedSong.artist}`}
-                            >
-                              <Disc3 className="w-3 h-3 spin-vinyl shrink-0" />
-                              <span className="max-w-[70px] truncate">{entry.attachedSong.title}</span>
-                            </span>
-                          )}
-                          <span>{entry.wordCount} words</span>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          {entry.stickers && entry.stickers.length > 0 && (
-                            <div className="flex items-center gap-0.5 text-xs mr-1">
-                              {entry.stickers.slice(0, 3).map((st) => (
-                                <span key={st.id}>{st.key}</span>
-                              ))}
-                              {entry.stickers.length > 3 && (
-                                <span className="text-[10px] text-[var(--color-muted)]">
-                                  +{entry.stickers.length - 3}
+                            {/* Mood & Language Pills */}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {entry.detectedLanguage && entry.moodSource === 'ai' && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-[var(--color-muted)] border border-slate-200">
+                                  {entry.detectedLanguage}
                                 </span>
                               )}
+                              <span
+                                style={{
+                                  backgroundColor: cfg.bg,
+                                  color: cfg.text,
+                                  borderColor: cfg.border,
+                                }}
+                                className="px-2 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1 shrink-0"
+                              >
+                                <span aria-hidden="true">{cfg.emoji}</span>
+                                <span>{cfg.label}</span>
+                              </span>
                             </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSelectEntry(entry);
-                            }}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-container)]/50 transition-colors cursor-pointer"
-                            aria-label="Edit entry"
-                            title="Edit entry"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeletingEntryId(entry.id);
-                            }}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer"
-                            aria-label="Delete entry"
-                            title="Delete entry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          </div>
+
+                          {/* Line clamp 2 of content */}
+                          <p className="text-xs text-[var(--color-text)]/85 line-clamp-2 leading-relaxed">
+                            {entry.content}
+                          </p>
+                        </button>
+
+                        {/* Footer: location, song, stickers & sibling edit/delete buttons */}
+                        <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-t border-[var(--color-border)]/40 text-[11px] text-[var(--color-muted)] bg-[var(--color-surface)]/30">
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                            {entry.location && (
+                              <span className="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded text-[10px] text-[var(--color-muted)] border border-slate-200">
+                                <MapPin className="w-2.5 h-2.5 text-[var(--color-primary)]" aria-hidden="true" />
+                                <span>{entry.location}</span>
+                              </span>
+                            )}
+                            {entry.attachedSong && (
+                              <span
+                                className="flex items-center gap-1 bg-[var(--color-container)]/70 text-[var(--color-primary)] px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-[var(--color-border)]"
+                                title={`Attached song: ${entry.attachedSong.title} by ${entry.attachedSong.artist}`}
+                              >
+                                <Disc3 className="w-3 h-3 spin-vinyl shrink-0" aria-hidden="true" />
+                                <span className="max-w-[70px] truncate">{entry.attachedSong.title}</span>
+                              </span>
+                            )}
+                            <span>{entry.wordCount} words</span>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            {entry.stickers && entry.stickers.length > 0 && (
+                              <div className="flex items-center gap-0.5 text-xs mr-1" aria-hidden="true">
+                                {entry.stickers.slice(0, 3).map((st) => (
+                                  <span key={st.id}>{st.key}</span>
+                                ))}
+                                {entry.stickers.length > 3 && (
+                                  <span className="text-[10px] text-[var(--color-muted)]">
+                                    +{entry.stickers.length - 3}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleSelectEntry(entry)}
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-container)]/50 transition-colors cursor-pointer"
+                              aria-label={`Edit entry from ${entry.formattedDate}`}
+                              title="Edit entry"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingEntryId(entry.id)}
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-rose-50 transition-colors cursor-pointer"
+                              aria-label={`Delete entry from ${entry.formattedDate}`}
+                              title="Delete entry"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </div>
+                      </article>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </div>
 
@@ -1035,7 +1096,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
           <div className="lg:col-span-7">
             <div
               ref={paperRef}
-              className="chest-card p-6 sm:p-8 bg-[#FCFAF7] border border-[var(--color-border)] shadow-md relative min-h-[580px] flex flex-col justify-between overflow-hidden"
+              className="chest-card p-5 sm:p-8 bg-[#FCFAF7] border border-[var(--color-border)] shadow-md relative min-h-[540px] sm:min-h-[580px] flex flex-col justify-between overflow-hidden"
               style={{
                 backgroundImage:
                   'radial-gradient(#E8E0D5 0.75px, transparent 0.75px)',
@@ -1055,13 +1116,13 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     e.stopPropagation();
                     setDraggingStickerId(sticker.id);
                   }}
-                  className={`absolute z-10 select-none group cursor-grab active:cursor-grabbing text-3xl animate-sticker-bounce transition-transform duration-75`}
+                  className="absolute z-10 select-none group cursor-grab active:cursor-grabbing text-3xl animate-sticker-bounce transition-transform duration-75"
                   title="Drag to reposition or click icons to rotate/delete"
                 >
-                  <span className="drop-shadow-sm">{sticker.key}</span>
+                  <span className="drop-shadow-sm" aria-hidden="true">{sticker.key}</span>
 
-                  {/* Hover controls for rotate & delete */}
-                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur-xs rounded-full px-1.5 py-0.5 shadow-sm border border-[var(--color-border)] flex items-center gap-1 text-[10px]">
+                  {/* Hover/focus controls for rotate & delete */}
+                  <div className="absolute -top-6 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity bg-white/95 backdrop-blur-xs rounded-full px-1.5 py-0.5 shadow-sm border border-[var(--color-border)] flex items-center gap-1 text-[10px]">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1069,9 +1130,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         rotateSticker(sticker.id, 5);
                       }}
                       className="p-0.5 hover:text-[var(--color-primary)] cursor-pointer"
+                      aria-label="Rotate sticker"
                       title="Rotate sticker"
                     >
-                      <RotateCw className="w-2.5 h-2.5" />
+                      <RotateCw className="w-2.5 h-2.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1079,10 +1141,11 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         e.stopPropagation();
                         removeSticker(sticker.id);
                       }}
-                      className="p-0.5 hover:text-rose-600 cursor-pointer"
+                      className="p-0.5 hover:text-[var(--color-danger)] cursor-pointer"
+                      aria-label="Remove sticker"
                       title="Remove sticker"
                     >
-                      <X className="w-2.5 h-2.5" />
+                      <X className="w-2.5 h-2.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1093,12 +1156,16 @@ export const NotesView: React.FC<NotesViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60">
                   {/* Date line input */}
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[var(--color-primary)]" />
+                    <Calendar className="w-4 h-4 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                    <label htmlFor="diary-entry-date" className="sr-only">
+                      Diary entry date
+                    </label>
                     <input
+                      id="diary-entry-date"
                       type="date"
                       value={editorDate}
                       onChange={(e) => setEditorDate(e.target.value)}
-                      className="text-sm font-bold text-[var(--color-text)] bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--color-primary)] rounded px-1 font-['Plus_Jakarta_Sans']"
+                      className="text-sm font-bold text-[var(--color-text)] bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] rounded px-1 font-['Plus_Jakarta_Sans']"
                     />
                   </div>
 
@@ -1108,7 +1175,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                       moodSource === 'ai' &&
                       readingEntryId !== currentEditorEntryId && (
                         <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white border border-[var(--color-border)] text-[var(--color-muted)] flex items-center gap-1 shadow-xs">
-                          <Languages className="w-3 h-3 text-[var(--color-primary)]" />
+                          <Languages className="w-3 h-3 text-[var(--color-primary)]" aria-hidden="true" />
                           <span>{detectedLanguage}</span>
                         </span>
                       )}
@@ -1126,26 +1193,28 @@ export const NotesView: React.FC<NotesViewProps> = ({
                       return (
                         <button
                           type="button"
+                          aria-expanded={isMoodPickerOpen}
+                          aria-haspopup="menu"
                           onClick={() => setIsMoodPickerOpen((prev) => !prev)}
                           style={{
                             backgroundColor: cfg.bg,
                             color: cfg.text,
                             borderColor: cfg.border,
                           }}
-                          className="px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 shadow-xs cursor-pointer hover:brightness-95 transition-all"
+                          className="px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold border flex items-center gap-1.5 shadow-xs cursor-pointer hover:brightness-95 transition-[filter]"
                           title="Change mood"
                         >
                           {isReadingCurrent ? (
                             <>
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                               <span>Reading your entry…</span>
                             </>
                           ) : (
                             <>
-                              <span>{cfg.emoji}</span>
+                              <span aria-hidden="true">{cfg.emoji}</span>
                               <span>{cfg.label}</span>
                               {moodBadgeLabel && (
-                                <span className="text-[10px] opacity-70 underline">
+                                <span className="text-[10px] opacity-80 underline">
                                   ({moodBadgeLabel})
                                 </span>
                               )}
@@ -1157,9 +1226,13 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                     {/* Mood Picker Dropdown */}
                     {isMoodPickerOpen && (
-                      <div className="absolute right-0 top-9 z-30 p-2 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-48 space-y-1 animate-in zoom-in-95 duration-100">
-                        <span className="text-[10px] font-bold text-[var(--color-muted)] uppercase px-2">
-                          Select Mood
+                      <div
+                        role="menu"
+                        aria-label="Select mood"
+                        className="absolute right-0 top-10 z-30 p-2 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-48 max-w-[calc(100vw-3rem)] space-y-1 animate-in zoom-in-95 duration-100"
+                      >
+                        <span className="text-xs font-semibold text-[var(--color-muted)] block px-2 py-0.5">
+                          Select mood
                         </span>
                         {(Object.keys(api.MOOD_CONFIGS) as DiaryMood[]).map((m) => {
                           const cfg = api.MOOD_CONFIGS[m];
@@ -1167,6 +1240,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                             <button
                               key={m}
                               type="button"
+                              role="menuitem"
                               onClick={() => {
                                 setEditorMood(m);
                                 setMoodSource('user');
@@ -1174,7 +1248,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                               }}
                               className="w-full px-2 py-1.5 rounded-[8px] text-xs font-medium flex items-center gap-2 hover:bg-slate-50 transition-colors cursor-pointer text-left"
                             >
-                              <span>{cfg.emoji}</span>
+                              <span aria-hidden="true">{cfg.emoji}</span>
                               <span className="text-[var(--color-text)]">
                                 {cfg.label}
                               </span>
@@ -1184,6 +1258,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         {moodSource === 'user' && (
                           <button
                             type="button"
+                            role="menuitem"
                             onClick={() => {
                               setMoodSource('auto');
                               setAnalyzedHash(undefined);
@@ -1201,7 +1276,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                 {/* One-line AI summary & Reading Notice (limit or fallback) */}
                 {aiSummary && moodSource === 'ai' && (
-                  <p className="text-xs italic text-[var(--color-muted)] bg-white/75 border border-[var(--color-border)]/70 rounded-[12px] px-3 py-2 leading-relaxed">
+                  <p className="text-xs italic text-[var(--color-muted)] bg-white/80 border border-[var(--color-border)]/70 rounded-[12px] px-3 py-2 leading-relaxed">
                     “{aiSummary}”
                   </p>
                 )}
@@ -1211,8 +1286,8 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     role="status"
                     className={`p-2.5 px-3 rounded-[12px] text-xs flex items-center justify-between gap-2 border ${
                       readingNotice.type === 'limit'
-                        ? 'bg-amber-50 border-amber-200 text-amber-900'
-                        : 'bg-rose-50 border-rose-200 text-[#A84255]'
+                        ? 'bg-amber-50 border-amber-200 text-amber-950'
+                        : 'bg-rose-50 border-rose-200 text-[var(--color-danger)]'
                     }`}
                   >
                     <span className="font-medium">{readingNotice.message}</span>
@@ -1229,7 +1304,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                             entrySnapshot: payload.snapshot,
                           });
                         }}
-                        className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0"
+                        className="px-2.5 py-1 rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer shrink-0"
                       >
                         Retry
                       </button>
@@ -1251,8 +1326,12 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                   {isPlaceLabelEnabled && (
                     <div className="flex items-center gap-1.5 bg-white border border-[var(--color-border)] rounded-full px-2.5 py-1 shadow-xs animate-in fade-in duration-150">
-                      <MapPin className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                      <label htmlFor="diary-place-input" className="sr-only">
+                        Place label
+                      </label>
                       <input
+                        id="diary-place-input"
                         type="text"
                         placeholder="e.g. Campus library, Home..."
                         value={editorLocation}
@@ -1280,9 +1359,9 @@ export const NotesView: React.FC<NotesViewProps> = ({
                             readingEntryId === currentEditorEntryId ||
                             !editorContent.trim()
                           }
-                          className="chest-button-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                          className="chest-button-secondary px-3 py-2 min-h-[36px] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
                           <span>Read my entry</span>
                         </button>
                       </div>
@@ -1293,7 +1372,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         type="button"
                         onClick={handleOpenSongSuggestions}
                         disabled={!editorContent.trim() || isPreparingSongs}
-                        className="chest-button-primary px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                        className="chest-button-primary px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         title={
                           !editorContent.trim()
                             ? 'Write something in your note first'
@@ -1301,9 +1380,9 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         }
                       >
                         {isPreparingSongs ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-200" />
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-200" aria-hidden="true" />
                         ) : (
-                          <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+                          <Sparkles className="w-3.5 h-3.5 text-amber-200" aria-hidden="true" />
                         )}
                         <span>Find songs for this note</span>
                       </button>
@@ -1315,9 +1394,9 @@ export const NotesView: React.FC<NotesViewProps> = ({
                           readingEntryId === currentEditorEntryId ||
                           !editorContent.trim()
                         }
-                        className="chest-button-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                        className="chest-button-secondary px-3.5 py-2 min-h-[36px] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
                         <span>Read my entry</span>
                       </button>
                     </div>
@@ -1330,12 +1409,16 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                 {/* Main Large Text Area (Inter 17px, line height 1.7) */}
                 <div className="pt-2">
+                  <label htmlFor="diary-entry-textarea" className="sr-only">
+                    Diary entry content
+                  </label>
                   <textarea
+                    id="diary-entry-textarea"
                     rows={12}
                     value={editorContent}
                     onChange={(e) => handleContentChange(e.target.value)}
                     placeholder="What happened today?"
-                    className="w-full bg-transparent border-none outline-none resize-none text-[17px] leading-[1.7] text-[var(--color-text)] placeholder:text-[var(--color-muted)]/50 focus:ring-0"
+                    className="w-full bg-transparent border-none outline-none resize-none text-[17px] leading-[1.7] text-[var(--color-text)] placeholder:text-[var(--color-muted)]/60 rounded-[12px]"
                   />
                 </div>
               </div>
@@ -1348,21 +1431,32 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setIsEmojiPickerOpen((prev) => !prev)}
-                      className="px-2.5 py-1.5 rounded-full bg-white border border-[var(--color-border)] hover:border-[var(--color-primary)]/50 text-xs font-medium text-[var(--color-text)] flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      aria-expanded={isEmojiPickerOpen}
+                      aria-haspopup="true"
+                      onClick={() => {
+                        setIsEmojiPickerOpen((prev) => !prev);
+                        setIsStickerPickerOpen(false);
+                      }}
+                      className="px-3 py-1.5 min-h-[36px] rounded-full bg-white border border-[var(--color-border)] hover:border-[var(--color-primary)]/50 text-xs font-medium text-[var(--color-text)] flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                      aria-label="Insert emoji"
                     >
-                      <span>😊</span>
+                      <span aria-hidden="true">😊</span>
                       <span className="hidden sm:inline">Emoji</span>
                     </button>
 
                     {isEmojiPickerOpen && (
-                      <div className="absolute left-0 bottom-10 z-30 p-2.5 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-56 grid grid-cols-6 gap-1 animate-in zoom-in-95 duration-100">
+                      <div
+                        role="dialog"
+                        aria-label="Emoji picker"
+                        className="absolute left-0 bottom-11 z-30 p-2.5 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-56 max-w-[calc(100vw-3rem)] grid grid-cols-6 gap-1 animate-in zoom-in-95 duration-100"
+                      >
                         {EMOJI_PALETTE.map((emoji) => (
                           <button
                             key={emoji}
                             type="button"
                             onClick={() => insertEmoji(emoji)}
                             className="w-8 h-8 rounded hover:bg-slate-100 flex items-center justify-center text-base cursor-pointer"
+                            aria-label={`Insert ${emoji}`}
                           >
                             {emoji}
                           </button>
@@ -1375,17 +1469,27 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setIsStickerPickerOpen((prev) => !prev)}
-                      className="px-2.5 py-1.5 rounded-full bg-white border border-[var(--color-border)] hover:border-[var(--color-primary)]/50 text-xs font-medium text-[var(--color-text)] flex items-center gap-1.5 shadow-xs cursor-pointer"
+                      aria-expanded={isStickerPickerOpen}
+                      aria-haspopup="true"
+                      onClick={() => {
+                        setIsStickerPickerOpen((prev) => !prev);
+                        setIsEmojiPickerOpen(false);
+                      }}
+                      className="px-3 py-1.5 min-h-[36px] rounded-full bg-white border border-[var(--color-border)] hover:border-[var(--color-primary)]/50 text-xs font-medium text-[var(--color-text)] flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                      aria-label="Add sticker"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
                       <span className="hidden sm:inline">Sticker</span>
                     </button>
 
                     {isStickerPickerOpen && (
-                      <div className="absolute left-0 bottom-10 z-30 p-3 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-60 animate-in zoom-in-95 duration-100">
-                        <span className="text-[10px] font-bold text-[var(--color-muted)] uppercase block mb-1.5">
-                          Drop a Sticker on Paper
+                      <div
+                        role="dialog"
+                        aria-label="Sticker picker"
+                        className="absolute left-0 bottom-11 z-30 p-3 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-60 max-w-[calc(100vw-3rem)] animate-in zoom-in-95 duration-100"
+                      >
+                        <span className="text-xs font-semibold text-[var(--color-muted)] block mb-2">
+                          Drop a sticker on paper
                         </span>
                         <div className="grid grid-cols-4 gap-2">
                           {AVAILABLE_STICKERS.map((st) => (
@@ -1394,6 +1498,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                               type="button"
                               onClick={() => addSticker(st)}
                               className="h-10 rounded-[10px] bg-slate-50 hover:bg-[var(--color-container)]/40 flex items-center justify-center text-xl cursor-pointer transition-transform hover:scale-110"
+                              aria-label={`Add ${st} sticker`}
                             >
                               {st}
                             </button>
@@ -1404,22 +1509,22 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   </div>
 
                   {/* Word Count */}
-                  <span className="text-xs text-[var(--color-muted)] tabular-numbers pl-2">
+                  <span className="text-xs text-[var(--color-muted)] tabular-numbers pl-1">
                     {wordCount} {wordCount === 1 ? 'word' : 'words'}
                   </span>
                 </div>
 
                 {/* Right: Save & Delete Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-end gap-2">
                   {selectedEntryId && (
                     <button
                       type="button"
                       onClick={() => setDeletingEntryId(selectedEntryId)}
-                      className="p-2 rounded-full text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-rose-50 transition-colors cursor-pointer"
                       aria-label="Delete entry"
                       title="Delete entry"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   )}
 
@@ -1427,7 +1532,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving || !editorContent.trim()}
-                    className="chest-button-primary px-5 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="chest-button-primary px-5 py-2.5 min-h-[40px] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <span>
                       {isSaving
@@ -1448,9 +1553,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
       {isDiaryUnlocked && deletingEntryId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
-          role="dialog"
+          role="alertdialog"
           aria-modal="true"
           aria-labelledby="delete-diary-modal-title"
+          aria-describedby="delete-diary-modal-desc"
           onClick={() => {
             if (!isDeleting) setDeletingEntryId(null);
           }}
@@ -1459,26 +1565,26 @@ export const NotesView: React.FC<NotesViewProps> = ({
             className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 text-center space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 text-[#A84255] flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 text-[var(--color-danger)] flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h3
+            <h2
               id="delete-diary-modal-title"
               className="text-base font-bold text-[var(--color-text)]"
             >
               Delete this entry?
-            </h3>
-            <p className="text-xs text-[var(--color-muted)] leading-relaxed">
+            </h2>
+            <p id="delete-diary-modal-desc" className="text-xs text-[var(--color-muted)] leading-relaxed">
               This can&apos;t be undone.
             </p>
-            <div className="pt-2 flex justify-center gap-2">
+            <div className="pt-2 flex justify-center gap-2.5">
               <button
                 ref={cancelDeleteBtnRef}
                 type="button"
                 autoFocus
                 disabled={isDeleting}
                 onClick={() => setDeletingEntryId(null)}
-                className="chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+                className="chest-button-secondary px-4 py-2 min-h-[40px] text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1518,7 +1624,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     setIsDeleting(false);
                   }
                 }}
-                className="px-4 py-2 rounded-[12px] bg-[#A84255] hover:bg-[#933446] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 min-h-[40px] rounded-[12px] bg-[var(--color-danger)] hover:bg-[var(--color-danger-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {isDeleting ? 'Deleting…' : 'Delete entry'}
               </button>
@@ -1545,3 +1651,4 @@ export const NotesView: React.FC<NotesViewProps> = ({
     </div>
   );
 };
+

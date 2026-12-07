@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Lock, Unlock, AlertCircle, ArrowLeft, KeyRound, ShieldAlert, RefreshCw } from 'lucide-react';
+import { Lock, Unlock, AlertCircle, ArrowLeft, ShieldAlert, RefreshCw } from 'lucide-react';
 import { NotesPinState } from '../types';
 import * as api from '../api';
 import { ForgotPinModal } from './ForgotPinModal';
@@ -204,7 +204,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
   }, [handleDigitPress, handleBackspace, isForgotModalOpen]);
 
   // Title & subtitle copy
-  let headerTitle = 'Private space';
+  const headerTitle = 'Private space';
   let headerSubtitle = 'Enter your PIN to open your diary.';
 
   if (isFirstTime) {
@@ -216,19 +216,20 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[620px] py-10 px-4 animate-in fade-in duration-300">
+    <div className="flex flex-col items-center justify-center min-h-[480px] sm:min-h-[580px] py-8 sm:py-10 px-4 animate-in fade-in duration-300">
       <div className="max-w-sm w-full mx-auto flex flex-col items-center text-center">
         {/* Soft Circle with Lock / Unlock Icon */}
         <div
-          className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 shadow-xs mb-4 ${
+          className={`w-16 h-16 rounded-full flex items-center justify-center transition-[background-color,color,transform] duration-300 shadow-xs mb-4 ${
             isUnlockedSuccess
-              ? 'bg-emerald-100 text-emerald-600 scale-110'
+              ? 'bg-emerald-100 text-[var(--color-success)] scale-110'
               : isLocked
-              ? 'bg-amber-100 text-amber-700'
+              ? 'bg-amber-100 text-[var(--color-warning)]'
               : isShaking
-              ? 'bg-rose-100 text-[#A84255]'
+              ? 'bg-rose-100 text-[var(--color-danger)]'
               : 'bg-[var(--color-container)] text-[var(--color-primary)]'
           }`}
+          aria-hidden="true"
         >
           {isUnlockedSuccess ? (
             <Unlock className="w-7 h-7 animate-in zoom-in-75 duration-200" />
@@ -240,7 +241,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         </div>
 
         {/* Headings */}
-        <span className="text-xs font-bold tracking-wider uppercase text-[var(--color-primary)] mb-1">
+        <span className="text-xs font-bold text-[var(--color-primary)] mb-1">
           {headerTitle}
         </span>
         <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
@@ -256,20 +257,24 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
 
         {/* 4 PIN Fill Circles */}
         <div
-          className={`flex items-center justify-center gap-4 my-7 ${
+          className={`flex items-center justify-center gap-4 my-6 sm:my-7 ${
             isShaking ? 'animate-pin-shake' : ''
           }`}
+          role="status"
+          aria-live="polite"
+          aria-label={`${digits.length} of 4 PIN digits entered`}
         >
           {[0, 1, 2, 3].map((index) => {
             const isFilled = index < digits.length;
             return (
               <div
                 key={index}
-                className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${
+                aria-hidden="true"
+                className={`w-4 h-4 rounded-full border-2 transition-[background-color,border-color,transform] duration-200 ${
                   isShaking
-                    ? 'border-[#A84255] bg-[#A84255]'
+                    ? 'border-[var(--color-danger)] bg-[var(--color-danger)]'
                     : isUnlockedSuccess
-                    ? 'border-emerald-500 bg-emerald-500 scale-110'
+                    ? 'border-[var(--color-success)] bg-[var(--color-success)] scale-110'
                     : isFilled
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary)] scale-110 shadow-xs'
                     : 'border-[var(--color-border)] bg-white'
@@ -284,13 +289,13 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
           <div
             className={`w-full mb-4 p-3 rounded-[12px] text-xs flex items-center justify-between gap-2 font-medium ${
               isLocked
-                ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                : 'bg-rose-50 text-[#A84255] border border-rose-200'
+                ? 'bg-amber-50 text-[var(--color-warning)] border border-amber-200'
+                : 'bg-rose-50 text-[var(--color-danger)] border border-rose-200'
             }`}
             role="alert"
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="flex items-center gap-2 min-w-0 text-left">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
                 {isLocked
                   ? `Locked out: wait ${remainingLockoutSec}s before retrying.`
@@ -301,9 +306,9 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
               <button
                 type="button"
                 onClick={retryAction}
-                className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[#A84255] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
+                className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[var(--color-danger)] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3 h-3" aria-hidden="true" />
                 <span>Retry</span>
               </button>
             )}
@@ -311,29 +316,31 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         )}
 
         {/* Numeric Keypad (3x4) with large touch targets >= 44px */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full max-w-[280px]">
+        <div
+          className="grid grid-cols-3 gap-3 sm:gap-4 w-full max-w-[280px]"
+          role="group"
+          aria-label="PIN numeric keypad"
+        >
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
             <button
               key={num}
               type="button"
               disabled={isLocked || isUnlockedSuccess}
               onClick={() => handleDigitPress(num.toString())}
-              className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center font-['Plus_Jakarta_Sans']"
+              className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-[background-color,transform] duration-150 shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center font-['Plus_Jakarta_Sans']"
             >
               {num}
             </button>
           ))}
 
-          {/* Row 4: Empty space / Forgot, 0, Backspace */}
-          <div className="flex items-center justify-center">
-            {/* blank spacing */}
-          </div>
+          {/* Row 4: Empty space, 0, Delete */}
+          <div aria-hidden="true" />
 
           <button
             type="button"
             disabled={isLocked || isUnlockedSuccess}
             onClick={() => handleDigitPress('0')}
-            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center font-['Plus_Jakarta_Sans']"
+            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-[background-color,transform] duration-150 shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center font-['Plus_Jakarta_Sans']"
           >
             0
           </button>
@@ -342,20 +349,20 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             type="button"
             disabled={isLocked || digits.length === 0}
             onClick={handleBackspace}
-            aria-label="Delete digit"
-            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-container)]/30 active:scale-95 transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center text-xs font-semibold"
+            aria-label="Delete last digit"
+            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-container)]/30 active:scale-95 transition-[background-color,color,transform] duration-150 shadow-xs disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center text-xs font-semibold"
           >
             Delete
           </button>
         </div>
 
         {/* Bottom Actions: Back to dashboard & Forgot PIN */}
-        <div className="mt-8 flex flex-col items-center gap-3 w-full">
+        <div className="mt-7 flex flex-col items-center gap-3 w-full">
           {!isFirstTime && (
             <button
               type="button"
               onClick={() => setIsForgotModalOpen(true)}
-              className="text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)] font-medium transition-colors cursor-pointer underline underline-offset-4"
+              className="text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)] font-semibold transition-colors cursor-pointer underline underline-offset-4 py-1"
             >
               Forgot PIN?
             </button>
@@ -366,7 +373,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             onClick={onBackToDashboard}
             className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] hover:text-[var(--color-text)] font-medium py-2 px-3 rounded-full hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to dashboard</span>
           </button>
         </div>
@@ -385,3 +392,4 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
     </div>
   );
 };
+

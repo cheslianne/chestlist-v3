@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, AlertCircle, KeyRound, Check, RefreshCw } from 'lucide-react';
 import * as api from '../api';
 
@@ -18,6 +18,17 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
   const [confirmPin, setConfirmPin] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   if (!isOpen) return null;
 
@@ -60,36 +71,54 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
-              <KeyRound className="w-4 h-4" />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="forgot-pin-modal-title"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
+      <div
+        className="bg-white rounded-[24px] max-w-md w-full p-5 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] shrink-0">
+              <KeyRound className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[var(--color-text)]">
+              <h2 id="forgot-pin-modal-title" className="text-base font-bold text-[var(--color-text)]">
                 Reset Notes PIN
-              </h3>
+              </h2>
               <p className="text-xs text-[var(--color-muted)]">
                 Your diary entries will be kept safe
               </p>
             </div>
           </div>
           <button
+            type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+            aria-label="Close reset PIN modal"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-              Account Password
+            <label
+              htmlFor="reset-pin-password"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+            >
+              Account password
             </label>
             <input
+              id="reset-pin-password"
               type="password"
               placeholder="Enter your account password"
               value={password}
@@ -107,10 +136,14 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+              <label
+                htmlFor="reset-pin-new"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
                 New 4-digit PIN
               </label>
               <input
+                id="reset-pin-new"
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
@@ -126,10 +159,14 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-                Confirm New PIN
+              <label
+                htmlFor="reset-pin-confirm"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
+                Confirm new PIN
               </label>
               <input
+                id="reset-pin-confirm"
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
@@ -148,11 +185,11 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
           {/* Custom inline validation error */}
           {errorMessage && (
             <div
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center justify-between gap-2"
               role="alert"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="font-medium">{errorMessage}</span>
               </div>
               {errorMessage === api.GENERIC_USER_ERROR && (
@@ -162,9 +199,9 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
                     void submitReset();
                   }}
                   disabled={isSubmitting}
-                  className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[#A84255] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[var(--color-danger)] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
                 >
-                  <RefreshCw className="w-3 h-3" />
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
                   <span>Retry</span>
                 </button>
               )}
@@ -174,17 +211,18 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
           <div className="pt-2 flex justify-end gap-2.5">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer"
+              className="chest-button-secondary px-4 py-2 min-h-[40px] text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="chest-button-primary px-5 py-2 text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+              className="chest-button-primary px-5 py-2 min-h-[40px] text-xs font-semibold cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
             >
-              <Check className="w-4 h-4" />
+              <Check className="w-4 h-4" aria-hidden="true" />
               <span>{isSubmitting ? 'Updating...' : 'Save new PIN'}</span>
             </button>
           </div>
@@ -193,3 +231,4 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
     </div>
   );
 };
+

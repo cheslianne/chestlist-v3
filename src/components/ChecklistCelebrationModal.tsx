@@ -70,6 +70,7 @@ export const ChecklistCelebrationModal: React.FC<ChecklistCelebrationModalProps>
       role="dialog"
       aria-modal="true"
       aria-labelledby="celebration-modal-title"
+      onClick={onClose}
     >
       {/* Falling Confetti Pieces */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden select-none z-10" aria-hidden="true">
@@ -107,20 +108,24 @@ export const ChecklistCelebrationModal: React.FC<ChecklistCelebrationModalProps>
       `}</style>
 
       {/* Modal Card */}
-      <div className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-7 text-center shadow-2xl animate-in zoom-in-95 duration-200 z-20">
+      <div
+        className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-7 text-center shadow-2xl animate-in zoom-in-95 duration-200 z-20"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Close icon button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer"
           aria-label="Close celebration modal"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
         {/* Mini badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#3D7950] text-xs font-semibold mb-3">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-          <span>All Tasks Completed!</span>
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[var(--color-success)] text-xs font-semibold mb-3">
+          <Sparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+          <span>All tasks completed!</span>
         </div>
 
         {/* Mascot in crowned jumping State 5 */}
@@ -136,12 +141,12 @@ export const ChecklistCelebrationModal: React.FC<ChecklistCelebrationModalProps>
           />
         </div>
 
-        <h3
+        <h2
           id="celebration-modal-title"
           className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans'] mt-2"
         >
           Congratulations!
-        </h3>
+        </h2>
         <p className="text-xs text-[var(--color-muted)] mt-1.5 max-w-xs mx-auto leading-relaxed">
           You finished every task on your checklist. Take a breath, celebrate your momentum, and enjoy your day!
         </p>
@@ -149,10 +154,11 @@ export const ChecklistCelebrationModal: React.FC<ChecklistCelebrationModalProps>
         {/* Close button with 44px touch target */}
         <div className="mt-6">
           <button
+            type="button"
             onClick={onClose}
-            className="w-full min-h-[44px] chest-button-primary py-2.5 px-6 text-sm font-semibold cursor-pointer shadow-sm flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+            className="w-full min-h-[44px] chest-button-primary py-2.5 px-6 text-sm font-semibold cursor-pointer shadow-sm flex items-center justify-center gap-2"
           >
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
             <span>Close</span>
           </button>
         </div>
