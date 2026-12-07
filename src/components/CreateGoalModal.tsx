@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccountWallet, ContainerSkin } from '../types';
 import { pesosToCentavos, getManilaDateString, fromDbAccountType, getUserSafeErrorMessage } from '../api';
 import { ContainerIllustration } from './ContainerIllustration';
@@ -52,8 +52,18 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
     backingAccount?: string;
   }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   if (!isOpen) return null;
 
@@ -117,24 +127,39 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-goal-modal-title"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
+      <div
+        className="bg-white rounded-[24px] max-w-lg w-full p-5 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
-              <Target className="w-5 h-5" strokeWidth={1.75} />
+            <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] shrink-0">
+              <Target className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[var(--color-text)]">Create Savings Goal</h3>
+              <h2 id="create-goal-modal-title" className="text-base font-bold text-[var(--color-text)]">
+                Create savings goal
+              </h2>
               <p className="text-xs text-[var(--color-muted)]">Set a target with an earmarked backing account</p>
             </div>
           </div>
           <button
+            type="button"
+            disabled={isSubmitting}
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5" strokeWidth={1.75} />
+            <X className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -143,9 +168,9 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           <div>
             <label
               htmlFor="goal-title-input"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
             >
-              Goal Name
+              Goal name
             </label>
             <input
               id="goal-title-input"
@@ -153,18 +178,19 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
               placeholder="e.g. Siargao Trip, Laptop Fund, Emergency Buffer"
               value={title}
               aria-invalid={errors.title ? 'true' : 'false'}
+              aria-describedby={errors.title ? 'goal-title-error' : undefined}
               onChange={(e) => {
                 const val = e.target.value;
                 setTitle(val);
                 if (val.trim()) setErrors((prev) => ({ ...prev, title: undefined }));
               }}
               className={`chest-input w-full px-3.5 py-2.5 text-sm ${
-                errors.title ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                errors.title ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]' : ''
               }`}
             />
             {errors.title && (
-              <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <p id="goal-title-error" className="text-xs text-[var(--color-danger)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{errors.title}</span>
               </p>
             )}
@@ -175,9 +201,9 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
             <div>
               <label
                 htmlFor="goal-target-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
               >
-                Target Amount (PHP)
+                Target amount (PHP)
               </label>
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-muted)]">
@@ -186,11 +212,13 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 <input
                   id="goal-target-input"
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="1"
                   placeholder="5,000"
                   value={targetAmount}
                   aria-invalid={errors.targetAmount ? 'true' : 'false'}
+                  aria-describedby={errors.targetAmount ? 'goal-target-error' : undefined}
                   onChange={(e) => {
                     const val = e.target.value;
                     setTargetAmount(val);
@@ -200,13 +228,13 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                     }
                   }}
                   className={`chest-input w-full pl-8 pr-3.5 py-2.5 text-sm tabular-numbers font-medium ${
-                    errors.targetAmount ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                    errors.targetAmount ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]' : ''
                   }`}
                 />
               </div>
               {errors.targetAmount && (
-                <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p id="goal-target-error" className="text-xs text-[var(--color-danger)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.targetAmount}</span>
                 </p>
               )}
@@ -215,7 +243,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
             <div>
               <label
                 htmlFor="goal-deadline-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
               >
                 Deadline
               </label>
@@ -225,6 +253,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 min={minDateStr}
                 value={deadline}
                 aria-invalid={errors.deadline ? 'true' : 'false'}
+                aria-describedby={errors.deadline ? 'goal-deadline-error' : undefined}
                 onChange={(e) => {
                   const val = e.target.value;
                   setDeadline(val);
@@ -233,12 +262,12 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                   }
                 }}
                 className={`chest-input w-full px-3.5 py-2.5 text-sm ${
-                  errors.deadline ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                  errors.deadline ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]' : ''
                 }`}
               />
               {errors.deadline && (
-                <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p id="goal-deadline-error" className="text-xs text-[var(--color-danger)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.deadline}</span>
                 </p>
               )}
@@ -249,9 +278,9 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           <div>
             <label
               htmlFor="goal-backing-account"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
             >
-              Backing Account
+              Backing account
             </label>
             <select
               id="goal-backing-account"
@@ -271,10 +300,10 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           </div>
 
           {/* Choose Your Container (4 skins) */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-2">
+          <fieldset>
+            <legend className="block text-xs font-semibold text-[var(--color-text)] mb-2">
               Choose your container
-            </label>
+            </legend>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {CONTAINER_SKINS.map((s) => {
                 const isSelected = containerSkin === s.id;
@@ -282,35 +311,36 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                   <button
                     key={s.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setContainerSkin(s.id)}
-                    className={`p-2.5 rounded-[16px] border text-center transition-all cursor-pointer flex flex-col items-center justify-between ${
+                    className={`p-2.5 rounded-[16px] border text-center transition-colors cursor-pointer flex flex-col items-center justify-between ${
                       isSelected
-                        ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20 bg-[var(--color-container)]/30'
+                        ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20 bg-[var(--color-container)]/35'
                         : 'border-[var(--color-border)] hover:border-slate-300 bg-white'
                     }`}
                   >
                     <div className="w-16 h-16 flex items-center justify-center my-1 pointer-events-none">
                       <ContainerIllustration skin={s.id} percentage={45} size="small" />
                     </div>
-                    <span className="text-xs font-bold text-[var(--color-text)] capitalize mt-1">
+                    <span className="text-xs font-bold text-[var(--color-text)] mt-1">
                       {s.label}
                     </span>
-                    <span className="text-[10px] text-[var(--color-muted)] line-clamp-1">
+                    <span className="text-[11px] text-[var(--color-muted)] line-clamp-1">
                       {s.description}
                     </span>
                   </button>
                 );
               })}
             </div>
-          </div>
+          </fieldset>
 
           {/* Optional Note */}
           <div>
             <label
               htmlFor="goal-note-input"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
             >
-              Inspiration Note (optional)
+              Inspiration note (optional)
             </label>
             <input
               id="goal-note-input"
@@ -325,17 +355,17 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="font-medium">{submitError}</span>
               </div>
               <button
                 type="button"
                 onClick={performCreateGoal}
                 disabled={isSubmitting}
-                className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                className="px-2.5 py-1 rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               >
                 Retry
               </button>
@@ -346,15 +376,16 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           <div className="pt-3 border-t border-[var(--color-border)] flex items-center justify-end gap-2.5">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={onClose}
-              className="chest-button-secondary px-4 py-2.5 text-xs font-semibold cursor-pointer"
+              className="chest-button-secondary px-4 py-2.5 min-h-[40px] text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="chest-button-primary px-5 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="chest-button-primary px-5 py-2.5 min-h-[40px] text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? 'Creating...' : 'Create goal'}
             </button>
@@ -364,3 +395,4 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
     </div>
   );
 };
+
