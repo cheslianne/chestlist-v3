@@ -26,6 +26,8 @@ export const AddSavingsModal: React.FC<{
   const [amountStr, setAmountStr] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
   React.useEffect(() => {
     if (targetGoalId) {
@@ -39,12 +41,12 @@ export const AddSavingsModal: React.FC<{
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting]);
 
   if (!isOpen) return null;
 
@@ -240,6 +242,8 @@ export const LogPaymentModal: React.FC<{
   const goBackNoAccountBtnRef = React.useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
   React.useEffect(() => {
     if (activeDebts.length > 0 && (!selectedDebtId || !activeDebts.some((d) => d.id === selectedDebtId))) {
@@ -256,20 +260,20 @@ export const LogPaymentModal: React.FC<{
         setIsNoAccountConfirmOpen(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isNoAccountConfirmOpen, isSubmitting]);
 
   React.useEffect(() => {
     if (!isOpen || isNoAccountConfirmOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isNoAccountConfirmOpen, isSubmitting, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isNoAccountConfirmOpen, isSubmitting]);
 
   if (!isOpen) return null;
 
@@ -682,17 +686,19 @@ export const AddNoteModal: React.FC<{
   const [category, setCategory] = useState<LifeNote['category']>('Reflection');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
   React.useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting]);
 
   if (!isOpen) return null;
 

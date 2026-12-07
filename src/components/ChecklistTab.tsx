@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Plus,
-  Calendar,
   Check,
   Circle,
   Clock,
@@ -414,16 +413,13 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                   >
                     Due date (optional)
                   </label>
-                  <div className="relative">
-                    <input
-                      id="checklist-due-input"
-                      type="date"
-                      value={newDueDate}
-                      onChange={(e) => setNewDueDate(e.target.value)}
-                      className="chest-input w-full text-xs py-2 px-3 pl-8 min-h-[42px]"
-                    />
-                    <Calendar className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                  </div>
+                  <input
+                    id="checklist-due-input"
+                    type="date"
+                    value={newDueDate}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                    className="chest-input w-full text-xs py-2 px-3 min-h-[42px]"
+                  />
                 </div>
               </div>
 

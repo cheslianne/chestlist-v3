@@ -69,7 +69,7 @@ export default function App() {
 
   // Diary PIN Session State (10-minute inactivity timeout) & session Notes tab memory
   const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
-  const [lastNotesActivity, setLastNotesActivity] = useState<number>(Date.now());
+  const lastNotesActivityRef = useRef<number>(Date.now());
   const [notesActiveTab, setNotesActiveTab] = useState<'diary' | 'checklist'>('diary');
   const [autoReadMoodOnSave, setAutoReadMoodOnSave] = useState<boolean>(() =>
     api.getAutoReadMoodOnSaveSetting()
@@ -100,10 +100,15 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', currentTheme);
   }, [currentTheme]);
 
-  // Session activity listener: track clicks, keys, touch
+  // Reset scroll position when switching views or Notes tabs
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [currentTab, notesActiveTab]);
+
+  // Session activity listener: track clicks, keys, touch without re-rendering the tree
   useEffect(() => {
     const handleUserActivity = () => {
-      setLastNotesActivity(Date.now());
+      lastNotesActivityRef.current = Date.now();
     };
 
     window.addEventListener('click', handleUserActivity);
@@ -122,13 +127,13 @@ export default function App() {
     if (!isNotesUnlocked) return;
 
     const interval = setInterval(() => {
-      if (Date.now() - lastNotesActivity > 10 * 60 * 1000) {
+      if (Date.now() - lastNotesActivityRef.current > 10 * 60 * 1000) {
         setIsNotesUnlocked(false);
       }
     }, 15000);
 
     return () => clearInterval(interval);
-  }, [isNotesUnlocked, lastNotesActivity]);
+  }, [isNotesUnlocked]);
 
   // Load all initial data from data layer
   const reloadData = useCallback(async () => {
@@ -864,7 +869,7 @@ export default function App() {
                 isDiaryUnlocked={isNotesUnlocked}
                 onUnlockDiary={() => {
                   setIsNotesUnlocked(true);
-                  setLastNotesActivity(Date.now());
+                  lastNotesActivityRef.current = Date.now();
                 }}
                 onLockNow={() => setIsNotesUnlocked(false)}
                 onBackToDashboard={() => setCurrentTab('home')}

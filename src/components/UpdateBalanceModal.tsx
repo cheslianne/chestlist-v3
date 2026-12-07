@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AccountWallet } from '../types';
 import { formatPHP, pesosToCentavos, getUserSafeErrorMessage, GENERIC_USER_ERROR } from '../api';
 import { X, RefreshCw, AlertCircle, ArrowUpRight, ArrowDownLeft, CheckCircle2 } from 'lucide-react';
@@ -19,6 +19,8 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
   const [balanceStr, setBalanceStr] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (account) {
@@ -31,12 +33,12 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting]);
 
   if (!isOpen || !account) return null;
 

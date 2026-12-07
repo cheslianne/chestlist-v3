@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_CATEGORIES,
   centavosToPesos,
@@ -72,6 +72,8 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
   const [isAddingSub, setIsAddingSub] = useState(false);
   const [newSubLabel, setNewSubLabel] = useState('');
   const [isCreatingSub, setIsCreatingSub] = useState(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -80,13 +82,13 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
         if (isConfirmingDelete) {
           setIsConfirmingDelete(false);
         } else {
-          onClose();
+          onCloseRef.current();
         }
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSubmitting, isCreatingSub, isConfirmingDelete, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, isCreatingSub, isConfirmingDelete]);
 
   if (!isOpen) return null;
 

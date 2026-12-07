@@ -4,7 +4,6 @@ import {
   Search,
   Plus,
   MapPin,
-  Calendar,
   Sparkles,
   Smile,
   Trash2,
@@ -1155,8 +1154,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               <div className="space-y-4 relative z-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60">
                   {/* Date line input */}
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                  <div className="flex items-center">
                     <label htmlFor="diary-entry-date" className="sr-only">
                       Diary entry date
                     </label>

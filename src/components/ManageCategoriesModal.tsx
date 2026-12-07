@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CATEGORY_PASTEL_SWATCHES,
   CATEGORY_PRIVACY_TEXT,
@@ -90,6 +90,8 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   // Dragging state
   const [draggedCatId, setDraggedCatId] = useState<string | null>(null);
   const [draggedSubId, setDraggedSubId] = useState<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const loadData = async () => {
     setIsLoading(true);
@@ -124,12 +126,12 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
     if (!isOpen || pendingRemoval) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isRemoving && !isSavingNewCat) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, pendingRemoval, isRemoving, isSavingNewCat, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, pendingRemoval, isRemoving, isSavingNewCat]);
 
   if (!isOpen) return null;
 

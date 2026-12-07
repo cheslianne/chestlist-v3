@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AccountWallet, CategoryName, ExpenseCategory, ParsedMessageResult } from '../types';
 import { DEFAULT_CATEGORIES, formatPHP, parseBankOrWalletMessage, getUserSafeErrorMessage } from '../api';
 import {
@@ -49,17 +49,19 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
   const [editCategory, setEditCategory] = useState<CategoryName>('Food');
   const [editAccountName, setEditAccountName] = useState('');
   const [editDirection, setEditDirection] = useState<'debit' | 'credit'>('debit');
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+        onCloseRef.current();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting]);
 
   if (!isOpen) return null;
 
