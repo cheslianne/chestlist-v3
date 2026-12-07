@@ -32,15 +32,20 @@ export const LogoutModal: React.FC<LogoutModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="logout-modal-title"
+      onClick={onClose}
     >
-      <div className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-6 md:p-7 text-center shadow-2xl animate-in zoom-in-95 duration-200">
+      <div
+        className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-6 md:p-7 text-center shadow-2xl animate-in zoom-in-95 duration-200"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Close icon button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer"
           aria-label="Close logout modal"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {/* Chest Icon in tinted badge */}
@@ -49,12 +54,12 @@ export const LogoutModal: React.FC<LogoutModalProps> = ({
         </div>
 
         {/* Title & Message */}
-        <h3
+        <h2
           id="logout-modal-title"
           className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']"
         >
           Log out of Chestlist?
-        </h3>
+        </h2>
         <p className="text-xs text-[var(--color-muted)] mt-1.5 leading-relaxed max-w-xs mx-auto">
           Your data stays saved in your account. You can log back in anytime with your email or demo credentials.
         </p>
@@ -63,17 +68,18 @@ export const LogoutModal: React.FC<LogoutModalProps> = ({
         <div className="mt-6 flex items-center gap-3">
           <button
             type="button"
+            autoFocus
             onClick={onClose}
-            className="flex-1 min-h-[44px] chest-button-secondary py-2.5 px-4 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-border)]"
+            className="flex-1 min-h-[44px] chest-button-secondary py-2.5 px-4 text-xs font-semibold cursor-pointer"
           >
             Stay
           </button>
           <button
             type="button"
             onClick={onConfirmLogout}
-            className="flex-1 min-h-[44px] chest-button-primary py-2.5 px-4 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+            className="flex-1 min-h-[44px] chest-button-primary py-2.5 px-4 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Log out</span>
           </button>
         </div>

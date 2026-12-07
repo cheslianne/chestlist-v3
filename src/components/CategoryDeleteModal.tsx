@@ -160,19 +160,19 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[#A84255] shrink-0">
+            <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[var(--color-danger)] shrink-0">
               {isSystemDefault ? (
-                <EyeOff className="w-4 h-4" />
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
               ) : (
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
               )}
             </div>
-            <h3
+            <h2
               id="category-delete-modal-title"
               className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']"
             >
               {isSystemDefault ? `Hide '${itemName}'?` : `Delete '${itemName}'?`}
-            </h3>
+            </h2>
           </div>
 
           <button
@@ -182,7 +182,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
             className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
             aria-label="Close confirmation modal"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -329,9 +329,9 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center gap-2"
+            className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="font-medium">{errorMsg}</span>
           </div>
         )}
@@ -341,7 +341,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={onCancel}
-            className="chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
+            className="chest-button-secondary px-4 py-2 min-h-[40px] text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -349,7 +349,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={handleConfirmClick}
-            className="px-4 py-2 rounded-[12px] bg-[#A84255] hover:bg-[#933446] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 min-h-[40px] rounded-[12px] bg-[var(--color-danger)] hover:bg-[var(--color-danger-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
           >
             {isSubmitting
               ? isSystemDefault

@@ -6,9 +6,7 @@ import {
   PiggyBank,
   CreditCard,
   BookOpen,
-  Palette,
   ArrowRight,
-  ShieldCheck,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -26,14 +24,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onGoToSignUp,
 }) => {
   const themes: { name: ThemeName; label: string; primary: string; container: string }[] = [
-    { name: 'blush', label: 'Blush', primary: '#945366', container: '#FFD9E1' },
-    { name: 'sage', label: 'Sage', primary: '#52795D', container: '#D9EDD8' },
-    { name: 'sky', label: 'Sky', primary: '#3B82F6', container: '#DBEAFE' },
-    { name: 'lavender', label: 'Lavender', primary: '#8B5CF6', container: '#EDE9FE' },
+    { name: 'blush', label: 'Blush', primary: '#8E495E', container: '#FFD9E1' },
+    { name: 'sage', label: 'Sage', primary: '#476C52', container: '#D9EDD8' },
+    { name: 'sky', label: 'Sky', primary: '#2156DA', container: '#DBEAFE' },
+    { name: 'lavender', label: 'Lavender', primary: '#7C3AED', container: '#EDE9FE' },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-surface)] text-[var(--color-text)] transition-colors duration-400">
+    <div className="min-h-screen flex flex-col bg-[var(--color-surface)] text-[var(--color-text)] transition-colors duration-300">
       <style>{`
         @keyframes heroFloat {
           0%, 100% {
@@ -46,41 +44,44 @@ export const LandingView: React.FC<LandingViewProps> = ({
         .animate-hero-float {
           animation: heroFloat 6s ease-in-out infinite;
         }
-        @keyframes gentlePulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.03); }
-        }
-        .animate-gentle-pulse {
-          animation: gentlePulse 4s ease-in-out infinite;
+        @media (prefers-reduced-motion: reduce) {
+          .animate-hero-float {
+            animation: none;
+          }
         }
       `}</style>
 
       {/* TOP BAR */}
-      <header className="sticky top-0 z-40 bg-[var(--color-surface)]/90 backdrop-blur-md border-b border-[var(--color-border)] px-4 sm:px-8 py-3.5 transition-colors duration-400">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 bg-[var(--color-surface)]/92 backdrop-blur-md border-b border-[var(--color-border)] px-3 sm:px-8 py-3 transition-colors duration-300">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Logo Left */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="w-9 h-9 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] shadow-xs">
               <ChestIcon className="w-5 h-5" />
             </div>
-            <span className="font-bold text-lg tracking-tight font-['Plus_Jakarta_Sans'] text-[var(--color-text)]">
+            <span className="font-bold text-base sm:text-lg tracking-tight font-['Plus_Jakarta_Sans'] text-[var(--color-text)]">
               Chestlist
             </span>
           </div>
 
           {/* Right Controls: Palette switcher, Log in, Sign up */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             {/* Theme switcher button */}
-            <div className="flex items-center p-1 rounded-full bg-white border border-[var(--color-border)] shadow-xs">
+            <div
+              className="hidden xs:flex sm:flex items-center gap-1 p-1 rounded-full bg-white border border-[var(--color-border)] shadow-xs"
+              role="group"
+              aria-label="Theme preview"
+            >
               {themes.map((t) => (
                 <button
                   key={t.name}
                   type="button"
+                  aria-pressed={currentTheme === t.name}
                   onClick={() => onThemeChange(t.name)}
                   className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform cursor-pointer ${
                     currentTheme === t.name
-                      ? 'ring-2 ring-[var(--color-primary)] scale-110'
-                      : 'opacity-70 hover:opacity-100 hover:scale-105'
+                      ? 'ring-2 ring-[var(--color-primary)] ring-offset-1 scale-105'
+                      : 'opacity-75 hover:opacity-100 hover:scale-105'
                   }`}
                   style={{ backgroundColor: t.primary }}
                   title={`Switch to ${t.label} theme`}
@@ -93,7 +94,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <button
               type="button"
               onClick={onGoToLogin}
-              className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-full text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100/60 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              className="min-h-[40px] px-3 sm:px-4 py-2 rounded-full text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100/70 transition-colors cursor-pointer"
             >
               Log in
             </button>
@@ -102,10 +103,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <button
               type="button"
               onClick={onGoToSignUp}
-              className="min-h-[44px] px-4 sm:px-5 py-2 chest-button-primary text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+              className="min-h-[40px] px-3.5 sm:px-5 py-2 chest-button-primary text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center gap-1.5"
             >
               <span>Sign up</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -133,16 +134,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
               <button
                 type="button"
                 onClick={onGoToSignUp}
-                className="w-full sm:w-auto min-h-[44px] chest-button-primary px-7 py-3 text-sm font-semibold cursor-pointer shadow-md inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+                className="w-full sm:w-auto min-h-[44px] chest-button-primary px-7 py-3 text-sm font-semibold cursor-pointer shadow-md inline-flex items-center justify-center gap-2"
               >
                 <span>Get started</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
 
               <button
                 type="button"
                 onClick={onGoToLogin}
-                className="w-full sm:w-auto min-h-[44px] chest-button-secondary px-6 py-3 text-sm font-semibold cursor-pointer border border-[var(--color-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                className="w-full sm:w-auto min-h-[44px] chest-button-secondary px-6 py-3 text-sm font-semibold cursor-pointer border border-[var(--color-border)]"
               >
                 I already have an account
               </button>
@@ -151,17 +152,17 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
           {/* Right Column: Original soft illustration of slightly open treasure chest */}
           <div className="lg:col-span-5 flex items-center justify-center">
-            <div className="relative w-full max-w-sm aspect-square flex items-center justify-center">
+            <div className="relative w-full max-w-[300px] sm:max-w-sm aspect-square flex items-center justify-center">
               {/* Large rounded blob in the theme's container color */}
               <div
-                className="absolute inset-4 rounded-[48px] bg-[var(--color-container)] transition-colors duration-400 opacity-80"
+                className="absolute inset-4 rounded-[48px] bg-[var(--color-container)] transition-colors duration-300 opacity-80"
                 style={{
                   clipPath: 'polygon(20% 0%, 80% 5%, 100% 30%, 95% 85%, 75% 100%, 15% 95%, 0% 70%, 5% 20%)',
                 }}
               />
 
-              {/* Gently floating illustration group (6s infinite loop) */}
-              <div className="relative z-10 w-72 h-72 animate-hero-float select-none">
+              {/* Gently floating illustration group */}
+              <div className="relative z-10 w-64 h-64 sm:w-72 sm:h-72 animate-hero-float select-none">
                 <svg
                   viewBox="0 0 280 280"
                   className="w-full h-full"
@@ -309,11 +310,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     />
                     <rect x="8" y="10" width="16" height="3" rx="1.5" fill="var(--color-primary)" />
                     {/* Item 1 check */}
-                    <circle cx="12" cy="24" r="4" fill="#3D7950" />
+                    <circle cx="12" cy="24" r="4" fill="#1E6F50" />
                     <polyline points="10,24 11.5,25.5 14,22.5" stroke="#FFF" strokeWidth="1.2" />
                     <line x1="20" y1="24" x2="44" y2="24" stroke="#CBD5E1" strokeWidth="2.5" strokeLinecap="round" />
                     {/* Item 2 check */}
-                    <circle cx="12" cy="38" r="4" fill="#3D7950" />
+                    <circle cx="12" cy="38" r="4" fill="#1E6F50" />
                     <polyline points="10,38 11.5,39.5 14,36.5" stroke="#FFF" strokeWidth="1.2" />
                     <line x1="20" y1="38" x2="40" y2="38" stroke="#CBD5E1" strokeWidth="2.5" strokeLinecap="round" />
                     {/* Item 3 circle */}
@@ -337,7 +338,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
           </div>
         </section>
 
-        {/* FOUR FEATURE CARDS (Fade up in sequence) */}
+        {/* FOUR FEATURE CARDS */}
         <section className="space-y-6">
           <div className="text-center max-w-xl mx-auto space-y-2">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -350,9 +351,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* 1. Budget Card */}
-            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
+            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-colors space-y-3 bg-white">
               <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
-                <PieChart className="w-5 h-5" />
+                <PieChart className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Budget
@@ -363,9 +364,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </div>
 
             {/* 2. Savings Card */}
-            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
+            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-colors space-y-3 bg-white">
               <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
-                <PiggyBank className="w-5 h-5" />
+                <PiggyBank className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Savings
@@ -376,9 +377,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </div>
 
             {/* 3. Debt Card */}
-            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
+            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-colors space-y-3 bg-white">
               <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
-                <CreditCard className="w-5 h-5" />
+                <CreditCard className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Debt
@@ -389,9 +390,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </div>
 
             {/* 4. Notes Card */}
-            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
+            <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-colors space-y-3 bg-white">
               <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
-                <BookOpen className="w-5 h-5" />
+                <BookOpen className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Notes
@@ -404,24 +405,24 @@ export const LandingView: React.FC<LandingViewProps> = ({
         </section>
 
         {/* "HOW IT FEELS" STRIP */}
-        <section className="chest-card p-6 sm:p-8 border border-[var(--color-border)] bg-white/70 shadow-xs">
+        <section className="chest-card p-6 sm:p-8 border border-[var(--color-border)] bg-white/80 shadow-xs">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 text-center md:text-left max-w-md">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+              <span className="text-xs font-bold text-[var(--color-primary)]">
                 How it feels
               </span>
-              <h3 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              <h2 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 See where your money goes, in percentages.
-              </h3>
+              </h2>
               <p className="text-xs text-[var(--color-muted)] leading-relaxed">
                 Visual donuts replace cluttered numbers. Quickly see which parts of your student or personal budget need breathing room this week.
               </p>
             </div>
 
             {/* Miniature Preview of the Budget Donut Chart */}
-            <div className="flex items-center gap-6 p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)]">
-              <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
-                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+            <div className="flex items-center gap-5 sm:gap-6 p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] max-w-full">
+              <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
+                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" role="img" aria-label="Sample spending breakdown: 68% spent">
                   {/* Background track */}
                   <circle cx="50" cy="50" r="38" stroke="#E2E8F0" strokeWidth="12" fill="none" />
                   {/* Segment 1: Food 45% */}
@@ -470,32 +471,32 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-[10px] font-bold text-[var(--color-muted)] uppercase tracking-wider">
+                  <span className="text-[11px] font-semibold text-[var(--color-muted)]">
                     Spent
                   </span>
-                  <span className="text-sm font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+                  <span className="text-sm font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans'] tabular-numbers">
                     68%
                   </span>
                 </div>
               </div>
 
               {/* Mini Legend */}
-              <div className="space-y-1.5 text-[11px] font-semibold text-[var(--color-text)]">
+              <div className="space-y-1.5 text-xs font-semibold text-[var(--color-text)]">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#F4B6A6]" />
-                  <span>Food • 45%</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#F4B6A6] shrink-0" />
+                  <span>Food · 45%</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#C8D5E5]" />
-                  <span>Transport • 25%</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C8D5E5] shrink-0" />
+                  <span>Transport · 25%</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#C9B8EA]" />
-                  <span>School • 18%</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#C9B8EA] shrink-0" />
+                  <span>School · 18%</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#F6CF7A]" />
-                  <span>Bills • 12%</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#F6CF7A] shrink-0" />
+                  <span>Bills · 12%</span>
                 </div>
               </div>
             </div>
@@ -505,34 +506,36 @@ export const LandingView: React.FC<LandingViewProps> = ({
         {/* THEME PREVIEW ROW */}
         <section className="text-center space-y-4">
           <div className="space-y-1">
-            <h3 className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+            <h2 className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
               Choose your atmosphere
-            </h3>
+            </h2>
             <p className="text-xs text-[var(--color-muted)]">
               Soft colors that keep your eyes calm. Click to re-tint the whole app in real time.
             </p>
           </div>
 
-          <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+          <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap" role="group" aria-label="Choose theme">
             {themes.map((t) => {
               const isSelected = currentTheme === t.name;
               return (
                 <button
                   key={t.name}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => onThemeChange(t.name)}
-                  className={`min-h-[44px] px-4 py-2 rounded-full border flex items-center gap-2.5 transition-all duration-400 cursor-pointer ${
+                  className={`min-h-[44px] px-4 py-2 rounded-full border flex items-center gap-2.5 transition-[border-color,box-shadow,background-color] duration-200 cursor-pointer ${
                     isSelected
-                      ? 'bg-white shadow-md border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20 font-bold'
-                      : 'bg-white/70 hover:bg-white border-[var(--color-border)] text-[var(--color-muted)]'
+                      ? 'bg-white shadow-md border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20 font-bold text-[var(--color-text)]'
+                      : 'bg-white/75 hover:bg-white border-[var(--color-border)] text-[var(--color-muted)]'
                   }`}
                 >
                   <span
                     className="w-4 h-4 rounded-full border border-white/50 shadow-2xs"
                     style={{ backgroundColor: t.primary }}
+                    aria-hidden="true"
                   />
                   <span className="text-xs">{t.label}</span>
-                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-primary)]" />}
+                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />}
                 </button>
               );
             })}
@@ -541,7 +544,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-[var(--color-border)] py-8 px-4 sm:px-8 bg-[var(--color-surface)] transition-colors duration-400 text-center text-xs text-[var(--color-muted)] space-y-3">
+      <footer className="border-t border-[var(--color-border)] py-8 px-4 sm:px-8 bg-[var(--color-surface)] transition-colors duration-300 text-center text-xs text-[var(--color-muted)] space-y-3">
         <div className="flex items-center justify-center gap-2">
           <div className="w-6 h-6 rounded-lg bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
             <ChestIcon className="w-3.5 h-3.5" />
@@ -549,7 +552,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
           <span className="font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
             Chestlist
           </span>
-          <span>•</span>
+          <span aria-hidden="true">·</span>
           <span>Made with care by Chestlist</span>
         </div>
 
@@ -560,3 +563,4 @@ export const LandingView: React.FC<LandingViewProps> = ({
     </div>
   );
 };
+

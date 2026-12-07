@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   DEFAULT_CATEGORIES,
   centavosToPesos,
@@ -72,6 +72,21 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
   const [isAddingSub, setIsAddingSub] = useState(false);
   const [newSubLabel, setNewSubLabel] = useState('');
   const [isCreatingSub, setIsCreatingSub] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting && !isCreatingSub) {
+        if (isConfirmingDelete) {
+          setIsConfirmingDelete(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, isCreatingSub, isConfirmingDelete, onClose]);
 
   if (!isOpen) return null;
 
@@ -169,14 +184,33 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[24px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-          <h3 className="text-lg font-bold text-[var(--color-text)]">Edit Expense</h3>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting && !isCreatingSub) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-expense-modal-title"
+        className="bg-white rounded-[24px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200"
+      >
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
+          <h2
+            id="edit-expense-modal-title"
+            className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']"
+          >
+            Edit Expense
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Close modal"
+            disabled={isSubmitting || isCreatingSub}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+            aria-label="Close edit expense modal"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
           </button>
@@ -184,10 +218,14 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+            <label
+              htmlFor="edit-expense-title"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+            >
               Title
             </label>
             <input
+              id="edit-expense-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -195,17 +233,22 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label
+                htmlFor="edit-expense-amount"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
                 Amount (PHP)
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-muted)]">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-muted)]" aria-hidden="true">
                   ₱
                 </span>
                 <input
+                  id="edit-expense-amount"
                   type="number"
+                  inputMode="decimal"
                   step="any"
                   min="1"
                   value={amountStr}
@@ -219,23 +262,27 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                     }
                   }}
                   className={`chest-input w-full pl-7 pr-3 py-2 text-sm tabular-numbers font-medium ${
-                    amountError ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                    amountError ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]' : ''
                   }`}
                 />
               </div>
               {amountError && (
-                <p className="mt-1 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p className="mt-1 text-xs text-[var(--color-danger)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{amountError}</span>
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label
+                htmlFor="edit-expense-date"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
                 Date
               </label>
               <input
+                id="edit-expense-date"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -247,35 +294,42 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
           {/* Primary Categories */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1.5">
+            <span
+              id="edit-expense-category-label"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+            >
               Category
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {activeCategories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    if (cat.id !== selectedCategoryId) {
-                      setSelectedCategoryId(cat.id);
-                      setSelectedSubcategoryId(null);
-                      setIsAddingSub(false);
-                    }
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1 border ${
-                    currentCategory.id === cat.id
-                      ? 'ring-2 ring-[var(--color-primary)] shadow-xs scale-105 border-black/15'
-                      : 'opacity-75 hover:opacity-100 border-black/5'
-                  }`}
-                  style={{
-                    backgroundColor: cat.color,
-                    color: '#3A2E33',
-                  }}
-                >
-                  <span>{cat.icon}</span>
-                  <span>{cat.label}</span>
-                </button>
-              ))}
+            </span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="edit-expense-category-label">
+              {activeCategories.map((cat) => {
+                const isSelected = currentCategory.id === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      if (cat.id !== selectedCategoryId) {
+                        setSelectedCategoryId(cat.id);
+                        setSelectedSubcategoryId(null);
+                        setIsAddingSub(false);
+                      }
+                    }}
+                    className={`min-h-[30px] px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1 border ${
+                      isSelected
+                        ? 'ring-2 ring-[var(--color-primary)] shadow-xs scale-105 border-black/15'
+                        : 'opacity-80 hover:opacity-100 border-black/5'
+                    }`}
+                    style={{
+                      backgroundColor: cat.color,
+                      color: '#3A2E33',
+                    }}
+                  >
+                    <span aria-hidden="true">{cat.icon}</span>
+                    <span>{cat.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -283,53 +337,62 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
           {useSubcategories && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider">
+                <span
+                  id="edit-expense-subcategory-label"
+                  className="block text-xs font-semibold text-[var(--color-text)]"
+                >
                   Subcategory ({currentCategory.label})
-                </label>
+                </span>
                 {selectedSubcategoryId && (
                   <button
                     type="button"
                     onClick={() => setSelectedSubcategoryId(null)}
-                    className="text-[11px] text-[var(--color-muted)] hover:underline cursor-pointer"
+                    className="text-[11px] font-medium text-[var(--color-muted)] hover:text-[var(--color-text)] hover:underline cursor-pointer"
                   >
                     Clear
                   </button>
                 )}
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {activeSubs.map((sub) => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() =>
-                      setSelectedSubcategoryId(
-                        selectedSubcategoryId === sub.id ? null : sub.id
-                      )
-                    }
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer border ${
-                      selectedSubcategoryId === sub.id
-                        ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-xs'
-                        : 'bg-white text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]/60'
-                    }`}
-                  >
-                    {sub.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="edit-expense-subcategory-label">
+                {activeSubs.map((sub) => {
+                  const isSelected = selectedSubcategoryId === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setSelectedSubcategoryId(isSelected ? null : sub.id)
+                      }
+                      className={`min-h-[30px] px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer border ${
+                        isSelected
+                          ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-xs'
+                          : 'bg-white text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]/60'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  );
+                })}
                 {!isAddingSub && (
                   <button
                     type="button"
                     onClick={() => setIsAddingSub(true)}
-                    className="px-2.5 py-1 rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-container)]/30 inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[30px] px-2.5 py-1 rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-container)]/30 inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-3 h-3" aria-hidden="true" />
                     <span>Add subcategory</span>
                   </button>
                 )}
               </div>
 
               {isAddingSub && (
-                <div className="flex items-center gap-2 mt-2">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 mt-2">
+                  <label htmlFor="edit-expense-new-sub" className="sr-only">
+                    New subcategory name
+                  </label>
                   <input
+                    id="edit-expense-new-sub"
                     type="text"
                     value={newSubLabel}
                     onChange={(e) => setNewSubLabel(e.target.value)}
@@ -341,14 +404,14 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                     }}
                     maxLength={24}
                     placeholder="New subcategory (max 24 chars)..."
-                    className="chest-input flex-1 px-2.5 py-1.5 text-xs"
+                    className="chest-input flex-1 min-w-[160px] px-2.5 py-1.5 text-xs"
                     autoFocus
                   />
                   <button
                     type="button"
                     disabled={isCreatingSub || !newSubLabel.trim()}
                     onClick={() => void handleCreateSub()}
-                    className="px-3 py-1.5 rounded-[10px] bg-[var(--color-primary)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    className="min-h-[34px] px-3 py-1.5 rounded-[10px] bg-[var(--color-primary)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
                     {isCreatingSub ? 'Adding...' : 'Add'}
                   </button>
@@ -367,12 +430,16 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label
+                htmlFor="edit-expense-account"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
                 Account
               </label>
               <select
+                id="edit-expense-account"
                 value={account}
                 onChange={(e) => setAccount(e.target.value)}
                 className="chest-input w-full px-3 py-2 text-xs cursor-pointer"
@@ -404,10 +471,14 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label
+                htmlFor="edit-expense-note"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
                 Note (optional)
               </label>
               <input
+                id="edit-expense-note"
                 type="text"
                 value={note}
                 placeholder="e.g. Mang Tootz"
@@ -420,17 +491,17 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="font-medium">{submitError}</span>
               </div>
               <button
                 type="button"
                 onClick={() => (lastFailedAction === 'delete' ? performDelete() : performSave())}
                 disabled={isSubmitting}
-                className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                className="px-2.5 py-1 rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               >
                 Retry
               </button>
@@ -438,16 +509,20 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
           )}
 
           {isConfirmingDelete ? (
-            <div className="pt-4 border-t border-[var(--color-border)] flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-[#A84255]">
+            <div
+              role="alert"
+              className="pt-4 border-t border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <span className="text-xs font-semibold text-[var(--color-danger)]">
                 Delete this expense?
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
+                  autoFocus
                   onClick={() => setIsConfirmingDelete(false)}
                   disabled={isSubmitting}
-                  className="chest-button-secondary px-3.5 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
+                  className="min-h-[38px] chest-button-secondary px-3.5 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -455,38 +530,39 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                   type="button"
                   onClick={performDelete}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-[12px] bg-[#A84255] hover:bg-[#933446] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  className="min-h-[38px] px-4 py-2 rounded-[12px] bg-[var(--color-danger)] hover:bg-[var(--color-danger-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? 'Deleting...' : 'Delete'}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between pt-4 border-t border-[var(--color-border)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[var(--color-border)]">
               <button
                 type="button"
                 onClick={() => setIsConfirmingDelete(true)}
                 disabled={isSubmitting}
-                className="px-3.5 py-2 rounded-[12px] text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3.5 py-2 rounded-[12px] text-xs font-semibold text-[var(--color-danger)] hover:bg-rose-50 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Delete</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer"
+                  disabled={isSubmitting}
+                  className="min-h-[38px] chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="chest-button-primary px-4 py-2 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[38px] chest-button-primary px-4 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Save Changes</span>
                 </button>
               </div>

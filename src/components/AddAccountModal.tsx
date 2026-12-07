@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AccountType } from '../types';
 import { pesosToCentavos, ACCOUNT_TYPE_OPTIONS, getUserSafeErrorMessage } from '../api';
 import { X, Landmark, AlertCircle, ShieldCheck } from 'lucide-react';
@@ -46,6 +46,17 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   const [balanceError, setBalanceError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   if (!isOpen) return null;
 
@@ -105,31 +116,44 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+    >
       <div
-        className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-[24px] max-w-md w-full p-5 sm:p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
         role="dialog"
+        aria-modal="true"
         aria-labelledby="add-account-modal-title"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
-              <Landmark className="w-4 h-4" strokeWidth={1.75} />
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] shrink-0">
+              <Landmark className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <div>
-              <h3 id="add-account-modal-title" className="text-base font-bold text-[var(--color-text)]">
+            <div className="min-w-0">
+              <h2
+                id="add-account-modal-title"
+                className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']"
+              >
                 Add Account
-              </h3>
+              </h2>
               <p className="text-[11px] text-[var(--color-muted)]">
                 Track your PH e-wallets, bank savings, and cash
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 cursor-pointer"
-            aria-label="Close modal"
+            disabled={isSubmitting}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            aria-label="Close add account modal"
           >
             <X className="w-4 h-4" />
           </button>
@@ -139,10 +163,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           {/* Account Name */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-              Account Name <span className="text-[#A84255]">*</span>
+            <label
+              htmlFor="add-account-name"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+            >
+              Account name <span className="text-[var(--color-danger)]" aria-hidden="true">*</span>
             </label>
             <input
+              id="add-account-name"
               type="text"
               placeholder="e.g. BPI, GCash, Maya, Landbank"
               value={name}
@@ -152,12 +180,12 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 if (e.target.value.trim()) setNameError(null);
               }}
               className={`chest-input w-full px-3 py-2 text-sm ${
-                nameError ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                nameError ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]' : ''
               }`}
             />
             {nameError && (
-              <p className="mt-1.5 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <p className="mt-1.5 text-xs text-[var(--color-danger)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{nameError}</span>
               </p>
             )}
@@ -166,10 +194,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Nickname & Type Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-                Nickname (Optional)
+              <label
+                htmlFor="add-account-nickname"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
+                Nickname (optional)
               </label>
               <input
+                id="add-account-nickname"
                 type="text"
                 placeholder="e.g. Allowance, Daily Stash"
                 value={nickname}
@@ -179,10 +211,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-                Account Type <span className="text-[#A84255]">*</span>
+              <label
+                htmlFor="add-account-type"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
+                Account type <span className="text-[var(--color-danger)]" aria-hidden="true">*</span>
               </label>
               <select
+                id="add-account-type"
                 value={type}
                 onChange={(e) => setType(e.target.value as AccountType)}
                 className="chest-input w-full px-3 py-2 text-sm cursor-pointer"
@@ -199,10 +235,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Account Number & Last 4 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-                Account or Mobile No.
+              <label
+                htmlFor="add-account-number"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
+                Account or mobile no.
               </label>
               <input
+                id="add-account-number"
                 type="text"
                 placeholder="e.g. 0917... (masked)"
                 value={accountNumber}
@@ -214,24 +254,29 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 }}
                 className="chest-input w-full px-3 py-2 text-sm"
               />
-              <span className="text-[10px] text-[var(--color-muted)] mt-0.5 block">
+              <span className="text-[11px] text-[var(--color-muted)] mt-1 block">
                 Never enter card numbers or PINs
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-                Last 4 Digits
+              <label
+                htmlFor="add-account-last4"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+              >
+                Last 4 digits
               </label>
               <input
+                id="add-account-last4"
                 type="text"
+                inputMode="numeric"
                 maxLength={4}
                 placeholder="e.g. 4821"
                 value={last4}
                 onChange={(e) => setLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 className="chest-input w-full px-3 py-2 text-sm tabular-numbers"
               />
-              <span className="text-[10px] text-[var(--color-muted)] mt-0.5 block">
+              <span className="text-[11px] text-[var(--color-muted)] mt-1 block">
                 Shown as •••• 4821 on card
               </span>
             </div>
@@ -239,15 +284,20 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
           {/* Starting Balance */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-              Starting Balance (PHP) <span className="text-[#A84255]">*</span>
+            <label
+              htmlFor="add-account-balance"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1.5"
+            >
+              Starting balance (PHP) <span className="text-[var(--color-danger)]" aria-hidden="true">*</span>
             </label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-muted)]">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-muted)]" aria-hidden="true">
                 ₱
               </span>
               <input
+                id="add-account-balance"
                 type="number"
+                inputMode="decimal"
                 step="any"
                 min="0"
                 placeholder="0"
@@ -261,23 +311,23 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                   }
                 }}
                 className={`chest-input w-full pl-7 pr-3 py-2 text-sm tabular-numbers font-medium ${
-                  balanceError ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                  balanceError ? 'border-[var(--color-danger)] focus:border-[var(--color-danger)]' : ''
                 }`}
               />
             </div>
             {balanceError && (
-              <p className="mt-1.5 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <p className="mt-1.5 text-xs text-[var(--color-danger)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{balanceError}</span>
               </p>
             )}
           </div>
 
           {/* Card Color (Row of 8 Pastel Swatches) */}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1.5">
-              Card Color
-            </label>
+          <fieldset>
+            <legend className="block text-xs font-semibold text-[var(--color-text)] mb-1.5">
+              Card color
+            </legend>
             <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
               {PASTEL_SWATCHES.map((swatch, idx) => {
                 const isSelected = selectedColorIndex === idx;
@@ -285,6 +335,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                   <button
                     key={swatch.name}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedColorIndex(idx)}
                     className={`h-9 rounded-[10px] border flex items-center justify-center transition-all cursor-pointer ${
                       isSelected
@@ -302,11 +353,11 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 );
               })}
             </div>
-          </div>
+          </fieldset>
 
           {/* Privacy Note */}
           <div className="p-3 rounded-[14px] bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-start gap-2 leading-relaxed">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <ShieldCheck className="w-4 h-4 text-[var(--color-success)] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-[11px]">
               We never ask for your bank login, OTP, or full card number. You add your accounts yourself, and Chestlist adds up your totals.
             </p>
@@ -315,17 +366,17 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="font-medium">{submitError}</span>
               </div>
               <button
                 type="button"
                 onClick={submitAccount}
                 disabled={isSubmitting}
-                className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                className="px-2.5 py-1 rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               >
                 Retry
               </button>
@@ -337,14 +388,15 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer"
+              disabled={isSubmitting}
+              className="min-h-[40px] chest-button-secondary px-4 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="chest-button-primary px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] chest-button-primary px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? 'Adding...' : 'Add account'}
             </button>

@@ -70,10 +70,10 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
     bg: string;
     text: string;
   }[] = [
-    { name: 'blush', title: 'Blush Rose', primary: '#945366', container: '#FFD9E1', bg: '#FFF8F8', text: '#2B1C20' },
-    { name: 'sage', title: 'Sage Garden', primary: '#52795D', container: '#D9EDD8', bg: '#EFFDF1', text: '#1D3323' },
-    { name: 'sky', title: 'Sky Breeze', primary: '#3B82F6', container: '#DBEAFE', bg: '#F0F7FF', text: '#1E3A5F' },
-    { name: 'lavender', title: 'Lavender Fog', primary: '#8B5CF6', container: '#EDE9FE', bg: '#FAF7FF', text: '#37285B' },
+    { name: 'blush', title: 'Blush Rose', primary: '#8E495E', container: '#FFD9E1', bg: '#FFF8F8', text: '#2B1C20' },
+    { name: 'sage', title: 'Sage Garden', primary: '#476C52', container: '#D9EDD8', bg: '#EFFDF1', text: '#1D3323' },
+    { name: 'sky', title: 'Sky Breeze', primary: '#2156DA', container: '#DBEAFE', bg: '#F0F7FF', text: '#1E3A5F' },
+    { name: 'lavender', title: 'Lavender Fog', primary: '#7C3AED', container: '#EDE9FE', bg: '#FAF7FF', text: '#37285B' },
   ];
 
   // Spending style choices
@@ -226,7 +226,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
       <button
         type="button"
         onClick={onBackToLanding}
-        className="flex items-center gap-2 mb-6 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] rounded-full px-3 py-1.5"
+        className="flex items-center gap-2 mb-6 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] rounded-full px-3 py-1.5"
         title="Back to Landing page"
       >
         <div className="w-8 h-8 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] shadow-xs group-hover:scale-105 transition-transform">
@@ -235,7 +235,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         <span className="font-bold text-base tracking-tight font-['Plus_Jakarta_Sans'] text-[var(--color-text)]">
           Chestlist
         </span>
-        <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+        <Sparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
       </button>
 
       {/* Centered 480px Card */}
@@ -243,12 +243,12 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         {confirmationEmail ? (
           <div className="text-center py-6 space-y-4 animate-in fade-in duration-200">
             <div className="w-14 h-14 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] mx-auto">
-              <Mail className="w-7 h-7" />
+              <Mail className="w-7 h-7" aria-hidden="true" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              <h1 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Check your inbox
-              </h2>
+              </h1>
               <p className="text-xs text-[var(--color-muted)] leading-relaxed max-w-xs mx-auto">
                 We sent a confirmation link to{' '}
                 <span className="font-semibold text-[var(--color-text)]">{confirmationEmail}</span>.
@@ -262,14 +262,17 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                 className="w-full min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 <span>Go to Log in</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
         ) : (
           <>
         {/* Step Dots at Top */}
-        <div className="flex items-center justify-between pb-5 border-b border-[var(--color-border)] mb-6">
+        <div
+          className="flex items-center justify-between pb-5 border-b border-[var(--color-border)] mb-6"
+          aria-label={`Sign up progress: Step ${currentStep} of 3`}
+        >
           <div className="flex items-center gap-2">
             {[1, 2, 3].map((stepNum) => {
               const isActive = currentStep === stepNum;
@@ -277,20 +280,21 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
               return (
                 <div key={stepNum} className="flex items-center gap-2">
                   <div
+                    aria-current={isActive ? 'step' : undefined}
                     className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                       isActive
                         ? 'bg-[var(--color-primary)] text-white shadow-xs scale-105'
                         : isPast
-                        ? 'bg-[#3D7950] text-white'
+                        ? 'bg-[var(--color-success)] text-white'
                         : 'bg-slate-100 text-[var(--color-muted)]'
                     }`}
                   >
-                    {isPast ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : stepNum}
+                    {isPast ? <Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" /> : stepNum}
                   </div>
                   {stepNum < 3 && (
                     <div
                       className={`w-8 sm:w-12 h-1 rounded-full transition-colors ${
-                        currentStep > stepNum ? 'bg-[#3D7950]' : 'bg-slate-200'
+                        currentStep > stepNum ? 'bg-[var(--color-success)]' : 'bg-slate-200'
                       }`}
                     />
                   )}
@@ -305,9 +309,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         </div>
 
         {generalError && (
-          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-[#A84255] text-xs font-medium flex items-center justify-between gap-2 animate-in fade-in" role="alert">
+          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs font-medium flex items-center justify-between gap-2 animate-in fade-in" role="alert">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{generalError}</span>
             </div>
             {retryAction && (
@@ -315,7 +319,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                 type="button"
                 onClick={() => retryAction()}
                 disabled={isSubmitting}
-                className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                className="px-2.5 py-1 rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
               >
                 Retry
               </button>
@@ -327,9 +331,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         {currentStep === 1 && (
           <div className="space-y-5 animate-in fade-in duration-200">
             <div>
-              <h2 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              <h1 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Create your account
-              </h2>
+              </h1>
               <p className="text-xs text-[var(--color-muted)] mt-1">
                 Start your calm finance and bullet-journal sanctuary.
               </p>
@@ -342,9 +346,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSocialSignIn('google')}
-                    className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] bg-white hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-text)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] bg-white hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-text)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                   >
-                    <svg className="w-4 h-4" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                       <path
                         fill="#4285F4"
                         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -368,9 +372,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSocialSignIn('apple')}
-                    className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] bg-white hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-text)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--color-border)] bg-white hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-text)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                   >
-                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.87c.62-.75 1.04-1.8 0.92-2.87-.9.04-1.99.6-2.63 1.35-.58.67-1.09 1.74-.96 2.78 1 .08 2.05-.51 2.67-1.26z" />
                     </svg>
                     <span>Apple</span>
@@ -389,11 +393,16 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
             <form onSubmit={handleNextStep1} noValidate className="space-y-4">
               {/* Name */}
               <div>
-                <label className="block text-xs font-bold text-[var(--color-text)] mb-1">
+                <label
+                  htmlFor="signup-name"
+                  className="block text-xs font-bold text-[var(--color-text)] mb-1"
+                >
                   Your name
                 </label>
                 <input
+                  id="signup-name"
                   type="text"
+                  autoComplete="name"
                   placeholder="e.g. Ches Miranda"
                   value={name}
                   onChange={(e) => {
@@ -401,13 +410,13 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     if (step1Errors.name) setStep1Errors((prev) => ({ ...prev, name: undefined }));
                   }}
                   className={`chest-input w-full text-sm py-2.5 px-3.5 ${
-                    step1Errors.name ? 'border-[#A84255]' : ''
+                    step1Errors.name ? 'border-[var(--color-danger)]' : ''
                   }`}
                   aria-invalid={step1Errors.name ? 'true' : 'false'}
                 />
                 {step1Errors.name && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p role="alert" className="mt-1 text-xs text-[var(--color-danger)] font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{step1Errors.name}</span>
                   </p>
                 )}
@@ -415,11 +424,16 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
               {/* Email */}
               <div>
-                <label className="block text-xs font-bold text-[var(--color-text)] mb-1">
+                <label
+                  htmlFor="signup-email"
+                  className="block text-xs font-bold text-[var(--color-text)] mb-1"
+                >
                   Email
                 </label>
                 <input
+                  id="signup-email"
                   type="email"
+                  autoComplete="email"
                   placeholder="name@example.com"
                   value={email}
                   onChange={(e) => {
@@ -427,13 +441,13 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     if (step1Errors.email) setStep1Errors((prev) => ({ ...prev, email: undefined }));
                   }}
                   className={`chest-input w-full text-sm py-2.5 px-3.5 ${
-                    step1Errors.email ? 'border-[#A84255]' : ''
+                    step1Errors.email ? 'border-[var(--color-danger)]' : ''
                   }`}
                   aria-invalid={step1Errors.email ? 'true' : 'false'}
                 />
                 {step1Errors.email && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p role="alert" className="mt-1 text-xs text-[var(--color-danger)] font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{step1Errors.email}</span>
                   </p>
                 )}
@@ -441,38 +455,44 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
               {/* Password */}
               <div>
-                <label className="block text-xs font-bold text-[var(--color-text)] mb-1">
+                <label
+                  htmlFor="signup-password"
+                  className="block text-xs font-bold text-[var(--color-text)] mb-1"
+                >
                   Password
                 </label>
                 <div className="relative">
                   <input
+                    id="signup-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    aria-describedby="signup-password-hint"
                     placeholder="Create a password"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       if (step1Errors.password) setStep1Errors((prev) => ({ ...prev, password: undefined }));
                     }}
-                    className={`chest-input w-full text-sm py-2.5 px-3.5 pr-10 ${
-                      step1Errors.password ? 'border-[#A84255]' : ''
+                    className={`chest-input w-full text-sm py-2.5 px-3.5 pr-11 ${
+                      step1Errors.password ? 'border-[var(--color-danger)]' : ''
                     }`}
                     aria-invalid={step1Errors.password ? 'true' : 'false'}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)] hover:text-[var(--color-text)] cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                <p id="signup-password-hint" className="mt-1 text-[11px] text-[var(--color-muted)]">
                   At least 8 characters, with at least one letter and one number.
                 </p>
                 {step1Errors.password && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p role="alert" className="mt-1 text-xs text-[var(--color-danger)] font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{step1Errors.password}</span>
                   </p>
                 )}
@@ -482,10 +502,10 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+                  className="w-full min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                 >
                   <span>Next: About you</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             </form>
@@ -496,9 +516,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         {currentStep === 2 && (
           <div className="space-y-5 animate-in fade-in duration-200">
             <div>
-              <h2 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              <h1 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 About you
-              </h2>
+              </h1>
               <p className="text-xs text-[var(--color-muted)] mt-1">
                 Help us shape your initial containers and jars.
               </p>
@@ -506,10 +526,10 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
             <form onSubmit={handleNextStep2} noValidate className="space-y-4">
               {/* Spending Style Question */}
-              <div>
-                <label className="block text-xs font-bold text-[var(--color-text)] mb-2">
+              <fieldset>
+                <legend className="block text-xs font-bold text-[var(--color-text)] mb-2">
                   How do you usually spend?
-                </label>
+                </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup">
                   {spendingOptions.map((opt) => (
                     <button
@@ -526,37 +546,44 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     >
                       <span>{opt}</span>
                       {spendingStyle === opt && (
-                        <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0 ml-1" />
+                        <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0 ml-1" aria-hidden="true" />
                       )}
                     </button>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Name your first Alkansya jar */}
               <div>
-                <label className="block text-xs font-bold text-[var(--color-text)] mb-1">
+                <label
+                  htmlFor="signup-alkansya"
+                  className="block text-xs font-bold text-[var(--color-text)] mb-1"
+                >
                   Name your first Alkansya jar
                 </label>
                 <div className="relative">
                   <input
+                    id="signup-alkansya"
                     type="text"
                     value={alkansyaName}
+                    aria-invalid={step2Errors.alkansyaName ? 'true' : 'false'}
                     onChange={(e) => {
                       setAlkansyaName(e.target.value);
                       if (step2Errors.alkansyaName) setStep2Errors({});
                     }}
                     placeholder="e.g. Emergency Baon, Beach Trip"
-                    className="chest-input w-full text-sm py-2 px-3 pl-8.5"
+                    className={`chest-input w-full text-sm py-2 px-3 pl-8.5 ${
+                      step2Errors.alkansyaName ? 'border-[var(--color-danger)]' : ''
+                    }`}
                   />
-                  <PiggyBank className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <PiggyBank className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--color-muted)]">
                   Creates a Cash stash account in your Wallet with a ₱0 starting balance.
                 </p>
                 {step2Errors.alkansyaName && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p role="alert" className="mt-1 text-xs text-[var(--color-danger)] font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{step2Errors.alkansyaName}</span>
                   </p>
                 )}
@@ -564,17 +591,18 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
               {/* Optional First Account */}
               <div className="pt-2 border-t border-[var(--color-border)] space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[var(--color-text)]">
                     Add an optional starting account?
                   </span>
                   <button
                     type="button"
+                    aria-pressed={hasFirstAccount}
                     onClick={() => setHasFirstAccount(!hasFirstAccount)}
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                    className={`text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer transition-colors shrink-0 ${
                       hasFirstAccount
                         ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
-                        : 'bg-white text-[var(--color-muted)] border-[var(--color-border)]'
+                        : 'bg-white text-[var(--color-muted)] border-[var(--color-border)] hover:text-[var(--color-text)]'
                     }`}
                   >
                     {hasFirstAccount ? 'Included' : 'Skip for now'}
@@ -584,10 +612,14 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                 {hasFirstAccount && (
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-[var(--color-border)] space-y-3 animate-in fade-in">
                     <div>
-                      <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
-                        Account Name
+                      <label
+                        htmlFor="signup-account-name"
+                        className="block text-[11px] font-bold text-[var(--color-text)] mb-1"
+                      >
+                        Account name
                       </label>
                       <input
+                        id="signup-account-name"
                         type="text"
                         value={accountName}
                         onChange={(e) => setAccountName(e.target.value)}
@@ -596,12 +628,16 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
-                          Account Type
+                        <label
+                          htmlFor="signup-account-type"
+                          className="block text-[11px] font-bold text-[var(--color-text)] mb-1"
+                        >
+                          Account type
                         </label>
                         <select
+                          id="signup-account-type"
                           value={accountType}
                           onChange={(e) => setAccountType(e.target.value as AccountType)}
                           className="chest-input w-full text-xs py-2 px-2.5"
@@ -615,16 +651,21 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
-                          Starting Balance (₱)
+                        <label
+                          htmlFor="signup-starting-balance"
+                          className="block text-[11px] font-bold text-[var(--color-text)] mb-1"
+                        >
+                          Starting balance (₱)
                         </label>
                         <input
+                          id="signup-starting-balance"
                           type="number"
+                          inputMode="decimal"
                           step="0.01"
                           value={startingBalanceStr}
                           onChange={(e) => setStartingBalanceStr(e.target.value)}
                           placeholder="0.00"
-                          className="chest-input w-full text-xs py-2 px-3"
+                          className="chest-input w-full text-xs py-2 px-3 tabular-numbers"
                         />
                       </div>
                     </div>
@@ -639,15 +680,15 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   onClick={() => setCurrentStep(1)}
                   className="min-h-[44px] chest-button-secondary py-2.5 px-4 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Back</span>
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+                  className="flex-1 min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                 >
                   <span>Next: Look and lock</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             </form>
@@ -658,9 +699,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         {currentStep === 3 && (
           <div className="space-y-5 animate-in fade-in duration-200">
             <div>
-              <h2 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              <h1 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                 Look and lock
-              </h2>
+              </h1>
               <p className="text-xs text-[var(--color-muted)] mt-1">
                 Pick your aesthetic and protect your personal diary.
               </p>
@@ -668,10 +709,10 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
             <form onSubmit={handleFinalSubmit} noValidate className="space-y-4">
               {/* Pick your look: 2x2 grid of theme cards with mini preview */}
-              <div>
-                <label className="block text-xs font-bold text-[var(--color-text)] mb-2">
+              <fieldset>
+                <legend className="block text-xs font-bold text-[var(--color-text)] mb-2">
                   Pick your look
-                </label>
+                </legend>
                 <div className="grid grid-cols-2 gap-2.5">
                   {themePreviews.map((t) => {
                     const isSelected = selectedTheme === t.name;
@@ -679,6 +720,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                       <button
                         key={t.name}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => handleThemePick(t.name)}
                         className={`p-3 rounded-2xl border text-left transition-all cursor-pointer relative ${
                           isSelected
@@ -690,6 +732,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                         <div
                           className="h-12 rounded-xl p-1.5 mb-2 flex flex-col justify-between"
                           style={{ backgroundColor: t.bg, border: `1px solid ${t.container}` }}
+                          aria-hidden="true"
                         >
                           <div className="flex items-center justify-between">
                             <span
@@ -713,13 +756,13 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-bold text-[var(--color-text)]">
                             {t.title}
                           </span>
                           {isSelected && (
-                            <span className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center text-[10px]">
-                              <Check className="w-3 h-3 stroke-[3]" />
+                            <span className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center text-[10px] shrink-0">
+                              <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
                             </span>
                           )}
                         </div>
@@ -727,21 +770,27 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     );
                   })}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Optional Notes PIN */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-[var(--color-text)]">
+                  <label
+                    htmlFor="signup-notes-pin"
+                    className="block text-xs font-bold text-[var(--color-text)]"
+                  >
                     Set a Notes PIN (Optional)
                   </label>
                   <span className="text-[11px] text-[var(--color-muted)]">4 digits</span>
                 </div>
                 <div className="relative">
                   <input
+                    id="signup-notes-pin"
                     type="password"
+                    autoComplete="new-password"
                     maxLength={4}
                     inputMode="numeric"
+                    aria-invalid={pinError ? 'true' : 'false'}
                     placeholder="e.g. 1234"
                     value={notesPin}
                     onChange={(e) => {
@@ -750,17 +799,17 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                       if (pinError) setPinError(null);
                     }}
                     className={`chest-input w-full text-sm py-2 px-3 pl-8 tracking-widest ${
-                      pinError ? 'border-[#A84255]' : ''
+                      pinError ? 'border-[var(--color-danger)]' : ''
                     }`}
                   />
-                  <Lock className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--color-muted)] leading-tight">
                   You can also set or change this PIN later when you first open your diary.
                 </p>
                 {pinError && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p role="alert" className="mt-1 text-xs text-[var(--color-danger)] font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{pinError}</span>
                   </p>
                 )}
@@ -771,17 +820,18 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setCurrentStep(2)}
-                  className="min-h-[44px] chest-button-secondary py-2.5 px-4 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+                  disabled={isSubmitting}
+                  className="min-h-[44px] chest-button-secondary py-2.5 px-4 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Back</span>
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer shadow-md inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+                  className="flex-1 min-h-[44px] chest-button-primary py-2.5 px-6 text-xs font-semibold cursor-pointer shadow-md inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 disabled:opacity-60"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
+                  <Sparkles className="w-4 h-4 text-amber-300" aria-hidden="true" />
                   <span>{isSubmitting ? 'Creating...' : 'Create my Chestlist'}</span>
                 </button>
               </div>
@@ -798,7 +848,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
             <button
               type="button"
               onClick={onGoToLogin}
-              className="text-[var(--color-primary)] font-bold hover:underline cursor-pointer focus:outline-none"
+              className="text-[var(--color-primary)] font-bold hover:underline cursor-pointer rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
             >
               Log in
             </button>
