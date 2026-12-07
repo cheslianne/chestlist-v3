@@ -71,20 +71,21 @@ const EmptyChestSvg = () => (
     viewBox="0 0 120 100"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    className="w-24 h-20 mx-auto opacity-75"
+    className="w-24 h-20 mx-auto opacity-85"
+    aria-hidden="true"
   >
-    <rect x="20" y="38" width="80" height="48" rx="10" fill="#F0D5DD" stroke="#945366" strokeWidth="2" />
+    <rect x="20" y="38" width="80" height="48" rx="10" fill="var(--color-border)" stroke="var(--color-primary)" strokeWidth="2" />
     <path
       d="M20 44C20 32.9543 28.9543 24 40 24H80C91.0457 24 100 32.9543 100 44V44H20V44Z"
-      fill="#FFD9E1"
-      stroke="#945366"
+      fill="var(--color-container)"
+      stroke="var(--color-primary)"
       strokeWidth="2"
     />
-    <line x1="20" y1="44" x2="100" y2="44" stroke="#945366" strokeWidth="2" />
-    <rect x="54" y="40" width="12" height="14" rx="3" fill="#FFF8F8" stroke="#945366" strokeWidth="2" />
-    <circle cx="60" cy="46" r="1.75" fill="#945366" />
-    <path d="M12 56H20" stroke="#945366" strokeWidth="2" strokeLinecap="round" />
-    <path d="M100 56H108" stroke="#945366" strokeWidth="2" strokeLinecap="round" />
+    <line x1="20" y1="44" x2="100" y2="44" stroke="var(--color-primary)" strokeWidth="2" />
+    <rect x="54" y="40" width="12" height="14" rx="3" fill="var(--color-surface)" stroke="var(--color-primary)" strokeWidth="2" />
+    <circle cx="60" cy="46" r="1.75" fill="var(--color-primary)" />
+    <path d="M12 56H20" stroke="var(--color-primary)" strokeWidth="2" strokeLinecap="round" />
+    <path d="M100 56H108" stroke="var(--color-primary)" strokeWidth="2" strokeLinecap="round" />
   </svg>
 );
 
@@ -193,93 +194,112 @@ export const WalletView: React.FC<WalletViewProps> = ({
     <div className="space-y-6 pb-20 md:pb-12 animate-in fade-in duration-300">
       {/* 1. Top Header with Back Arrow and Title "Wallet" */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={onBack}
-            className="w-10 h-10 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-white hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer text-[var(--color-text)]"
+            className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-white hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer text-[var(--color-text)]"
             aria-label="Back to previous page"
           >
-            <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
+            <ArrowLeft className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
               Wallet
             </h1>
             <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5">
-              Manual balance ledger for all your Philippine bank accounts & e-wallets
+              Manual balance ledger for your bank accounts, e-wallets, and cash
             </p>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
           <button
+            type="button"
             onClick={() => setIsPasteModalOpen(true)}
-            className="chest-button-secondary px-3.5 py-2 text-xs font-semibold flex items-center gap-2 cursor-pointer min-h-[44px]"
+            className="chest-button-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer min-h-[42px]"
           >
-            <FileText className="w-4 h-4 text-[var(--color-muted)]" strokeWidth={1.75} />
+            <FileText className="w-4 h-4 text-[var(--color-primary)]" strokeWidth={1.75} aria-hidden="true" />
             <span>Paste a message</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="chest-button-primary px-4 py-2 text-xs font-semibold flex items-center gap-2 cursor-pointer min-h-[44px]"
+            className="chest-button-primary px-4 py-2 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer min-h-[42px]"
           >
-            <Plus className="w-4 h-4" strokeWidth={2} />
+            <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
             <span>Add account</span>
           </button>
         </div>
       </div>
 
       {/* 2. Top Summary Card: "All accounts" total & "Last updated: [date]" */}
-      <div className="chest-card p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section
+        aria-label="Wallet total summary"
+        className="chest-card p-5 sm:p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] block">
+          <span className="text-xs font-semibold text-[var(--color-muted)] block">
             All accounts total
           </span>
           <div className="text-3xl sm:text-4xl font-extrabold text-[var(--color-text)] tracking-tight tabular-numbers font-['Plus_Jakarta_Sans'] mt-1">
             {formatPHP(allAccountsTotalCentavos)}
           </div>
           <p className="text-xs text-[var(--color-muted)] mt-1">
-            Last updated: <span className="font-semibold text-[var(--color-text)]">{lastUpdatedDateLabel}</span> · {activeAccounts.length} active sources
+            Last confirmed:{' '}
+            <span className="font-semibold text-[var(--color-text)]">{lastUpdatedDateLabel}</span>
+            {' · '}
+            {activeAccounts.length} active {activeAccounts.length === 1 ? 'account' : 'accounts'}
           </p>
         </div>
 
         {activeAccounts.length > 0 && (
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <button
+              type="button"
+              aria-pressed={isSpreadView}
               onClick={() => setIsSpreadView(!isSpreadView)}
-              className={`px-3 py-1.5 rounded-[12px] text-xs font-semibold border flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 min-h-[38px] rounded-[12px] text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 isSpreadView
                   ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
-                  : 'bg-white text-[var(--color-muted)] border-[var(--color-border)] hover:text-[var(--color-text)]'
+                  : 'bg-white text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]/40'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isSpreadView ? 'Spread view' : 'Stack view'}</span>
             </button>
           </div>
         )}
-      </div>
+      </section>
 
       {/* 3. Weekly Prompt: on Mondays or when any account is stale */}
       {showWeeklyPrompt && (
-        <div className="p-4 rounded-[18px] bg-amber-50/90 border border-amber-200/90 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-up duration-300">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-amber-100 text-[#C26910] flex items-center justify-center shrink-0">
+        <div
+          role="region"
+          aria-label="Balance check-in reminder"
+          className="p-4 rounded-[18px] bg-amber-50/90 border border-amber-200/90 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-up duration-300"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div
+              className="w-9 h-9 rounded-full bg-amber-100 text-[var(--color-warning)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
               <Sparkles className="w-4 h-4" strokeWidth={2} />
             </div>
-            <div>
-              <p className="text-sm font-bold">New week! Update your balances?</p>
-              <p className="text-xs text-amber-900/80 mt-0.5">
+            <div className="min-w-0">
+              <p className="text-sm font-bold">New week — update your balances?</p>
+              <p className="text-xs text-amber-900/85 mt-0.5">
                 {staleAccounts.length > 0
                   ? `${staleAccounts.map((a) => a.name).join(', ')} hasn't been confirmed in over 7 days.`
-                  : 'A quick 1-minute check-in keeps your Chestlist weekly budget accurate.'}
+                  : 'A quick 1-minute check-in keeps your weekly budget accurate.'}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => {
               if (staleAccounts[0]) {
                 setBalanceModalAccount(staleAccounts[0]);
@@ -288,7 +308,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                 setBalanceModalAccount(activeAccounts[0]);
               }
             }}
-            className="px-4 py-2 rounded-[12px] bg-[#C26910] hover:bg-[#a75708] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto min-h-[40px]"
+            className="px-4 py-2 rounded-[12px] bg-[var(--color-warning)] hover:opacity-90 text-white text-xs font-semibold transition-opacity cursor-pointer self-start sm:self-auto min-h-[40px] shrink-0"
           >
             Update now
           </button>
@@ -297,27 +317,28 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
       {/* 4. Empty State if no accounts */}
       {activeAccounts.length === 0 ? (
-        <div className="chest-card p-12 text-center max-w-md mx-auto space-y-4 my-8">
+        <div className="chest-card p-10 sm:p-12 text-center max-w-md mx-auto space-y-4 my-8">
           <EmptyChestSvg />
           <div>
-            <h3 className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
-              No accounts yet. Add your first one.
-            </h3>
+            <h2 className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              No accounts yet
+            </h2>
             <p className="text-xs text-[var(--color-muted)] mt-1 max-w-xs mx-auto leading-relaxed">
-              Track your bank savings, GCash, Maya, and physical cash stash in one calming place.
+              Track your bank savings, GCash, Maya, and physical cash stash in one place.
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setIsAddModalOpen(true)}
             className="chest-button-primary px-5 py-2.5 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer min-h-[44px]"
           >
-            <Plus className="w-4 h-4" strokeWidth={2} />
-            <span>Add an account</span>
+            <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+            <span>Add your first account</span>
           </button>
         </div>
       ) : (
         /* 5. Phone Wallet Card Stack (Centered Column, max 420px) */
-        <div className="max-w-[420px] mx-auto py-2">
+        <div className="max-w-[440px] mx-auto py-2">
           <div className={isSpreadView ? 'space-y-4' : 'relative pb-10'}>
             {activeAccounts.map((acc, index) => {
               const isExpanded = expandedAccountId === acc.id;
@@ -349,61 +370,64 @@ export const WalletView: React.FC<WalletViewProps> = ({
                   };
 
               return (
-                <div
+                <section
                   key={acc.id}
-                  className={`rounded-[20px] p-5 border border-black/10 shadow-[0_8px_24px_rgba(148,83,102,0.08)] transition-all duration-300 ease-out cursor-pointer relative ${
-                    isExpanded ? 'ring-2 ring-slate-800/20 scale-[1.01]' : 'hover:-translate-y-1'
+                  className={`rounded-[20px] p-5 border border-black/10 shadow-[0_8px_24px_rgba(43,28,32,0.08)] transition-[transform,box-shadow,margin] duration-300 ease-out relative ${
+                    isExpanded ? 'ring-2 ring-slate-900/20' : 'hover:-translate-y-1'
                   }`}
                   style={{
                     backgroundColor: cardBg,
                     color: cardText,
                     ...stackStyle,
                   }}
-                  onClick={() => {
-                    if (!isExpanded) {
-                      setExpandedAccountId(acc.id);
-                    }
-                  }}
-                  role="region"
-                  aria-label={`${acc.name} card`}
+                  aria-label={`${acc.name} account card`}
                 >
-                  {/* Top Row: Account Name & Nickname + Type Chip */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
+                  {/* Accessible Top Trigger Row: Name & Nickname + Type Chip */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedAccountId(isExpanded ? null : acc.id)}
+                      className="text-left min-w-0 flex-1 cursor-pointer rounded-[10px] -m-1 p-1"
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="text-base font-extrabold tracking-tight font-['Plus_Jakarta_Sans']">
                           {acc.name}
                         </span>
                         {acc.nickname && (
                           <span className="text-xs opacity-75 font-medium">
-                            · {acc.nickname}
+                            {acc.nickname}
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] opacity-70 block mt-0.5">
-                        {fromDbAccountType(acc.type)}
+                      <span className="text-[11px] opacity-75 inline-flex items-center gap-1 mt-0.5">
+                        <span>{isExpanded ? 'Hide details' : 'Tap to view activity & goals'}</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
                       </span>
-                    </div>
+                    </button>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                       {isStale && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#A84255] text-white flex items-center gap-1 shadow-xs animate-pulse">
-                          <AlertTriangle className="w-3 h-3" />
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--color-danger)] text-white inline-flex items-center gap-1 shadow-xs">
+                          <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                           <span>Needs update</span>
                         </span>
                       )}
 
-                      <span
-                        className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border border-current/20 opacity-90"
-                      >
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border border-current/25 opacity-90">
                         {fromDbAccountType(acc.type)}
                       </span>
                     </div>
                   </div>
 
                   {/* Mid Row: Account Number with Eye Toggle */}
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className="font-mono text-xs tracking-wider opacity-90 font-medium">
                         {maskedNumber}
                       </span>
@@ -415,27 +439,27 @@ export const WalletView: React.FC<WalletViewProps> = ({
                             e.stopPropagation();
                             handleToggleRevealNumber(acc.id);
                           }}
-                          className="w-6 h-6 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-black/10 transition-colors cursor-pointer"
-                          aria-label={isRevealed ? 'Hide account number' : 'Show account number for 10 seconds'}
+                          className="w-8 h-8 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 hover:bg-black/10 transition-colors cursor-pointer"
+                          aria-label={isRevealed ? `Hide ${acc.name} account number` : `Show ${acc.name} account number for 10 seconds`}
                           title={isRevealed ? 'Hide number' : 'Show number (auto-hides after 10s)'}
                         >
                           {isRevealed ? (
-                            <EyeOff className="w-3.5 h-3.5" />
+                            <EyeOff className="w-4 h-4" aria-hidden="true" />
                           ) : (
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-4 h-4" aria-hidden="true" />
                           )}
                         </button>
                       )}
                     </div>
 
-                    <span className="text-[10px] opacity-70 tabular-numbers">
+                    <span className="text-[11px] opacity-75 tabular-numbers">
                       Updated {formatPrettyDate(acc.lastConfirmedDate)}
                     </span>
                   </div>
 
                   {/* Balance Display: Large tabular numerals */}
-                  <div className="mt-3 flex items-baseline justify-between border-t border-current/10 pt-3">
-                    <span className="text-xs font-semibold uppercase tracking-wider opacity-75">
+                  <div className="mt-3 flex items-baseline justify-between border-t border-current/15 pt-3">
+                    <span className="text-xs font-semibold opacity-80">
                       Balance
                     </span>
                     <span className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-numbers font-['Plus_Jakarta_Sans']">
@@ -443,25 +467,24 @@ export const WalletView: React.FC<WalletViewProps> = ({
                     </span>
                   </div>
 
-                  {/* EXPANDED SECTION (Revealed on card tap with spring ease) */}
+                  {/* EXPANDED SECTION */}
                   {isExpanded && (
-                    <div
-                      className="mt-5 pt-4 border-t border-current/15 space-y-4 animate-in fade-in duration-200"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className="mt-5 pt-4 border-t border-current/15 space-y-4 animate-in fade-in duration-200">
                       {/* Action buttons: Update Balance */}
                       <div className="flex items-center justify-between gap-2">
                         <button
+                          type="button"
                           onClick={() => setBalanceModalAccount(acc)}
-                          className="px-4 py-2 rounded-[12px] bg-black/10 hover:bg-black/15 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer min-h-[40px]"
+                          className="px-4 py-2 rounded-[12px] bg-black/10 hover:bg-black/15 text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer min-h-[40px]"
                         >
-                          <RefreshCw className="w-3.5 h-3.5" />
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Update balance</span>
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => setExpandedAccountId(null)}
-                          className="text-xs opacity-75 hover:opacity-100 underline cursor-pointer px-2 py-1"
+                          className="text-xs opacity-80 hover:opacity-100 underline cursor-pointer px-2 py-1.5 min-h-[36px]"
                         >
                           Collapse card
                         </button>
@@ -469,46 +492,49 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
                       {/* Recent Transactions List */}
                       <div className="space-y-2 pt-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider opacity-80 block">
-                          Recent Activity
+                        <span className="text-xs font-bold opacity-85 block">
+                          Recent activity
                         </span>
 
                         {acc.transactions && acc.transactions.length > 0 ? (
-                          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                          <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                             {acc.transactions.slice(0, 4).map((tx) => {
                               const isInflow = tx.direction === 'inflow';
                               return (
-                                <div
+                                <li
                                   key={tx.id}
-                                  className="p-2.5 rounded-[12px] bg-black/5 flex items-center justify-between text-xs"
+                                  className="p-2.5 rounded-[12px] bg-black/5 flex items-center justify-between gap-2 text-xs"
                                 >
-                                  <div className="flex items-center gap-2">
-                                    <div className="w-6 h-6 rounded-full bg-white/60 flex items-center justify-center shrink-0">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div
+                                      className="w-6 h-6 rounded-full bg-white/75 flex items-center justify-center shrink-0"
+                                      aria-hidden="true"
+                                    >
                                       {isInflow ? (
-                                        <ArrowDownLeft className="w-3.5 h-3.5 text-[#3D7950]" strokeWidth={2.5} />
+                                        <ArrowDownLeft className="w-3.5 h-3.5 text-[var(--color-success)]" strokeWidth={2.5} />
                                       ) : (
-                                        <ArrowUpRight className="w-3.5 h-3.5 text-[#A84255]" strokeWidth={2.5} />
+                                        <ArrowUpRight className="w-3.5 h-3.5 text-[var(--color-danger)]" strokeWidth={2.5} />
                                       )}
                                     </div>
-                                    <div>
-                                      <p className="font-bold leading-tight truncate max-w-[170px]">
+                                    <div className="min-w-0">
+                                      <p className="font-bold leading-tight truncate">
                                         {tx.description}
                                       </p>
-                                      <p className="text-[10px] opacity-70">
+                                      <p className="text-[11px] opacity-75">
                                         {tx.date} · {formatTransactionTypeLabel(tx.type)}
                                       </p>
                                     </div>
                                   </div>
 
-                                  <span className="font-bold tabular-numbers text-xs">
+                                  <span className="font-bold tabular-numbers text-xs shrink-0">
                                     {isInflow ? '+' : '-'}{formatPHP(tx.amountCentavos)}
                                   </span>
-                                </div>
+                                </li>
                               );
                             })}
-                          </div>
+                          </ul>
                         ) : (
-                          <p className="text-xs opacity-70 italic py-1">
+                          <p className="text-xs opacity-75 italic py-1">
                             No recent transactions recorded for this account.
                           </p>
                         )}
@@ -517,31 +543,31 @@ export const WalletView: React.FC<WalletViewProps> = ({
                       {/* Link to a Savings Goal Dropdown */}
                       <div className="pt-2 border-t border-current/10 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider opacity-80 flex items-center gap-1.5">
-                            <PiggyBank className="w-3.5 h-3.5" />
-                            <span>Backed Savings Goals ({linkedGoals.length})</span>
+                          <span className="text-xs font-bold opacity-85 flex items-center gap-1.5">
+                            <PiggyBank className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Backed savings goals ({linkedGoals.length})</span>
                           </span>
                         </div>
 
                         {linkedGoals.length > 0 ? (
-                          <div className="space-y-1">
+                          <ul className="space-y-1">
                             {linkedGoals.map((g) => (
-                              <div
+                              <li
                                 key={g.id}
-                                className="px-2.5 py-1.5 rounded-[10px] bg-black/5 text-xs flex items-center justify-between font-medium"
+                                className="px-2.5 py-1.5 rounded-[10px] bg-black/5 text-xs flex items-center justify-between gap-2 font-medium"
                               >
-                                <span>
+                                <span className="truncate">
                                   {g.emoji} {g.title}
                                 </span>
-                                <span className="tabular-numbers opacity-80 text-[11px]">
+                                <span className="tabular-numbers opacity-85 text-[11px] shrink-0">
                                   {formatPHP(g.savedCentavos)} saved
                                 </span>
-                              </div>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         ) : (
-                          <p className="text-xs opacity-70 italic">
-                            No savings goals are currently earmarked to this account.
+                          <p className="text-xs opacity-75 italic">
+                            No savings goals are earmarked to this account yet.
                           </p>
                         )}
 
@@ -555,8 +581,8 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                   setSelectedGoalToLink(e.target.value);
                                   if (linkError) setLinkError(null);
                                 }}
-                                className="chest-input py-1.5 px-2.5 text-xs flex-1 bg-white text-slate-800"
-                                aria-label="Select savings goal to back"
+                                className="chest-input py-1.5 px-2.5 min-h-[38px] text-xs flex-1 min-w-0 bg-white text-slate-800"
+                                aria-label={`Select savings goal to link to ${acc.name}`}
                               >
                                 <option value="">Link a goal to this account...</option>
                                 {savingsGoals.map((g) => (
@@ -573,7 +599,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                     performLinkGoal(selectedGoalToLink, acc.name);
                                   }
                                 }}
-                                className="px-3 py-1.5 rounded-[10px] bg-slate-900 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer min-h-[36px]"
+                                className="px-3.5 py-1.5 rounded-[10px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer min-h-[38px] shrink-0"
                               >
                                 {isLinkingGoal ? 'Linking...' : 'Link'}
                               </button>
@@ -581,17 +607,17 @@ export const WalletView: React.FC<WalletViewProps> = ({
                             {linkError && (
                               <div
                                 role="alert"
-                                className="p-2.5 rounded-[10px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                                className="p-2.5 rounded-[10px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] text-xs flex items-center justify-between gap-2"
                               >
-                                <div className="flex items-center gap-1.5">
-                                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                   <span className="font-medium">{linkError.message}</span>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => performLinkGoal(linkError.goalId, linkError.accountName)}
                                   disabled={isLinkingGoal}
-                                  className="px-2 py-0.5 rounded-[6px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] cursor-pointer shrink-0"
+                                  className="px-2.5 py-1 rounded-[6px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] cursor-pointer shrink-0"
                                 >
                                   Retry
                                 </button>
@@ -602,7 +628,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                       </div>
                     </div>
                   )}
-                </div>
+                </section>
               );
             })}
           </div>

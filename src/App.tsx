@@ -680,8 +680,12 @@ export default function App() {
         )}
 
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 p-3.5 px-4 rounded-[14px] bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
             <span className="font-medium">{toastMessage}</span>
           </div>
         )}
@@ -691,6 +695,14 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--color-surface)] text-[var(--color-text)] flex flex-col font-['Inter'] selection:bg-[var(--color-container)] selection:text-[var(--color-primary)]">
+      {/* Skip link for keyboard users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-[12px] focus:bg-[var(--color-primary)] focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* 1. Top Navbar (Fixed 72px) */}
       <Navbar
         currentTab={currentTab}
@@ -733,10 +745,18 @@ export default function App() {
       />
 
       {/* 2. Main Page Content Viewport with 250ms fade + 12px upward slide transition */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-[92px] pb-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-[92px] pb-10 focus:outline-none"
+      >
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center min-h-[50vh] text-[var(--color-muted)]">
-            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--color-primary)]" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-col items-center justify-center min-h-[50vh] text-[var(--color-muted)]"
+          >
+            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--color-primary)]" aria-hidden="true" />
             <p className="text-xs font-medium">Opening Chestlist...</p>
           </div>
         ) : loadError || !financialHealth ? (
@@ -872,10 +892,14 @@ export default function App() {
         )}
       </main>
 
-      {/* 3. Global Floating Toast with coin icon for savings */}
+      {/* 3. Global Floating Toast */}
       {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 p-3.5 px-4 rounded-[14px] bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
           <span className="font-medium">{toastMessage}</span>
         </div>
       )}
@@ -884,29 +908,33 @@ export default function App() {
       {actionError && (
         <div
           role="alert"
-          className="fixed bottom-20 md:bottom-6 left-6 z-50 p-3.5 px-4 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] shadow-xl text-xs flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className="fixed bottom-20 md:bottom-6 left-4 right-4 sm:right-auto sm:left-6 sm:max-w-md z-50 p-3.5 px-4 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--color-danger)] shadow-xl text-xs flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
         >
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span className="font-semibold">{actionError.message}</span>
-          <button
-            type="button"
-            onClick={() => {
-              const fn = actionError.retry;
-              setActionError(null);
-              fn();
-            }}
-            className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer"
-          >
-            Retry
-          </button>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="p-0.5 rounded hover:bg-rose-100 cursor-pointer"
-            aria-label="Dismiss error"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="font-semibold">{actionError.message}</span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const fn = actionError.retry;
+                setActionError(null);
+                fn();
+              }}
+              className="px-3 py-1.5 min-h-[34px] rounded-[8px] bg-[var(--color-danger)] text-white font-semibold hover:bg-[var(--color-danger-hover)] transition-colors cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="p-1.5 rounded-[8px] hover:bg-rose-100 cursor-pointer"
+              aria-label="Dismiss error"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
