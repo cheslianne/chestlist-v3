@@ -1,0 +1,2 @@
+curl -f -sS "${{ secrets.SUPABASE_URL }}/rest/v1/YOUR_TABLE?select=*&limit=1" \
+  -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}"
