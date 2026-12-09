@@ -16,6 +16,7 @@ export function applySecurityMiddleware(app: Express, config: ServerConfig): voi
               scriptSrc: ["'self'"],
               styleSrc: ["'self'", "'unsafe-inline'"],
               imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+              mediaSrc: ["'self'", 'blob:', 'https:'],
               fontSrc: ["'self'", 'data:'],
               connectSrc: [
                 "'self'",

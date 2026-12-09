@@ -19,6 +19,11 @@ import {
   unlockServerNotesWithPin,
 } from './services/notes';
 import { classifyExpenseLocally } from './domain/categorizer';
+import {
+  CURATED_REAL_SONGS,
+  buildSpotifySearchUrl,
+  pickCuratedRealSongs,
+} from './domain/songs';
 
 async function getBearerAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -6603,11 +6608,31 @@ export async function recordSongFeedback(
 }
 
 export async function searchSongCatalog(query: string): Promise<CatalogSong[]> {
-  const q = query.toLowerCase().trim();
-  if (!q) {
-    return MOCK_SONG_CATALOG.slice(0, 8);
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return [...CURATED_REAL_SONGS.slice(0, 8)];
   }
-  return MOCK_SONG_CATALOG.filter(
+
+  try {
+    const authHeaders = await getBearerAuthHeaders();
+    const res = await fetch(`/api/search-songs?q=${encodeURIComponent(trimmed)}`, {
+      method: 'GET',
+      headers: authHeaders,
+      credentials: 'include',
+      signal: AbortSignal.timeout(7000),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { songs?: CatalogSong[] };
+      if (Array.isArray(data.songs)) {
+        return data.songs;
+      }
+    }
+  } catch (err) {
+    console.warn('[Chestlist][Songs] Live song search fallback to curated catalog:', err);
+  }
+
+  const q = trimmed.toLowerCase();
+  return CURATED_REAL_SONGS.filter(
     (s) =>
       s.title.toLowerCase().includes(q) ||
       s.artist.toLowerCase().includes(q) ||
@@ -6682,7 +6707,7 @@ export async function suggestSongs(
   let summary =
     inputSummary && inputSummary.trim()
       ? inputSummary.trim()
-      : 'Gentle tunes curated to accompany your diary entry.';
+      : 'Real songs curated to accompany your diary entry.';
   if (!inputSummary || !inputSummary.trim()) {
     if (estimatedEnergy === 'low' && (mood === 'Grateful' || mood === 'Calm' || mood === 'Happy')) {
       summary = 'You sound tired but happy and at peace today.';
@@ -6705,72 +6730,69 @@ export async function suggestSongs(
 
   const langSetting = state.songLanguageSetting || 'Mixed';
   const feedbackList = state.songFeedback || [];
-  const normalizedThemes = inputThemes
-    .map((t) => t.trim().toLowerCase())
-    .filter(Boolean);
 
-  const scored = MOCK_SONG_CATALOG.map((song) => {
-    let score = 0;
+  const applyFeedbackOrder = (songs: CatalogSong[]): CatalogSong[] => {
+    if (feedbackList.length === 0) return songs;
+    return songs
+      .map((song, idx) => {
+        const pickedCount = feedbackList.filter(
+          (f) => f.trackId === song.id && f.action === 'picked' && f.mood === mood
+        ).length;
+        const skippedCount = feedbackList.filter(
+          (f) => f.trackId === song.id && f.action === 'skipped'
+        ).length;
+        return { song, idx, boost: pickedCount * 6 - skippedCount * 4 };
+      })
+      .sort((a, b) => (b.boost !== a.boost ? b.boost - a.boost : a.idx - b.idx))
+      .map((item) => item.song);
+  };
 
-    if (song.moods.includes(mood)) {
-      score += 15;
-    } else if (
-      mood === 'Yearning' &&
-      (song.moods.includes('Sad') || song.moods.includes('Calm'))
-    ) {
-      score += 6;
-    }
+  // Primary: call backend Gemini + live iTunes/Deezer song recommender
+  try {
+    const authHeaders = await getBearerAuthHeaders();
+    const res = await fetch('/api/recommend-songs', {
+      method: 'POST',
+      headers: authHeaders,
+      credentials: 'include',
+      body: JSON.stringify({
+        content,
+        mood,
+        energy: estimatedEnergy,
+        themes: inputThemes,
+        language: inputLanguage,
+        summary: inputSummary,
+        songLanguagePreference: langSetting,
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
 
-    if (song.energy === estimatedEnergy) {
-      score += 8;
-    } else if (
-      (estimatedEnergy === 'medium' && (song.energy === 'low' || song.energy === 'high')) ||
-      song.energy === 'medium'
-    ) {
-      score += 3;
-    }
-
-    if (normalizedThemes.length > 0) {
-      const searchable = `${song.title} ${song.album} ${song.whyItFits}`.toLowerCase();
-      for (const theme of normalizedThemes) {
-        if (searchable.includes(theme)) {
-          score += 5;
-        }
+    if (res.ok) {
+      const data = (await res.json()) as {
+        songs?: CatalogSong[];
+        summary?: string;
+      };
+      if (Array.isArray(data.songs) && data.songs.length > 0) {
+        return {
+          songs: applyFeedbackOrder(data.songs).slice(0, 6),
+          summary: (data.summary && data.summary.trim()) || summary,
+        };
       }
     }
+  } catch (err) {
+    console.warn('[Chestlist][Songs] Live song recommender fallback to curated real songs:', err);
+  }
 
-    if (langSetting === 'OPM') {
-      score += song.language === 'OPM' ? 10 : -15;
-    } else if (langSetting === 'Western') {
-      score += song.language === 'Western' ? 10 : -15;
-    } else {
-      if (inputLanguage === 'Tagalog') {
-        score += song.language === 'OPM' ? 6 : 1;
-      } else if (inputLanguage === 'English') {
-        score += song.language === 'Western' ? 6 : 1;
-      } else if (inputLanguage === 'Taglish') {
-        score += song.language === 'OPM' ? 4 : 3;
-      } else {
-        score += 2;
-      }
-    }
-
-    const pickedCount = feedbackList.filter(
-      (f) => f.trackId === song.id && f.action === 'picked' && f.mood === mood
-    ).length;
-    const skippedCount = feedbackList.filter(
-      (f) => f.trackId === song.id && f.action === 'skipped'
-    ).length;
-
-    score += pickedCount * 6;
-    score -= skippedCount * 4;
-
-    return { song, score };
+  // Fallback: real curated OPM + Western songs (never fictional mock tracks)
+  const fallbackSongs = pickCuratedRealSongs({
+    mood,
+    energy: estimatedEnergy,
+    languagePreference: langSetting,
+    detectedLanguage: inputLanguage,
+    limit: 6,
   });
 
-  scored.sort((a, b) => b.score - a.score);
   return {
-    songs: scored.slice(0, 6).map((item) => item.song),
+    songs: applyFeedbackOrder(fallbackSongs),
     summary,
   };
 }
@@ -7327,14 +7349,16 @@ function buildSampleAppState(): AppState {
         { id: 'st-2', key: '☕', x: 82, y: 72, rotation: -6 },
       ],
       attachedSong: {
-        provider: 'mock',
-        trackId: 'song-1',
-        title: 'Balcony Breeze',
-        artist: 'Tala & The Clouds',
-        album: 'Sunspots Over Diliman',
-        durationMs: 194000,
-        externalUrl: null,
-        coverColor: '#E6D7C3',
+        provider: 'curated',
+        trackId: 'curated-opm-leaves',
+        title: 'Leaves',
+        artist: 'Ben&Ben',
+        album: 'Leaves - Single',
+        durationMs: 312000,
+        previewUrl: null,
+        artworkUrl: null,
+        externalUrl: buildSpotifySearchUrl('Leaves', 'Ben&Ben'),
+        coverColor: '#D6E2CE',
       },
       createdAt: baseTs - 10000,
       updatedAt: baseTs - 10000,

@@ -187,6 +187,19 @@ export const NotesView: React.FC<NotesViewProps> = ({
   moodSourceRef.current = moodSource;
   const editorContentRef = useRef<string>(editorContent);
   editorContentRef.current = editorContent;
+  const entriesRef = useRef<DiaryEntry[]>(entries);
+  entriesRef.current = entries;
+  const lastAutoReadAttemptHashRef = useRef<string>('');
+  const runAiMoodReadingRef = useRef<
+    (params: {
+      entryId: string;
+      content: string;
+      currentMoodSource: DiaryMoodSource;
+      currentAnalyzedHash?: string;
+      entrySnapshot?: DiaryEntry;
+      forceFresh?: boolean;
+    }) => Promise<void>
+  >(async () => {});
 
   // Weekly mood summary week offset (0 = current week, -1 = last week, etc.)
   const [weekOffset, setWeekOffset] = useState<number>(0);
@@ -196,6 +209,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   const [draggingStickerId, setDraggingStickerId] = useState<string | null>(null);
 
   const handleStartNewDraft = () => {
+    lastAutoReadAttemptHashRef.current = '';
     setSelectedEntryId(null);
     setDraftId(createDraftId());
     setEditorDate(api.getManilaDateString());
@@ -218,6 +232,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   };
 
   const handleSelectEntry = (entry: DiaryEntry) => {
+    lastAutoReadAttemptHashRef.current = '';
     setSelectedEntryId(entry.id);
     setEditorDate(entry.date);
     setEditorContent(entry.content);
@@ -419,6 +434,56 @@ export const NotesView: React.FC<NotesViewProps> = ({
     await promise;
   };
 
+  runAiMoodReadingRef.current = runAiMoodReading;
+
+  // Automatically read diary entry once the user pauses writing (~1.8s debounce)
+  useEffect(() => {
+    if (!isDiaryUnlocked || !autoReadMoodOnSave) return;
+    if (moodSource === 'user') return;
+    if (readingNotice?.type === 'limit') return;
+
+    const trimmed = editorContent.trim();
+    if (api.countDiaryWords(trimmed) < 3) return;
+
+    const textHash = api.hashDiaryText(trimmed);
+    if (analyzedHash === textHash) return;
+
+    const attemptKey = `${currentEditorEntryId}:${textHash}`;
+    if (lastAutoReadAttemptHashRef.current === attemptKey) return;
+
+    const timer = window.setTimeout(() => {
+      if (
+        activeEntryIdRef.current !== currentEditorEntryId ||
+        editorContentRef.current.trim() !== trimmed ||
+        moodSourceRef.current === 'user'
+      ) {
+        return;
+      }
+      lastAutoReadAttemptHashRef.current = attemptKey;
+      const snapshot = selectedEntryId
+        ? entriesRef.current.find((e) => e.id === selectedEntryId)
+        : undefined;
+      void runAiMoodReadingRef.current({
+        entryId: currentEditorEntryId,
+        content: trimmed,
+        currentMoodSource: moodSourceRef.current,
+        currentAnalyzedHash: analyzedHash,
+        entrySnapshot: snapshot,
+      });
+    }, 1800);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    isDiaryUnlocked,
+    autoReadMoodOnSave,
+    editorContent,
+    moodSource,
+    analyzedHash,
+    currentEditorEntryId,
+    selectedEntryId,
+    readingNotice,
+  ]);
+
   // Word count
   const wordCount = useMemo(() => {
     return editorContent.trim() ? editorContent.trim().split(/\s+/).filter(Boolean).length : 0;
@@ -589,14 +654,19 @@ export const NotesView: React.FC<NotesViewProps> = ({
   };
 
   const handleManualReadEntry = () => {
+    lastAutoReadAttemptHashRef.current = '';
     const entryId = selectedEntryId || draftId;
     const snapshot = selectedEntryId
       ? entries.find((e) => e.id === selectedEntryId)
       : undefined;
+    if (moodSource === 'user') {
+      setMoodSource('auto');
+      moodSourceRef.current = 'auto';
+    }
     void runAiMoodReading({
       entryId,
       content: editorContent,
-      currentMoodSource: moodSource,
+      currentMoodSource: 'auto',
       currentAnalyzedHash: analyzedHash,
       entrySnapshot: snapshot,
       forceFresh: true,
@@ -1290,6 +1360,9 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   )}
 
                   <p className="text-[11px] text-[var(--color-muted)] leading-relaxed">
+                    {autoReadMoodOnSave
+                      ? 'AI reads your entry automatically once you pause writing (~2s). '
+                      : ''}
                     {api.MOOD_ANALYSIS_PRIVACY_TEXT}
                   </p>
                 </div>

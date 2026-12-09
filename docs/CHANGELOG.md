@@ -49,6 +49,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Post-Review Fixes (AI Categorization/Recommendations & Infinix Huawei Health Import):**
   - Fixed `server.ts` to load both `.env` and `.env.local`, upgraded default Gemini model to stable `gemini-3.5-flash-lite` (with `gemini-3.6-flash` fallback and model-safe `thinkingConfig` gating), fixed dev Demo Mode AI auth friction, and added a pure Philippine-student fallback categorizer (`src/domain/categorizer.ts`) so Budget auto-categorization and Energy Day Coach recommendations always work seamlessly.
   - Added **AI Day Recommendation** card directly onto `Energy & Cycle → Dashboard` and added **Huawei JSON** bulk import (`POST /api/v1/energy-cycle/import-huawei-json` + `parseHuaweiHealthExportJson`) for Infinix & non-Huawei Android phones where "Huawei Health Kit" does not appear under Data sharing and authorization.
+- **Private Diary Enhancements (Real Song Recommendations, Auto-Read AI & Keyboard PIN Entry):**
+  - **Real Song Recommendations, Live Search & 30s Audio Previews (`src/domain/songs.ts`, `server/routes/ai.ts`, `SongSuggestionsPanel.tsx`, `AttachedSongPlayer.tsx`):** Replaced fictional mock songs with `POST /api/recommend-songs` and `GET /api/search-songs` (Gemini AI + Apple iTunes PH / Deezer public search + curated real OPM & Western fallback), real album covers, playable 30-second HTML5 audio previews with seekable progress bar, and direct "Open full" music app links.
+  - **Automatic AI Diary Reading (`NotesView.tsx`):** Added a smooth `1.8s` debounced auto-reader that automatically analyzes mood, language, and one-line reflection once the user pauses writing (3+ words), while keeping the manual "Read my entry" button for on-demand re-reads.
+  - **Seamless Physical Keyboard PIN Entry (`NotesPinGate.tsx`):** Replaced re-binding keydown listeners with a single ref-backed keyboard listener supporting top-row `0–9`, `Numpad0–9`, `Backspace`/`Delete`, `Escape`, and paste, paired with a visually-hidden accessible numeric `<input inputMode="numeric">` alongside the clickable on-screen keypad.
 
 ---
 

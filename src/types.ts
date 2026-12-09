@@ -295,16 +295,22 @@ export interface CatalogSong {
   language: 'OPM' | 'Western';
   whyItFits: string;
   coverColor: string;
+  previewUrl?: string | null;
+  artworkUrl?: string | null;
+  externalUrl?: string | null;
+  provider?: 'itunes' | 'deezer' | 'curated' | 'mock';
 }
 
 export interface AttachedSong {
-  provider: 'mock';
+  provider: 'itunes' | 'deezer' | 'curated' | 'mock';
   trackId: string;
   title: string;
   artist: string;
   album: string;
   durationMs: number;
   externalUrl: string | null;
+  previewUrl?: string | null;
+  artworkUrl?: string | null;
   coverColor?: string;
 }
 

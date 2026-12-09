@@ -89,4 +89,38 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     expect(res.body.data.importedCount).toBe(1);
     expect(res.body.data.latestDate).toBe('2026-12-09');
   });
+
+  it('returns 6 real OPM/Western song recommendations via POST /api/recommend-songs', async () => {
+    const res = await request(app)
+      .post('/api/recommend-songs')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        content: 'namimiss na ako ni sealtiel',
+        mood: 'Yearning',
+        energy: 'low',
+        language: 'Tagalog',
+        songLanguagePreference: 'Mixed',
+      });
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.songs)).toBe(true);
+    expect(res.body.songs).toHaveLength(6);
+    expect(typeof res.body.summary).toBe('string');
+    const titles = res.body.songs.map((s: { title: string }) => s.title);
+    expect(titles).not.toContain('Rain on Katipunan');
+    expect(titles).not.toContain('Quiet Jeepney Ride');
+    expect(res.body.songs[0].externalUrl).toMatch(/^https:\/\//);
+  });
+
+  it('searches real songs via GET /api/search-songs', async () => {
+    const res = await request(app)
+      .get('/api/search-songs?q=Cup+of+Joe')
+      .set('Authorization', 'Bearer valid-jwt');
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.songs)).toBe(true);
+    expect(res.body.songs.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.songs[0].artist).toMatch(/Cup of Joe/i);
+  });
 });
+

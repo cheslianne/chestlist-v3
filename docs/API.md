@@ -31,6 +31,8 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 - **`GET /api/health/ready`** *(Target)*: Checks Supabase connectivity + required secrets loaded.
 - **`POST /api/categorize-expense`** (JWT, `30/min`, daily cap `50`): Gemini structured JSON classification against user's active category/subcategory list (never invents keys).
 - **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection.
+- **`POST /api/recommend-songs`** (JWT, `15/min`): Recommends 6 real OPM/Western songs tailored to the diary entry via Gemini AI (with curated real-song fallback) and enriches each track via Apple iTunes Search API (`country=PH`) / Deezer Public API with real album art, playable 30-second audio `previewUrl`, and `externalUrl`.
+- **`GET /api/search-songs?q=<query>`** (JWT): Live song search via Apple iTunes Search API (`country=PH`) / Deezer Public API with curated real OPM/Western fallback.
 
 ---
 

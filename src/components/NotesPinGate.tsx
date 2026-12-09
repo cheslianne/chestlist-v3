@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Lock, Unlock, AlertCircle, ArrowLeft, KeyRound, ShieldAlert, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Lock, Unlock, AlertCircle, ArrowLeft, ShieldAlert, RefreshCw, Keyboard } from 'lucide-react';
 import { NotesPinState } from '../types';
 import * as api from '../api';
 import { ForgotPinModal } from './ForgotPinModal';
@@ -7,6 +7,17 @@ import { ForgotPinModal } from './ForgotPinModal';
 interface NotesPinGateProps {
   onUnlock: () => void;
   onBackToDashboard: () => void;
+}
+
+function extractDigitFromKeyboardEvent(e: KeyboardEvent): string | null {
+  if (/^[0-9]$/.test(e.key)) {
+    return e.key;
+  }
+  const codeMatch = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+  if (codeMatch) {
+    return codeMatch[1];
+  }
+  return null;
 }
 
 export const NotesPinGate: React.FC<NotesPinGateProps> = ({
@@ -30,6 +41,31 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
   // Forgot PIN modal
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
+  // Refs to keep keyboard listener stable and prevent dropped rapid keystrokes
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
+  const digitsRef = useRef<string[]>(digits);
+  const isLockedRef = useRef<boolean>(false);
+  const isUnlockedSuccessRef = useRef<boolean>(false);
+  const isForgotModalOpenRef = useRef<boolean>(false);
+  const isVerifyingRef = useRef<boolean>(false);
+  const handlePinCompleteRef = useRef<(enteredDigits: string[]) => Promise<void>>(async () => {});
+
+  const isLocked = remainingLockoutSec > 0;
+  const isFirstTime = Boolean(pinState && !pinState.isConfigured);
+  const refreshPinStateRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    digitsRef.current = digits;
+    isLockedRef.current = isLocked;
+    isUnlockedSuccessRef.current = isUnlockedSuccess;
+    isForgotModalOpenRef.current = isForgotModalOpen;
+  }, [digits, isLocked, isUnlockedSuccess, isForgotModalOpen]);
+
+  const focusPinInput = useCallback(() => {
+    if (isForgotModalOpenRef.current || isLockedRef.current || isUnlockedSuccessRef.current) return;
+    pinInputRef.current?.focus({ preventScroll: true });
+  }, []);
+
   // Load initial pin state
   const refreshPinState = useCallback(async () => {
     try {
@@ -48,14 +84,50 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
       console.error('NotesPinGate.refreshPinState failed:', err);
       setErrorMessage(api.getUserSafeErrorMessage(err));
       setRetryAction(() => () => {
-        void refreshPinState();
+        void refreshPinStateRef.current();
       });
     }
   }, []);
 
   useEffect(() => {
-    refreshPinState();
+    refreshPinStateRef.current = refreshPinState;
   }, [refreshPinState]);
+
+  useEffect(() => {
+    let active = true;
+    void api
+      .getNotesPinState()
+      .then((state) => {
+        if (!active) return;
+        setPinState(state);
+        setRetryAction(null);
+        setErrorMessage((prev) => (prev === api.GENERIC_USER_ERROR ? null : prev));
+        const now = Date.now();
+        if (state.lockedUntil && now < state.lockedUntil) {
+          setRemainingLockoutSec(Math.ceil((state.lockedUntil - now) / 1000));
+        } else {
+          setRemainingLockoutSec(0);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('NotesPinGate.initialLoad failed:', err);
+        setErrorMessage(api.getUserSafeErrorMessage(err));
+        setRetryAction(() => () => {
+          void refreshPinStateRef.current();
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Auto-focus hidden numeric input on mount & when returning from modal so physical keyboard works immediately
+  useEffect(() => {
+    if (!isForgotModalOpen && !isLocked && !isUnlockedSuccess) {
+      focusPinInput();
+    }
+  }, [isForgotModalOpen, isLocked, isUnlockedSuccess, focusPinInput]);
 
   // Lockout live countdown timer
   useEffect(() => {
@@ -65,7 +137,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
       setRemainingLockoutSec((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          refreshPinState();
+          void refreshPinState();
           return 0;
         }
         return prev - 1;
@@ -75,23 +147,22 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
     return () => clearInterval(timer);
   }, [remainingLockoutSec, refreshPinState]);
 
-  const isLocked = remainingLockoutSec > 0;
-  const isFirstTime = pinState && !pinState.isConfigured;
-
   // Process completed 4 digits
   const handlePinComplete = useCallback(
     async (enteredDigits: string[]) => {
+      if (isVerifyingRef.current) return;
+      isVerifyingRef.current = true;
       const pinStr = enteredDigits.join('');
 
-      if (isFirstTime) {
-        if (setupStep === 'create') {
-          setFirstPin(pinStr);
-          setDigits([]);
-          setSetupStep('confirm');
-          setErrorMessage(null);
-        } else {
-          // Confirm step
-          if (pinStr === firstPin) {
+      try {
+        if (isFirstTime) {
+          if (setupStep === 'create') {
+            setFirstPin(pinStr);
+            digitsRef.current = [];
+            setDigits([]);
+            setSetupStep('confirm');
+            setErrorMessage(null);
+          } else if (pinStr === firstPin) {
             try {
               await api.setNotesPin(pinStr);
               setRetryAction(null);
@@ -102,9 +173,10 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             } catch (err) {
               console.error('NotesPinGate.setNotesPin failed:', err);
               setErrorMessage(api.getUserSafeErrorMessage(err));
+              digitsRef.current = [];
               setDigits([]);
               setRetryAction(() => () => {
-                void handlePinComplete(enteredDigits);
+                void handlePinCompleteRef.current(enteredDigits);
               });
             }
           } else {
@@ -113,98 +185,160 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             setErrorMessage("The PINs don't match. Try again.");
             setTimeout(() => {
               setIsShaking(false);
+              digitsRef.current = [];
               setDigits([]);
               setSetupStep('create');
               setFirstPin('');
+              focusPinInput();
             }, 600);
           }
+          return;
         }
+
+        // Normal verification
+        try {
+          const result = await api.verifyNotesPin(pinStr);
+          setRetryAction(null);
+          if (result.success) {
+            setIsUnlockedSuccess(true);
+            setTimeout(() => {
+              onUnlock();
+            }, 350);
+          } else {
+            setIsShaking(true);
+            if (result.isLocked) {
+              setRemainingLockoutSec(result.remainingLockoutSeconds);
+              setErrorMessage(
+                `Too many failed attempts. Locked for ${result.remainingLockoutSeconds}s.`
+              );
+            } else {
+              setErrorMessage('Incorrect PIN. Try again.');
+            }
+
+            setTimeout(() => {
+              setIsShaking(false);
+              digitsRef.current = [];
+              setDigits([]);
+              focusPinInput();
+            }, 500);
+          }
+        } catch (err) {
+          console.error('NotesPinGate.verifyNotesPin failed:', err);
+          setErrorMessage(api.getUserSafeErrorMessage(err));
+          digitsRef.current = [];
+          setDigits([]);
+          setRetryAction(() => () => {
+            void handlePinCompleteRef.current(enteredDigits);
+          });
+        }
+      } finally {
+        isVerifyingRef.current = false;
+      }
+    },
+    [isFirstTime, setupStep, firstPin, onUnlock, focusPinInput]
+  );
+
+  useEffect(() => {
+    handlePinCompleteRef.current = handlePinComplete;
+  }, [handlePinComplete]);
+
+  // Ref-safe digit push (handles rapid physical typing without dropping digits)
+  const pushDigit = useCallback((digit: string) => {
+    if (isLockedRef.current || isUnlockedSuccessRef.current || isVerifyingRef.current) return;
+    if (digitsRef.current.length >= 4) return;
+
+    const nextDigits = [...digitsRef.current, digit];
+    digitsRef.current = nextDigits;
+    setDigits(nextDigits);
+    setErrorMessage((prev) => (prev && !isLockedRef.current ? null : prev));
+    setRetryAction(null);
+
+    if (nextDigits.length === 4) {
+      void handlePinCompleteRef.current(nextDigits);
+    }
+  }, []);
+
+  const popDigit = useCallback(() => {
+    if (isLockedRef.current || isUnlockedSuccessRef.current || isVerifyingRef.current) return;
+    if (digitsRef.current.length === 0) return;
+
+    const nextDigits = digitsRef.current.slice(0, -1);
+    digitsRef.current = nextDigits;
+    setDigits(nextDigits);
+    setErrorMessage((prev) => (prev && !isLockedRef.current ? null : prev));
+    setRetryAction(null);
+  }, []);
+
+  const clearDigits = useCallback(() => {
+    if (isLockedRef.current || isUnlockedSuccessRef.current || isVerifyingRef.current) return;
+    digitsRef.current = [];
+    setDigits([]);
+    setErrorMessage((prev) => (prev && !isLockedRef.current ? null : prev));
+    setRetryAction(null);
+  }, []);
+
+  // Single stable global keyboard listener (never re-bound between keystrokes)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isForgotModalOpenRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Do not hijack typing inside any unrelated form control
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        target !== pinInputRef.current &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
         return;
       }
 
-      // Normal verification
-      try {
-        const result = await api.verifyNotesPin(pinStr);
-        setRetryAction(null);
-        if (result.success) {
-          setIsUnlockedSuccess(true);
-          setTimeout(() => {
-            onUnlock();
-          }, 350);
-        } else {
-          setIsShaking(true);
-          if (result.isLocked) {
-            setRemainingLockoutSec(result.remainingLockoutSeconds);
-            setErrorMessage(
-              `Too many failed attempts. Locked for ${result.remainingLockoutSeconds}s.`
-            );
-          } else {
-            setErrorMessage('Incorrect PIN. Try again.');
-          }
-
-          setTimeout(() => {
-            setIsShaking(false);
-            setDigits([]);
-          }, 500);
-        }
-      } catch (err) {
-        console.error('NotesPinGate.verifyNotesPin failed:', err);
-        setErrorMessage(api.getUserSafeErrorMessage(err));
-        setDigits([]);
-        setRetryAction(() => () => {
-          void handlePinComplete(enteredDigits);
-        });
-      }
-    },
-    [isFirstTime, setupStep, firstPin, onUnlock]
-  );
-
-  // Keypad press handler
-  const handleDigitPress = useCallback(
-    (digit: string) => {
-      if (isLocked || isUnlockedSuccess) return;
-      if (digits.length >= 4) return;
-
-      const newDigits = [...digits, digit];
-      setDigits(newDigits);
-      if (errorMessage && !isLocked) {
-        setErrorMessage(null);
-        setRetryAction(null);
+      const digit = extractDigitFromKeyboardEvent(e);
+      if (digit !== null) {
+        e.preventDefault();
+        pushDigit(digit);
+        return;
       }
 
-      if (newDigits.length === 4) {
-        handlePinComplete(newDigits);
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        popDigit();
+        return;
       }
-    },
-    [digits, isLocked, isUnlockedSuccess, errorMessage, handlePinComplete]
-  );
 
-  const handleBackspace = useCallback(() => {
-    if (isLocked || isUnlockedSuccess) return;
-    setDigits((prev) => prev.slice(0, -1));
-    if (errorMessage && !isLocked) {
-      setErrorMessage(null);
-      setRetryAction(null);
-    }
-  }, [isLocked, isUnlockedSuccess, errorMessage]);
-
-  // Physical keyboard listener
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (isForgotModalOpen) return;
-      if (/^[0-9]$/.test(e.key)) {
-        handleDigitPress(e.key);
-      } else if (e.key === 'Backspace') {
-        handleBackspace();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        clearDigits();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleDigitPress, handleBackspace, isForgotModalOpen]);
+  }, [pushDigit, popDigit, clearDigits]);
+
+  // Fallback handler for mobile virtual keyboards, IME input, and paste on the hidden numeric input
+  const handleHiddenInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawDigits = e.target.value.replace(/\D/g, '');
+    if (!rawDigits) return;
+    for (const ch of rawDigits.slice(0, 4)) {
+      pushDigit(ch);
+    }
+  };
+
+  const handleHiddenInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
+    if (!pasted) return;
+    e.preventDefault();
+    for (const ch of pasted.slice(0, 4)) {
+      pushDigit(ch);
+    }
+  };
 
   // Title & subtitle copy
-  let headerTitle = 'Private space';
+  const headerTitle = 'Private space';
   let headerSubtitle = 'Enter your PIN to open your diary.';
 
   if (isFirstTime) {
@@ -224,10 +358,10 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             isUnlockedSuccess
               ? 'bg-emerald-100 text-emerald-600 scale-110'
               : isLocked
-              ? 'bg-amber-100 text-amber-700'
-              : isShaking
-              ? 'bg-rose-100 text-[#A84255]'
-              : 'bg-[var(--color-container)] text-[var(--color-primary)]'
+                ? 'bg-amber-100 text-amber-700'
+                : isShaking
+                  ? 'bg-rose-100 text-[#A84255]'
+                  : 'bg-[var(--color-container)] text-[var(--color-primary)]'
           }`}
         >
           {isUnlockedSuccess ? (
@@ -243,25 +377,44 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         <span className="text-xs font-bold tracking-wider uppercase text-[var(--color-primary)] mb-1">
           {headerTitle}
         </span>
-        <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tracking-tight">
           {headerSubtitle}
         </h2>
-        <p className="text-xs text-[var(--color-muted)] mt-1 max-w-[260px]">
+        <p id="diary-pin-hint" className="text-xs text-[var(--color-muted)] mt-1 max-w-[280px]">
           {isLocked
             ? 'Keypad disabled until countdown finishes.'
             : isFirstTime
-            ? 'Set a 4-digit PIN to keep your diary entries private.'
-            : 'Your diary reflections are protected on this device.'}
+              ? 'Type a 4-digit PIN on your keyboard or tap the keypad below.'
+              : 'Type your 4-digit PIN on your keyboard or tap the keypad below.'}
         </p>
 
-        {/* 4 PIN Fill Circles */}
+        {/* Visually-hidden single numeric input for seamless keyboard focus, paste, & mobile numeric keypad */}
+        <input
+          ref={pinInputRef}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxLength={4}
+          autoComplete="off"
+          value=""
+          disabled={isLocked || isUnlockedSuccess}
+          onChange={handleHiddenInputChange}
+          onPaste={handleHiddenInputPaste}
+          aria-label="Enter 4-digit Diary PIN"
+          aria-describedby="diary-pin-hint"
+          className="sr-only"
+        />
+
+        {/* 4 PIN Fill Circles (clickable to focus numeric keyboard) */}
         <div
-          className={`flex items-center justify-center gap-4 my-7 ${
+          onClick={focusPinInput}
+          className={`flex items-center justify-center gap-4 my-6 cursor-text ${
             isShaking ? 'animate-pin-shake' : ''
           }`}
         >
           {[0, 1, 2, 3].map((index) => {
             const isFilled = index < digits.length;
+            const isNextSlot = !isLocked && !isUnlockedSuccess && index === digits.length;
             return (
               <div
                 key={index}
@@ -269,15 +422,25 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
                   isShaking
                     ? 'border-[#A84255] bg-[#A84255]'
                     : isUnlockedSuccess
-                    ? 'border-emerald-500 bg-emerald-500 scale-110'
-                    : isFilled
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)] scale-110 shadow-xs'
-                    : 'border-[var(--color-border)] bg-white'
+                      ? 'border-emerald-500 bg-emerald-500 scale-110'
+                      : isFilled
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] scale-110 shadow-xs'
+                        : isNextSlot
+                          ? 'border-[var(--color-primary)]/70 bg-white ring-4 ring-[var(--color-primary)]/15'
+                          : 'border-[var(--color-border)] bg-white'
                 }`}
               />
             );
           })}
         </div>
+
+        {/* Subtle keyboard-ready pill */}
+        {!isLocked && !isUnlockedSuccess && (
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-muted)] mb-5">
+            <Keyboard className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+            <span>Keyboard ready · 0–9, Backspace, or click below</span>
+          </div>
+        )}
 
         {/* Error / Lockout Message banner (never rely on color alone) */}
         {errorMessage && (
@@ -317,23 +480,23 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
               key={num}
               type="button"
               disabled={isLocked || isUnlockedSuccess}
-              onClick={() => handleDigitPress(num.toString())}
-              className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center font-['Plus_Jakarta_Sans']"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pushDigit(num.toString())}
+              className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
             >
               {num}
             </button>
           ))}
 
-          {/* Row 4: Empty space / Forgot, 0, Backspace */}
-          <div className="flex items-center justify-center">
-            {/* blank spacing */}
-          </div>
+          {/* Row 4: Empty space, 0, Delete */}
+          <div className="flex items-center justify-center" />
 
           <button
             type="button"
             disabled={isLocked || isUnlockedSuccess}
-            onClick={() => handleDigitPress('0')}
-            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center font-['Plus_Jakarta_Sans']"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => pushDigit('0')}
+            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
           >
             0
           </button>
@@ -341,7 +504,8 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
           <button
             type="button"
             disabled={isLocked || digits.length === 0}
-            onClick={handleBackspace}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={popDigit}
             aria-label="Delete digit"
             className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-container)]/30 active:scale-95 transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center text-xs font-semibold"
           >
@@ -377,11 +541,13 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         isOpen={isForgotModalOpen}
         onClose={() => setIsForgotModalOpen(false)}
         onSuccess={() => {
-          refreshPinState();
+          void refreshPinState();
           setErrorMessage(null);
+          digitsRef.current = [];
           setDigits([]);
         }}
       />
     </div>
   );
 };
+
