@@ -20,6 +20,10 @@ import {
   KeyRound,
   ChevronDown,
   ChevronUp,
+  Cloud,
+  RefreshCw,
+  Link2,
+  Unlink,
 } from 'lucide-react';
 import {
   StitchAnimatedTabs,
@@ -39,14 +43,18 @@ import { CYCLE_NON_MEDICAL_DISCLAIMER } from '../../domain/cycle';
 import { formatMinuteOfDay } from '../../domain/planner';
 import {
   deleteCycleLog,
+  disconnectHuaweiCloud,
   fetchHealthSyncStatus,
+  fetchHuaweiCloudStatus,
   generateEnergyDayPlan,
   generateEnergyPatternReport,
   generateHealthSyncToken,
   importHuaweiHealthScreenshot,
+  requestHuaweiAuthUrl,
   revokeHealthSyncToken,
   saveCycleLog,
   saveDailyEnergyLog,
+  triggerHuaweiCloudSync,
   updateCycleSettings,
   type EnergyCycleDashboardPayload,
 } from '../../services/energyCycle';
@@ -56,6 +64,7 @@ import type {
   EnergyCycleSubTab,
   EnergyLevel,
   HealthSyncStatus,
+  HuaweiIntegrationStatus,
   HuaweiSleepProposal,
   PlannerTask,
   WeatherKind,
@@ -164,6 +173,86 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
       showToast?.(`${label} copied to clipboard.`);
     } catch {
       showToast?.(`Select and copy the ${label.toLowerCase()} manually.`);
+    }
+  };
+
+  // Tier 3 Direct Huawei Health Kit Cloud OAuth state (ADR-018, ADR-020)
+  const [huaweiCloudOpen, setHuaweiCloudOpen] = useState(false);
+  const [huaweiCloudStatus, setHuaweiCloudStatus] = useState<HuaweiIntegrationStatus | null>(null);
+  const [huaweiCloudLoading, setHuaweiCloudLoading] = useState(false);
+  const [huaweiCloudSyncing, setHuaweiCloudSyncing] = useState(false);
+  const [huaweiCloudError, setHuaweiCloudError] = useState<string | null>(null);
+
+  const handleToggleHuaweiCloud = async () => {
+    const nextOpen = !huaweiCloudOpen;
+    setHuaweiCloudOpen(nextOpen);
+    if (nextOpen && !huaweiCloudStatus) {
+      setHuaweiCloudLoading(true);
+      setHuaweiCloudError(null);
+      try {
+        const status = await fetchHuaweiCloudStatus();
+        setHuaweiCloudStatus(status);
+      } catch (err) {
+        setHuaweiCloudError(
+          err instanceof Error ? err.message : 'Could not check Huawei Cloud status right now.'
+        );
+      } finally {
+        setHuaweiCloudLoading(false);
+      }
+    }
+  };
+
+  const handleConnectHuaweiCloud = async () => {
+    setHuaweiCloudLoading(true);
+    setHuaweiCloudError(null);
+    try {
+      const res = await requestHuaweiAuthUrl();
+      if (res.demoConnected && res.status) {
+        setHuaweiCloudStatus(res.status);
+        showToast?.('Huawei Health connected! Tap Sync Now to pull sample watch sleep & steps.');
+      } else if (res.authUrl) {
+        window.location.assign(res.authUrl);
+      }
+    } catch (err) {
+      setHuaweiCloudError(
+        err instanceof Error ? err.message : 'Could not start Huawei Health sign-in.'
+      );
+    } finally {
+      setHuaweiCloudLoading(false);
+    }
+  };
+
+  const handleSyncHuaweiCloud = async () => {
+    setHuaweiCloudSyncing(true);
+    setHuaweiCloudError(null);
+    try {
+      const res = await triggerHuaweiCloudSync(selectedDate);
+      const updatedStatus = await fetchHuaweiCloudStatus().catch(() => huaweiCloudStatus);
+      if (updatedStatus) setHuaweiCloudStatus(updatedStatus);
+      await onRefresh();
+      showToast?.(`Synced Huawei Health data for ${res.logDate}!`);
+    } catch (err) {
+      setHuaweiCloudError(
+        err instanceof Error ? err.message : 'Could not pull Huawei Health data right now.'
+      );
+    } finally {
+      setHuaweiCloudSyncing(false);
+    }
+  };
+
+  const handleDisconnectHuaweiCloud = async () => {
+    setHuaweiCloudLoading(true);
+    setHuaweiCloudError(null);
+    try {
+      const status = await disconnectHuaweiCloud();
+      setHuaweiCloudStatus(status);
+      showToast?.('Huawei Health disconnected and encrypted tokens wiped.');
+    } catch (err) {
+      setHuaweiCloudError(
+        err instanceof Error ? err.message : 'Could not disconnect Huawei Health right now.'
+      );
+    } finally {
+      setHuaweiCloudLoading(false);
     }
   };
   const [extractingScreenshot, setExtractingScreenshot] = useState(false);
@@ -1146,6 +1235,171 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   "steps": 6200
 }`}
                   </pre>
+                </div>
+              </div>
+            )}
+          </StitchCard>
+
+          {/* Row 5: Tier 3 Direct Huawei Health Kit Cloud OAuth (ADR-018, ADR-020) */}
+          <StitchCard className="space-y-4">
+            <button
+              type="button"
+              onClick={() => void handleToggleHuaweiCloud()}
+              aria-expanded={huaweiCloudOpen}
+              className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <StitchMedallion tone="primary" size="md">
+                  <Cloud className="w-5 h-5" />
+                </StitchMedallion>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                      Direct Huawei Health Kit Cloud Sync
+                    </h2>
+                    <span
+                      className={cn(
+                        'text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full',
+                        huaweiCloudStatus?.status === 'connected'
+                          ? 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]'
+                          : huaweiCloudStatus?.status === 'reconnect_required'
+                            ? 'bg-[var(--c-alert-soft)] text-[var(--c-alert)]'
+                            : 'bg-[var(--c-primary-soft)] text-[var(--c-primary)]'
+                      )}
+                    >
+                      {huaweiCloudStatus?.status === 'connected'
+                        ? 'Connected'
+                        : huaweiCloudStatus?.status === 'reconnect_required'
+                          ? 'Reconnect Needed'
+                          : 'Tier 3 Cloud OAuth'}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    Pull sleep, steps, heart rate &amp; stress straight from Huawei Health Cloud with encrypted OAuth tokens.
+                  </p>
+                </div>
+              </div>
+              {huaweiCloudOpen ? (
+                <ChevronUp className="w-5 h-5 text-[var(--c-muted)] shrink-0" />
+              ) : (
+                <ChevronDown className="w-5 h-5 text-[var(--c-muted)] shrink-0" />
+              )}
+            </button>
+
+            {huaweiCloudOpen && (
+              <div className="pt-3 border-t border-[var(--c-border)] space-y-4">
+                {huaweiCloudError && (
+                  <div className="rounded-[12px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 px-3.5 py-2.5 text-xs font-bold text-[var(--c-alert)] flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{huaweiCloudError}</span>
+                  </div>
+                )}
+
+                <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                      {huaweiCloudStatus?.status === 'connected'
+                        ? 'Huawei Health Cloud Connected'
+                        : huaweiCloudStatus?.status === 'reconnect_required'
+                          ? 'Session expired — reconnect your Huawei account'
+                          : 'Not connected yet'}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                      {huaweiCloudStatus?.lastSyncedAt
+                        ? `Last cloud sync: ${new Date(huaweiCloudStatus.lastSyncedAt).toLocaleString()}`
+                        : 'Minimum read-only scopes: sleep, steps, resting HR & stress. Tokens encrypted with AES-256-GCM.'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {huaweiCloudStatus?.status === 'connected' ? (
+                      <>
+                        <StitchButton
+                          type="button"
+                          size="sm"
+                          disabled={huaweiCloudSyncing || huaweiCloudLoading}
+                          onClick={() => void handleSyncHuaweiCloud()}
+                        >
+                          <RefreshCw
+                            className={cn('w-3.5 h-3.5', huaweiCloudSyncing && 'animate-spin')}
+                          />
+                          <span>{huaweiCloudSyncing ? 'Syncing...' : `Sync ${selectedDate}`}</span>
+                        </StitchButton>
+                        <StitchButton
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={huaweiCloudLoading || huaweiCloudSyncing}
+                          onClick={() => void handleDisconnectHuaweiCloud()}
+                        >
+                          <Unlink className="w-3.5 h-3.5" />
+                          <span>Disconnect</span>
+                        </StitchButton>
+                      </>
+                    ) : (
+                      <StitchButton
+                        type="button"
+                        size="sm"
+                        disabled={huaweiCloudLoading}
+                        onClick={() => void handleConnectHuaweiCloud()}
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                        <span>
+                          {huaweiCloudLoading
+                            ? 'Connecting...'
+                            : huaweiCloudStatus?.status === 'reconnect_required'
+                              ? 'Reconnect Huawei Health'
+                              : 'Connect Huawei Health'}
+                        </span>
+                      </StitchButton>
+                    )}
+                  </div>
+                </div>
+
+                {/* Plain-English 3-Step Huawei Phone + AppGallery Guide */}
+                <div className="rounded-[16px] bg-[var(--c-soft)]/60 border border-[var(--c-border)] p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                      One-Time Setup on Your Infinix Phone + Huawei Health
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyTextSafe(
+                          huaweiCloudStatus?.redirectUri ||
+                            `${typeof window !== 'undefined' ? window.location.origin : ''}/api/v1/integrations/huawei/callback`,
+                          'Callback Redirect URI'
+                        )
+                      }
+                      className="text-[11px] font-extrabold text-[var(--c-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy Callback URI</span>
+                    </button>
+                  </div>
+                  <ol className="list-decimal list-inside text-[11px] font-semibold text-[var(--c-muted)] space-y-1 leading-relaxed">
+                    <li>
+                      Open <strong className="text-[var(--c-tertiary)]">Huawei Health</strong> on your phone →{' '}
+                      <strong className="text-[var(--c-tertiary)]">Me → Privacy management → Data sharing and authorization → Huawei Health Kit</strong> and toggle on sharing.
+                    </li>
+                    <li>
+                      In Huawei AppGallery Connect (Developer Sandbox), paste the Callback Redirect URI above and add{' '}
+                      <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_ID</code> &amp;{' '}
+                      <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_SECRET</code> to your server <code className="font-bold text-[var(--c-tertiary)]">.env</code>.
+                    </li>
+                    <li>
+                      Tap <strong className="text-[var(--c-tertiary)]">Connect Huawei Health</strong> above — Chestlist only requests sleep, steps, resting HR &amp; stress, and you can disconnect anytime.
+                    </li>
+                  </ol>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5 pt-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+                    <span>
+                      Callback URI:{' '}
+                      <code className="font-bold text-[var(--c-tertiary)] break-all">
+                        {huaweiCloudStatus?.redirectUri || '/api/v1/integrations/huawei/callback'}
+                      </code>
+                    </span>
+                  </p>
                 </div>
               </div>
             )}

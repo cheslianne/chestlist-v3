@@ -69,10 +69,10 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## NOW — Phase F: Direct Huawei Health Kit OAuth & Chesty Companion
+## COMPLETED — Phase F: Direct Huawei Health Kit OAuth & Chesty Companion ✅
 
-- **Tier 3 Direct Huawei Integration (`ADR-018`, `ADR-024`):** Enable Huawei Health Kit Data Sharing in Huawei Health on Infinix Android → Express backend syncs via **Huawei Health Kit Cloud REST API** (`health-api.cloud.huawei.com`) OAuth 2.0 (fast-tracked via Huawei Developer Sandbox/Personal Mode for personal + close-friends rollout).
-- **Chesty Companion (`R-32`–`R-34`):** Daily streaks, single **Stars** append-only ledger, evolution stages, and Closet customization (independent of daily Checklist Companion).
+- **Tier 3 Direct Huawei Integration (`ADR-018`, `ADR-020`, `ADR-024`):** Express OAuth 2.0 flow (`GET /auth-url`, CSRF-verified `GET /callback`, auto-refreshing `POST /sync`, token-wiping `DELETE /disconnect`) against **Huawei Health Kit Cloud REST API** (`health-api.cloud.huawei.com`) with minimum read-only scopes (sleep, steps, resting HR, stress), dedicated AES-256-GCM encryption in service-role-only `health_integrations`, and a collapsible setup & sync card inside `Energy & Cycle → Dashboard`.
+- **Chesty Companion (`R-32`–`R-34`):** Cozy original SVG companion tucked cleanly inside `Overview` + **Chesty Closet Dialog** (zero extra sidebar tabs!), backed by an **append-only Stars ledger** (`reward_events`), 5 non-downgrading Evolution Stages, calm daily check-in streaks (`+5 ★`), automatic milestone Stars (Habit Full Bloom, Sunday Reset, Savings Deposit), and 9 Closet items across Hats, Accessories, and Auras — strictly independent from Planner's Daily Checklist Companion (`R-27`–`R-28`).
 
 ---
 

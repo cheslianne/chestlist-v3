@@ -801,6 +801,79 @@ export interface MonthlyBookDetailPayload {
   days: MemoryDayRecord[];
 }
 
+// =============================================================================
+// Phase F — Direct Huawei Health Kit OAuth & Chesty Companion (R-32..R-34)
+// =============================================================================
+
+export type HuaweiConnectionStatus = 'connected' | 'reconnect_required' | 'disconnected';
+
+export interface HuaweiIntegrationStatus {
+  oauthConfigured: boolean;
+  status: HuaweiConnectionStatus;
+  scopes: string[];
+  lastSyncedAt: string | null;
+  redirectUri: string;
+}
+
+export type ChestyClosetSlot = 'hat' | 'accessory' | 'aura';
+export type RewardEventKind =
+  | 'daily_checkin'
+  | 'habit_bloom'
+  | 'sunday_reset'
+  | 'savings_deposit'
+  | 'closet_unlock'
+  | 'bonus';
+
+export interface ChestyStageInfo {
+  stage: 1 | 2 | 3 | 4 | 5;
+  name: string;
+  minLifetimeStars: number;
+  nextStageStars: number | null;
+  caption: string;
+}
+
+export interface ChestyClosetItem {
+  id: string;
+  slot: ChestyClosetSlot;
+  label: string;
+  description: string;
+  costStars: number;
+}
+
+export interface RewardEventRecord {
+  id: string;
+  kind: RewardEventKind;
+  deltaStars: number;
+  label: string;
+  dedupeKey: string | null;
+  createdAt: string;
+}
+
+export interface CompanionProfile {
+  name: string;
+  currentStreak: number;
+  bestStreak: number;
+  lastCheckinDate: string | null;
+  equippedHat: string | null;
+  equippedAccessory: string | null;
+  equippedAura: string | null;
+}
+
+export interface CompanionDashboardPayload {
+  todayStr: string;
+  companion: CompanionProfile;
+  checkedInToday: boolean;
+  starsBalance: number;
+  lifetimeStars: number;
+  stageInfo: ChestyStageInfo;
+  progressToNextPct: number;
+  starsNeededForNext: number;
+  unlockedItemIds: string[];
+  catalog: ChestyClosetItem[];
+  recentEvents: RewardEventRecord[];
+}
+
+
 
 
 

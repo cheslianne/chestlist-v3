@@ -26,6 +26,7 @@ import {
   fetchWeeklyReviewHistory,
   type SundayResetPayload,
 } from '../../services/planner';
+import { awardCompanionMilestone } from '../../services/companion';
 import { formatPHP } from '../../domain/money';
 import { formatSleepDuration } from '../../domain/energy';
 import { PRIORITY_META } from '../../domain/planner';
@@ -133,10 +134,15 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
         closingBalanceCentavos: financialHealth.allAccountsTotalCentavos,
         habitCompletionPct,
       });
+      const starRes = await awardCompanionMilestone('sunday_reset', date).catch(() => null);
       await onCompleted();
       const updatedHistory = await fetchWeeklyReviewHistory();
       setHistory(updatedHistory);
-      showToast?.('Sunday Reset saved — your unaccomplished history is safely archived.');
+      showToast?.(
+        starRes?.awarded
+          ? `Sunday Reset saved (+${starRes.starsAwarded} ★ for Chesty!) — unaccomplished history archived.`
+          : 'Sunday Reset saved — your unaccomplished history is safely archived.'
+      );
       setModalTab('history');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not complete Sunday Reset.');

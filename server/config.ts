@@ -13,6 +13,10 @@ const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional().default(''),
   DIARY_ENCRYPTION_KEY: z.string().trim().optional().default(''),
+  HEALTH_TOKEN_ENCRYPTION_KEY: z.string().trim().optional().default(''),
+  HUAWEI_CLIENT_ID: z.string().trim().optional().default(''),
+  HUAWEI_CLIENT_SECRET: z.string().trim().optional().default(''),
+  HUAWEI_REDIRECT_URI: z.string().trim().optional().default(''),
 });
 
 export interface ServerConfig {
@@ -28,10 +32,29 @@ export interface ServerConfig {
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
   diaryEncryptionKey: string;
+  healthTokenEncryptionKey: string;
+  huaweiClientId: string;
+  huaweiClientSecret: string;
+  huaweiRedirectUri: string;
 }
 
-// Development/test-only fallback key (strictly rejected in NODE_ENV=production)
+// Development/test-only fallback keys (strictly rejected in NODE_ENV=production)
 const DEV_FALLBACK_KEY = '1111111111111111111111111111111111111111111111111111111111111111';
+const DEV_HEALTH_FALLBACK_KEY = '2222222222222222222222222222222222222222222222222222222222222222';
+
+function normalizeHexKey(raw: string): string {
+  if (/^[0-9a-fA-F]{64}$/.test(raw)) return raw;
+  // Also accept 32-byte base64 keys documented in docs/ENVIRONMENT.md
+  if (raw) {
+    try {
+      const buf = Buffer.from(raw, 'base64');
+      if (buf.length === 32) return buf.toString('hex');
+    } catch {
+      // fall through
+    }
+  }
+  return '';
+}
 
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const parsed = envSchema.parse(env);
@@ -47,11 +70,11 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  let diaryEncryptionKey = parsed.DIARY_ENCRYPTION_KEY;
+  let diaryEncryptionKey = normalizeHexKey(parsed.DIARY_ENCRYPTION_KEY);
   if (isProd) {
-    if (!/^[0-9a-fA-F]{64}$/.test(diaryEncryptionKey)) {
+    if (!diaryEncryptionKey) {
       throw new Error(
-        '[Chestlist] DIARY_ENCRYPTION_KEY must be a 64-character hex string in production.'
+        '[Chestlist] DIARY_ENCRYPTION_KEY must be a 64-character hex (or 32-byte base64) key in production.'
       );
     }
     if (!supabaseUrl || !parsed.SUPABASE_SERVICE_ROLE_KEY) {
@@ -59,9 +82,23 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
         '[Chestlist] SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in production.'
       );
     }
-  } else if (!/^[0-9a-fA-F]{64}$/.test(diaryEncryptionKey)) {
+  } else if (!diaryEncryptionKey) {
     diaryEncryptionKey = DEV_FALLBACK_KEY;
   }
+
+  let healthTokenEncryptionKey = normalizeHexKey(parsed.HEALTH_TOKEN_ENCRYPTION_KEY);
+  if (!healthTokenEncryptionKey) {
+    if (isProd && parsed.HUAWEI_CLIENT_ID && parsed.HUAWEI_CLIENT_SECRET) {
+      throw new Error(
+        '[Chestlist] HEALTH_TOKEN_ENCRYPTION_KEY is required when Huawei Health OAuth is enabled in production.'
+      );
+    }
+    healthTokenEncryptionKey = isProd ? diaryEncryptionKey : DEV_HEALTH_FALLBACK_KEY;
+  }
+
+  const huaweiRedirectUri =
+    parsed.HUAWEI_REDIRECT_URI ||
+    `${parsed.APP_URL.replace(/\/+$/, '')}/api/v1/integrations/huawei/callback`;
 
   return {
     nodeEnv: parsed.NODE_ENV,
@@ -76,5 +113,9 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     supabaseAnonKey,
     supabaseServiceRoleKey: parsed.SUPABASE_SERVICE_ROLE_KEY,
     diaryEncryptionKey,
+    healthTokenEncryptionKey,
+    huaweiClientId: parsed.HUAWEI_CLIENT_ID,
+    huaweiClientSecret: parsed.HUAWEI_CLIENT_SECRET,
+    huaweiRedirectUri,
   };
 }

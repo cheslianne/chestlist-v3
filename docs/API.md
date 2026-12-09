@@ -108,4 +108,16 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `PUT /api/v1/bookshelf/days/:date` — Updates frame style (`instant_print`/`postage_stamp`/`clean_minimal`), accent color, sticker, caption.
   - `POST /api/v1/bookshelf/upload-url` & `POST /api/v1/bookshelf/photos` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), WebP magic bytes, and size (`<= 500 KB`), returning signed Supabase Storage upload URLs and committing photo metadata.
   - `DELETE /api/v1/bookshelf/photos/:id` — Removes photo row and deletes underlying Supabase Storage objects.
+- **Tier 3 Direct Huawei Health Kit Cloud OAuth (Phase F — `ADR-018`, `ADR-020`):**
+  - `GET /api/v1/integrations/huawei/status` — Returns `{ oauthConfigured, status, scopes, lastSyncedAt, redirectUri }` without exposing any tokens.
+  - `GET /api/v1/integrations/huawei/auth-url` — Generates an HMAC-SHA256 CSRF-signed OAuth 2.0 authorization URL with minimal read-only Health Kit scopes.
+  - `GET /api/v1/integrations/huawei/callback` — Verifies CSRF `state`, exchanges `code`, encrypts tokens with AES-256-GCM (`HEALTH_TOKEN_ENCRYPTION_KEY`) in service-role-only `health_integrations`, and redirects to `/?huawei=connected`.
+  - `POST /api/v1/integrations/huawei/sync` — Auto-refreshes expired tokens, pulls & normalizes day metrics from `health-api.cloud.huawei.com`, and upserts `daily_energy_logs` (`source: 'huawei_api'`).
+  - `DELETE /api/v1/integrations/huawei/disconnect` — Immediately wipes encrypted tokens and sets status to `disconnected`.
+- **Chesty Companion & Append-Only Stars Ledger (Phase F — `R-32`–`R-34`):**
+  - `GET /api/v1/companion` — Returns Chesty profile, computed spendable & lifetime Stars from `reward_events`, 5-stage evolution progress, unlocked items, catalog, and recent ledger events.
+  - `POST /api/v1/companion/checkin` — Idempotent daily calm check-in (`+5 ★` once per Manila day) + streak update.
+  - `POST /api/v1/companion/reward` — Idempotent milestone Stars (`habit_bloom`, `sunday_reset`, `savings_deposit`).
+  - `PATCH /api/v1/companion/profile` — Renames Chesty (`1..32` chars) or equips owned Closet items (`403 CLOSET_ITEM_LOCKED` otherwise).
+  - `POST /api/v1/companion/closet/:itemId/unlock` — Verifies balance (`409 INSUFFICIENT_STARS`), appends negative `closet_unlock` ledger row, unlocks item, and auto-equips it.
 - **Data Ownership & Jobs:** `POST/GET /api/v1/exports`, `POST /api/v1/reset/calm`, `DELETE /api/v1/me`, and `X-Jobs-Secret`-protected `/api/v1/jobs/weekly-rollover`, `/api/v1/jobs/debt-reminders`, `/api/v1/jobs/huawei-sync`, `/api/v1/jobs/cleanup`.

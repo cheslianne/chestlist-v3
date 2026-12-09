@@ -29,6 +29,11 @@ import {
   SupabaseBookshelfStore,
   type BookshelfStore,
 } from './services/bookshelfStore.ts';
+import {
+  InMemoryPhaseFStore,
+  SupabasePhaseFStore,
+  type PhaseFStore,
+} from './services/phaseFStore.ts';
 import { createNotesRouter, type PasswordVerifier } from './routes/notes.ts';
 import { createAiRouter } from './routes/ai.ts';
 import {
@@ -39,6 +44,8 @@ import { createPlannerRouter } from './routes/planner.ts';
 import { createHabitsRouter } from './routes/habits.ts';
 import { createCompassRouter } from './routes/compass.ts';
 import { createBookshelfRouter } from './routes/bookshelf.ts';
+import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
+import { createCompanionRouter } from './routes/companion.ts';
 
 export interface CreateAppOptions {
   config?: ServerConfig;
@@ -46,7 +53,9 @@ export interface CreateAppOptions {
   lifeStore?: LifeStore;
   growthStore?: GrowthStore;
   bookshelfStore?: BookshelfStore;
+  phaseFStore?: PhaseFStore;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
+  huaweiCloudClient?: HuaweiCloudClient;
   verifyToken?: TokenVerifier;
   verifyPassword?: PasswordVerifier;
   enableRateLimits?: boolean;
@@ -61,6 +70,7 @@ export function createApp(options: CreateAppOptions = {}): {
   lifeStore: LifeStore;
   growthStore: GrowthStore;
   bookshelfStore: BookshelfStore;
+  phaseFStore: PhaseFStore;
 } {
   const config = options.config ?? loadServerConfig();
   const app = express();
@@ -110,6 +120,12 @@ export function createApp(options: CreateAppOptions = {}): {
       ? new SupabaseBookshelfStore(config)
       : new InMemoryBookshelfStore());
 
+  const phaseFStore: PhaseFStore =
+    options.phaseFStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabasePhaseFStore(config)
+      : new InMemoryPhaseFStore(config.healthTokenEncryptionKey));
+
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
 
@@ -120,6 +136,7 @@ export function createApp(options: CreateAppOptions = {}): {
       ok: true,
       geminiConfigured: Boolean(config.geminiApiKey),
       supabaseServerConfigured: Boolean(config.supabaseUrl && config.supabaseServiceRoleKey),
+      huaweiOAuthConfigured: Boolean(config.huaweiClientId && config.huaweiClientSecret),
       model: config.geminiPrimaryModel,
       fallbackModel: config.geminiSecondaryModel,
     });
@@ -179,6 +196,25 @@ export function createApp(options: CreateAppOptions = {}): {
   );
 
   app.use(
+    '/api/v1/integrations/huawei',
+    createHuaweiRouter({
+      config,
+      phaseFStore,
+      lifeStore,
+      authJwt,
+      huaweiClient: options.huaweiCloudClient,
+    })
+  );
+
+  app.use(
+    '/api/v1/companion',
+    createCompanionRouter({
+      store: phaseFStore,
+      authJwt,
+    })
+  );
+
+  app.use(
     '/api/v1',
     createCompassRouter({
       growthStore,
@@ -196,6 +232,6 @@ export function createApp(options: CreateAppOptions = {}): {
 
   app.use(errorHandler);
 
-  return { app, config, notesStore, lifeStore, growthStore, bookshelfStore };
+  return { app, config, notesStore, lifeStore, growthStore, bookshelfStore, phaseFStore };
 }
 

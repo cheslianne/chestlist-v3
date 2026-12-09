@@ -10,6 +10,7 @@ import {
   CategoryConfig,
   CategoryName,
   ChecklistItem,
+  CompanionDashboardPayload,
   ContainerSkin,
   DebtItem,
   DebtType,
@@ -58,6 +59,10 @@ import {
   fetchCompassAndGoals,
   type CompassGoalsPayload,
 } from './services/compass';
+import {
+  awardCompanionMilestone,
+  fetchCompanionDashboard,
+} from './services/companion';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -117,6 +122,7 @@ export default function App() {
   const [loadingYearlyHabits, setLoadingYearlyHabits] = useState<boolean>(false);
   const [goalsYear, setGoalsYear] = useState<number>(() => Number(getManilaDateString().slice(0, 4)));
   const [compassData, setCompassData] = useState<CompassGoalsPayload | null>(null);
+  const [companionData, setCompanionData] = useState<CompanionDashboardPayload | null>(null);
 
   // Diary PIN Session State (10-minute inactivity timeout)
   const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
@@ -231,6 +237,15 @@ export default function App() {
     }
   }, []);
 
+  const reloadCompanion = useCallback(async () => {
+    try {
+      const payload = await fetchCompanionDashboard();
+      setCompanionData(payload);
+    } catch (err) {
+      console.error('[Chestlist][reloadCompanion]', err);
+    }
+  }, []);
+
   const handleLoadYearlyHabits = useCallback(async (year: number) => {
     setLoadingYearlyHabits(true);
     try {
@@ -286,6 +301,7 @@ export default function App() {
         reloadLifeData(selectedDate),
         reloadHabits(habitsYear, habitsMonth),
         reloadCompass(goalsYear),
+        reloadCompanion(),
       ]);
     } catch (err) {
       console.error('[Chestlist][reloadData]', err);
@@ -293,7 +309,33 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
-  }, [reloadLifeData, reloadHabits, reloadCompass, selectedDate, habitsYear, habitsMonth, goalsYear]);
+  }, [
+    reloadLifeData,
+    reloadHabits,
+    reloadCompass,
+    reloadCompanion,
+    selectedDate,
+    habitsYear,
+    habitsMonth,
+    goalsYear,
+  ]);
+
+  // Handle Huawei Health OAuth return (?huawei=connected)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('huawei') !== 'connected') return;
+    params.delete('huawei');
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+    const timer = window.setTimeout(() => {
+      setActiveSpace('energy-cycle');
+      setEnergySubTab('dashboard');
+      showToast('Huawei Health connected! You can sync your watch data anytime.');
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [showToast]);
 
   // Refresh Phase B data whenever selectedDate changes while signed in
   useEffect(() => {
@@ -357,6 +399,7 @@ export default function App() {
             setDiaryEntries([]);
             setPlannerData(null);
             setEnergyData(null);
+            setCompanionData(null);
             setLoadError(false);
             setActionError(null);
             setAuthView('landing');
@@ -400,6 +443,7 @@ export default function App() {
       setDiaryEntries([]);
       setPlannerData(null);
       setEnergyData(null);
+      setCompanionData(null);
       setIsLogoutModalOpen(false);
       setLoadError(false);
       setActionError(null);
@@ -525,8 +569,13 @@ export default function App() {
     fromAccount?: string
   ) => {
     const res = await api.addSavingsDeposit(goalId, amountCentavos, date, fromAccount);
+    const starRes = await awardCompanionMilestone('savings_deposit', date).catch(() => null);
     await reloadData();
-    showToast('Deposit added. Nice work!');
+    showToast(
+      starRes?.awarded
+        ? `Deposit added (+${starRes.starsAwarded} ★ for Chesty). Nice work!`
+        : 'Deposit added. Nice work!'
+    );
     return res;
   };
 
@@ -894,17 +943,28 @@ export default function App() {
                 plannerData={plannerData}
                 energyData={energyData}
                 habitsData={habitsData}
+                companionData={companionData}
+                onCompanionUpdated={setCompanionData}
                 onQuickAddTask={handleQuickAddTask}
                 onToggleTaskDone={handleToggleTaskDone}
                 onQuickSetEnergy={handleQuickSetEnergy}
                 onQuickTickHabit={async (habitId, currentlyDone) => {
+                  const targetDay = habitsData?.todayStr ?? selectedDate;
                   const res = await tickHabit(habitId, {
-                    logDate: habitsData?.todayStr ?? selectedDate,
+                    logDate: targetDay,
                     completed: !currentlyDone,
                   });
                   await reloadHabits(habitsYear, habitsMonth);
                   if (!currentlyDone && res.dayTree.stage === 5) {
-                    showToast('100% Full Bloom! Your habit tree blossomed today!');
+                    const starRes = await awardCompanionMilestone('habit_bloom', targetDay).catch(
+                      () => null
+                    );
+                    if (starRes?.dashboard) setCompanionData(starRes.dashboard);
+                    showToast(
+                      starRes?.awarded
+                        ? `100% Full Bloom! +${starRes.starsAwarded} ★ for Chesty!`
+                        : '100% Full Bloom! Your habit tree blossomed today!'
+                    );
                   }
                 }}
                 onOpenSpace={handleOpenSpace}

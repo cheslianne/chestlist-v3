@@ -19,11 +19,13 @@ import {
   type PersonalPatternStats,
   type SleepQualityGuide,
 } from '../domain/energy';
+import { HUAWEI_MIN_SCOPES } from '../domain/huawei';
 import type {
   AiPatternReport,
   CycleLog,
   CycleSettings,
   DailyEnergyLog,
+  HuaweiIntegrationStatus,
   HuaweiSleepProposal,
   PlannerTask,
 } from '../types';
@@ -526,3 +528,182 @@ export async function revokeHealthSyncToken(): Promise<{
 
   return apiRequest('/health-sync/token', { method: 'DELETE' });
 }
+
+// =============================================================================
+// Phase F — Tier 3 Direct Huawei Health Kit Cloud OAuth (ADR-018, ADR-020)
+// =============================================================================
+
+const DEMO_HUAWEI_CLOUD_KEY = 'chestlist_dev_demo_huawei_cloud_v1';
+
+function getDefaultDemoHuaweiStatus(): HuaweiIntegrationStatus {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost:3000';
+  return {
+    oauthConfigured: true,
+    status: 'disconnected',
+    scopes: [],
+    lastSyncedAt: null,
+    redirectUri: `${origin}/api/v1/integrations/huawei/callback`,
+  };
+}
+
+function loadDemoHuaweiStatus(): HuaweiIntegrationStatus {
+  try {
+    const raw = window.localStorage.getItem(DEMO_HUAWEI_CLOUD_KEY);
+    if (raw) {
+      return JSON.parse(raw) as HuaweiIntegrationStatus;
+    }
+  } catch {
+    // ignore
+  }
+  return getDefaultDemoHuaweiStatus();
+}
+
+function saveDemoHuaweiStatus(status: HuaweiIntegrationStatus): void {
+  try {
+    window.localStorage.setItem(DEMO_HUAWEI_CLOUD_KEY, JSON.stringify(status));
+  } catch {
+    // ignore
+  }
+}
+
+async function huaweiApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await getBearerToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`/api/v1/integrations/huawei${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: { ...headers, ...(init.headers || {}) },
+  });
+
+  let payload: { data?: T | null; error?: { code?: string; message?: string } | null } = {};
+  try {
+    payload = (await res.json()) as typeof payload;
+  } catch {
+    payload = {};
+  }
+
+  if (!res.ok || !payload.data) {
+    throw new Error(payload.error?.message || 'Could not complete Huawei Health Cloud request.');
+  }
+  return payload.data;
+}
+
+export async function fetchHuaweiCloudStatus(): Promise<HuaweiIntegrationStatus> {
+  if (await shouldUseDevDemoStore()) {
+    return loadDemoHuaweiStatus();
+  }
+  return huaweiApiRequest<HuaweiIntegrationStatus>('/status');
+}
+
+export async function requestHuaweiAuthUrl(): Promise<{
+  authUrl: string | null;
+  demoConnected?: boolean;
+  status?: HuaweiIntegrationStatus;
+  scopes: string[];
+  redirectUri: string;
+}> {
+  if (await shouldUseDevDemoStore()) {
+    const current = loadDemoHuaweiStatus();
+    const next: HuaweiIntegrationStatus = {
+      ...current,
+      status: 'connected',
+      scopes: [...HUAWEI_MIN_SCOPES],
+    };
+    saveDemoHuaweiStatus(next);
+    return {
+      authUrl: null,
+      demoConnected: true,
+      status: next,
+      scopes: next.scopes,
+      redirectUri: next.redirectUri,
+    };
+  }
+
+  return huaweiApiRequest<{
+    authUrl: string;
+    scopes: string[];
+    redirectUri: string;
+  }>('/auth-url');
+}
+
+export async function triggerHuaweiCloudSync(date?: string): Promise<{
+  synced: boolean;
+  logDate: string;
+  source: string;
+  recommendedCapacityMinutes: number;
+}> {
+  const targetDate = date || getManilaDateString();
+
+  if (await shouldUseDevDemoStore()) {
+    const status = loadDemoHuaweiStatus();
+    if (status.status !== 'connected') {
+      throw new Error('Connect your Huawei Health account first before syncing.');
+    }
+
+    const state = loadDemoState();
+    const existing = state.logs[targetDate] ?? null;
+    const cycleStatus = computeCycleStatus(targetDate, state.cycleSettings, state.cycleLogs);
+    const sleepMinutes = 468; // 7h 48m sample Huawei watch sync
+    const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+      energyLevel: existing?.energyLevel ?? null,
+      sleepMinutes,
+      cyclePhase: cycleStatus.phase,
+    });
+
+    const nowIso = new Date().toISOString();
+    state.logs[targetDate] = {
+      id: existing?.id || `demo-huawei-${targetDate}`,
+      logDate: targetDate,
+      sleepMinutes,
+      bedtime: '23:02',
+      wakeTime: '06:50',
+      sleepScore: 86,
+      sleepStages: { deepMin: 124, lightMin: 242, remMin: 102, awakeMin: 11 },
+      restingHr: 62,
+      stressScore: 29,
+      steps: 7840,
+      energyLevel: existing?.energyLevel ?? '50',
+      recommendedCapacityMinutes,
+      mood: existing?.mood ?? null,
+      weather: existing?.weather ?? null,
+      moodReflection: existing?.moodReflection ?? '',
+      source: 'huawei_api',
+      updatedAt: nowIso,
+    };
+    saveDemoState(state);
+
+    saveDemoHuaweiStatus({
+      ...status,
+      lastSyncedAt: nowIso,
+    });
+
+    return {
+      synced: true,
+      logDate: targetDate,
+      source: 'huawei_api',
+      recommendedCapacityMinutes,
+    };
+  }
+
+  return huaweiApiRequest('/sync', {
+    method: 'POST',
+    body: JSON.stringify({ date: targetDate }),
+  });
+}
+
+export async function disconnectHuaweiCloud(): Promise<HuaweiIntegrationStatus> {
+  if (await shouldUseDevDemoStore()) {
+    const reset = getDefaultDemoHuaweiStatus();
+    saveDemoHuaweiStatus(reset);
+    return reset;
+  }
+  return huaweiApiRequest<HuaweiIntegrationStatus>('/disconnect', {
+    method: 'DELETE',
+  });
+}
+

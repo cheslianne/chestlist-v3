@@ -13,6 +13,9 @@ import {
   ShieldCheck,
   Clock,
   Check,
+  Star,
+  Flame,
+  Shirt,
 } from 'lucide-react';
 import {
   StitchCard,
@@ -21,6 +24,9 @@ import {
   StitchProgressTrack,
 } from '../../components/ui';
 import { HabitTreeIllustration } from '../../components/HabitTreeIllustration';
+import { ChestyIllustration } from '../../components/ChestyIllustration';
+import { ChestyClosetModal } from '../../components/ChestyClosetModal';
+import { checkinCompanion } from '../../services/companion';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
 import { computeChecklistProgress } from '../../domain/checklist';
@@ -31,6 +37,7 @@ import type { PlannerDashboardPayload } from '../../services/planner';
 import type { MonthlyHabitsPayload } from '../../services/habits';
 import type {
   ChecklistItem,
+  CompanionDashboardPayload,
   EnergyLevel,
   FinancialHealthOverview,
   PrimarySpace,
@@ -50,6 +57,8 @@ interface OverviewViewProps {
   plannerData: PlannerDashboardPayload | null;
   energyData: EnergyCycleDashboardPayload | null;
   habitsData: MonthlyHabitsPayload | null;
+  companionData: CompanionDashboardPayload | null;
+  onCompanionUpdated: (next: CompanionDashboardPayload) => void;
   onQuickAddTask: (title: string) => Promise<void>;
   onToggleTaskDone: (taskId: string, currentlyDone: boolean) => Promise<void>;
   onQuickSetEnergy: (level: EnergyLevel) => Promise<void>;
@@ -73,6 +82,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   plannerData,
   energyData,
   habitsData,
+  companionData,
+  onCompanionUpdated,
   onQuickAddTask,
   onToggleTaskDone,
   onQuickSetEnergy,
@@ -85,6 +96,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [addingTask, setAddingTask] = useState(false);
   const [isSundayModalOpen, setIsSundayModalOpen] = useState(false);
+  const [isClosetOpen, setIsClosetOpen] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
+
+  const handleChestyCheckin = async () => {
+    if (checkingIn) return;
+    setCheckingIn(true);
+    try {
+      const res = await checkinCompanion();
+      onCompanionUpdated(res.dashboard);
+      if (res.starsAwarded > 0) {
+        showToast?.(`${res.dashboard.companion.name} is smiling! +${res.starsAwarded} ★ earned.`);
+      } else {
+        showToast?.(`You already checked in with ${res.dashboard.companion.name} today.`);
+      }
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : 'Could not check in with Chesty.');
+    } finally {
+      setCheckingIn(false);
+    }
+  };
 
   const { weekStart, isSunday } = useMemo(
     () => getManilaWeekBounds(selectedDate),
@@ -715,6 +746,91 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             )}
           </StitchCard>
+
+          {/* Cozy Chesty Companion Card (R-32..R-34, strictly independent from Checklist Companion) */}
+          {companionData && (
+            <StitchCard className="space-y-3.5">
+              <div className="flex items-center gap-3.5">
+                <ChestyIllustration
+                  stage={companionData.stageInfo.stage}
+                  equippedHat={companionData.companion.equippedHat}
+                  equippedAccessory={companionData.companion.equippedAccessory}
+                  equippedAura={companionData.companion.equippedAura}
+                  happy={companionData.checkedInToday}
+                  size="md"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+                      Stage {companionData.stageInfo.stage}/5 · {companionData.stageInfo.name}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] text-[11px] font-extrabold tabular-numbers">
+                      <Star className="w-3 h-3 fill-current" />
+                      <span>{companionData.starsBalance}</span>
+                    </span>
+                  </div>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)] truncate">
+                    {companionData.companion.name}
+                  </h2>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+                    <span>
+                      {companionData.companion.currentStreak}-day calm streak
+                      {companionData.companion.bestStreak > companionData.companion.currentStreak
+                        ? ` · Best ${companionData.companion.bestStreak}d`
+                        : ''}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <StitchProgressTrack
+                  value={companionData.progressToNextPct}
+                  tone="primary"
+                  label="Chesty evolution stage progress"
+                />
+                <div className="flex items-center justify-between text-[10px] font-bold text-[var(--c-muted)] tabular-numbers">
+                  <span>{companionData.lifetimeStars} lifetime ★</span>
+                  <span>
+                    {companionData.stageInfo.nextStageStars != null
+                      ? `${companionData.starsNeededForNext} ★ to Stage ${companionData.stageInfo.stage + 1}`
+                      : 'Golden Hearth reached'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {companionData.checkedInToday ? (
+                  <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-[12px] bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] py-2 px-3 text-xs font-extrabold">
+                    <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
+                    <span>Checked in today</span>
+                  </div>
+                ) : (
+                  <StitchButton
+                    type="button"
+                    size="sm"
+                    disabled={checkingIn}
+                    onClick={() => void handleChestyCheckin()}
+                    className="flex-1"
+                  >
+                    <Star className="w-3.5 h-3.5" />
+                    <span>{checkingIn ? 'Checking in...' : 'Say Hi (+5 ★)'}</span>
+                  </StitchButton>
+                )}
+
+                <StitchButton
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setIsClosetOpen(true)}
+                >
+                  <Shirt className="w-3.5 h-3.5 text-[var(--c-primary)]" />
+                  <span>Closet</span>
+                </StitchButton>
+              </div>
+            </StitchCard>
+          )}
         </div>
       </div>
 
@@ -728,6 +844,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         onCompleted={onRefreshAll}
         showToast={showToast}
       />
+
+      {companionData && (
+        <ChestyClosetModal
+          open={isClosetOpen}
+          onOpenChange={setIsClosetOpen}
+          data={companionData}
+          onUpdated={onCompanionUpdated}
+          showToast={showToast}
+        />
+      )}
     </div>
   );
 };
