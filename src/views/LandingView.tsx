@@ -12,6 +12,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
+import { STITCH_THEMES } from '../lib/themes';
+
 interface LandingViewProps {
   currentTheme: ThemeName;
   onThemeChange: (theme: ThemeName) => void;
@@ -25,12 +27,12 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onGoToLogin,
   onGoToSignUp,
 }) => {
-  const themes: { name: ThemeName; label: string; primary: string; container: string }[] = [
-    { name: 'blush', label: 'Blush', primary: '#945366', container: '#FFD9E1' },
-    { name: 'sage', label: 'Sage', primary: '#52795D', container: '#D9EDD8' },
-    { name: 'sky', label: 'Sky', primary: '#3B82F6', container: '#DBEAFE' },
-    { name: 'lavender', label: 'Lavender', primary: '#8B5CF6', container: '#EDE9FE' },
-  ];
+  const themes = STITCH_THEMES.map((t) => ({
+    name: t.id,
+    label: t.label,
+    primary: t.primary,
+    container: t.card,
+  }));
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--color-surface)] text-[var(--color-text)] transition-colors duration-400">

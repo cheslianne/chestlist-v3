@@ -1,156 +1,265 @@
 @import "tailwindcss";
 
 @layer base {
+  /* =========================================================================
+     CHESTLIST v4.0 — APPROVED 5-THEME STITCH UI KIT + BOLD POPPINS (ADR-025)
+     Light-first warm matte palettes with WCAG 2.1 AA small-text hardening.
+     Warm Dark Mode is scheduled for Phase D.
+     ========================================================================= */
+
+  /* 1. SAND & TERRACOTTA (DEFAULT) */
   :root,
-  [data-theme="blush"] {
-    --color-primary: #8E495E;
-    --color-primary-hover: #77394D;
-    --color-soft-accent: #F4B6C2;
-    --color-container: #FFD9E1;
-    --color-surface: #FFF8F8;
-    --color-surface-card: #FFFFFF;
-    --color-text: #2B1C20;
-    --color-muted: #735E65;
-    --color-border: #F0D5DD;
-    --color-danger: #A84255;
-    --color-danger-hover: #8E3445;
+  [data-theme="sand-terracotta"] {
+    color-scheme: light;
+    --c-canvas: #F4ECE8;
+    --c-card: #FAF7F5;
+    --c-card-pure: #FFF8F6;
+    --c-soft: #ECE2DC;
+    --c-primary: #B85D43;
+    --c-primary-btn: #A54E35; /* WCAG AA >= 4.5:1 with white text */
+    --c-primary-hover: #8F422C;
+    --c-primary-soft: #F3DFD8;
+    --c-secondary: #2C5E5A;
+    --c-secondary-soft: #DFECEA;
+    --c-tertiary: #2B211E;
+    --c-muted: #6C5D57;
+    --c-border: rgba(43, 33, 30, 0.10);
+    --c-border-strong: rgba(43, 33, 30, 0.19);
+    --c-shadow: rgba(43, 33, 30, 0.14);
+    --c-alert: #A93829;
+    --c-alert-soft: #FAE6E3;
+    --ring-focus: rgba(165, 78, 53, 0.32);
+
+    /* Legacy compatibility aliases so all views adopt Stitch tokens immediately */
+    --color-primary: var(--c-primary-btn);
+    --color-primary-hover: var(--c-primary-hover);
+    --color-soft-accent: var(--c-primary);
+    --color-container: var(--c-primary-soft);
+    --color-surface: var(--c-canvas);
+    --color-surface-card: var(--c-card);
+    --color-text: var(--c-tertiary);
+    --color-muted: var(--c-muted);
+    --color-border: var(--c-border-strong);
+    --color-danger: var(--c-alert);
+    --color-danger-hover: #8F2C20;
     --color-warning: #9A4D06;
-    --color-success: #1E6F50;
-    --shadow-tint: rgba(148, 83, 102, 0.08);
-    --ring-focus: rgba(142, 73, 94, 0.35);
+    --color-success: var(--c-secondary);
+    --shadow-tint: var(--c-shadow);
   }
 
-  [data-theme="sage"] {
-    --color-primary: #476C52;
-    --color-primary-hover: #385741;
-    --color-soft-accent: #B8DDB5;
-    --color-container: #D9EDD8;
-    --color-surface: #EFFDF1;
-    --color-surface-card: #FFFFFF;
-    --color-text: #1D3323;
-    --color-muted: #526957;
-    --color-border: #CFE4CE;
-    --color-danger: #A84255;
-    --color-danger-hover: #8E3445;
-    --color-warning: #9A4D06;
-    --color-success: #1E6F50;
-    --shadow-tint: rgba(71, 108, 82, 0.09);
-    --ring-focus: rgba(71, 108, 82, 0.35);
+  /* 2. BLUSH & ESPRESSO */
+  [data-theme="blush-espresso"] {
+    --c-canvas: #F3EEED;
+    --c-card: #FAF7F6;
+    --c-card-pure: #FDF7F6;
+    --c-soft: #EAE1DF;
+    --c-primary: #4A322D;
+    --c-primary-btn: #4A322D;
+    --c-primary-hover: #3B2622;
+    --c-primary-soft: #ECE2E0;
+    --c-secondary: #9E6363; /* Deepened AA ink; raw Stitch swatch #C48B8B */
+    --c-secondary-soft: #F4E3E3;
+    --c-tertiary: #283C37;
+    --c-muted: #6B5B57;
+    --c-border: rgba(74, 50, 45, 0.10);
+    --c-border-strong: rgba(74, 50, 45, 0.19);
+    --c-shadow: rgba(74, 50, 45, 0.14);
+    --c-alert: #A93434;
+    --c-alert-soft: #FAE6E6;
+    --ring-focus: rgba(74, 50, 45, 0.30);
   }
 
-  [data-theme="sky"] {
-    --color-primary: #2156DA;
-    --color-primary-hover: #1A46B5;
-    --color-soft-accent: #BAE6FD;
-    --color-container: #DBEAFE;
-    --color-surface: #F0F7FF;
-    --color-surface-card: #FFFFFF;
-    --color-text: #1E3A5F;
-    --color-muted: #4E6888;
-    --color-border: #CFE0F5;
-    --color-danger: #A84255;
-    --color-danger-hover: #8E3445;
-    --color-warning: #9A4D06;
-    --color-success: #1E6F50;
-    --shadow-tint: rgba(33, 86, 218, 0.09);
-    --ring-focus: rgba(33, 86, 218, 0.35);
+  /* 3. PISTACHIO CREAM */
+  [data-theme="pistachio-cream"] {
+    --c-canvas: #EEF4E6;
+    --c-card: #F6FBEE;
+    --c-card-pure: #FAFEF5;
+    --c-soft: #E5EEDD;
+    --c-primary: #6D8C54;
+    --c-primary-btn: #526E3C; /* WCAG AA >= 4.5:1 with white text */
+    --c-primary-hover: #445D31;
+    --c-primary-soft: #E3EED8;
+    --c-secondary: #B1583D; /* Deepened AA ink; raw Stitch swatch #C86D51 */
+    --c-secondary-soft: #F6E2DB;
+    --c-tertiary: #2A3B1E;
+    --c-muted: #5B6B4F;
+    --c-border: #D6E2CA;
+    --c-border-strong: #BFCFA9;
+    --c-shadow: rgba(42, 59, 30, 0.14);
+    --c-alert: #B13B2E;
+    --c-alert-soft: #F9E4E1;
+    --ring-focus: rgba(82, 110, 60, 0.30);
   }
 
-  [data-theme="lavender"] {
-    --color-primary: #7C3AED;
-    --color-primary-hover: #6D28D9;
-    --color-soft-accent: #DDD6FE;
-    --color-container: #EDE9FE;
-    --color-surface: #FAF7FF;
-    --color-surface-card: #FFFFFF;
-    --color-text: #37285B;
-    --color-muted: #675686;
-    --color-border: #E2D9F7;
-    --color-danger: #A84255;
-    --color-danger-hover: #8E3445;
-    --color-warning: #9A4D06;
-    --color-success: #1E6F50;
-    --shadow-tint: rgba(124, 58, 237, 0.09);
-    --ring-focus: rgba(124, 58, 237, 0.35);
+  /* 4. HONEYBEE AMBER */
+  [data-theme="honeybee-amber"] {
+    --c-canvas: #F5EEEB;
+    --c-card: #FAF6F4;
+    --c-card-pure: #FFF8F6;
+    --c-soft: #EDE4DF;
+    --c-primary: #C26D1F;
+    --c-primary-btn: #A15714; /* WCAG AA >= 4.5:1 with white text */
+    --c-primary-hover: #8A4910;
+    --c-primary-soft: #F6E5D6;
+    --c-secondary: #2B3A67;
+    --c-secondary-soft: #E1E5F2;
+    --c-tertiary: #2C221B;
+    --c-muted: #6C5D52;
+    --c-border: rgba(44, 34, 27, 0.10);
+    --c-border-strong: rgba(44, 34, 27, 0.19);
+    --c-shadow: rgba(44, 34, 27, 0.14);
+    --c-alert: #B33329;
+    --c-alert-soft: #FBE6E4;
+    --ring-focus: rgba(161, 87, 20, 0.30);
+  }
+
+  /* 5. SAKURA BLOSSOM */
+  [data-theme="sakura-blossom"] {
+    --c-canvas: #F5ECEF;
+    --c-card: #FBF8F9;
+    --c-card-pure: #FFF8F8;
+    --c-soft: #F2E4E8;
+    --c-primary: #C45B76;
+    --c-primary-btn: #A8445E; /* WCAG AA >= 4.5:1 with white text */
+    --c-primary-hover: #91384F;
+    --c-primary-soft: #F4DFE5;
+    --c-secondary: #4A6B53;
+    --c-secondary-soft: #E3EDE6;
+    --c-tertiary: #332229;
+    --c-muted: #6E5962;
+    --c-border: #E8DCE0;
+    --c-border-strong: #D6C3C9;
+    --c-shadow: rgba(51, 34, 41, 0.14);
+    --c-alert: #AE3544;
+    --c-alert-soft: #FCE5E8;
+    --ring-focus: rgba(168, 68, 94, 0.30);
   }
 
   * {
-    border-color: var(--color-border);
+    border-color: var(--c-border);
+  }
+
+  html {
+    color-scheme: light;
+    accent-color: var(--c-primary-btn);
   }
 
   body {
-    background-color: var(--color-surface);
-    color: var(--color-text);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    transition: background-color 280ms ease, color 280ms ease;
+    background-color: var(--c-canvas);
+    color: var(--c-tertiary);
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    font-weight: 600;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1), color 240ms ease;
+  }
+
+  ::selection {
+    background-color: var(--c-primary-soft);
+    color: var(--c-tertiary);
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  button, input, select, textarea {
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   }
 }
 
-/* Bullet-journal card shadow & border discipline */
+/* Unify any legacy font utility strings in existing v3 views onto Bold Poppins */
+.font-\[\'Inter\'\],
+.font-\[\'Plus_Jakarta_Sans\'\] {
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif !important;
+}
+
+/* Stitch warm matte card discipline */
 .chest-card {
-  background-color: var(--color-surface-card);
-  border: 1px solid var(--color-border);
-  box-shadow: 0 4px 20px -2px var(--shadow-tint), 0 2px 6px -1px var(--shadow-tint);
-  border-radius: 20px;
-  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+  background-color: var(--c-card);
+  border: 1px solid var(--c-border-strong);
+  box-shadow: 0 2px 12px -4px var(--c-shadow);
+  border-radius: 22px;
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
 
 .chest-input {
-  border-radius: 12px;
-  border: 1px solid var(--color-border);
-  background-color: #FFFFFF;
-  color: var(--color-text);
+  border-radius: 11px;
+  border: 1.5px solid var(--c-border-strong);
+  background-color: var(--c-card-pure);
+  color: var(--c-tertiary);
+  font-weight: 600;
   outline: none;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .chest-input:focus-visible {
-  border-color: var(--color-primary);
+  border-color: var(--c-primary-btn);
   box-shadow: 0 0 0 3px var(--ring-focus);
 }
 
 .chest-button-primary {
-  border-radius: 12px;
-  background-color: var(--color-primary);
+  border-radius: 11px;
+  background-color: var(--c-primary-btn);
   color: #FFFFFF;
-  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease;
+  font-weight: 700;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
 .chest-button-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
+  background-color: var(--c-primary-hover);
   transform: translateY(-1px);
 }
 
 .chest-button-primary:active:not(:disabled) {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.98);
 }
 
 .chest-button-secondary {
-  border-radius: 12px;
-  background-color: var(--color-container);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  transition: background-color 180ms ease, border-color 180ms ease, filter 180ms ease;
+  border-radius: 11px;
+  background-color: var(--c-card-pure);
+  color: var(--c-tertiary);
+  font-weight: 700;
+  border: 1.5px solid var(--c-border-strong);
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 
 .chest-button-secondary:hover:not(:disabled) {
-  filter: brightness(0.96);
+  background-color: var(--c-soft);
 }
 
-/* Tabular numbers for all currency and metrics */
+/* Bold Poppins Tabular Numbers for all PHP amounts, percentages, timers, and streaks */
 .tabular-numbers {
-  font-family: 'JetBrains Mono', monospace, ui-monospace;
-  font-variant-numeric: tabular-nums;
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 800;
 }
 
 /* Focus ring accessibility */
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--color-primary);
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--c-primary-btn);
   outline-offset: 2px;
+}
+
+/* Forced Colors Mode (High Contrast) support per Modern Web Guidance */
+@media (forced-colors: active) {
+  .chest-card,
+  .chest-input,
+  .chest-button-primary,
+  .chest-button-secondary {
+    border: 1px solid CanvasText;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid Highlight;
+  }
 }
 
 /* Coin Drop Animation with short bounce */
@@ -272,18 +381,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-coin-drop {
-    animation: none !important;
-  }
-  .animate-suggestion-pop {
-    animation: none !important;
-  }
-  .pulse-gentle {
-    animation: none !important;
-  }
-  .spin-vinyl {
-    animation: none !important;
-  }
+  .animate-coin-drop,
+  .animate-suggestion-pop,
+  .pulse-gentle,
+  .spin-vinyl,
   .spin-vinyl-paused {
     animation: none !important;
   }
@@ -292,4 +393,3 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     animation-duration: 0.01ms !important;
   }
 }
-

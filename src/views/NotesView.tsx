@@ -661,60 +661,33 @@ export const NotesView: React.FC<NotesViewProps> = ({
       onMouseMove={handlePaperMouseMove}
       onMouseUp={handlePaperMouseUp}
     >
-      {/* SCREEN 2: NOTES HUB HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-[14px] bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
-            <FileText className="w-5 h-5" />
+      {/* PRIVATE DIARY HEADER (Separated from unlocked Checklist per ADR-013 / ADR-025) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--c-border-strong)]">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-full bg-[var(--c-tertiary)] flex items-center justify-center text-white shadow-xs">
+            <Lock className="w-4 h-4" strokeWidth={2.2} />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
-              Notes
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+              Private Diary
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--color-muted)]">
-              Your safe pastel diary & daily bullet checklists
+            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
+              PIN-locked encrypted reflections — completely separate from your unlocked Checklist
             </p>
           </div>
         </div>
 
-        {/* Tab Switcher & Lock Now */}
+        {/* Lock Now button while unlocked */}
         <div className="flex items-center gap-3">
-          {/* Pill Tabs: Diary and Checklist */}
-          <div className="p-1 rounded-full bg-white border border-[var(--color-border)] flex items-center shadow-xs">
-            <button
-              type="button"
-              onClick={() => onTabChange('diary')}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === 'diary'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
-              }`}
-            >
-              Diary
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('checklist')}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === 'checklist'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
-              }`}
-            >
-              Checklist
-            </button>
-          </div>
-
-          {/* Small "Lock now" button: shown only on Diary tab while unlocked */}
-          {activeTab === 'diary' && isDiaryUnlocked && (
+          {isDiaryUnlocked && (
             <button
               type="button"
               onClick={onLockNow}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[var(--color-border)] text-[var(--color-text)] hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]/50 text-xs font-medium shadow-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-[11px] bg-[var(--c-card-pure)] border-[1.5px] border-[var(--c-border-strong)] text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] text-xs font-bold shadow-xs transition-colors cursor-pointer"
               title="Lock your diary"
             >
-              <Lock className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-              <span className="hidden sm:inline">Lock now</span>
+              <Lock className="w-3.5 h-3.5 text-[var(--c-primary-btn)]" />
+              <span>Lock Diary</span>
             </button>
           )}
         </div>
@@ -723,11 +696,11 @@ export const NotesView: React.FC<NotesViewProps> = ({
       {notesError && (
         <div
           role="alert"
-          className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+          className="p-3 rounded-[14px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span className="font-semibold">{notesError.message}</span>
+            <span className="font-bold">{notesError.message}</span>
           </div>
           <button
             type="button"
@@ -736,31 +709,22 @@ export const NotesView: React.FC<NotesViewProps> = ({
               setNotesError(null);
               fn();
             }}
-            className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0"
+            className="px-2.5 py-1 rounded-[8px] bg-[var(--c-alert)] text-white font-bold transition-colors cursor-pointer shrink-0"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* CHECKLIST TAB */}
-      {activeTab === 'checklist' && (
-        <ChecklistTab
-          items={checklist}
-          onRefresh={reloadChecklist}
-          showToast={showToast}
-        />
-      )}
-
-      {/* SCREEN 3: DIARY TAB */}
-      {activeTab === 'diary' && !isDiaryUnlocked && (
+      {/* PRIVATE DIARY PIN GATE */}
+      {!isDiaryUnlocked && (
         <NotesPinGate
           onUnlock={onUnlockDiary}
           onBackToDashboard={onBackToDashboard}
         />
       )}
 
-      {activeTab === 'diary' && isDiaryUnlocked && (
+      {isDiaryUnlocked && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: ~35% (lg:col-span-4 or 5) */}
           <div className="lg:col-span-5 space-y-4">

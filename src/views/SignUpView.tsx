@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ThemeName, SpendingStyle, AccountType, SignUpInput } from '../types';
 import { ChestIcon } from '../components/Navbar';
+import { STITCH_THEMES } from '../lib/themes';
 import * as api from '../api';
 import {
   Sparkles,
@@ -61,20 +62,15 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
   const [retryAction, setRetryAction] = useState<(() => Promise<void>) | null>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
 
-  // Theme palettes preview configs for 2x2 grid
-  const themePreviews: {
-    name: ThemeName;
-    title: string;
-    primary: string;
-    container: string;
-    bg: string;
-    text: string;
-  }[] = [
-    { name: 'blush', title: 'Blush Rose', primary: '#945366', container: '#FFD9E1', bg: '#FFF8F8', text: '#2B1C20' },
-    { name: 'sage', title: 'Sage Garden', primary: '#52795D', container: '#D9EDD8', bg: '#EFFDF1', text: '#1D3323' },
-    { name: 'sky', title: 'Sky Breeze', primary: '#3B82F6', container: '#DBEAFE', bg: '#F0F7FF', text: '#1E3A5F' },
-    { name: 'lavender', title: 'Lavender Fog', primary: '#8B5CF6', container: '#EDE9FE', bg: '#FAF7FF', text: '#37285B' },
-  ];
+  // Stitch UI Kit 5 Light Themes (Sand & Terracotta default)
+  const themePreviews = STITCH_THEMES.map((t) => ({
+    name: t.id,
+    title: t.label,
+    primary: t.primary,
+    container: t.secondary,
+    bg: t.canvas,
+    text: t.tertiary,
+  }));
 
   // Spending style choices
   const spendingOptions: SpendingStyle[] = [

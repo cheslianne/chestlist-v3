@@ -1,37 +1,30 @@
--- Chestlist Supabase Schema & Row-Level Security Migration
--- Run this script in your Supabase Dashboard -> SQL Editor.
--- It safely extends existing starter tables (profiles, accounts, transactions)
--- and creates all remaining Chestlist tables with per-user RLS policies.
+-- Chestlist Supabase Schema & Row-Level Security Baseline (v4.0 Phase A)
+-- For incremental upgrades on an existing Supabase project, run the sequential SQL
+-- files inside supabase/migrations/ (0001 and 0002) in order.
 
 create extension if not exists pgcrypto;
 
--- 1. PROFILES
+-- 1. PROFILES (ADR-006: Diary PIN hashes live strictly in server-only notes_security)
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
   display_name text,
-  theme text not null default 'blush',
+  theme text not null default 'sand-terracotta',
+  color_mode text not null default 'light',
+  discrete_mode boolean not null default false,
+  show_finance_on_calendar boolean not null default true,
+  use_subcategories boolean not null default true,
+  auto_read_mood_on_save boolean not null default true,
   spending_style text,
   song_language text not null default 'Mixed',
   timezone text not null default 'Asia/Manila',
-  created_at timestamptz not null default now()
+  weekly_budget_centavos bigint not null default 500000,
+  category_limits jsonb not null default '{}'::jsonb,
+  song_feedback jsonb not null default '[]'::jsonb,
+  recorded_reference_numbers jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
 );
-
-alter table public.profiles add column if not exists email text;
-alter table public.profiles add column if not exists display_name text;
-alter table public.profiles add column if not exists theme text not null default 'blush';
-alter table public.profiles add column if not exists spending_style text;
-alter table public.profiles add column if not exists song_language text not null default 'Mixed';
-alter table public.profiles add column if not exists timezone text not null default 'Asia/Manila';
-alter table public.profiles add column if not exists weekly_budget_centavos bigint not null default 500000;
-alter table public.profiles add column if not exists category_limits jsonb not null default '{"Food":120000,"Transport":60000,"School":50000,"Bills":50000,"Shopping":40000,"Health":50000,"Entertainment":30000,"Others":50000}'::jsonb;
-alter table public.profiles add column if not exists notes_pin_hash text default '';
-alter table public.profiles add column if not exists notes_pin_configured boolean not null default false;
-alter table public.profiles add column if not exists notes_pin_failed_attempts integer not null default 0;
-alter table public.profiles add column if not exists notes_pin_locked_until bigint not null default 0;
-alter table public.profiles add column if not exists notes_pin_lockout_level integer not null default 0;
-alter table public.profiles add column if not exists song_feedback jsonb not null default '[]'::jsonb;
-alter table public.profiles add column if not exists recorded_reference_numbers jsonb not null default '[]'::jsonb;
 
 alter table public.profiles enable row level security;
 
@@ -47,7 +40,7 @@ drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
--- 2. ACCOUNTS
+-- 2. ACCOUNTS (ADR-007 / C4: Manual only, last4 max 4 digits — never full account_number)
 create table if not exists public.accounts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -56,16 +49,14 @@ create table if not exists public.accounts (
   type text not null,
   opening_balance_centavos bigint not null default 0,
   last4 text,
-  card_color text default '#EFECE6',
+  card_color text default '#F3DFD8',
+  text_color text default '#2B211E',
+  icon text,
+  last_confirmed_date text,
   is_archived boolean not null default false,
   sort_order integer not null default 0,
   created_at timestamptz not null default now()
 );
-
-alter table public.accounts add column if not exists account_number text;
-alter table public.accounts add column if not exists last_confirmed_date text;
-alter table public.accounts add column if not exists text_color text;
-alter table public.accounts add column if not exists icon text;
 
 alter table public.accounts enable row level security;
 
@@ -73,7 +64,7 @@ drop policy if exists "Users can manage own accounts" on public.accounts;
 create policy "Users can manage own accounts" on public.accounts
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- 3. TRANSACTIONS
+-- 3. TRANSACTIONS (Unified Ledger Source of Truth — R-36)
 create table if not exists public.transactions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -87,33 +78,16 @@ create table if not exists public.transactions (
   external_ref text,
   source text,
   tags text[],
+  note text,
   occurred_at timestamptz not null default now(),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
 );
 
 alter table public.transactions enable row level security;
 
 drop policy if exists "Users can manage own transactions" on public.transactions;
 create policy "Users can manage own transactions" on public.transactions
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-
--- 4. EXPENSES
-create table if not exists public.expenses (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  title text not null,
-  amount_centavos bigint not null,
-  category text not null,
-  date text not null,
-  account text,
-  note text,
-  created_at bigint not null
-);
-
-alter table public.expenses enable row level security;
-
-drop policy if exists "Users can manage own expenses" on public.expenses;
-create policy "Users can manage own expenses" on public.expenses
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- 5. SAVINGS GOALS & GOAL DEPOSITS

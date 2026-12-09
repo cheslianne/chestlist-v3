@@ -11,22 +11,24 @@ import { formatPHP } from '../api';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import {
   Home,
+  CheckSquare,
   PieChart,
   PiggyBank,
   CreditCard,
-  StickyNote,
+  Lock,
   Bell,
   Download,
   LogOut,
   Sparkles,
-  Check,
   AlertTriangle,
   AlertCircle,
   Music,
   Tags,
 } from 'lucide-react';
+import { CATEGORY_WARNING_THRESHOLD_PERCENT } from '../domain/budget';
+import { isDevDemoModeEnabled } from '../lib/demoMode';
 
-export type NavTab = 'home' | 'budget' | 'savings' | 'debt' | 'notes';
+export type NavTab = 'home' | 'checklist' | 'budget' | 'savings' | 'debt' | 'notes';
 
 interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -52,25 +54,22 @@ interface NavbarProps {
   onOpenCategoriesModal?: () => void;
 }
 
-// Minimalist Chest icon SVG (bullet-journal keepsake chest)
+// Minimalist Chest icon SVG (keepsake chest medallion icon)
 export const ChestIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth={1.75}
+    strokeWidth={1.9}
     strokeLinecap="round"
     strokeLinejoin="round"
     className={className}
+    aria-hidden="true"
   >
-    {/* Chest Lid curve */}
     <path d="M4 10V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3" />
     <path d="M2 10h20" />
-    {/* Chest Box Base */}
     <rect x="3" y="10" width="18" height="10" rx="2" />
-    {/* Front Lock latch */}
     <path d="M10 10v2a2 2 0 0 0 4 0v-2" />
-    {/* Side handles */}
     <path d="M2 14h1" />
     <path d="M21 14h1" />
   </svg>
@@ -133,8 +132,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // ADR-003: Unified 80% / 100% category limit warning threshold
   const nearOrOverLimits = categoryLimits.filter(
-    (c) => c.limitCentavos > 0 && c.percent >= 90
+    (c) => c.limitCentavos > 0 && c.percent >= CATEGORY_WARNING_THRESHOLD_PERCENT
   );
   const totalNotifications = Math.max(
     activeReminders.length + nearOrOverLimits.length,
@@ -145,88 +145,111 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Fixed 72px Top Bar */}
-      <header className="fixed top-0 left-0 right-0 h-[72px] bg-[var(--color-surface)]/95 backdrop-blur-md border-b border-[var(--color-border)] z-40 transition-colors">
+      <header className="fixed top-0 left-0 right-0 h-[72px] bg-[var(--c-canvas)]/95 backdrop-blur-md border-b border-[var(--c-border-strong)] z-40 transition-colors">
         <div className="max-w-[1440px] h-full mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          {/* Left: Logo (small chest icon + "Chestlist") */}
-          <div
+          {/* Left: Stitch Primary Medallion + ExtraBold Poppins Wordmark */}
+          <button
+            type="button"
             onClick={() => onSelectTab('home')}
-            className="flex items-center gap-2.5 cursor-pointer group shrink-0"
+            className="flex items-center gap-2.5 cursor-pointer group shrink-0 text-left"
           >
-            <div className="w-10 h-10 rounded-[14px] bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] border border-[var(--color-border)] group-hover:scale-105 transition-transform">
-              <ChestIcon className="w-5 h-5 text-[var(--color-primary)]" />
+            <div className="w-10 h-10 rounded-full bg-[var(--c-primary)] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
+              <ChestIcon className="w-5 h-5 text-white" />
             </div>
             <div className="flex flex-col">
-              <span className="text-xl font-extrabold tracking-tight text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+              <span className="text-xl font-extrabold tracking-tight text-[var(--c-tertiary)]">
                 Chestlist
               </span>
-              <span className="text-[10px] text-[var(--color-muted)] -mt-1 hidden sm:inline">
-                Pastel life & finance
+              <span className="text-[10.5px] font-bold text-[var(--c-muted)] -mt-1 hidden sm:inline">
+                Life &amp; Finance OS
               </span>
             </div>
-          </div>
+          </button>
 
-          {/* Center Pill Tabs (Desktop): Home icon + Budget, Savings, Debt, Notes */}
-          <nav className="hidden md:flex items-center gap-1.5 p-1.5 rounded-full bg-white border border-[var(--color-border)] shadow-xs">
-            {/* Icon-only Home button */}
+          {/* Center Pill Tabs (Desktop): Home + Unlocked Checklist + Budget, Savings, Debt, Diary 🔒 */}
+          <nav
+            aria-label="Primary"
+            className="hidden md:flex items-center gap-1 p-1.5 rounded-full bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xs"
+          >
             <button
+              type="button"
               onClick={() => onSelectTab('home')}
+              aria-current={currentTab === 'home' ? 'page' : undefined}
               className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                 currentTab === 'home'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50'
+                  ? 'bg-[var(--c-primary-btn)] text-white shadow-xs'
+                  : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
               }`}
-              aria-label="Home Dashboard"
-              title="Home"
+              aria-label="Overview Dashboard"
+              title="Overview"
             >
-              <Home className="w-4 h-4" strokeWidth={1.75} />
+              <Home className="w-4 h-4" strokeWidth={2.1} />
             </button>
 
-            {/* Budget */}
             <button
+              type="button"
+              onClick={() => onSelectTab('checklist')}
+              aria-current={currentTab === 'checklist' ? 'page' : undefined}
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
+                currentTab === 'checklist'
+                  ? 'bg-[var(--c-primary-btn)] text-white font-extrabold shadow-xs'
+                  : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
+              }`}
+            >
+              Checklist
+            </button>
+
+            <button
+              type="button"
               onClick={() => onSelectTab('budget')}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              aria-current={currentTab === 'budget' ? 'page' : undefined}
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
                 currentTab === 'budget'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50'
+                  ? 'bg-[var(--c-primary-btn)] text-white font-extrabold shadow-xs'
+                  : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
               }`}
             >
               Budget
             </button>
 
-            {/* Savings */}
             <button
+              type="button"
               onClick={() => onSelectTab('savings')}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              aria-current={currentTab === 'savings' ? 'page' : undefined}
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
                 currentTab === 'savings'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50'
+                  ? 'bg-[var(--c-primary-btn)] text-white font-extrabold shadow-xs'
+                  : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
               }`}
             >
               Savings
             </button>
 
-            {/* Debt */}
             <button
+              type="button"
               onClick={() => onSelectTab('debt')}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              aria-current={currentTab === 'debt' ? 'page' : undefined}
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all cursor-pointer ${
                 currentTab === 'debt'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50'
+                  ? 'bg-[var(--c-primary-btn)] text-white font-extrabold shadow-xs'
+                  : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
               }`}
             >
               Debt
             </button>
 
-            {/* Notes */}
             <button
+              type="button"
               onClick={() => onSelectTab('notes')}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              aria-current={currentTab === 'notes' ? 'page' : undefined}
+              className={`px-3.5 py-1.5 text-xs font-bold rounded-full inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 currentTab === 'notes'
-                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-50'
+                  ? 'bg-[var(--c-primary-btn)] text-white font-extrabold shadow-xs'
+                  : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
               }`}
             >
-              Notes
+              <Lock className="w-3 h-3" strokeWidth={2.2} />
+              <span>Diary</span>
             </button>
           </nav>
 
@@ -478,21 +501,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <span>Log out</span>
                     </button>
 
-                    <div className="mt-2 pt-2 border-t border-[var(--color-border)]">
-                      <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
-                        Developer tools
-                      </p>
-                      <button
-                        onClick={() => {
-                          onResetData();
-                          setIsAvatarOpen(false);
-                        }}
-                        className="w-full px-3 py-2 rounded-[10px] text-left text-amber-800 hover:bg-amber-50 flex items-center gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <Sparkles className="w-4 h-4 text-amber-700" />
-                        <span>Reset to sample data</span>
-                      </button>
-                    </div>
+                    {isDevDemoModeEnabled() && (
+                      <div className="mt-2 pt-2 border-t border-[var(--c-border-strong)]">
+                        <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                          Developer tools
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onResetData();
+                            setIsAvatarOpen(false);
+                          }}
+                          className="w-full px-3 py-2 rounded-[10px] text-left text-amber-800 hover:bg-amber-50 flex items-center gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <Sparkles className="w-4 h-4 text-amber-700" />
+                          <span>Reset to sample data</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -501,55 +527,39 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </header>
 
-      {/* Mobile Bottom Tab Bar: Exactly 4 menu items (Budget, Savings, Debt, Notes) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-t border-[var(--color-border)] z-40 px-3 flex items-center justify-around shadow-lg">
-        <button
-          onClick={() => onSelectTab('budget')}
-          className={`flex flex-col items-center justify-center w-16 h-12 rounded-[12px] transition-colors cursor-pointer ${
-            currentTab === 'budget'
-              ? 'text-[var(--color-primary)] font-bold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <PieChart className="w-5 h-5 mb-0.5" strokeWidth={1.75} />
-          <span className="text-[11px]">Budget</span>
-        </button>
-
-        <button
-          onClick={() => onSelectTab('savings')}
-          className={`flex flex-col items-center justify-center w-16 h-12 rounded-[12px] transition-colors cursor-pointer ${
-            currentTab === 'savings'
-              ? 'text-[var(--color-primary)] font-bold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <PiggyBank className="w-5 h-5 mb-0.5" strokeWidth={1.75} />
-          <span className="text-[11px]">Savings</span>
-        </button>
-
-        <button
-          onClick={() => onSelectTab('debt')}
-          className={`flex flex-col items-center justify-center w-16 h-12 rounded-[12px] transition-colors cursor-pointer ${
-            currentTab === 'debt'
-              ? 'text-[var(--color-primary)] font-bold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <CreditCard className="w-5 h-5 mb-0.5" strokeWidth={1.75} />
-          <span className="text-[11px]">Debt</span>
-        </button>
-
-        <button
-          onClick={() => onSelectTab('notes')}
-          className={`flex flex-col items-center justify-center w-16 h-12 rounded-[12px] transition-colors cursor-pointer ${
-            currentTab === 'notes'
-              ? 'text-[var(--color-primary)] font-bold'
-              : 'text-[var(--color-muted)] font-medium'
-          }`}
-        >
-          <StickyNote className="w-5 h-5 mb-0.5" strokeWidth={1.75} />
-          <span className="text-[11px]">Notes</span>
-        </button>
+      {/* Stitch Floating Mobile Capsule Dock (Direct access, zero overflow drawer) */}
+      <nav
+        aria-label="Mobile"
+        className="md:hidden fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-md rounded-full bg-[var(--c-card-pure)]/96 backdrop-blur-md border border-[var(--c-border-strong)] px-2 py-1.5 shadow-xl flex items-center justify-around"
+      >
+        {(
+          [
+            { id: 'home', label: 'Home', Icon: Home },
+            { id: 'checklist', label: 'Tasks', Icon: CheckSquare },
+            { id: 'budget', label: 'Budget', Icon: PieChart },
+            { id: 'savings', label: 'Savings', Icon: PiggyBank },
+            { id: 'debt', label: 'Debt', Icon: CreditCard },
+            { id: 'notes', label: 'Diary', Icon: Lock },
+          ] as const
+        ).map(({ id, label, Icon }) => {
+          const isActive = currentTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelectTab(id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center min-w-[48px] min-h-[44px] px-2 py-1 rounded-full transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-[var(--c-primary-btn)] text-white font-extrabold shadow-xs'
+                  : 'text-[var(--c-muted)] font-bold hover:text-[var(--c-tertiary)]'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
+              <span className="text-[10px] leading-none">{label}</span>
+            </button>
+          );
+        })}
       </nav>
     </>
   );

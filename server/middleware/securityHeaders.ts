@@ -1,0 +1,54 @@
+import helmet from 'helmet';
+import cors from 'cors';
+import type { Express } from 'express';
+import type { ServerConfig } from '../config.ts';
+
+export function applySecurityMiddleware(app: Express, config: ServerConfig): void {
+  app.disable('x-powered-by');
+
+  app.use(
+    helmet({
+      // Relax CSP only in development so Vite inline modules work seamlessly
+      contentSecurityPolicy: config.isProd
+        ? {
+            directives: {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'"],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+              fontSrc: ["'self'", 'data:'],
+              connectSrc: [
+                "'self'",
+                ...(config.supabaseUrl ? [config.supabaseUrl] : []),
+                'https://*.supabase.co',
+              ],
+              frameAncestors: ["'none'"],
+              objectSrc: ["'none'"],
+              baseUri: ["'self'"],
+            },
+          }
+        : false,
+      crossOriginEmbedderPolicy: false,
+    })
+  );
+
+  app.use(
+    cors({
+      origin(origin, callback) {
+        // Allow same-origin / server-to-server requests without Origin header
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (!config.isProd || config.allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error('Origin not allowed by CORS policy.'));
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    })
+  );
+}

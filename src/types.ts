@@ -3,7 +3,12 @@
  * All monetary amounts are stored as integer centavos.
  */
 
-export type ThemeName = 'blush' | 'sage' | 'sky' | 'lavender';
+export type ThemeName =
+  | 'sand-terracotta'
+  | 'blush-espresso'
+  | 'pistachio-cream'
+  | 'honeybee-amber'
+  | 'sakura-blossom';
 
 export type CategoryName = string;
 

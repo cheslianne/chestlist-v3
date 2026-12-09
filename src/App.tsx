@@ -25,6 +25,8 @@ import {
 import * as api from './api';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { Navbar, NavTab } from './components/Navbar';
+import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
+import { ChecklistView } from './views/ChecklistView';
 import { DashboardView } from './views/DashboardView';
 import { BudgetView } from './views/BudgetView';
 import { SavingsView } from './views/SavingsView';
@@ -50,7 +52,7 @@ interface CategoryWithUsage extends CategoryConfig {
 }
 
 export default function App() {
-  const [currentTheme, setCurrentTheme] = useState<ThemeName>('blush');
+  const [currentTheme, setCurrentTheme] = useState<ThemeName>(DEFAULT_THEME);
   const [currentTab, setCurrentTab] = useState<NavTab | 'wallet'>('home');
   const [previousTab, setPreviousTab] = useState<NavTab>('home');
 
@@ -67,7 +69,7 @@ export default function App() {
   const [notes, setNotes] = useState<LifeNote[]>([]);
   const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
 
-  // Diary PIN Session State (10-minute inactivity timeout) & session Notes tab memory
+  // Diary PIN Session State (10-minute inactivity timeout)
   const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
   const [lastNotesActivity, setLastNotesActivity] = useState<number>(Date.now());
   const [notesActiveTab, setNotesActiveTab] = useState<'diary' | 'checklist'>('diary');
@@ -75,7 +77,7 @@ export default function App() {
     api.getAutoReadMoodOnSaveSetting()
   );
 
-  // Auth State (Mock data layer session)
+  // Auth State
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [authView, setAuthView] = useState<'landing' | 'signup' | 'login'>('landing');
@@ -97,7 +99,7 @@ export default function App() {
 
   // Apply theme to document element
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', currentTheme);
+    document.documentElement.setAttribute('data-theme', normalizeThemeName(currentTheme));
   }, [currentTheme]);
 
   // Session activity listener: track clicks, keys, touch
@@ -117,13 +119,14 @@ export default function App() {
     };
   }, []);
 
-  // 10-minute inactivity timer check for Notes
+  // 10-minute inactivity timer check for Private Diary
   useEffect(() => {
     if (!isNotesUnlocked) return;
 
     const interval = setInterval(() => {
       if (Date.now() - lastNotesActivity > 10 * 60 * 1000) {
         setIsNotesUnlocked(false);
+        void api.lockNotesSession();
       }
     }, 15000);
 
@@ -446,8 +449,7 @@ export default function App() {
   };
 
   const handleNavigateToChecklist = () => {
-    setNotesActiveTab('checklist');
-    setCurrentTab('notes');
+    setCurrentTab('checklist');
   };
 
   // Notes & Diary Handlers
@@ -785,6 +787,14 @@ export default function App() {
               />
             )}
 
+            {currentTab === 'checklist' && (
+              <ChecklistView
+                items={checklist}
+                onRefresh={reloadData}
+                showToast={showToast}
+              />
+            )}
+
             {currentTab === 'budget' && (
               <BudgetView
                 financialHealth={financialHealth}
@@ -845,8 +855,13 @@ export default function App() {
                 onUnlockDiary={() => {
                   setIsNotesUnlocked(true);
                   setLastNotesActivity(Date.now());
+                  void api.getDiaryEntries().then(setDiaryEntries).catch(() => {});
                 }}
-                onLockNow={() => setIsNotesUnlocked(false)}
+                onLockNow={() => {
+                  setIsNotesUnlocked(false);
+                  setDiaryEntries([]);
+                  void api.lockNotesSession();
+                }}
                 onBackToDashboard={() => setCurrentTab('home')}
                 onSaveEntry={handleSaveDiaryEntry}
                 onDeleteEntry={handleDeleteDiaryEntry}

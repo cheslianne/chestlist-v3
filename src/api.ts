@@ -6,6 +6,28 @@
 
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
+import { isDevDemoModeEnabled } from './lib/demoMode';
+import {
+  deleteServerDiaryEntry,
+  fetchServerDiaryEntries,
+  fetchServerNotesPinState,
+  lockServerNotes,
+  resetServerNotesPinWithPassword,
+  saveServerDiaryEntry,
+  setServerNotesPin,
+  unlockServerNotesWithPin,
+} from './services/notes';
+
+async function getBearerAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
 import {
   AccountTransaction,
   AccountType,
@@ -645,33 +667,31 @@ export function fromDbTransactionSource(dbSource: string | null | undefined): Tr
   return DB_TO_TRANSACTION_SOURCE[transactionSourceToDb(dbSource)];
 }
 
-// 5. profiles.theme
-export type DbThemeName = 'blush' | 'sage' | 'sky' | 'lavender';
+// 5. profiles.theme (ADR-025: 5 Stitch Light Themes, sand-terracotta default)
+export type DbThemeName = ThemeName;
 
 export const THEME_TO_DB: Record<ThemeName, DbThemeName> = {
-  blush: 'blush',
-  sage: 'sage',
-  sky: 'sky',
-  lavender: 'lavender',
+  'sand-terracotta': 'sand-terracotta',
+  'blush-espresso': 'blush-espresso',
+  'pistachio-cream': 'pistachio-cream',
+  'honeybee-amber': 'honeybee-amber',
+  'sakura-blossom': 'sakura-blossom',
 };
 
 export const THEME_LABELS: Record<ThemeName, string> = {
-  blush: 'Blush Rose',
-  sage: 'Sage Garden',
-  sky: 'Sky Breeze',
-  lavender: 'Lavender Fog',
+  'sand-terracotta': 'Sand & Terracotta',
+  'blush-espresso': 'Blush & Espresso',
+  'pistachio-cream': 'Pistachio Cream',
+  'honeybee-amber': 'Honeybee Amber',
+  'sakura-blossom': 'Sakura Blossom',
 };
 
 export function themeToDb(theme: string | null | undefined): DbThemeName {
-  const normalized = (theme || '').trim().toLowerCase();
-  if (normalized === 'sage' || normalized === 'sage garden') return 'sage';
-  if (normalized === 'sky' || normalized === 'sky breeze') return 'sky';
-  if (normalized === 'lavender' || normalized === 'lavender fog') return 'lavender';
-  return 'blush';
+  return normalizeThemeName(theme);
 }
 
 export function fromDbTheme(dbTheme: string | null | undefined): ThemeName {
-  return themeToDb(dbTheme);
+  return normalizeThemeName(dbTheme);
 }
 
 // 6. profiles.song_language
@@ -1761,11 +1781,6 @@ async function ensureUserInitialized(
           timezone: 'Asia/Manila',
           weekly_budget_centavos: 0,
           category_limits: ZERO_LIMITS,
-          notes_pin_hash: meta.notes_pin_hash || '',
-          notes_pin_configured: Boolean(meta.notes_pin_configured),
-          notes_pin_failed_attempts: 0,
-          notes_pin_locked_until: 0,
-          notes_pin_lockout_level: 0,
           song_feedback: [],
           recorded_reference_numbers: [],
         };
@@ -3102,9 +3117,11 @@ export async function categorizeExpense(params: {
 
     try {
       incrementDailyAiUsageCount(userId);
+      const authHeaders = await getBearerAuthHeaders();
       const res = await fetch('/api/categorize-expense', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
+        credentials: 'include',
         signal: timeoutController.signal,
         body: JSON.stringify({
           description: params.description.trim(),
@@ -3174,7 +3191,11 @@ export async function categorizeExpense(params: {
     let attempt = await singleAttempt(initialTimeoutMs);
 
     // On a 429 / quota error, retry once after 2 seconds
-    if (!attempt.ok && (attempt.status === 429 || attempt.code === 'quota_exceeded')) {
+    if (
+      attempt.ok === false &&
+      'status' in attempt &&
+      (attempt.status === 429 || attempt.code === 'quota_exceeded')
+    ) {
       console.warn('[Chestlist][categorizeExpense] Quota/rate limit hit, retrying once in 2s:', {
         status: attempt.status,
         code: attempt.code,
@@ -3184,7 +3205,7 @@ export async function categorizeExpense(params: {
       attempt = await singleAttempt(AI_RETRY_TIMEOUT_MS);
     }
 
-    if (!attempt.ok) {
+    if (attempt.ok === false && 'status' in attempt) {
       console.error('[Chestlist][categorizeExpense] AI request failed:', {
         status: attempt.status,
         code: attempt.code,
@@ -3199,7 +3220,7 @@ export async function categorizeExpense(params: {
       };
     }
 
-    const data = attempt.data;
+    const data = 'data' in attempt ? attempt.data : null;
     const catKey = typeof data?.category === 'string' ? data.category.trim().toLowerCase() : '';
     const catConf = typeof data?.category_confidence === 'number' ? data.category_confidence : 0;
     const subKey = typeof data?.subcategory === 'string' ? data.subcategory.trim().toLowerCase() : '';
@@ -5942,11 +5963,26 @@ export function suggestMoodFromText(text: string): DiaryMood {
 }
 
 export async function getNotesPinState(): Promise<NotesPinState> {
+  if (isSupabaseConfigured) {
+    const serverState = await fetchServerNotesPinState();
+    state.pinState = serverState;
+    return { ...serverState };
+  }
   await ensureStateLoaded();
   if (!state.pinState) {
     state.pinState = { ...DEFAULT_UNCONFIGURED_PIN };
   }
   return { ...state.pinState };
+}
+
+export async function lockNotesSession(): Promise<void> {
+  if (isSupabaseConfigured) {
+    try {
+      await lockServerNotes();
+    } catch {
+      // Ignore network errors on explicit client lock
+    }
+  }
 }
 
 export async function verifyNotesPin(enteredPin: string): Promise<{
@@ -5955,6 +5991,14 @@ export async function verifyNotesPin(enteredPin: string): Promise<{
   remainingLockoutSeconds: number;
   attemptsLeft: number;
 }> {
+  if (isSupabaseConfigured) {
+    const res = await unlockServerNotesWithPin(enteredPin);
+    return {
+      ...res,
+      attemptsLeft: res.success ? 5 : res.isLocked ? 0 : 1,
+    };
+  }
+
   const userId = await ensureStateLoaded();
   if (!state.pinState) {
     state.pinState = { ...DEFAULT_UNCONFIGURED_PIN };
@@ -5976,11 +6020,7 @@ export async function verifyNotesPin(enteredPin: string): Promise<{
     state.pinState.failedAttempts = 0;
     state.pinState.lockedUntil = 0;
     state.pinState.lockoutDurationLevel = 0;
-    await updateProfileFields(userId, {
-      notes_pin_failed_attempts: 0,
-      notes_pin_locked_until: 0,
-      notes_pin_lockout_level: 0,
-    });
+    writeFallbackData(userId);
     return {
       success: true,
       isLocked: false,
@@ -6005,11 +6045,7 @@ export async function verifyNotesPin(enteredPin: string): Promise<{
       remainingSeconds = durationSec;
     }
 
-    await updateProfileFields(userId, {
-      notes_pin_failed_attempts: state.pinState.failedAttempts,
-      notes_pin_locked_until: state.pinState.lockedUntil,
-      notes_pin_lockout_level: state.pinState.lockoutDurationLevel,
-    });
+    writeFallbackData(userId);
 
     return {
       success: false,
@@ -6021,6 +6057,18 @@ export async function verifyNotesPin(enteredPin: string): Promise<{
 }
 
 export async function setNotesPin(newPin: string): Promise<boolean> {
+  if (isSupabaseConfigured) {
+    await setServerNotesPin(newPin);
+    state.pinState = {
+      pinHash: '',
+      isConfigured: true,
+      failedAttempts: 0,
+      lockedUntil: 0,
+      lockoutDurationLevel: 0,
+    };
+    return true;
+  }
+
   const userId = await ensureStateLoaded();
   if (!state.pinState) {
     state.pinState = { ...DEFAULT_UNCONFIGURED_PIN };
@@ -6030,15 +6078,7 @@ export async function setNotesPin(newPin: string): Promise<boolean> {
   state.pinState.failedAttempts = 0;
   state.pinState.lockedUntil = 0;
   state.pinState.lockoutDurationLevel = 0;
-
-  await updateProfileFields(userId, {
-    notes_pin_hash: state.pinState.pinHash,
-    notes_pin_configured: true,
-    notes_pin_failed_attempts: 0,
-    notes_pin_locked_until: 0,
-    notes_pin_lockout_level: 0,
-  });
-
+  writeFallbackData(userId);
   return true;
 }
 
@@ -6050,38 +6090,37 @@ export async function resetNotesPinWithPassword(
     throw new UserSafeError('Please enter your account password.');
   }
 
-  if (!isSupabaseConfigured) {
-    const uid = await requireUserId();
-    const localUser = readLocalUsers().find((u) => u.id === uid);
-    if (!localUser) {
-      throw new UserSafeError('Please sign in again to reset your Notes PIN.');
+  if (isSupabaseConfigured) {
+    try {
+      await resetServerNotesPinWithPassword(accountPassword, newPin);
+      return true;
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Account password is incorrect.';
+      throw new UserSafeError(message);
     }
-    if (localUser.passwordHash !== hashLocalPassword(localUser.email, accountPassword)) {
-      throw new UserSafeError('Account password is incorrect.');
-    }
-    return setNotesPin(newPin);
   }
 
-  const { data: userData } = await supabase.auth.getUser();
-  const email = userData.user?.email;
-  if (!email) {
+  const uid = await requireUserId();
+  const localUser = readLocalUsers().find((u) => u.id === uid);
+  if (!localUser) {
     throw new UserSafeError('Please sign in again to reset your Notes PIN.');
   }
-
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password: accountPassword,
-  });
-
-  if (error) {
-    console.error('[Chestlist][resetNotesPinWithPassword]', error);
+  if (localUser.passwordHash !== hashLocalPassword(localUser.email, accountPassword)) {
     throw new UserSafeError('Account password is incorrect.');
   }
-
   return setNotesPin(newPin);
 }
 
 export async function getDiaryEntries(): Promise<DiaryEntry[]> {
+  if (isSupabaseConfigured) {
+    const entries = await fetchServerDiaryEntries();
+    state.diaryEntries = entries;
+    state.notes = entries;
+    return [...entries].sort((a, b) => b.createdAt - a.createdAt);
+  }
   await ensureStateLoaded();
   return [...(state.diaryEntries || [])].sort((a, b) => b.createdAt - a.createdAt);
 }
@@ -6244,9 +6283,11 @@ export async function analyzeDiaryNote(params: {
 
   if (!responseData) {
     try {
+      const authHeaders = await getBearerAuthHeaders();
       const res = await fetch('/api/analyze-note', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
+        credentials: 'include',
         body: JSON.stringify({ content: trimmed }),
       });
       if (!res.ok) {
@@ -6430,18 +6471,10 @@ export async function saveDiaryEntry(data: {
   }
 
   if (isSupabaseConfigured) {
-    let { error } = await supabase
-      .from('diary_entries')
-      .upsert(diaryUpsertPayload, { onConflict: 'id' });
-
-    if (error && isTimestampTypeError(error)) {
-      ({ error } = await supabase
-        .from('diary_entries')
-        .upsert(withIsoTimestamps(diaryUpsertPayload), { onConflict: 'id' }));
-    }
-
-    if (error && !isMissingTableError(error)) {
-      throwUserSafeError('saveDiaryEntry.upsert', error);
+    try {
+      await saveServerDiaryEntry(savedEntry);
+    } catch (error) {
+      throwUserSafeError('saveDiaryEntry.server', error);
     }
   }
 
@@ -6453,26 +6486,27 @@ export async function saveDiaryEntry(data: {
     state.diaryEntries = [savedEntry, ...state.diaryEntries];
   }
   state.notes = state.diaryEntries;
-  writeFallbackData(userId);
+  if (!isSupabaseConfigured) {
+    writeFallbackData(userId);
+  }
   return { ...savedEntry };
 }
 
 export async function deleteDiaryEntry(id: string): Promise<boolean> {
   const userId = await ensureStateLoaded();
   if (isSupabaseConfigured) {
-    const { error } = await supabase
-      .from('diary_entries')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', userId);
-    if (error && !isMissingTableError(error)) {
-      throwUserSafeError('deleteDiaryEntry', error);
+    try {
+      await deleteServerDiaryEntry(id);
+    } catch (error) {
+      throwUserSafeError('deleteDiaryEntry.server', error);
     }
   }
 
   state.diaryEntries = state.diaryEntries.filter((e) => e.id !== id);
   state.notes = state.diaryEntries;
-  writeFallbackData(userId);
+  if (!isSupabaseConfigured) {
+    writeFallbackData(userId);
+  }
   return true;
 }
 
@@ -7485,11 +7519,6 @@ export async function resetToSampleData(): Promise<void> {
     weekly_budget_centavos: sample.weeklyBudgetCentavos,
     category_limits: sample.categoryLimits,
     song_language: songLanguageToDb(sample.songLanguageSetting),
-    notes_pin_hash: sample.pinState.pinHash,
-    notes_pin_configured: sample.pinState.isConfigured,
-    notes_pin_failed_attempts: 0,
-    notes_pin_locked_until: 0,
-    notes_pin_lockout_level: 0,
     recorded_reference_numbers: sample.recordedReferenceNumbers,
   });
 }
@@ -7499,9 +7528,9 @@ export async function exportAllDataJSON(): Promise<string> {
   return JSON.stringify(state, null, 2);
 }
 
-// ======================== LOCAL AUTH FALLBACK (WHEN SUPABASE ENV VARS ARE UNSET) ========================
+// ======================== LOCAL DEMO FALLBACK (DEV TESTING ONLY — ADR-011) ========================
 
-export const isLocalAuthMode = !isSupabaseConfigured;
+export const isLocalAuthMode = !isSupabaseConfigured && isDevDemoModeEnabled();
 export const DEMO_ACCOUNT_EMAIL = 'demo@chestlist.app';
 const DEMO_ACCOUNT_ID = '00000000-0000-4000-8000-00000000d300';
 const LOCAL_USERS_KEY = 'chestlist_local_users';
@@ -7575,7 +7604,7 @@ function toUserProfile(rec: LocalUserRecord): UserProfile {
     id: rec.id,
     name: rec.name,
     email: rec.email,
-    theme: rec.theme,
+    theme: normalizeThemeName(rec.theme),
     spendingStyle: rec.spendingStyle,
     createdAt: rec.createdAt,
   };
@@ -7590,7 +7619,7 @@ function ensureDemoLocalUser(): LocalUserRecord {
       name: 'Ches Miranda',
       email: DEMO_ACCOUNT_EMAIL,
       passwordHash: hashLocalPassword(DEMO_ACCOUNT_EMAIL, 'chestlist123'),
-      theme: 'blush',
+      theme: DEFAULT_THEME,
       spendingStyle: 'I plan ahead',
       createdAt: Date.now(),
     };
@@ -7609,8 +7638,8 @@ function ensureDemoLocalUser(): LocalUserRecord {
 }
 
 export async function logInDemoUser(): Promise<UserProfile> {
-  if (isSupabaseConfigured) {
-    throw new UserSafeError('Demo login is only available in local preview mode.');
+  if (!isLocalAuthMode) {
+    throw new UserSafeError('Demo login is only enabled during local development testing.');
   }
   const demo = ensureDemoLocalUser();
   writeLocalSessionUserId(demo.id);
@@ -7633,6 +7662,11 @@ export function getLoginLockoutRemaining(): number {
 
 export async function getSession(): Promise<AuthSession> {
   if (!isSupabaseConfigured) {
+    if (!isLocalAuthMode) {
+      activeUserId = null;
+      state = createEmptyState();
+      return { isAuthenticated: false, user: null };
+    }
     const localUid = readLocalSessionUserId();
     if (!localUid) {
       activeUserId = null;
@@ -7676,9 +7710,14 @@ export async function getSession(): Promise<AuthSession> {
 
 export async function signUp(input: SignUpInput): Promise<SignUpResult> {
   const normalizedEmail = input.email.trim().toLowerCase();
-  const notesPinHash = input.notesPin && input.notesPin.length === 4 ? hashPin(input.notesPin) : '';
 
   if (!isSupabaseConfigured) {
+    if (!isLocalAuthMode) {
+      throw new UserSafeError(
+        'Account sign-up requires Supabase connection. Please configure Supabase credentials.'
+      );
+    }
+    const notesPinHash = input.notesPin && input.notesPin.length === 4 ? hashPin(input.notesPin) : '';
     const users = readLocalUsers();
     if (users.some((u) => u.email === normalizedEmail)) {
       throw new UserSafeError('That email is already in use.');
@@ -7706,8 +7745,8 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
         type: 'Cash stash',
         openingBalanceCentavos: 0,
         lastConfirmedDate: getManilaDateString(),
-        color: '#FFD9E1',
-        textColor: '#3A2E33',
+        color: '#F3DFD8',
+        textColor: '#2B211E',
         icon: 'piggy',
         transactions: [],
       },
@@ -7719,8 +7758,8 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
         type: fromDbAccountType(input.firstAccount.type),
         openingBalanceCentavos: Number(input.firstAccount.startingBalanceCentavos || 0),
         lastConfirmedDate: getManilaDateString(),
-        color: '#D9EDD8',
-        textColor: '#3A2E33',
+        color: '#DFECEA',
+        textColor: '#2B211E',
         icon: 'wallet',
         transactions: [],
       });
@@ -7756,6 +7795,7 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
       }
     : null;
 
+  // ADR-006: Never store Diary PIN hashes in Supabase auth user_metadata or profiles
   const { data, error } = await supabase.auth.signUp({
     email: normalizedEmail,
     password: input.password,
@@ -7767,8 +7807,6 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
         spending_style: input.spendingStyle || 'I plan ahead',
         alkansya_name: input.alkansyaName.trim() || 'My Alkansya',
         first_account: sanitizedFirstAccount,
-        notes_pin_hash: notesPinHash,
-        notes_pin_configured: Boolean(notesPinHash),
       },
     },
   });
@@ -7782,13 +7820,19 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
     throw new UserSafeError(GENERIC_USER_ERROR);
   }
 
-  // Supabase returns identities = [] if email is already registered and email confirmations are enabled
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
     throw new UserSafeError('That email is already in use.');
   }
 
   if (data.session && data.user) {
     const { profile, dbRow } = await ensureUserInitialized(data.user);
+    if (input.notesPin && /^\d{4}$/.test(input.notesPin)) {
+      try {
+        await setServerNotesPin(input.notesPin);
+      } catch (pinErr) {
+        console.warn('[Chestlist][signUp.setServerNotesPin]', pinErr);
+      }
+    }
     await loadUserData(data.user.id, dbRow);
     return {
       user: profile,
@@ -7812,6 +7856,11 @@ export async function logIn(input: LoginInput): Promise<UserProfile> {
   const normalizedEmail = input.email.trim().toLowerCase();
 
   if (!isSupabaseConfigured) {
+    if (!isLocalAuthMode) {
+      throw new UserSafeError(
+        'Sign-in requires Supabase connection. Please configure Supabase credentials.'
+      );
+    }
     ensureDemoLocalUser();
     const users = readLocalUsers();
     const matched = users.find((u) => u.email === normalizedEmail);
@@ -7873,7 +7922,7 @@ export async function signInWithOAuth(provider: 'google' | 'apple'): Promise<voi
   if (!isSupabaseConfigured) {
     const label = provider === 'google' ? 'Google' : 'Apple';
     throw new UserSafeError(
-      `${label} sign-in requires Supabase Auth configuration. Please create a local account or use Try Demo Account.`
+      `${label} sign-in requires Supabase Auth configuration.`
     );
   }
   const { error } = await supabase.auth.signInWithOAuth({
@@ -7898,9 +7947,7 @@ export async function signInWithOAuth(provider: 'google' | 'apple'): Promise<voi
 
 export async function sendPasswordReset(email: string): Promise<void> {
   if (!isSupabaseConfigured) {
-    throw new UserSafeError(
-      'Password reset emails require Supabase Auth. In local mode, please create a new account or try the Demo Account.'
-    );
+    throw new UserSafeError('Password reset emails require Supabase Auth.');
   }
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
     redirectTo: window.location.origin,
@@ -7946,6 +7993,7 @@ export async function updateUserTheme(theme: ThemeName): Promise<void> {
 }
 
 export async function logOut(): Promise<void> {
+  await lockNotesSession();
   if (isSupabaseConfigured) {
     try {
       const { error } = await supabase.auth.signOut();
