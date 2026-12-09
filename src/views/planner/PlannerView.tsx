@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Plus,
@@ -12,6 +12,8 @@ import {
   FolderKanban,
   Wallet,
   Sun,
+  Upload,
+  X,
 } from 'lucide-react';
 import {
   StitchAnimatedTabs,
@@ -21,8 +23,10 @@ import {
   StitchProgressTrack,
 } from '../../components/ui';
 import { ChecklistTab } from '../../components/ChecklistTab';
+import { CompactFocusTimer } from '../../components/CompactFocusTimer';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
+import { MAX_ICS_BYTES } from '../../domain/ics';
 import type { YearlyHabitDashboard } from '../../domain/habits';
 import {
   buildQuietFinanceMarkers,
@@ -31,12 +35,14 @@ import {
   PRIORITY_META,
 } from '../../domain/planner';
 import {
+  commitIcsImport,
   createPlannerProject,
   createPlannerTask,
   createTimeBlock,
   deletePlannerProject,
   deletePlannerTask,
   deleteTimeBlock,
+  previewIcsImport,
   saveDailyPlan,
   updatePlannerTask,
   updateTimeBlock,
@@ -47,10 +53,12 @@ import type { CompassGoalsPayload } from '../../services/compass';
 import type {
   ChecklistItem,
   DebtItem,
+  IcsPreviewEvent,
   LifeArea,
   PlannerSubTab,
   SavingsGoal,
   TaskPriority,
+  TreeIconPack,
 } from '../../types';
 import { HabitsSubView } from './HabitsSubView';
 import { GoalsSubView } from './GoalsSubView';
@@ -62,6 +70,7 @@ interface PlannerViewProps {
   selectedDate: string;
   onSelectDate: (date: string) => void;
   discreteMode: boolean;
+  treeIconPack?: TreeIconPack;
   showFinanceOnCalendar: boolean;
   onToggleFinanceOnCalendar: (enabled: boolean) => void;
   data: PlannerDashboardPayload | null;
@@ -100,6 +109,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   selectedDate,
   onSelectDate,
   discreteMode,
+  treeIconPack = 'botanical',
   showFinanceOnCalendar,
   onToggleFinanceOnCalendar,
   data,
@@ -154,11 +164,89 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     'today'
   );
 
+  // Lightweight .ics Calendar Import state (ADR-022)
+  const icsInputRef = useRef<HTMLInputElement>(null);
+  const [icsRawText, setIcsRawText] = useState<string | null>(null);
+  const [icsPreviewEvents, setIcsPreviewEvents] = useState<IcsPreviewEvent[]>([]);
+  const [icsSelectedUids, setIcsSelectedUids] = useState<Set<string>>(() => new Set());
+  const [icsWarnings, setIcsWarnings] = useState<string[]>([]);
+  const [icsError, setIcsError] = useState<string | null>(null);
+  const [icsBusy, setIcsBusy] = useState(false);
+
   // New Project form state
   const [projectTitle, setProjectTitle] = useState('');
   const [projectArea, setProjectArea] = useState<LifeArea>('career');
   const [projectTargetDate, setProjectTargetDate] = useState('');
   const [addingProject, setAddingProject] = useState(false);
+
+  const handleIcsFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIcsError(null);
+    setIcsWarnings([]);
+
+    if (file.size > MAX_ICS_BYTES) {
+      setIcsError('Calendar file is over 1 MB. Export one term or month instead.');
+      return;
+    }
+
+    setIcsBusy(true);
+    try {
+      const text = await file.text();
+      const preview = await previewIcsImport(text, selectedDate);
+      if (preview.events.length === 0) {
+        setIcsError('No calendar events were found inside that .ics file.');
+        setIcsRawText(null);
+        setIcsPreviewEvents([]);
+        return;
+      }
+      setIcsRawText(text);
+      setIcsPreviewEvents(preview.events);
+      setIcsSelectedUids(new Set(preview.events.map((ev) => ev.externalIcsUid)));
+      setIcsWarnings(preview.warnings);
+    } catch (err) {
+      setIcsError(err instanceof Error ? err.message : 'Could not read that .ics file.');
+    } finally {
+      setIcsBusy(false);
+    }
+  };
+
+  const handleToggleIcsUid = (uid: string) => {
+    setIcsSelectedUids((prev) => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  };
+
+  const handleConfirmIcsImport = async () => {
+    if (!icsRawText || icsSelectedUids.size === 0) return;
+    setIcsBusy(true);
+    setIcsError(null);
+    try {
+      const res = await commitIcsImport({
+        icsContent: icsRawText,
+        referenceDate: selectedDate,
+        selectedUids: Array.from(icsSelectedUids),
+      });
+      setIcsRawText(null);
+      setIcsPreviewEvents([]);
+      setIcsSelectedUids(new Set());
+      setIcsWarnings([]);
+      await onRefreshPlanner();
+      showToast?.(
+        res.importedCount > 0
+          ? `Added ${res.importedCount} calendar ${res.importedCount === 1 ? 'block' : 'blocks'}${res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} already on calendar)` : ''}.`
+          : 'All selected events were already on your calendar.'
+      );
+    } catch (err) {
+      setIcsError(err instanceof Error ? err.message : 'Could not save imported blocks.');
+    } finally {
+      setIcsBusy(false);
+    }
+  };
 
   const dailyPlanSyncKey = data?.dailyPlan
     ? `${data.dailyPlan.planDate}:${data.dailyPlan.updatedAt}`
@@ -748,6 +836,17 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </div>
               </StitchCard>
 
+              {/* Compact Optional Focus Timer + Planned vs. Actual (ADR-015, ADR-025 — Today only) */}
+              <CompactFocusTimer
+                selectedDate={selectedDate}
+                todayBlocks={data?.todayBlocks ?? []}
+                todayTasks={todayTasks}
+                sessions={data?.focusSessions ?? []}
+                plannedVsActual={data?.plannedVsActual ?? null}
+                onRefreshPlanner={onRefreshPlanner}
+                showToast={showToast}
+              />
+
               {/* Daily Notes & End-of-Day Reflection */}
               <StitchCard className="space-y-3">
                 <div className="flex items-center gap-2">
@@ -865,18 +964,124 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               </button>
             </div>
 
-            {/* Quiet Cross-Space Finance Markers Toggle (ADR-022) */}
-            <label className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] px-3 py-2 text-xs font-bold text-[var(--c-tertiary)] cursor-pointer">
+            {/* Quiet Cross-Space Finance Markers Toggle (ADR-022) + Lightweight .ics Timetable Import */}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-2 rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] px-3 py-2 text-xs font-bold text-[var(--c-tertiary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showFinanceOnCalendar}
+                  onChange={(e) => onToggleFinanceOnCalendar(e.target.checked)}
+                  className="accent-[var(--c-secondary)]"
+                />
+                <Wallet className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
+                <span>Show Debt &amp; Savings deadlines</span>
+              </label>
+
               <input
-                type="checkbox"
-                checked={showFinanceOnCalendar}
-                onChange={(e) => onToggleFinanceOnCalendar(e.target.checked)}
-                className="accent-[var(--c-secondary)]"
+                ref={icsInputRef}
+                type="file"
+                accept=".ics,text/calendar"
+                onChange={handleIcsFileSelected}
+                className="hidden"
+                aria-label="Import .ics calendar file"
               />
-              <Wallet className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
-              <span>Show Debt &amp; Savings deadlines</span>
-            </label>
+              <StitchButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={icsBusy}
+                onClick={() => icsInputRef.current?.click()}
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{icsBusy ? 'Reading .ics...' : 'Import .ics Timetable'}</span>
+              </StitchButton>
+            </div>
           </div>
+
+          {/* .ics Calendar Import Preview & Confirmation Card (ADR-022) */}
+          {icsError && (
+            <div className="rounded-[14px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 px-4 py-2.5 text-xs font-bold text-[var(--c-alert)] flex items-center justify-between gap-2">
+              <span>{icsError}</span>
+              <button
+                type="button"
+                onClick={() => setIcsError(null)}
+                aria-label="Dismiss calendar import error"
+                className="p-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {icsPreviewEvents.length > 0 && (
+            <StitchCard tone="secondarySoft" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">
+                    Confirm .ics Import ({icsSelectedUids.size} of {icsPreviewEvents.length} selected)
+                  </p>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    Review your classes or events before adding them as Time Blocks. Duplicates are skipped automatically.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StitchButton
+                    type="button"
+                    size="sm"
+                    disabled={icsBusy || icsSelectedUids.size === 0}
+                    onClick={() => void handleConfirmIcsImport()}
+                  >
+                    {icsBusy ? 'Importing...' : `Add ${icsSelectedUids.size} to Calendar`}
+                  </StitchButton>
+                  <StitchButton
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setIcsRawText(null);
+                      setIcsPreviewEvents([]);
+                      setIcsSelectedUids(new Set());
+                    }}
+                  >
+                    Cancel
+                  </StitchButton>
+                </div>
+              </div>
+
+              {icsWarnings.length > 0 && (
+                <p className="text-[11px] font-bold text-[var(--c-primary)]">
+                  {icsWarnings.join(' ')}
+                </p>
+              )}
+
+              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                {icsPreviewEvents.map((ev) => {
+                  const checked = icsSelectedUids.has(ev.externalIcsUid);
+                  return (
+                    <li key={ev.externalIcsUid}>
+                      <label className="flex items-start gap-2 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-2.5 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => handleToggleIcsUid(ev.externalIcsUid)}
+                          className="mt-0.5 accent-[var(--c-secondary)]"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-extrabold text-[var(--c-tertiary)] truncate">
+                            {ev.title}
+                          </p>
+                          <p className="text-[10px] font-bold text-[var(--c-muted)] tabular-numbers">
+                            {ev.planDate} · {formatMinuteOfDay(ev.startMinute)}–
+                            {formatMinuteOfDay(ev.endMinute)}
+                          </p>
+                        </div>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </StitchCard>
+          )}
 
           {/* Weekly or Monthly Calendar View */}
           {calendarMode === 'week' ? (
@@ -1271,6 +1476,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         <HabitsSubView
           year={habitsYear}
           month={habitsMonth}
+          treeIconPack={treeIconPack}
           onChangeYearMonth={onChangeHabitsYearMonth}
           monthlyData={habitsData}
           yearlyData={yearlyHabitsData}

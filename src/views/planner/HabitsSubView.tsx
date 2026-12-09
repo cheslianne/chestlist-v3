@@ -34,12 +34,13 @@ import {
   updateHabit,
   type MonthlyHabitsPayload,
 } from '../../services/habits';
-import type { HabitCadence, LifeArea } from '../../types';
+import type { HabitCadence, LifeArea, TreeIconPack } from '../../types';
 import { cn } from '../../lib/cn';
 
 interface HabitsSubViewProps {
   year: number;
   month: number;
+  treeIconPack?: TreeIconPack;
   onChangeYearMonth: (year: number, month: number) => void;
   monthlyData: MonthlyHabitsPayload | null;
   yearlyData: YearlyHabitDashboard | null;
@@ -104,6 +105,7 @@ const ProgressRing: React.FC<{
 export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   year,
   month,
+  treeIconPack = 'botanical',
   onChangeYearMonth,
   monthlyData,
   yearlyData,
@@ -389,6 +391,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               <HabitTreeIllustration
                 stage={analytics?.todayTree.stage ?? 1}
                 size="lg"
+                pack={treeIconPack}
               />
               <div className="min-w-0 space-y-1">
                 <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary)]">
@@ -708,7 +711,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           }}
                         />
                       </div>
-                      <HabitTreeIllustration stage={pt.treeStage} size="xs" />
+                      <HabitTreeIllustration stage={pt.treeStage} size="xs" pack={treeIconPack} />
                       <span
                         className={cn(
                           'text-[9px] font-extrabold tabular-numbers',
@@ -1139,7 +1142,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           style={{ height: `${Math.max(m.percentage, m.doneCount > 0 ? 12 : 4)}%` }}
                         />
                       </div>
-                      <HabitTreeIllustration stage={m.treeStage} size="sm" />
+                      <HabitTreeIllustration stage={m.treeStage} size="sm" pack={treeIconPack} />
                       <span className="text-[11px] font-extrabold text-[var(--c-tertiary)]">
                         {m.label}
                       </span>

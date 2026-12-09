@@ -1,6 +1,8 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../domain/dates';
+import { computePlannedVsActual } from '../domain/focus';
+import { parseIcsCalendar } from '../domain/ics';
 import {
   bucketTasksByPriority,
   buildWeeklyReviewSnapshot,
@@ -11,6 +13,9 @@ import {
 } from '../domain/planner';
 import type {
   DailyPlan,
+  FocusSessionRecord,
+  IcsPreviewEvent,
+  PlannedVsActualReport,
   PlannerProject,
   PlannerTask,
   TaskPriority,
@@ -43,6 +48,24 @@ export interface PlannerDashboardPayload {
   queues: ReturnType<typeof categorizeSmartQueues<PlannerTask>>;
   priorityBuckets: Record<TaskPriority, PlannerTask[]>;
   projects: ProjectWithProgress[];
+  focusSessions: FocusSessionRecord[];
+  plannedVsActual: PlannedVsActualReport;
+}
+
+export interface IcsImportPreviewPayload {
+  preview: true;
+  events: IcsPreviewEvent[];
+  skippedCount: number;
+  truncated: boolean;
+  warnings: string[];
+}
+
+export interface IcsImportCommitPayload {
+  preview: false;
+  importedCount: number;
+  skippedDuplicates: number;
+  blocks: TimeBlock[];
+  warnings: string[];
 }
 
 export interface SundayResetPayload {
@@ -68,6 +91,7 @@ interface DemoPlannerState {
   tasks: PlannerTask[];
   dailyPlans: Record<string, DailyPlan>;
   timeBlocks: TimeBlock[];
+  focusSessions?: FocusSessionRecord[];
   weeklyReviews: WeeklyReview[];
 }
 
@@ -292,6 +316,8 @@ export async function fetchPlannerDashboard(
       );
     const todayBlocks = sortTimeBlocks(weekBlocks.filter((b) => b.planDate === date));
     const review = state.weeklyReviews.find((r) => r.weekStart === weekStart);
+    const focusSessions = (state.focusSessions ?? []).filter((s) => s.sessionDate === date);
+    const plannedVsActual = computePlannedVsActual(date, todayBlocks, focusSessions);
 
     return {
       date,
@@ -309,6 +335,8 @@ export async function fetchPlannerDashboard(
         ...p,
         progress: computeProjectProgress(p, state.tasks, date),
       })),
+      focusSessions,
+      plannedVsActual,
     };
   }
 
@@ -653,4 +681,156 @@ export async function fetchWeeklyReviewHistory(): Promise<WeeklyReview[]> {
 
   const res = await apiRequest<{ reviews: WeeklyReview[] }>('/reviews/weekly');
   return res.reviews;
+}
+
+export async function logFocusSession(input: {
+  sessionDate: string;
+  timeBlockId?: string | null;
+  taskId?: string | null;
+  label: string;
+  durationSeconds: number;
+  startedAt?: string;
+  endedAt?: string;
+}): Promise<{ session: FocusSessionRecord; report: PlannedVsActualReport }> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const endedAt = input.endedAt || new Date().toISOString();
+    const startedAt =
+      input.startedAt ||
+      new Date(new Date(endedAt).getTime() - input.durationSeconds * 1000).toISOString();
+    const session: FocusSessionRecord = {
+      id: `demo-focus-${Date.now()}`,
+      sessionDate: input.sessionDate,
+      timeBlockId: input.timeBlockId ?? null,
+      taskId: input.taskId ?? null,
+      label: input.label.trim() || 'Focus block',
+      durationSeconds: Math.max(1, Math.round(input.durationSeconds)),
+      startedAt,
+      endedAt,
+    };
+    state.focusSessions = [session, ...(state.focusSessions ?? [])];
+    saveDemoPlannerState(state);
+
+    const todayBlocks = state.timeBlocks.filter((b) => b.planDate === input.sessionDate);
+    const daySessions = state.focusSessions.filter((s) => s.sessionDate === input.sessionDate);
+    return {
+      session,
+      report: computePlannedVsActual(input.sessionDate, todayBlocks, daySessions),
+    };
+  }
+
+  return apiRequest<{ session: FocusSessionRecord; report: PlannedVsActualReport }>(
+    '/planner/focus-sessions',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }
+  );
+}
+
+export async function deleteFocusSession(sessionId: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    state.focusSessions = (state.focusSessions ?? []).filter((s) => s.id !== sessionId);
+    saveDemoPlannerState(state);
+    return;
+  }
+
+  await apiRequest(`/planner/focus-sessions/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function previewIcsImport(
+  icsContent: string,
+  referenceDate: string = getManilaDateString()
+): Promise<IcsImportPreviewPayload> {
+  if (await shouldUseDevDemoStore()) {
+    const parsed = parseIcsCalendar(icsContent, referenceDate);
+    return {
+      preview: true,
+      events: parsed.events,
+      skippedCount: parsed.skippedCount,
+      truncated: parsed.truncated,
+      warnings: parsed.warnings,
+    };
+  }
+
+  return apiRequest<IcsImportPreviewPayload>('/planner/import-ics', {
+    method: 'POST',
+    body: JSON.stringify({ icsContent, preview: true, referenceDate }),
+  });
+}
+
+export async function commitIcsImport(input: {
+  icsContent: string;
+  referenceDate?: string;
+  selectedUids?: string[];
+  color?: string;
+}): Promise<IcsImportCommitPayload> {
+  const referenceDate = input.referenceDate || getManilaDateString();
+  const color = input.color || '#2C5E5A';
+
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const parsed = parseIcsCalendar(input.icsContent, referenceDate);
+    const selectedSet = input.selectedUids ? new Set(input.selectedUids) : null;
+    const chosen = selectedSet
+      ? parsed.events.filter((ev) => selectedSet.has(ev.externalIcsUid))
+      : parsed.events;
+
+    const existingKeys = new Set(
+      state.timeBlocks
+        .filter((b) => Boolean(b.externalIcsUid))
+        .map((b) => `${b.planDate}::${b.externalIcsUid}`)
+    );
+
+    const created: TimeBlock[] = [];
+    let skippedDuplicates = 0;
+
+    for (const ev of chosen) {
+      const key = `${ev.planDate}::${ev.externalIcsUid}`;
+      if (existingKeys.has(key)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingKeys.add(key);
+      const block: TimeBlock = {
+        id: `demo-ics-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        planDate: ev.planDate,
+        taskId: null,
+        title: ev.title,
+        lifeArea: 'career',
+        priority: 'medium',
+        startMinute: ev.startMinute,
+        endMinute: ev.endMinute,
+        color,
+        source: 'ics_import',
+        externalIcsUid: ev.externalIcsUid,
+        isCompleted: false,
+      };
+      state.timeBlocks.push(block);
+      created.push(block);
+    }
+
+    saveDemoPlannerState(state);
+    return {
+      preview: false,
+      importedCount: created.length,
+      skippedDuplicates,
+      blocks: created,
+      warnings: parsed.warnings,
+    };
+  }
+
+  return apiRequest<IcsImportCommitPayload>('/planner/import-ics', {
+    method: 'POST',
+    body: JSON.stringify({
+      icsContent: input.icsContent,
+      preview: false,
+      referenceDate,
+      selectedUids: input.selectedUids,
+      color,
+    }),
+  });
 }

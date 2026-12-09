@@ -441,3 +441,88 @@ export async function generateEnergyPatternReport(
   });
   return res.report;
 }
+
+const DEMO_HEALTH_SYNC_KEY = 'chestlist_dev_demo_health_sync_v1';
+
+export async function fetchHealthSyncStatus(): Promise<{
+  configured: boolean;
+  tokenPrefix: string | null;
+  lastSyncedAt: string | null;
+  webhookPath: string;
+}> {
+  if (await shouldUseDevDemoStore()) {
+    try {
+      const raw = window.localStorage.getItem(DEMO_HEALTH_SYNC_KEY);
+      if (raw) {
+        return JSON.parse(raw) as {
+          configured: boolean;
+          tokenPrefix: string | null;
+          lastSyncedAt: string | null;
+          webhookPath: string;
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return {
+      configured: false,
+      tokenPrefix: null,
+      lastSyncedAt: null,
+      webhookPath: '/api/v1/energy-cycle/health-sync',
+    };
+  }
+
+  return apiRequest('/health-sync/status');
+}
+
+export async function generateHealthSyncToken(): Promise<{
+  token: string;
+  tokenPrefix: string;
+  lastSyncedAt: string | null;
+  webhookPath: string;
+}> {
+  if (await shouldUseDevDemoStore()) {
+    const randomPart = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const token = `cl_hs_demo_${randomPart}`;
+    const tokenPrefix = `${token.slice(0, 12)}••••`;
+    const stored = {
+      configured: true,
+      tokenPrefix,
+      lastSyncedAt: null,
+      webhookPath: '/api/v1/energy-cycle/health-sync',
+    };
+    try {
+      window.localStorage.setItem(DEMO_HEALTH_SYNC_KEY, JSON.stringify(stored));
+    } catch {
+      // ignore
+    }
+    return { token, tokenPrefix, lastSyncedAt: null, webhookPath: stored.webhookPath };
+  }
+
+  return apiRequest('/health-sync/token', { method: 'POST' });
+}
+
+export async function revokeHealthSyncToken(): Promise<{
+  configured: boolean;
+  tokenPrefix: string | null;
+  lastSyncedAt: string | null;
+  webhookPath: string;
+}> {
+  if (await shouldUseDevDemoStore()) {
+    try {
+      window.localStorage.removeItem(DEMO_HEALTH_SYNC_KEY);
+    } catch {
+      // ignore
+    }
+    return {
+      configured: false,
+      tokenPrefix: null,
+      lastSyncedAt: null,
+      webhookPath: '/api/v1/energy-cycle/health-sync',
+    };
+  }
+
+  return apiRequest('/health-sync/token', { method: 'DELETE' });
+}

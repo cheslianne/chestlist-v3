@@ -20,13 +20,18 @@ import {
   AlertCircle,
   Check,
   ChevronRight,
+  Sun,
+  Moon,
+  Trees,
 } from 'lucide-react';
 import type {
   CategoryConfig,
+  ColorMode,
   DebtReminder,
   PrimarySpace,
   SongLanguage,
   ThemeName,
+  TreeIconPack,
   UserProfile,
 } from '../types';
 import * as api from '../api';
@@ -48,6 +53,10 @@ export interface ShellControlsProps {
   onSelectSpace: (space: PrimarySpace) => void;
   currentTheme: ThemeName;
   onThemeChange: (theme: ThemeName) => void;
+  colorMode: ColorMode;
+  onToggleColorMode: () => void;
+  treeIconPack: TreeIconPack;
+  onTreeIconPackChange: (pack: TreeIconPack) => void;
   discreteMode: boolean;
   onToggleDiscreteMode: () => void;
   activeReminders: DebtReminder[];
@@ -88,6 +97,10 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
   onSelectSpace,
   currentTheme,
   onThemeChange,
+  colorMode,
+  onToggleColorMode,
+  treeIconPack,
+  onTreeIconPackChange,
   discreteMode,
   onToggleDiscreteMode,
   activeReminders,
@@ -294,14 +307,30 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
           )}
         </button>
 
-        {/* Theme + Alerts Row */}
+        {/* Theme + Warm Dark Mode + Alerts Row */}
         <div
           className={cn(
             'flex items-center gap-2',
             collapsed ? 'flex-col' : 'justify-between'
           )}
         >
-          <ThemeSwitcher currentTheme={currentTheme} onThemeChange={onThemeChange} />
+          <div className={cn('flex items-center gap-1.5', collapsed ? 'flex-col' : '')}>
+            <ThemeSwitcher currentTheme={currentTheme} onThemeChange={onThemeChange} />
+            <button
+              type="button"
+              onClick={onToggleColorMode}
+              aria-pressed={colorMode === 'dark'}
+              aria-label={colorMode === 'dark' ? 'Switch to Warm Light Mode' : 'Switch to Warm Dark Mode'}
+              title={colorMode === 'dark' ? 'Switch to Warm Light Mode' : 'Switch to Warm Dark Mode'}
+              className="w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
+            >
+              {colorMode === 'dark' ? (
+                <Sun className="w-4 h-4 text-[var(--c-primary)]" strokeWidth={2.2} />
+              ) : (
+                <Moon className="w-4 h-4 text-[var(--c-primary)]" strokeWidth={2.2} />
+              )}
+            </button>
+          </div>
 
           {/* Notification Bell */}
           <div className="relative" ref={notifRef}>
@@ -468,6 +497,37 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   {autoReadMoodOnSave ? 'ON' : 'OFF'}
                 </span>
               </button>
+
+              <div className="px-2.5 py-1.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                  <Trees className="w-3.5 h-3.5" />
+                  <span>Habit Tree Style</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      ['botanical', 'Leafy'],
+                      ['sakura', 'Sakura'],
+                      ['pine', 'Pine'],
+                    ] as const
+                  ).map(([pack, label]) => (
+                    <button
+                      key={pack}
+                      type="button"
+                      onClick={() => onTreeIconPackChange(pack)}
+                      className={cn(
+                        'px-2 py-1 rounded-[8px] text-[11px] font-bold cursor-pointer border transition-colors',
+                        treeIconPack === pack
+                          ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
+                          : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'
+                      )}
+                    >
+                      {treeIconPack === pack && <Check className="w-3 h-3 inline mr-0.5" />}
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div className="px-2.5 py-1.5 space-y-1.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">

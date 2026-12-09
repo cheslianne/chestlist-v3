@@ -1688,6 +1688,18 @@ function mapSupabaseAuthUserToProfile(
     name: dbProfile?.display_name || meta.display_name || meta.full_name || authUser.email?.split('@')[0] || 'Chestlist User',
     email: dbProfile?.email || authUser.email || '',
     theme: fromDbTheme(dbProfile?.theme || meta.theme),
+    colorMode: dbProfile?.color_mode === 'dark' ? 'dark' : dbProfile?.color_mode === 'light' ? 'light' : undefined,
+    iconPackTree:
+      dbProfile?.icon_pack_tree === 'sakura' ||
+      dbProfile?.icon_pack_tree === 'pine' ||
+      dbProfile?.icon_pack_tree === 'botanical'
+        ? dbProfile.icon_pack_tree
+        : undefined,
+    discreteMode: typeof dbProfile?.discrete_mode === 'boolean' ? dbProfile.discrete_mode : undefined,
+    showFinanceOnCalendar:
+      typeof dbProfile?.show_finance_on_calendar === 'boolean'
+        ? dbProfile.show_finance_on_calendar
+        : undefined,
     spendingStyle: (dbProfile?.spending_style || meta.spending_style) as SpendingStyle | undefined,
     createdAt: dbProfile?.created_at
       ? new Date(dbProfile.created_at).getTime()

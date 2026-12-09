@@ -35,6 +35,7 @@ import { PRIORITY_META } from './domain/planner';
 import type { DayPlanProposal } from './domain/energy';
 import type { YearlyHabitDashboard } from './domain/habits';
 import { useDiscreteMode } from './hooks/useDiscreteMode';
+import { useColorMode } from './hooks/useColorMode';
 import {
   fetchEnergyCycleDashboard,
   saveDailyEnergyLog,
@@ -133,6 +134,12 @@ export default function App() {
   const { discreteMode, toggleDiscreteMode } = useDiscreteMode(
     currentUser?.id,
     currentUser?.discreteMode
+  );
+
+  const { colorMode, toggleColorMode, treeIconPack, setTreeIconPack } = useColorMode(
+    currentUser?.id,
+    currentUser?.colorMode,
+    currentUser?.iconPackTree
   );
 
   const [isLoading, setIsLoading] = useState(true);
@@ -830,6 +837,10 @@ export default function App() {
         }}
         discreteMode={discreteMode}
         onToggleDiscreteMode={toggleDiscreteMode}
+        colorMode={colorMode}
+        onToggleColorMode={toggleColorMode}
+        treeIconPack={treeIconPack}
+        onTreeIconPackChange={setTreeIconPack}
         activeReminders={financialHealth?.activeReminders || []}
         categoryLimits={categoryLimits}
         onNavigateDebtReminder={() => handleOpenSpace('finances', 'debt-wallet')}
@@ -877,6 +888,7 @@ export default function App() {
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 discreteMode={discreteMode}
+                treeIconPack={treeIconPack}
                 financialHealth={financialHealth}
                 checklist={checklist}
                 plannerData={plannerData}
@@ -909,6 +921,7 @@ export default function App() {
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 discreteMode={discreteMode}
+                treeIconPack={treeIconPack}
                 showFinanceOnCalendar={showFinanceOnCalendar}
                 onToggleFinanceOnCalendar={handleToggleFinanceOnCalendar}
                 data={plannerData}

@@ -59,10 +59,13 @@ export function createApp(options: CreateAppOptions = {}): {
 
   applySecurityMiddleware(app, config);
 
-  // Enforce strict 64kb JSON limit everywhere except the dedicated Huawei screenshot upload route (5mb)
+  // Enforce strict 64kb JSON limit everywhere except dedicated upload routes (Huawei screenshot 5mb, .ics 1.5mb)
   const standardJsonParser = express.json({ limit: '64kb' });
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.path === '/api/v1/energy-cycle/import-huawei-screenshot') {
+    if (
+      req.path === '/api/v1/energy-cycle/import-huawei-screenshot' ||
+      req.path === '/api/v1/planner/import-ics'
+    ) {
       next();
       return;
     }

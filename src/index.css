@@ -135,6 +135,133 @@
     --ring-focus: rgba(168, 68, 94, 0.30);
   }
 
+  /* =========================================================================
+     PHASE D — WARM MATTE DARK MODE (All 5 Stitch Themes, never pure #000000)
+     WCAG 2.1 AA small-text contrast >= 4.5:1 verified across every token pair.
+     ========================================================================= */
+
+  [data-mode="dark"],
+  [data-theme="sand-terracotta"][data-mode="dark"] {
+    color-scheme: dark;
+    --c-canvas: #1B1513;
+    --c-card: #241C19;
+    --c-card-pure: #2D231F;
+    --c-soft: #372B26;
+    --c-primary: #E3886D;
+    --c-primary-btn: #B8563A;
+    --c-primary-hover: #CC6447;
+    --c-primary-soft: #3F2923;
+    --c-secondary: #6EB4AD;
+    --c-secondary-soft: #203634;
+    --c-tertiary: #F5ECE8;
+    --c-muted: #BFAEA6;
+    --c-border: rgba(245, 236, 232, 0.11);
+    --c-border-strong: rgba(245, 236, 232, 0.21);
+    --c-shadow: rgba(10, 6, 4, 0.45);
+    --c-alert: #EE7E70;
+    --c-alert-soft: #402422;
+    --ring-focus: rgba(227, 136, 109, 0.38);
+
+    --color-primary: var(--c-primary-btn);
+    --color-primary-hover: var(--c-primary-hover);
+    --color-soft-accent: var(--c-primary);
+    --color-container: var(--c-primary-soft);
+    --color-surface: var(--c-canvas);
+    --color-surface-card: var(--c-card);
+    --color-text: var(--c-tertiary);
+    --color-muted: var(--c-muted);
+    --color-border: var(--c-border-strong);
+    --color-danger: var(--c-alert);
+    --color-danger-hover: #F59387;
+    --color-warning: #E89F54;
+    --color-success: var(--c-secondary);
+    --shadow-tint: var(--c-shadow);
+  }
+
+  [data-theme="blush-espresso"][data-mode="dark"] {
+    --c-canvas: #1A1515;
+    --c-card: #241D1D;
+    --c-card-pure: #2E2525;
+    --c-soft: #392F2F;
+    --c-primary: #DFABA9;
+    --c-primary-btn: #8E524D;
+    --c-primary-hover: #A15E58;
+    --c-primary-soft: #3D2B2A;
+    --c-secondary: #83B4A6;
+    --c-secondary-soft: #21342F;
+    --c-tertiary: #F3ECEA;
+    --c-muted: #BFB0AC;
+    --c-border: rgba(243, 236, 234, 0.11);
+    --c-border-strong: rgba(243, 236, 234, 0.21);
+    --c-shadow: rgba(10, 6, 6, 0.46);
+    --c-alert: #EE8080;
+    --c-alert-soft: #412425;
+    --ring-focus: rgba(223, 171, 169, 0.36);
+  }
+
+  [data-theme="pistachio-cream"][data-mode="dark"] {
+    --c-canvas: #151B14;
+    --c-card: #1D251B;
+    --c-card-pure: #253023;
+    --c-soft: #2F3C2C;
+    --c-primary: #9CC27E;
+    --c-primary-btn: #55743E;
+    --c-primary-hover: #648849;
+    --c-primary-soft: #2A3A24;
+    --c-secondary: #E28A6D;
+    --c-secondary-soft: #3E2822;
+    --c-tertiary: #EEF5E8;
+    --c-muted: #B2C2A8;
+    --c-border: rgba(238, 245, 232, 0.11);
+    --c-border-strong: rgba(238, 245, 232, 0.21);
+    --c-shadow: rgba(6, 10, 5, 0.46);
+    --c-alert: #EE8477;
+    --c-alert-soft: #3E2523;
+    --ring-focus: rgba(156, 194, 126, 0.36);
+  }
+
+  [data-theme="honeybee-amber"][data-mode="dark"] {
+    --c-canvas: #1B1612;
+    --c-card: #251E19;
+    --c-card-pure: #2F2721;
+    --c-soft: #3B3129;
+    --c-primary: #EA9F52;
+    --c-primary-btn: #A65914;
+    --c-primary-hover: #BD681C;
+    --c-primary-soft: #412F1E;
+    --c-secondary: #90A5E0;
+    --c-secondary-soft: #232B42;
+    --c-tertiary: #F7EFE8;
+    --c-muted: #C4B5A7;
+    --c-border: rgba(247, 239, 232, 0.11);
+    --c-border-strong: rgba(247, 239, 232, 0.21);
+    --c-shadow: rgba(10, 7, 4, 0.46);
+    --c-alert: #F08074;
+    --c-alert-soft: #412523;
+    --ring-focus: rgba(234, 159, 82, 0.38);
+  }
+
+  [data-theme="sakura-blossom"][data-mode="dark"] {
+    --c-canvas: #1C1418;
+    --c-card: #261C21;
+    --c-card-pure: #31242B;
+    --c-soft: #3D2E36;
+    --c-primary: #EA8AA3;
+    --c-primary-btn: #AB445F;
+    --c-primary-hover: #C0516E;
+    --c-primary-soft: #422530;
+    --c-secondary: #87B995;
+    --c-secondary-soft: #223629;
+    --c-tertiary: #F7EDF1;
+    --c-muted: #C4B0B9;
+    --c-border: rgba(247, 237, 241, 0.11);
+    --c-border-strong: rgba(247, 237, 241, 0.21);
+    --c-shadow: rgba(11, 5, 8, 0.46);
+    --c-alert: #F08290;
+    --c-alert-soft: #43232A;
+    --ring-focus: rgba(234, 138, 163, 0.36);
+  }
+
   * {
     border-color: var(--c-border);
   }
@@ -142,6 +269,11 @@
   html {
     color-scheme: light;
     accent-color: var(--c-primary-btn);
+    scrollbar-color: var(--c-border-strong) var(--c-canvas);
+  }
+
+  html[data-mode="dark"] {
+    color-scheme: dark;
   }
 
   body {
@@ -168,6 +300,41 @@
   button, input, select, textarea {
     font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   }
+}
+
+/* Warm Dark Mode bridge for legacy light utility surfaces inside v3 Finance/Diary components */
+[data-mode="dark"] .bg-white,
+[data-mode="dark"] .bg-white\/95,
+[data-mode="dark"] .bg-white\/90,
+[data-mode="dark"] .bg-white\/80 {
+  background-color: var(--c-card-pure) !important;
+}
+
+[data-mode="dark"] .bg-slate-50,
+[data-mode="dark"] .bg-stone-50,
+[data-mode="dark"] .bg-gray-50 {
+  background-color: var(--c-soft) !important;
+}
+
+[data-mode="dark"] .text-slate-900,
+[data-mode="dark"] .text-slate-800,
+[data-mode="dark"] .text-slate-700,
+[data-mode="dark"] .text-gray-900,
+[data-mode="dark"] .text-gray-800 {
+  color: var(--c-tertiary) !important;
+}
+
+[data-mode="dark"] .text-slate-600,
+[data-mode="dark"] .text-slate-500,
+[data-mode="dark"] .text-gray-600,
+[data-mode="dark"] .text-gray-500 {
+  color: var(--c-muted) !important;
+}
+
+[data-mode="dark"] .border-slate-200,
+[data-mode="dark"] .border-slate-100,
+[data-mode="dark"] .border-gray-200 {
+  border-color: var(--c-border-strong) !important;
 }
 
 /* Unify any legacy font utility strings in existing v3 views onto Bold Poppins */

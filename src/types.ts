@@ -388,6 +388,8 @@ export interface UserProfile {
   name: string;
   email: string;
   theme: ThemeName;
+  colorMode?: ColorMode;
+  iconPackTree?: TreeIconPack;
   spendingStyle?: SpendingStyle;
   discreteMode?: boolean;
   showFinanceOnCalendar?: boolean;
@@ -549,6 +551,7 @@ export interface TimeBlock {
   endMinute: number;
   color: string;
   source: 'manual' | 'ics_import' | 'ai_plan';
+  externalIcsUid?: string | null;
   isCompleted: boolean;
 }
 
@@ -685,6 +688,53 @@ export interface VisionBoardYear {
   gratitudeIntentions: string[];
   updatedAt: string;
 }
+
+// =============================================================================
+// Phase D — Focus Timer, Warm Dark Mode, .ics Calendar Import & Android Sync
+// =============================================================================
+
+export type ColorMode = 'light' | 'dark';
+export type TreeIconPack = 'botanical' | 'sakura' | 'pine';
+
+export interface FocusSessionRecord {
+  id: string;
+  sessionDate: string; // YYYY-MM-DD
+  timeBlockId: string | null;
+  taskId: string | null;
+  label: string;
+  durationSeconds: number;
+  startedAt: string;
+  endedAt: string;
+}
+
+export interface PlannedVsActualReport {
+  date: string;
+  plannedMinutes: number;
+  actualMinutes: number;
+  sessionsCount: number;
+  completedBlocksCount: number;
+  totalBlocksCount: number;
+  ratioPct: number;
+  tone: 'steady' | 'gentle' | 'open';
+  summary: string;
+}
+
+export interface IcsPreviewEvent {
+  externalIcsUid: string;
+  planDate: string; // YYYY-MM-DD
+  title: string;
+  startMinute: number;
+  endMinute: number;
+  isRecurring: boolean;
+}
+
+export interface HealthSyncStatus {
+  configured: boolean;
+  tokenPrefix: string | null;
+  lastSyncedAt: string | null;
+  webhookPath: string;
+}
+
 
 
 

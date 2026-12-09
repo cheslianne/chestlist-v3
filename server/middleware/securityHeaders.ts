@@ -48,7 +48,7 @@ export function applySecurityMiddleware(app: Express, config: ServerConfig): voi
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Health-Sync-Token'],
     })
   );
 }

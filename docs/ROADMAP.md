@@ -52,16 +52,16 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## NOW — Phase D: Compact Focus Timer, Warm Dark Mode, `.ics` Import & Android Sync
+## COMPLETED — Phase D: Compact Focus Timer, Warm Dark Mode, `.ics` Import & Android Sync ✅
 
-- **Compact Optional Focus Timer (`ADR-015`, `ADR-025`):** Unobtrusive `Start / Pause / Reset` timer card tucked cleanly inside `Planner → Today` + non-judgmental **Planned vs. Actual** reflection.
-- **Warm Dark Mode (`ADR-025`):** Warm matte dark variants across all **5 Stitch themes** (`[data-mode="dark"]`) + swappable Mood/Weather/Habit Tree icon packs.
-- **Lightweight `.ics` Calendar Import (`ADR-022`):** Upload school/work `.ics` timetables (`<= 1 MB`) directly into `Planner → Calendar`.
-- **Tier 2 Health Sync (Infinix Android):** Personal token-authenticated webhook (`POST /api/v1/energy-cycle/health-sync`) for **MacroDroid / Tasker** automated daily pushes.
+- **Compact Optional Focus Timer (`ADR-015`, `ADR-025`):** Unobtrusive silent `15m / 25m / 45m` `Start / Pause / Reset` timer card tucked cleanly inside `Planner → Today` + calm, non-judgmental **Planned vs. Actual** reflection (`focus_sessions`).
+- **Warm Dark Mode (`ADR-025`):** Warm matte dark variants across all **5 Stitch themes** (`[data-mode="dark"]`, zero `#000000`, CSP-safe FOUC prevention + `color-scheme` sync) + swappable Habit Tree styles (`Leafy`, `Sakura`, `Pine`).
+- **Lightweight `.ics` Calendar Import (`ADR-022`):** Upload school/work `.ics` timetables (`<= 1 MB`) directly into `Planner → Calendar` with user-confirmed preview and automatic duplicate skipping.
+- **Tier 2 Health Sync (Infinix Android):** Personal SHA-256 hashed token-authenticated webhook (`POST /api/v1/energy-cycle/health-sync`) with generate/rotate/revoke UI and copy-paste **MacroDroid / Tasker** JSON setup card inside `Energy & Cycle → Dashboard`.
 
 ---
 
-## LATER — Phase E: Keepsakes → Unlocked Bookshelf & Monthly Photo Calendar (`ADR-017`)
+## NOW — Phase E: Keepsakes → Unlocked Bookshelf & Monthly Photo Calendar (`ADR-017`)
 
 - Unlocked **`Bookshelf`** sub-tab sitting cleanly beside PIN-locked `Diary 🔒` inside `Keepsakes`.
 - Monthly calendar where tapping any date saves up to **5 client-compressed WebP photos** (EXIF GPS stripped, private Storage signed URLs) with custom frame styles (`Instant Print`, `Postage Stamp`, `Clean Minimal`), accent color, sticker, and caption.

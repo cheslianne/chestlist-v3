@@ -1,9 +1,14 @@
-import { Router, type RequestHandler, type Response } from 'express';
+import express, { Router, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../../src/domain/dates.ts';
 import { computePersonalPatternStats } from '../../src/domain/energy.ts';
+import {
+  computePlannedVsActual,
+  MAX_FOCUS_SESSION_SECONDS,
+} from '../../src/domain/focus.ts';
+import { MAX_ICS_BYTES, parseIcsCalendar } from '../../src/domain/ics.ts';
 import {
   bucketTasksByPriority,
   buildWeeklyReviewSnapshot,
@@ -111,6 +116,24 @@ const completeSundayResetSchema = z.object({
   habitCompletionPct: z.number().min(0).max(100).optional().default(0),
 });
 
+const createFocusSessionSchema = z.object({
+  sessionDate: z.string().regex(DATE_RE).optional(),
+  timeBlockId: z.string().uuid().nullable().optional().default(null),
+  taskId: z.string().uuid().nullable().optional().default(null),
+  label: z.string().trim().min(1).max(140).optional().default('Focus block'),
+  durationSeconds: z.number().int().min(1).max(MAX_FOCUS_SESSION_SECONDS),
+  startedAt: z.string().datetime().optional(),
+  endedAt: z.string().datetime().optional(),
+});
+
+const importIcsSchema = z.object({
+  icsContent: z.string().min(1),
+  preview: z.boolean().optional().default(true),
+  referenceDate: z.string().regex(DATE_RE).optional(),
+  selectedUids: z.array(z.string().min(1).max(200)).max(150).optional(),
+  color: z.string().trim().min(3).max(24).optional().default('#2C5E5A'),
+});
+
 export function createPlannerRouter(options: {
   store: LifeStore;
   authJwt: RequestHandler;
@@ -126,13 +149,15 @@ export function createPlannerRouter(options: {
       const date = DATE_RE.test(rawDate) ? rawDate : getManilaDateString();
       const { weekStart, weekEnd, isSunday } = getManilaWeekBounds(date);
 
-      const [dailyPlan, weekBlocks, tasks, projects, thisWeekReview] = await Promise.all([
-        store.getDailyPlan(userId, date),
-        store.listTimeBlocks(userId, weekStart, weekEnd),
-        store.listTasks(userId),
-        store.listProjects(userId),
-        store.getWeeklyReview(userId, weekStart),
-      ]);
+      const [dailyPlan, weekBlocks, tasks, projects, thisWeekReview, focusSessions] =
+        await Promise.all([
+          store.getDailyPlan(userId, date),
+          store.listTimeBlocks(userId, weekStart, weekEnd),
+          store.listTasks(userId),
+          store.listProjects(userId),
+          store.getWeeklyReview(userId, weekStart),
+          store.listFocusSessions(userId, date),
+        ]);
 
       const todayBlocks = sortTimeBlocks(weekBlocks.filter((b) => b.planDate === date));
       const queues = categorizeSmartQueues(tasks, date);
@@ -141,6 +166,7 @@ export function createPlannerRouter(options: {
         ...project,
         progress: computeProjectProgress(project, tasks, date),
       }));
+      const plannedVsActual = computePlannedVsActual(date, todayBlocks, focusSessions);
 
       res.json({
         data: {
@@ -156,6 +182,8 @@ export function createPlannerRouter(options: {
           queues,
           priorityBuckets,
           projects: projectsWithProgress,
+          focusSessions,
+          plannedVsActual,
         },
         error: null,
       });
@@ -711,6 +739,203 @@ export function createPlannerRouter(options: {
       });
     }
   });
+
+  // 7. Compact Focus Timer & Planned vs Actual Reflection (ADR-015, ADR-025)
+  router.get('/planner/reflect', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const userId = req.authUser!.id;
+      const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+      const date = DATE_RE.test(rawDate) ? rawDate : getManilaDateString();
+
+      const [blocks, focusSessions] = await Promise.all([
+        store.listTimeBlocks(userId, date, date),
+        store.listFocusSessions(userId, date),
+      ]);
+      const report = computePlannedVsActual(date, blocks, focusSessions);
+
+      res.json({ data: { focusSessions, report }, error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'FOCUS_REFLECT_ERROR',
+          message: 'Could not load your daily focus reflection right now.',
+        },
+      });
+    }
+  });
+
+  router.post(
+    '/planner/focus-sessions',
+    authJwt,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = createFocusSessionSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'INVALID_FOCUS_SESSION',
+            message: 'Please log a focus session between 1 second and 4 hours.',
+          },
+        });
+        return;
+      }
+
+      try {
+        const userId = req.authUser!.id;
+        const sessionDate = parsed.data.sessionDate || getManilaDateString();
+        const endedAt = parsed.data.endedAt || new Date().toISOString();
+        const startedAt =
+          parsed.data.startedAt ||
+          new Date(new Date(endedAt).getTime() - parsed.data.durationSeconds * 1000).toISOString();
+
+        const session = await store.createFocusSession(userId, {
+          sessionDate,
+          timeBlockId: parsed.data.timeBlockId,
+          taskId: parsed.data.taskId,
+          label: parsed.data.label,
+          durationSeconds: parsed.data.durationSeconds,
+          startedAt,
+          endedAt,
+        });
+
+        const [blocks, focusSessions] = await Promise.all([
+          store.listTimeBlocks(userId, sessionDate, sessionDate),
+          store.listFocusSessions(userId, sessionDate),
+        ]);
+        const report = computePlannedVsActual(sessionDate, blocks, focusSessions);
+
+        res.status(201).json({ data: { session, report }, error: null });
+      } catch {
+        res.status(500).json({
+          data: null,
+          error: {
+            code: 'FOCUS_SESSION_SAVE_ERROR',
+            message: 'Could not save your focus session right now.',
+          },
+        });
+      }
+    }
+  );
+
+  router.delete(
+    '/planner/focus-sessions/:id',
+    authJwt,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const deleted = await store.deleteFocusSession(req.authUser!.id, String(req.params.id));
+        if (!deleted) {
+          res.status(404).json({
+            data: null,
+            error: { code: 'FOCUS_SESSION_NOT_FOUND', message: 'Focus session not found.' },
+          });
+          return;
+        }
+        res.json({ data: { deleted: true }, error: null });
+      } catch {
+        res.status(500).json({
+          data: null,
+          error: {
+            code: 'FOCUS_SESSION_DELETE_ERROR',
+            message: 'Could not delete that focus session.',
+          },
+        });
+      }
+    }
+  );
+
+  // 8. Lightweight .ics Calendar Import (ADR-022, SECURITY.md §5 — strict 1 MB cap)
+  router.post(
+    '/planner/import-ics',
+    express.json({ limit: '1.5mb' }),
+    authJwt,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = importIcsSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'INVALID_ICS_PAYLOAD',
+            message: 'Please choose a valid .ics calendar file to import.',
+          },
+        });
+        return;
+      }
+
+      const byteSize = Buffer.byteLength(parsed.data.icsContent, 'utf8');
+      if (byteSize > MAX_ICS_BYTES) {
+        res.status(413).json({
+          data: null,
+          error: {
+            code: 'ICS_TOO_LARGE',
+            message: 'Calendar file exceeds the 1 MB limit. Try exporting a single term or month.',
+          },
+        });
+        return;
+      }
+
+      try {
+        const referenceDate = parsed.data.referenceDate || getManilaDateString();
+        const result = parseIcsCalendar(parsed.data.icsContent, referenceDate);
+
+        if (parsed.data.preview) {
+          res.json({
+            data: {
+              preview: true,
+              events: result.events,
+              skippedCount: result.skippedCount,
+              truncated: result.truncated,
+              warnings: result.warnings,
+            },
+            error: null,
+          });
+          return;
+        }
+
+        const selectedSet = parsed.data.selectedUids
+          ? new Set(parsed.data.selectedUids)
+          : null;
+        const chosen = selectedSet
+          ? result.events.filter((ev) => selectedSet.has(ev.externalIcsUid))
+          : result.events;
+
+        const saved = await store.upsertIcsTimeBlocks(
+          req.authUser!.id,
+          chosen.map((ev) => ({
+            planDate: ev.planDate,
+            taskId: null,
+            title: ev.title,
+            lifeArea: 'career',
+            priority: 'medium',
+            startMinute: ev.startMinute,
+            endMinute: ev.endMinute,
+            color: parsed.data.color,
+            source: 'ics_import',
+            externalIcsUid: ev.externalIcsUid,
+            isCompleted: false,
+          }))
+        );
+
+        res.status(201).json({
+          data: {
+            preview: false,
+            importedCount: saved.imported,
+            skippedDuplicates: saved.skippedDuplicates,
+            blocks: saved.blocks,
+            warnings: result.warnings,
+          },
+          error: null,
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Could not read that .ics calendar file.';
+        res.status(400).json({
+          data: null,
+          error: { code: 'ICS_PARSE_ERROR', message },
+        });
+      }
+    }
+  );
 
   return router;
 }

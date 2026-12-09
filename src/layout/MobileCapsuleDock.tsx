@@ -1,6 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Eye, EyeOff, Bell, LogOut, Download, Tags, Sparkles, RefreshCw } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  Bell,
+  LogOut,
+  Download,
+  Tags,
+  Sparkles,
+  RefreshCw,
+  Sun,
+  Moon,
+  Trees,
+} from 'lucide-react';
 import { PRIMARY_SPACES } from './navigation';
 import { getSpaceIcon, type ShellControlsProps } from './VerticalSidebar';
 import { ChestIcon } from '../components/Navbar';
@@ -13,6 +25,10 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
   onSelectSpace,
   currentTheme,
   onThemeChange,
+  colorMode,
+  onToggleColorMode,
+  treeIconPack,
+  onTreeIconPackChange,
   discreteMode,
   onToggleDiscreteMode,
   activeReminders,
@@ -76,6 +92,16 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
           {discreteMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
 
+        <button
+          type="button"
+          onClick={onToggleColorMode}
+          aria-pressed={colorMode === 'dark'}
+          aria-label={colorMode === 'dark' ? 'Switch to Warm Light Mode' : 'Switch to Warm Dark Mode'}
+          className="w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-primary)] cursor-pointer transition-colors"
+        >
+          {colorMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+
         <ThemeSwitcher currentTheme={currentTheme} onThemeChange={onThemeChange} />
 
         {totalAlerts > 0 && (
@@ -108,6 +134,35 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
                 <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                   {user?.name || 'My Chestlist'}
                 </p>
+              </div>
+              <div className="px-2.5 py-1.5 space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                  <Trees className="w-3.5 h-3.5" />
+                  <span>Habit Tree Style</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      ['botanical', 'Leafy'],
+                      ['sakura', 'Sakura'],
+                      ['pine', 'Pine'],
+                    ] as const
+                  ).map(([pack, label]) => (
+                    <button
+                      key={pack}
+                      type="button"
+                      onClick={() => onTreeIconPackChange(pack)}
+                      className={cn(
+                        'px-1.5 py-1 rounded-[8px] text-[10px] font-bold border cursor-pointer',
+                        treeIconPack === pack
+                          ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
+                          : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <button
                 type="button"

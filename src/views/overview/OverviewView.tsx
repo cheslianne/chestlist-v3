@@ -34,6 +34,7 @@ import type {
   EnergyLevel,
   FinancialHealthOverview,
   PrimarySpace,
+  TreeIconPack,
 } from '../../types';
 import { SundayResetModal } from './SundayResetModal';
 import { cn } from '../../lib/cn';
@@ -43,6 +44,7 @@ interface OverviewViewProps {
   selectedDate: string;
   onSelectDate: (date: string) => void;
   discreteMode: boolean;
+  treeIconPack?: TreeIconPack;
   financialHealth: FinancialHealthOverview;
   checklist: ChecklistItem[];
   plannerData: PlannerDashboardPayload | null;
@@ -65,6 +67,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   selectedDate,
   onSelectDate,
   discreteMode,
+  treeIconPack = 'botanical',
   financialHealth,
   checklist,
   plannerData,
@@ -431,6 +434,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <HabitTreeIllustration
                   stage={habitsData?.analytics.todayTree.stage ?? 1}
                   size="md"
+                  pack={treeIconPack}
                 />
                 <div>
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">

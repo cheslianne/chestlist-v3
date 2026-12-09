@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import express, { Router, type RequestHandler, type Response } from 'express';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
@@ -926,6 +927,198 @@ export function createEnergyCycleRouter(options: {
       }
     }
   );
+
+  // 8. Tier 2 Infinix Android Health Sync Webhook (ADR-018, SECURITY.md §3 & §7)
+  const hashHealthSyncToken = (rawToken: string): string =>
+    crypto.createHash('sha256').update(rawToken.trim()).digest('hex');
+
+  const healthSyncWebhookSchema = z.object({
+    logDate: z.string().regex(DATE_RE).optional(),
+    sleepMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+    bedtime: z.string().regex(TIME_RE).nullable().optional(),
+    wakeTime: z.string().regex(TIME_RE).nullable().optional(),
+    sleepScore: z.number().int().min(0).max(100).nullable().optional(),
+    sleepStages: z
+      .object({
+        deepMin: z.number().int().min(0).max(1440).optional(),
+        lightMin: z.number().int().min(0).max(1440).optional(),
+        remMin: z.number().int().min(0).max(1440).optional(),
+        awakeMin: z.number().int().min(0).max(1440).optional(),
+      })
+      .nullable()
+      .optional(),
+    restingHr: z.number().int().min(30).max(220).nullable().optional(),
+    stressScore: z.number().int().min(0).max(100).nullable().optional(),
+    steps: z.number().int().min(0).max(200000).nullable().optional(),
+  });
+
+  router.get('/health-sync/status', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const tokenRecord = await store.getHealthSyncToken(req.authUser!.id);
+      res.json({
+        data: {
+          configured: Boolean(tokenRecord),
+          tokenPrefix: tokenRecord?.tokenPrefix ?? null,
+          lastSyncedAt: tokenRecord?.lastSyncedAt ?? null,
+          webhookPath: '/api/v1/energy-cycle/health-sync',
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'HEALTH_SYNC_STATUS_ERROR',
+          message: 'Could not check your Android sync status right now.',
+        },
+      });
+    }
+  });
+
+  router.post('/health-sync/token', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const rawToken = `cl_hs_${crypto.randomBytes(24).toString('hex')}`;
+      const tokenHash = hashHealthSyncToken(rawToken);
+      const tokenPrefix = `${rawToken.slice(0, 12)}••••`;
+
+      const saved = await store.saveHealthSyncToken(req.authUser!.id, tokenHash, tokenPrefix);
+
+      // Plaintext token is returned ONCE right here so user can paste into MacroDroid / Tasker.
+      res.status(201).json({
+        data: {
+          token: rawToken,
+          tokenPrefix: saved.tokenPrefix,
+          lastSyncedAt: saved.lastSyncedAt,
+          webhookPath: '/api/v1/energy-cycle/health-sync',
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'HEALTH_SYNC_TOKEN_ERROR',
+          message: 'Could not generate a sync token right now.',
+        },
+      });
+    }
+  });
+
+  router.delete('/health-sync/token', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      await store.revokeHealthSyncToken(req.authUser!.id);
+      res.json({
+        data: {
+          configured: false,
+          tokenPrefix: null,
+          lastSyncedAt: null,
+          webhookPath: '/api/v1/energy-cycle/health-sync',
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'HEALTH_SYNC_REVOKE_ERROR',
+          message: 'Could not revoke your sync token right now.',
+        },
+      });
+    }
+  });
+
+  router.post('/health-sync', aiLimiter, async (req, res: Response) => {
+    const rawHeader = req.header('x-health-sync-token') || '';
+    if (!rawHeader || rawHeader.length < 16 || rawHeader.length > 128) {
+      res.status(401).json({
+        data: null,
+        error: {
+          code: 'HEALTH_SYNC_UNAUTHORIZED',
+          message: 'Valid X-Health-Sync-Token header is required.',
+        },
+      });
+      return;
+    }
+
+    const parsed = healthSyncWebhookSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({
+        data: null,
+        error: {
+          code: 'INVALID_HEALTH_SYNC_PAYLOAD',
+          message: 'Health sync payload contains out-of-range or invalid values.',
+        },
+      });
+      return;
+    }
+
+    try {
+      const tokenHash = hashHealthSyncToken(rawHeader);
+      const userId = await store.findUserIdByHealthSyncTokenHash(tokenHash);
+      if (!userId) {
+        res.status(401).json({
+          data: null,
+          error: {
+            code: 'HEALTH_SYNC_UNAUTHORIZED',
+            message: 'Health sync token is invalid or has been revoked.',
+          },
+        });
+        return;
+      }
+
+      const logDate = parsed.data.logDate || getManilaDateString();
+      const [existing, cycleSettings, cycleLogs] = await Promise.all([
+        store.getDailyEnergyLog(userId, logDate),
+        store.getCycleSettings(userId),
+        store.listCycleLogs(userId),
+      ]);
+
+      const mergedSleep =
+        parsed.data.sleepMinutes !== undefined
+          ? parsed.data.sleepMinutes
+          : (existing?.sleepMinutes ?? null);
+      const cycleStatus = computeCycleStatus(logDate, cycleSettings, cycleLogs);
+      const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+        energyLevel: existing?.energyLevel ?? null,
+        sleepMinutes: mergedSleep,
+        cyclePhase: cycleStatus.phase,
+      });
+
+      const saved = await store.upsertDailyEnergyLog(userId, logDate, {
+        sleepMinutes: parsed.data.sleepMinutes,
+        bedtime: parsed.data.bedtime,
+        wakeTime: parsed.data.wakeTime,
+        sleepScore: parsed.data.sleepScore,
+        sleepStages: parsed.data.sleepStages,
+        restingHr: parsed.data.restingHr,
+        stressScore: parsed.data.stressScore,
+        steps: parsed.data.steps,
+        recommendedCapacityMinutes,
+        source: 'webhook',
+      });
+
+      await store.touchHealthSyncLastSynced(userId);
+
+      // Never log raw biometric values (SECURITY.md §7)
+      res.json({
+        data: {
+          synced: true,
+          logDate: saved.logDate,
+          source: saved.source,
+          recommendedCapacityMinutes: saved.recommendedCapacityMinutes,
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'HEALTH_SYNC_SAVE_ERROR',
+          message: 'Could not save synced health data right now.',
+        },
+      });
+    }
+  });
 
   return router;
 }

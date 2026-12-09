@@ -7,11 +7,20 @@ import type {
   CycleSettings,
   DailyEnergyLog,
   DailyPlan,
+  FocusSessionRecord,
   PlannerProject,
   PlannerTask,
   TimeBlock,
   WeeklyReview,
 } from '../../src/types.ts';
+
+export interface StoredHealthSyncToken {
+  userId: string;
+  tokenHash: string;
+  tokenPrefix: string;
+  lastSyncedAt: string | null;
+  createdAt: string;
+}
 
 export interface StoredAiInsight {
   id: string;
@@ -60,6 +69,17 @@ export interface LifeStore {
     kind: 'day_plan' | 'pattern_report'
   ): Promise<StoredAiInsight | null>;
 
+  // Tier 2 Infinix Android Health Sync Webhook Tokens (service-role only, ADR-018)
+  getHealthSyncToken(userId: string): Promise<StoredHealthSyncToken | null>;
+  saveHealthSyncToken(
+    userId: string,
+    tokenHash: string,
+    tokenPrefix: string
+  ): Promise<StoredHealthSyncToken>;
+  revokeHealthSyncToken(userId: string): Promise<void>;
+  findUserIdByHealthSyncTokenHash(tokenHash: string): Promise<string | null>;
+  touchHealthSyncLastSynced(userId: string): Promise<void>;
+
   // Planner, Tasks, Projects & Sunday Reset
   listProjects(userId: string): Promise<PlannerProject[]>;
   createProject(
@@ -100,6 +120,18 @@ export interface LifeStore {
     patch: Partial<Omit<TimeBlock, 'id'>>
   ): Promise<TimeBlock | null>;
   deleteTimeBlock(userId: string, blockId: string): Promise<boolean>;
+  upsertIcsTimeBlocks(
+    userId: string,
+    blocks: Array<Omit<TimeBlock, 'id'> & { externalIcsUid: string }>
+  ): Promise<{ imported: number; skippedDuplicates: number; blocks: TimeBlock[] }>;
+
+  // Focus Sessions (Compact Optional Focus Timer — ADR-015)
+  listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]>;
+  createFocusSession(
+    userId: string,
+    input: Omit<FocusSessionRecord, 'id'>
+  ): Promise<FocusSessionRecord>;
+  deleteFocusSession(userId: string, sessionId: string): Promise<boolean>;
 
   getWeeklyReview(userId: string, weekStart: string): Promise<WeeklyReview | null>;
   listWeeklyReviews(userId: string, limit?: number): Promise<WeeklyReview[]>;
@@ -652,6 +684,7 @@ export class SupabaseLifeStore implements LifeStore {
       endMinute: Number(row.end_minute),
       color: String(row.color || '#B85D43'),
       source: (row.source as TimeBlock['source']) ?? 'manual',
+      externalIcsUid: row.external_ics_uid ? String(row.external_ics_uid) : null,
       isCompleted: Boolean(row.is_completed),
     };
   }
@@ -683,6 +716,7 @@ export class SupabaseLifeStore implements LifeStore {
         end_minute: input.endMinute,
         color: input.color,
         source: input.source,
+        external_ics_uid: input.externalIcsUid ?? null,
         is_completed: input.isCompleted,
       })
       .select('*')
@@ -726,6 +760,196 @@ export class SupabaseLifeStore implements LifeStore {
       .eq('user_id', userId);
     if (error) throw error;
     return (count ?? 0) > 0;
+  }
+
+  async upsertIcsTimeBlocks(
+    userId: string,
+    blocks: Array<Omit<TimeBlock, 'id'> & { externalIcsUid: string }>
+  ): Promise<{ imported: number; skippedDuplicates: number; blocks: TimeBlock[] }> {
+    if (blocks.length === 0) {
+      return { imported: 0, skippedDuplicates: 0, blocks: [] };
+    }
+    const dates = blocks.map((b) => b.planDate).sort();
+    const existing = await this.listTimeBlocks(userId, dates[0], dates[dates.length - 1]);
+    const existingKeys = new Set(
+      existing
+        .filter((b) => Boolean(b.externalIcsUid))
+        .map((b) => `${b.planDate}::${b.externalIcsUid}`)
+    );
+
+    const toInsert = blocks.filter((b) => !existingKeys.has(`${b.planDate}::${b.externalIcsUid}`));
+    const skippedDuplicates = blocks.length - toInsert.length;
+    if (toInsert.length === 0) {
+      return { imported: 0, skippedDuplicates, blocks: [] };
+    }
+
+    const { data, error } = await this.admin
+      .from('time_blocks')
+      .insert(
+        toInsert.map((input) => ({
+          user_id: userId,
+          plan_date: input.planDate,
+          task_id: null,
+          title: input.title,
+          life_area: input.lifeArea,
+          priority: input.priority,
+          start_minute: input.startMinute,
+          end_minute: input.endMinute,
+          color: input.color,
+          source: 'ics_import',
+          external_ics_uid: input.externalIcsUid,
+          is_completed: false,
+        }))
+      )
+      .select('*');
+    if (error) throw error;
+    const created = (data || []).map((row) => this.mapTimeBlockRow(row as Record<string, unknown>));
+    return { imported: created.length, skippedDuplicates, blocks: created };
+  }
+
+  private mapFocusSessionRow(row: Record<string, unknown>): FocusSessionRecord {
+    return {
+      id: String(row.id),
+      sessionDate: String(row.session_date),
+      timeBlockId: row.time_block_id ? String(row.time_block_id) : null,
+      taskId: row.task_id ? String(row.task_id) : null,
+      label: String(row.label || 'Focus block'),
+      durationSeconds: Number(row.duration_seconds || 0),
+      startedAt: String(row.started_at || row.created_at || new Date().toISOString()),
+      endedAt: String(row.ended_at || row.created_at || new Date().toISOString()),
+    };
+  }
+
+  async listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]> {
+    const { data, error } = await this.admin
+      .from('focus_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('session_date', sessionDate)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapFocusSessionRow(row as Record<string, unknown>));
+  }
+
+  async createFocusSession(
+    userId: string,
+    input: Omit<FocusSessionRecord, 'id'>
+  ): Promise<FocusSessionRecord> {
+    const { data, error } = await this.admin
+      .from('focus_sessions')
+      .insert({
+        user_id: userId,
+        session_date: input.sessionDate,
+        time_block_id: input.timeBlockId,
+        task_id: input.taskId,
+        label: input.label,
+        duration_seconds: input.durationSeconds,
+        started_at: input.startedAt,
+        ended_at: input.endedAt,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapFocusSessionRow(data as Record<string, unknown>);
+  }
+
+  async deleteFocusSession(userId: string, sessionId: string): Promise<boolean> {
+    const { error, count } = await this.admin
+      .from('focus_sessions')
+      .delete({ count: 'exact' })
+      .eq('id', sessionId)
+      .eq('user_id', userId);
+    if (error) throw error;
+    return (count ?? 0) > 0;
+  }
+
+  async getHealthSyncToken(userId: string): Promise<StoredHealthSyncToken | null> {
+    const { data, error } = await this.admin
+      .from('health_sync_tokens')
+      .select('*')
+      .eq('user_id', userId)
+      .is('revoked_at', null)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const row = data as Record<string, unknown>;
+    return {
+      userId: String(row.user_id),
+      tokenHash: String(row.token_hash),
+      tokenPrefix: String(row.token_prefix),
+      lastSyncedAt: row.last_synced_at ? String(row.last_synced_at) : null,
+      createdAt: String(row.created_at),
+    };
+  }
+
+  async saveHealthSyncToken(
+    userId: string,
+    tokenHash: string,
+    tokenPrefix: string
+  ): Promise<StoredHealthSyncToken> {
+    const now = new Date().toISOString();
+    const { data, error } = await this.admin
+      .from('health_sync_tokens')
+      .upsert(
+        {
+          user_id: userId,
+          token_hash: tokenHash,
+          token_prefix: tokenPrefix,
+          last_synced_at: null,
+          created_at: now,
+          revoked_at: null,
+        },
+        { onConflict: 'user_id' }
+      )
+      .select('*')
+      .single();
+    if (error) throw error;
+    const row = data as Record<string, unknown>;
+    return {
+      userId: String(row.user_id),
+      tokenHash: String(row.token_hash),
+      tokenPrefix: String(row.token_prefix),
+      lastSyncedAt: row.last_synced_at ? String(row.last_synced_at) : null,
+      createdAt: String(row.created_at),
+    };
+  }
+
+  async revokeHealthSyncToken(userId: string): Promise<void> {
+    const { error } = await this.admin
+      .from('health_sync_tokens')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('user_id', userId);
+    if (error) throw error;
+  }
+
+  async findUserIdByHealthSyncTokenHash(tokenHash: string): Promise<string | null> {
+    const { data, error } = await this.admin
+      .from('health_sync_tokens')
+      .select('user_id, token_hash')
+      .eq('token_hash', tokenHash)
+      .is('revoked_at', null)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const row = data as { user_id: string; token_hash: string };
+    const expectedBuf = Buffer.from(row.token_hash, 'utf8');
+    const actualBuf = Buffer.from(tokenHash, 'utf8');
+    if (
+      expectedBuf.length !== actualBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, actualBuf)
+    ) {
+      return null;
+    }
+    return String(row.user_id);
+  }
+
+  async touchHealthSyncLastSynced(userId: string): Promise<void> {
+    const { error } = await this.admin
+      .from('health_sync_tokens')
+      .update({ last_synced_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .is('revoked_at', null);
+    if (error) throw error;
   }
 
   private mapReviewRow(row: Record<string, unknown>): WeeklyReview {
@@ -817,6 +1041,8 @@ export class InMemoryLifeStore implements LifeStore {
   private readonly tasks = new Map<string, PlannerTask[]>();
   private readonly dailyPlans = new Map<string, DailyPlan>();
   private readonly timeBlocks = new Map<string, TimeBlock[]>();
+  private readonly focusSessions = new Map<string, FocusSessionRecord[]>();
+  private readonly healthSyncTokens = new Map<string, StoredHealthSyncToken>();
   private readonly weeklyReviews = new Map<string, WeeklyReview[]>();
 
   constructor(encryptionKey: string) {
@@ -1139,5 +1365,114 @@ export class InMemoryLifeStore implements LifeStore {
     }
     this.weeklyReviews.set(userId, list);
     return saved;
+  }
+
+  async upsertIcsTimeBlocks(
+    userId: string,
+    blocks: Array<Omit<TimeBlock, 'id'> & { externalIcsUid: string }>
+  ): Promise<{ imported: number; skippedDuplicates: number; blocks: TimeBlock[] }> {
+    const list = this.timeBlocks.get(userId) ?? [];
+    const existingKeys = new Set(
+      list
+        .filter((b) => Boolean(b.externalIcsUid))
+        .map((b) => `${b.planDate}::${b.externalIcsUid}`)
+    );
+
+    const created: TimeBlock[] = [];
+    let skippedDuplicates = 0;
+
+    for (const input of blocks) {
+      const key = `${input.planDate}::${input.externalIcsUid}`;
+      if (existingKeys.has(key)) {
+        skippedDuplicates += 1;
+        continue;
+      }
+      existingKeys.add(key);
+      const saved: TimeBlock = {
+        ...input,
+        id: crypto.randomUUID(),
+        source: 'ics_import',
+        isCompleted: false,
+      };
+      list.push(saved);
+      created.push(saved);
+    }
+
+    this.timeBlocks.set(userId, list);
+    return { imported: created.length, skippedDuplicates, blocks: created };
+  }
+
+  async listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]> {
+    const list = this.focusSessions.get(userId) ?? [];
+    return list.filter((s) => s.sessionDate === sessionDate);
+  }
+
+  async createFocusSession(
+    userId: string,
+    input: Omit<FocusSessionRecord, 'id'>
+  ): Promise<FocusSessionRecord> {
+    const list = this.focusSessions.get(userId) ?? [];
+    const saved: FocusSessionRecord = {
+      ...input,
+      id: crypto.randomUUID(),
+    };
+    list.unshift(saved);
+    this.focusSessions.set(userId, list);
+    return saved;
+  }
+
+  async deleteFocusSession(userId: string, sessionId: string): Promise<boolean> {
+    const list = this.focusSessions.get(userId) ?? [];
+    const next = list.filter((s) => s.id !== sessionId);
+    if (next.length === list.length) return false;
+    this.focusSessions.set(userId, next);
+    return true;
+  }
+
+  async getHealthSyncToken(userId: string): Promise<StoredHealthSyncToken | null> {
+    return this.healthSyncTokens.get(userId) ?? null;
+  }
+
+  async saveHealthSyncToken(
+    userId: string,
+    tokenHash: string,
+    tokenPrefix: string
+  ): Promise<StoredHealthSyncToken> {
+    const record: StoredHealthSyncToken = {
+      userId,
+      tokenHash,
+      tokenPrefix,
+      lastSyncedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.healthSyncTokens.set(userId, record);
+    return record;
+  }
+
+  async revokeHealthSyncToken(userId: string): Promise<void> {
+    this.healthSyncTokens.delete(userId);
+  }
+
+  async findUserIdByHealthSyncTokenHash(tokenHash: string): Promise<string | null> {
+    const targetBuf = Buffer.from(tokenHash, 'utf8');
+    for (const record of this.healthSyncTokens.values()) {
+      const candidateBuf = Buffer.from(record.tokenHash, 'utf8');
+      if (
+        candidateBuf.length === targetBuf.length &&
+        crypto.timingSafeEqual(candidateBuf, targetBuf)
+      ) {
+        return record.userId;
+      }
+    }
+    return null;
+  }
+
+  async touchHealthSyncLastSynced(userId: string): Promise<void> {
+    const existing = this.healthSyncTokens.get(userId);
+    if (!existing) return;
+    this.healthSyncTokens.set(userId, {
+      ...existing,
+      lastSyncedAt: new Date().toISOString(),
+    });
   }
 }
