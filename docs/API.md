@@ -106,6 +106,6 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `GET /api/v1/bookshelf/years` — Returns yearly shelves of monthly books (`memory_books` + day/photo counts).
   - `GET/PUT /api/v1/bookshelf/books/:year/:month` — Monthly book metadata (title, spine color/style, favorite quote) + calendar days with short-lived signed thumbnail URLs.
   - `PUT /api/v1/bookshelf/days/:date` — Updates frame style (`instant_print`/`postage_stamp`/`clean_minimal`), accent color, sticker, caption.
-  - `POST /api/v1/bookshelf/upload-url` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), and size (`<= 500 KB`), returning signed Supabase Storage upload URLs for full image + thumbnail.
+  - `POST /api/v1/bookshelf/upload-url` & `POST /api/v1/bookshelf/photos` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), WebP magic bytes, and size (`<= 500 KB`), returning signed Supabase Storage upload URLs and committing photo metadata.
   - `DELETE /api/v1/bookshelf/photos/:id` — Removes photo row and deletes underlying Supabase Storage objects.
 - **Data Ownership & Jobs:** `POST/GET /api/v1/exports`, `POST /api/v1/reset/calm`, `DELETE /api/v1/me`, and `X-Jobs-Secret`-protected `/api/v1/jobs/weekly-rollover`, `/api/v1/jobs/debt-reminders`, `/api/v1/jobs/huawei-sync`, `/api/v1/jobs/cleanup`.

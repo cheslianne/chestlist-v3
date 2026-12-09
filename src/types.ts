@@ -735,6 +735,73 @@ export interface HealthSyncStatus {
   webhookPath: string;
 }
 
+// =============================================================================
+// Phase E — Keepsakes -> Unlocked Monthly Photo Bookshelf (ADR-017, R-47)
+// =============================================================================
+
+export type BookSpinePattern = 'linen' | 'stripes' | 'dots' | 'ribbon';
+export type MemoryFrameStyle = 'instant_print' | 'postage_stamp' | 'clean_minimal';
+
+export interface MemoryPhotoRecord {
+  id: string;
+  dayId: string;
+  storageKey: string;
+  thumbKey: string;
+  imageUrl: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  byteSize: number;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface MemoryDayRecord {
+  id: string;
+  bookId: string;
+  memoryDate: string; // YYYY-MM-DD
+  accentColor: string;
+  stickerKey: string;
+  frameStyle: MemoryFrameStyle;
+  caption: string;
+  isFavorite: boolean;
+  photos: MemoryPhotoRecord[];
+  updatedAt: string;
+}
+
+export interface MemoryBookRecord {
+  id: string;
+  year: number;
+  month: number;
+  title: string;
+  spineColor: string;
+  spinePattern: BookSpinePattern;
+  favoriteQuote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MemoryBookSummary {
+  id: string | null;
+  year: number;
+  month: number;
+  title: string;
+  spineColor: string;
+  spinePattern: BookSpinePattern;
+  favoriteQuote: string;
+  dayCount: number;
+  photoCount: number;
+  favoriteCount: number;
+  coverThumbUrl: string | null;
+  hasCustomMeta: boolean;
+}
+
+export interface MonthlyBookDetailPayload {
+  book: MemoryBookRecord;
+  days: MemoryDayRecord[];
+}
+
+
 
 
 

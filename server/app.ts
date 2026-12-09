@@ -24,6 +24,11 @@ import {
   SupabaseGrowthStore,
   type GrowthStore,
 } from './services/growthStore.ts';
+import {
+  InMemoryBookshelfStore,
+  SupabaseBookshelfStore,
+  type BookshelfStore,
+} from './services/bookshelfStore.ts';
 import { createNotesRouter, type PasswordVerifier } from './routes/notes.ts';
 import { createAiRouter } from './routes/ai.ts';
 import {
@@ -33,12 +38,14 @@ import {
 import { createPlannerRouter } from './routes/planner.ts';
 import { createHabitsRouter } from './routes/habits.ts';
 import { createCompassRouter } from './routes/compass.ts';
+import { createBookshelfRouter } from './routes/bookshelf.ts';
 
 export interface CreateAppOptions {
   config?: ServerConfig;
   notesStore?: NotesSecurityStore;
   lifeStore?: LifeStore;
   growthStore?: GrowthStore;
+  bookshelfStore?: BookshelfStore;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   verifyToken?: TokenVerifier;
   verifyPassword?: PasswordVerifier;
@@ -53,18 +60,20 @@ export function createApp(options: CreateAppOptions = {}): {
   notesStore: NotesSecurityStore;
   lifeStore: LifeStore;
   growthStore: GrowthStore;
+  bookshelfStore: BookshelfStore;
 } {
   const config = options.config ?? loadServerConfig();
   const app = express();
 
   applySecurityMiddleware(app, config);
 
-  // Enforce strict 64kb JSON limit everywhere except dedicated upload routes (Huawei screenshot 5mb, .ics 1.5mb)
+  // Enforce strict 64kb JSON limit everywhere except dedicated upload routes (Huawei screenshot 5mb, .ics 1.5mb, bookshelf photo 1.5mb)
   const standardJsonParser = express.json({ limit: '64kb' });
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (
       req.path === '/api/v1/energy-cycle/import-huawei-screenshot' ||
-      req.path === '/api/v1/planner/import-ics'
+      req.path === '/api/v1/planner/import-ics' ||
+      req.path === '/api/v1/bookshelf/photos'
     ) {
       next();
       return;
@@ -94,6 +103,12 @@ export function createApp(options: CreateAppOptions = {}): {
     (config.supabaseUrl && config.supabaseServiceRoleKey
       ? new SupabaseGrowthStore(config)
       : new InMemoryGrowthStore());
+
+  const bookshelfStore: BookshelfStore =
+    options.bookshelfStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseBookshelfStore(config)
+      : new InMemoryBookshelfStore());
 
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
@@ -156,6 +171,14 @@ export function createApp(options: CreateAppOptions = {}): {
   );
 
   app.use(
+    '/api/v1/bookshelf',
+    createBookshelfRouter({
+      store: bookshelfStore,
+      authJwt,
+    })
+  );
+
+  app.use(
     '/api/v1',
     createCompassRouter({
       growthStore,
@@ -173,6 +196,6 @@ export function createApp(options: CreateAppOptions = {}): {
 
   app.use(errorHandler);
 
-  return { app, config, notesStore, lifeStore, growthStore };
+  return { app, config, notesStore, lifeStore, growthStore, bookshelfStore };
 }
 

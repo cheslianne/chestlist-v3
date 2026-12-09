@@ -61,15 +61,15 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## NOW — Phase E: Keepsakes → Unlocked Bookshelf & Monthly Photo Calendar (`ADR-017`)
+## COMPLETED — Phase E: Keepsakes → Unlocked Bookshelf & Monthly Photo Calendar (`ADR-017`) ✅
 
-- Unlocked **`Bookshelf`** sub-tab sitting cleanly beside PIN-locked `Diary 🔒` inside `Keepsakes`.
-- Monthly calendar where tapping any date saves up to **5 client-compressed WebP photos** (EXIF GPS stripped, private Storage signed URLs) with custom frame styles (`Instant Print`, `Postage Stamp`, `Clean Minimal`), accent color, sticker, and caption.
-- Automatic compilation into customizable **Monthly Book Spines** on the visual **Shelf of Years**, plus Favorites & Quotes.
+- Unlocked **`Bookshelf`** sub-tab sitting cleanly beside PIN-locked `Diary 🔒` inside `Keepsakes` (zero Diary PIN friction, strict per-user Auth + RLS + private Storage signed URLs).
+- Monthly calendar where tapping any date saves up to **5 client-compressed WebP photos** (`<= 500 KB`, EXIF GPS stripped via HTML5 `<canvas>`, private Storage signed URLs) with custom frame styles (`Instant Print`, `Postage Stamp`, `Clean Minimal`), accent color, sticker, caption, and full-size Lightbox.
+- Automatic compilation into customizable **Monthly Book Spines** (8 Stitch colors, 4 textures, custom titles & favorite quotes) on the visual **Shelf of Years**, plus Flip-Through Photo Book & Favorites filter.
 
 ---
 
-## LATER — Phase F: Direct Huawei Health Kit OAuth & Chesty Companion
+## NOW — Phase F: Direct Huawei Health Kit OAuth & Chesty Companion
 
 - **Tier 3 Direct Huawei Integration (`ADR-018`, `ADR-024`):** Enable Huawei Health Kit Data Sharing in Huawei Health on Infinix Android → Express backend syncs via **Huawei Health Kit Cloud REST API** (`health-api.cloud.huawei.com`) OAuth 2.0 (fast-tracked via Huawei Developer Sandbox/Personal Mode for personal + close-friends rollout).
 - **Chesty Companion (`R-32`–`R-34`):** Daily streaks, single **Stars** append-only ledger, evolution stages, and Closet customization (independent of daily Checklist Companion).
