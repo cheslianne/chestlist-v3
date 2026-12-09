@@ -70,6 +70,7 @@ export interface ShellControlsProps {
   autoReadMoodOnSave: boolean;
   onToggleAutoReadMoodOnSave: (enabled: boolean) => void;
   onOpenCategoriesModal: () => void;
+  onOpenAiTasteModal: () => void;
 }
 
 export function getSpaceIcon(space: PrimarySpace) {
@@ -114,6 +115,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
   autoReadMoodOnSave,
   onToggleAutoReadMoodOnSave,
   onOpenCategoriesModal,
+  onOpenAiTasteModal,
   collapsed,
   onToggleCollapse,
 }) => {
@@ -459,7 +461,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
             <div
               role="menu"
               aria-label="Account and settings"
-              className="absolute bottom-14 left-0 w-72 rounded-[18px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xl p-3 space-y-2 z-50"
+              className="absolute bottom-14 left-0 w-72 max-h-[82vh] overflow-y-auto rounded-[18px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xl p-3 space-y-2 z-50"
             >
               <div className="px-2 py-1.5 border-b border-[var(--c-border)]">
                 <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
@@ -471,6 +473,18 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   </p>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsProfileOpen(false);
+                  onOpenAiTasteModal();
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-extrabold text-[var(--c-primary-btn)] bg-[var(--c-primary-soft)]/70 hover:bg-[var(--c-primary-soft)] cursor-pointer transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-[var(--c-primary)]" />
+                <span>Teach Chestlist AI</span>
+              </button>
 
               <button
                 type="button"

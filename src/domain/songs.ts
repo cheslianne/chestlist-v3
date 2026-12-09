@@ -4,11 +4,225 @@
  * iTunes / Deezer public search APIs for real album art and playable 30-second audio previews.
  */
 
-import type { CatalogSong, DiaryMood, SongEnergy } from '../types';
+import type { AiTasteProfile, CatalogSong, DiaryMood, SongEnergy } from '../types';
+
+export interface LiveTrackHit {
+  provider: 'itunes' | 'deezer';
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  previewUrl: string | null;
+  artworkUrl: string | null;
+  externalUrl: string | null;
+}
+
+export const DEFAULT_AI_TASTE_PROFILE: AiTasteProfile = {
+  favoriteArtists: [],
+  favoriteGenres: [],
+  favoriteSongs: [],
+  avoidVibes: [],
+  personalContext: '',
+  updatedAt: 0,
+};
+
+export const CURATED_ARTIST_SUGGESTIONS: readonly string[] = [
+  'Cup of Joe',
+  'Maki',
+  'Dionela',
+  'Ben&Ben',
+  'Arthur Nery',
+  'TJ Monterde',
+  'BINI',
+  'Over October',
+  'Lola Amour',
+  'Adie',
+  'Laufey',
+  'NIKI',
+  'Taylor Swift',
+  'Billie Eilish',
+  'beabadoobee',
+  'SZA',
+  'Gracie Abrams',
+  'Daniel Caesar',
+  'wave to earth',
+  'keshi',
+  'Sabrina Carpenter',
+  'Frank Ocean',
+  'Olivia Rodrigo',
+  'Bruno Major',
+];
+
+export const CURATED_GENRE_SUGGESTIONS: readonly string[] = [
+  'OPM Indie',
+  'Kilig / Soft Romance',
+  'Pinoy R&B',
+  'Bedroom Pop',
+  'Sad-Girl Indie',
+  'Cozy Acoustic',
+  'Alternative R&B',
+  'K-Pop / K-R&B',
+  'Dream Pop',
+  'Upbeat Pop',
+  'Late-Night Lo-Fi',
+  '2000s / Nostalgic OPM',
+];
 
 export function buildSpotifySearchUrl(title: string, artist: string): string {
   const query = encodeURIComponent(`${title} ${artist}`.trim());
   return `https://open.spotify.com/search/${query}`;
+}
+
+export function normalizeTrackText(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\((?:feat\.?|ft\.?|featuring|with|remastered|official|single|version|deluxe)[^)]*\)/gi, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\b(?:feat\.?|ft\.?|featuring)\b.*/gi, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const BOOTLEG_NOISE_RE =
+  /\b(karaoke|instrumental|lullaby|music box|piano cover|acoustic cover|guitar cover|tribute|8-?bit|ringtone|in the style of|originally performed|made famous by|sped up|slowed|reverb|nightcore|cover version|backing track)\b/i;
+
+export function scoreLiveTrackMatch(
+  candidateTitle: string,
+  candidateArtist: string,
+  hit: Pick<LiveTrackHit, 'title' | 'artist' | 'album' | 'previewUrl'>
+): number {
+  const wantTitle = normalizeTrackText(candidateTitle);
+  const wantArtist = normalizeTrackText(candidateArtist);
+  const hitTitle = normalizeTrackText(hit.title);
+  const hitArtist = normalizeTrackText(hit.artist);
+
+  if (!wantTitle || !hitTitle) return -100;
+
+  let score = 0;
+
+  // Title matching
+  if (hitTitle === wantTitle) {
+    score += 50;
+  } else if (hitTitle.startsWith(wantTitle) || wantTitle.startsWith(hitTitle)) {
+    score += 34;
+  } else {
+    const wantTokens = wantTitle.split(' ').filter((t) => t.length > 1);
+    const hitTokens = new Set(hitTitle.split(' '));
+    const overlap = wantTokens.filter((t) => hitTokens.has(t)).length;
+    if (wantTokens.length > 0) {
+      const ratio = overlap / wantTokens.length;
+      if (ratio >= 0.75) score += 26;
+      else if (ratio >= 0.5) score += 12;
+      else score -= 35;
+    }
+  }
+
+  // Artist matching
+  if (wantArtist && hitArtist) {
+    if (hitArtist === wantArtist || hitArtist.includes(wantArtist) || wantArtist.includes(hitArtist)) {
+      score += 45;
+    } else {
+      const wantArtistTokens = wantArtist.split(' ').filter((t) => t.length > 1);
+      const hitArtistTokens = new Set(hitArtist.split(' '));
+      const overlap = wantArtistTokens.filter((t) => hitArtistTokens.has(t)).length;
+      if (wantArtistTokens.length > 0 && overlap > 0) {
+        score += Math.round((overlap / wantArtistTokens.length) * 30);
+      } else {
+        score -= 40;
+      }
+    }
+  }
+
+  // Penalize karaoke/covers/bootlegs unless the requested title itself contains those words
+  const combinedHitMeta = `${hit.title} ${hit.artist} ${hit.album}`;
+  if (BOOTLEG_NOISE_RE.test(combinedHitMeta) && !BOOTLEG_NOISE_RE.test(`${candidateTitle} ${candidateArtist}`)) {
+    score -= 90;
+  }
+
+  // Prefer playable 30-second previews
+  if (hit.previewUrl) {
+    score += 12;
+  }
+
+  return score;
+}
+
+export function pickBestLiveTrackMatch<T extends Pick<LiveTrackHit, 'title' | 'artist' | 'album' | 'previewUrl'>>(
+  candidateTitle: string,
+  candidateArtist: string,
+  hits: readonly T[],
+  minScore = 35
+): T | null {
+  let bestHit: T | null = null;
+  let bestScore = minScore - 1;
+
+  for (const hit of hits) {
+    const s = scoreLiveTrackMatch(candidateTitle, candidateArtist, hit);
+    if (s > bestScore) {
+      bestScore = s;
+      bestHit = hit;
+    }
+  }
+
+  return bestHit;
+}
+
+export function parsePastedFavorites(raw: string, maxItems = 40): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const line of raw.split(/[\n,;]+/)) {
+    const cleaned = line
+      .replace(/^\s*(?:\d+[.)]\s*|[-*•]\s*)/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 100);
+    if (!cleaned || cleaned.length < 2) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= maxItems) break;
+  }
+
+  return out;
+}
+
+export function normalizeAiTasteProfile(raw: unknown): AiTasteProfile {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_AI_TASTE_PROFILE };
+  }
+  const obj = raw as Record<string, unknown>;
+  const cleanList = (val: unknown, max: number): string[] => {
+    if (!Array.isArray(val)) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of val) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim().slice(0, 80);
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(trimmed);
+      if (out.length >= max) break;
+    }
+    return out;
+  };
+
+  return {
+    favoriteArtists: cleanList(obj.favoriteArtists, 30),
+    favoriteGenres: cleanList(obj.favoriteGenres, 20),
+    favoriteSongs: cleanList(obj.favoriteSongs, 40),
+    avoidVibes: cleanList(obj.avoidVibes, 20),
+    personalContext:
+      typeof obj.personalContext === 'string' ? obj.personalContext.trim().slice(0, 500) : '',
+    updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : 0,
+  };
 }
 
 export const CURATED_REAL_SONGS: readonly CatalogSong[] = [
@@ -393,6 +607,146 @@ export const CURATED_REAL_SONGS: readonly CatalogSong[] = [
     externalUrl: buildSpotifySearchUrl('this is me trying', 'Taylor Swift'),
     provider: 'curated',
   },
+  {
+    id: 'real-glue-song-beabadoobee',
+    title: 'Glue Song',
+    artist: 'beabadoobee',
+    album: 'Glue Song - Single',
+    durationMs: 135000,
+    energy: 'low',
+    moods: ['Yearning', 'Happy', 'Calm', 'Grateful'],
+    language: 'Western',
+    whyItFits: 'Soft, sweet acoustic bedroom-pop confession for missing someone warmly.',
+    coverColor: '#F1DFDA',
+    externalUrl: buildSpotifySearchUrl('Glue Song', 'beabadoobee'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-seasons-wave-to-earth',
+    title: 'seasons',
+    artist: 'wave to earth',
+    album: 'summer flows 0.02',
+    durationMs: 256000,
+    energy: 'low',
+    moods: ['Yearning', 'Calm', 'Grateful'],
+    language: 'Western',
+    whyItFits: 'Dreamy indie love ballad for quiet devotion and soft longing.',
+    coverColor: '#D6E0DC',
+    externalUrl: buildSpotifySearchUrl('seasons', 'wave to earth'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-birds-of-a-feather-billie-eilish',
+    title: 'BIRDS OF A FEATHER',
+    artist: 'Billie Eilish',
+    album: 'HIT ME HARD AND SOFT',
+    durationMs: 210000,
+    energy: 'medium',
+    moods: ['Yearning', 'Happy', 'Grateful'],
+    language: 'Western',
+    whyItFits: 'Warm, heart-full pop anthem about wanting someone close through every season.',
+    coverColor: '#D5DEE8',
+    externalUrl: buildSpotifySearchUrl('BIRDS OF A FEATHER', 'Billie Eilish'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-snooze-sza',
+    title: 'Snooze',
+    artist: 'SZA',
+    album: 'SOS',
+    durationMs: 201000,
+    energy: 'medium',
+    moods: ['Yearning', 'Calm', 'Happy'],
+    language: 'Western',
+    whyItFits: 'Velvety R&B groove about never wanting to miss a moment with someone you adore.',
+    coverColor: '#DCE2EC',
+    externalUrl: buildSpotifySearchUrl('Snooze', 'SZA'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-saturn-sza',
+    title: 'Saturn',
+    artist: 'SZA',
+    album: 'SOS Deluxe: LANA',
+    durationMs: 186000,
+    energy: 'low',
+    moods: ['Tired', 'Anxious', 'Calm', 'Inspired'],
+    language: 'Western',
+    whyItFits: 'Floating atmospheric R&B for catching your breath and hoping for lighter days.',
+    coverColor: '#D8D6E8',
+    externalUrl: buildSpotifySearchUrl('Saturn', 'SZA'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-lover-taylor-swift',
+    title: 'Lover',
+    artist: 'Taylor Swift',
+    album: 'Lover',
+    durationMs: 221000,
+    energy: 'low',
+    moods: ['Yearning', 'Grateful', 'Happy', 'Calm'],
+    language: 'Western',
+    whyItFits: 'Romantic slow-dance ballad full of cozy affection and warmth.',
+    coverColor: '#F3DCE4',
+    externalUrl: buildSpotifySearchUrl('Lover', 'Taylor Swift'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-misteryoso-cup-of-joe',
+    title: 'Misteryoso',
+    artist: 'Cup of Joe',
+    album: 'Misteryoso',
+    durationMs: 226000,
+    energy: 'medium',
+    moods: ['Yearning', 'Happy', 'Excited'],
+    language: 'OPM',
+    whyItFits: 'Kilig, fluttering OPM indie-pop about being quietly drawn to someone special.',
+    coverColor: '#ECD7D0',
+    externalUrl: buildSpotifySearchUrl('Misteryoso', 'Cup of Joe'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-ikot-over-october',
+    title: 'Ikot',
+    artist: 'Over October',
+    album: 'Ikot',
+    durationMs: 251000,
+    energy: 'medium',
+    moods: ['Yearning', 'Calm', 'Happy'],
+    language: 'OPM',
+    whyItFits: 'Soft, swaying Pinoy indie track about someone constantly spinning in your head.',
+    coverColor: '#E5DCCF',
+    externalUrl: buildSpotifySearchUrl('Ikot', 'Over October'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-raining-in-manila-lola-amour',
+    title: 'Raining in Manila',
+    artist: 'Lola Amour',
+    album: 'Raining in Manila',
+    durationMs: 288000,
+    energy: 'medium',
+    moods: ['Yearning', 'Calm', 'Tired'],
+    language: 'OPM',
+    whyItFits: 'Breezy city-pop OPM classic about checking in on someone you miss from afar.',
+    coverColor: '#D6DFEA',
+    externalUrl: buildSpotifySearchUrl('Raining in Manila', 'Lola Amour'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-espresso-sabrina-carpenter',
+    title: 'Espresso',
+    artist: 'Sabrina Carpenter',
+    album: "Short n' Sweet",
+    durationMs: 175000,
+    energy: 'high',
+    moods: ['Happy', 'Excited', 'Inspired'],
+    language: 'Western',
+    whyItFits: 'Playful, confident pop pick-me-up to celebrate good energy.',
+    coverColor: '#EFE3D1',
+    externalUrl: buildSpotifySearchUrl('Espresso', 'Sabrina Carpenter'),
+    provider: 'curated',
+  },
 ];
 
 export function pickCuratedRealSongs(input: {
@@ -401,6 +755,11 @@ export function pickCuratedRealSongs(input: {
   languagePreference?: 'OPM' | 'Western' | 'Mixed';
   detectedLanguage?: string;
   limit?: number;
+  favoriteArtists?: readonly string[];
+  favoriteGenres?: readonly string[];
+  likedSongs?: readonly { title?: string; artist?: string }[];
+  dislikedSongs?: readonly { title?: string; artist?: string }[];
+  excludeTitles?: readonly string[];
 }): CatalogSong[] {
   const limit = input.limit ?? 6;
   const pref = input.languagePreference ?? 'Mixed';
@@ -409,10 +768,31 @@ export function pickCuratedRealSongs(input: {
     (pref === 'Mixed' &&
       (input.detectedLanguage === 'Tagalog' || input.detectedLanguage === 'Taglish'));
 
-  const pool =
+  const favArtistsLower = (input.favoriteArtists ?? []).map((a) => normalizeTrackText(a)).filter(Boolean);
+  const favGenresLower = (input.favoriteGenres ?? []).map((g) => g.toLowerCase().trim()).filter(Boolean);
+  const likedArtistsLower = (input.likedSongs ?? [])
+    .map((s) => normalizeTrackText(s.artist || ''))
+    .filter(Boolean);
+  const dislikedTitleSet = new Set(
+    (input.dislikedSongs ?? []).map((s) => normalizeTrackText(s.title || '')).filter(Boolean)
+  );
+  const excludeTitleSet = new Set(
+    (input.excludeTitles ?? []).map((t) => normalizeTrackText(t)).filter(Boolean)
+  );
+
+  const langPool =
     pref === 'OPM' || pref === 'Western'
       ? CURATED_REAL_SONGS.filter((song) => song.language === pref)
       : CURATED_REAL_SONGS;
+
+  // Exclude explicitly disliked tracks (and recently shown tracks when refreshing if enough remain)
+  const withoutDisliked = langPool.filter(
+    (song) => !dislikedTitleSet.has(normalizeTrackText(song.title))
+  );
+  const withoutExcluded = withoutDisliked.filter(
+    (song) => !excludeTitleSet.has(normalizeTrackText(song.title))
+  );
+  const pool = withoutExcluded.length >= limit ? withoutExcluded : withoutDisliked;
 
   const scored = pool.map((song) => {
     let score = 0;
@@ -423,6 +803,21 @@ export function pickCuratedRealSongs(input: {
     if (wantsOpmBoost && song.language === 'OPM') {
       score += 4;
     }
+
+    const normArtist = normalizeTrackText(song.artist);
+    if (favArtistsLower.some((fa) => normArtist.includes(fa) || fa.includes(normArtist))) {
+      score += 18;
+    }
+    if (likedArtistsLower.some((la) => normArtist.includes(la) || la.includes(normArtist))) {
+      score += 8;
+    }
+    if (favGenresLower.length > 0) {
+      const meta = `${song.whyItFits} ${song.language}`.toLowerCase();
+      if (favGenresLower.some((g) => meta.includes(g.split('/')[0].trim()))) {
+        score += 5;
+      }
+    }
+
     return { song, score };
   });
 
@@ -442,3 +837,4 @@ export function pickCuratedRealSongs(input: {
 
   return scored.slice(0, limit).map((s) => s.song);
 }
+

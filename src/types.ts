@@ -316,9 +316,20 @@ export interface AttachedSong {
 
 export interface SongFeedbackRecord {
   trackId: string;
-  action: 'picked' | 'skipped';
+  action: 'picked' | 'skipped' | 'liked' | 'disliked';
   mood: DiaryMood;
   timestamp: number;
+  title?: string;
+  artist?: string;
+}
+
+export interface AiTasteProfile {
+  favoriteArtists: string[];
+  favoriteGenres: string[];
+  favoriteSongs: string[];
+  avoidVibes: string[];
+  personalContext: string;
+  updatedAt: number;
 }
 
 export type DiaryMoodSource = 'auto' | 'user' | 'ai' | 'estimate';

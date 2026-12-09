@@ -21,7 +21,9 @@ import {
 import { classifyExpenseLocally } from './domain/categorizer';
 import {
   CURATED_REAL_SONGS,
+  DEFAULT_AI_TASTE_PROFILE,
   buildSpotifySearchUrl,
+  normalizeAiTasteProfile,
   pickCuratedRealSongs,
 } from './domain/songs';
 
@@ -38,6 +40,7 @@ import {
   AccountTransaction,
   AccountType,
   AccountWallet,
+  AiTasteProfile,
   CategoryConfig,
   CategoryName,
   ChecklistItem,
@@ -1247,6 +1250,7 @@ interface AppState {
   recordedReferenceNumbers: string[];
   songLanguageSetting: SongLanguage;
   songFeedback: SongFeedbackRecord[];
+  aiTasteProfile: AiTasteProfile;
 }
 
 function createEmptyState(): AppState {
@@ -1268,6 +1272,7 @@ function createEmptyState(): AppState {
     recordedReferenceNumbers: [],
     songLanguageSetting: 'Mixed',
     songFeedback: [],
+    aiTasteProfile: { ...DEFAULT_AI_TASTE_PROFILE },
   };
 }
 
@@ -2102,6 +2107,12 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         ? prof.song_feedback
         : fb.songFeedback || [];
 
+      nextState.aiTasteProfile = normalizeAiTasteProfile(
+        prof.ai_taste_profile && Object.keys(prof.ai_taste_profile).length > 0
+          ? prof.ai_taste_profile
+          : fb.aiTasteProfile
+      );
+
       nextState.recordedReferenceNumbers = Array.isArray(prof.recorded_reference_numbers)
         ? prof.recorded_reference_numbers
         : fb.recordedReferenceNumbers || [];
@@ -2129,6 +2140,9 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       }
       if (Array.isArray(fb.songFeedback)) {
         nextState.songFeedback = fb.songFeedback;
+      }
+      if (fb.aiTasteProfile) {
+        nextState.aiTasteProfile = normalizeAiTasteProfile(fb.aiTasteProfile);
       }
       if (Array.isArray(fb.recordedReferenceNumbers)) {
         nextState.recordedReferenceNumbers = fb.recordedReferenceNumbers;
@@ -6328,6 +6342,7 @@ export async function analyzeDiaryNote(params: {
 
   incrementDailyMoodReadingCount();
 
+  const personalContext = state.aiTasteProfile?.personalContext || '';
   let responseData: any = null;
   if (isSupabaseConfigured) {
     try {
@@ -6336,6 +6351,7 @@ export async function analyzeDiaryNote(params: {
           content: trimmed,
           text: trimmed,
           entryId: params.entryId,
+          personalContext,
         },
       });
       if (!error && data && typeof data === 'object') {
@@ -6353,7 +6369,7 @@ export async function analyzeDiaryNote(params: {
         method: 'POST',
         headers: authHeaders,
         credentials: 'include',
-        body: JSON.stringify({ content: trimmed }),
+        body: JSON.stringify({ content: trimmed, personalContext }),
       });
       if (!res.ok) {
         throw new UserSafeError("Couldn't read your entry. Using a simple estimate instead.");
@@ -6589,10 +6605,38 @@ export async function setSongLanguageSetting(lang: SongLanguage): Promise<void> 
   await updateProfileFields(userId, { song_language: songLanguageToDb(normalized) });
 }
 
+export async function getAiTasteProfile(): Promise<AiTasteProfile> {
+  await ensureStateLoaded();
+  return normalizeAiTasteProfile(state.aiTasteProfile);
+}
+
+export async function saveAiTasteProfile(profile: AiTasteProfile): Promise<AiTasteProfile> {
+  const userId = await ensureStateLoaded();
+  const normalized = normalizeAiTasteProfile({
+    ...profile,
+    updatedAt: Date.now(),
+  });
+  state.aiTasteProfile = normalized;
+  await updateProfileFields(userId, { ai_taste_profile: normalized });
+  return normalized;
+}
+
+export async function getSongFeedbackHistory(): Promise<SongFeedbackRecord[]> {
+  await ensureStateLoaded();
+  return Array.isArray(state.songFeedback) ? [...state.songFeedback] : [];
+}
+
+export async function clearSongFeedbackHistory(): Promise<void> {
+  const userId = await ensureStateLoaded();
+  state.songFeedback = [];
+  await updateProfileFields(userId, { song_feedback: [] });
+}
+
 export async function recordSongFeedback(
   trackId: string,
-  action: 'picked' | 'skipped',
-  mood: DiaryMood
+  action: 'picked' | 'skipped' | 'liked' | 'disliked',
+  mood: DiaryMood,
+  meta?: { title?: string; artist?: string }
 ): Promise<void> {
   const userId = await ensureStateLoaded();
   if (!state.songFeedback) {
@@ -6603,7 +6647,13 @@ export async function recordSongFeedback(
     action,
     mood,
     timestamp: Date.now(),
+    ...(meta?.title ? { title: meta.title } : {}),
+    ...(meta?.artist ? { artist: meta.artist } : {}),
   });
+  // Keep latest 120 feedback signals so profile stays lean and responsive
+  if (state.songFeedback.length > 120) {
+    state.songFeedback = state.songFeedback.slice(-120);
+  }
   await updateProfileFields(userId, { song_feedback: state.songFeedback });
 }
 
@@ -6651,8 +6701,9 @@ export async function suggestSongs(
         themes?: string[];
         language?: DiaryDetectedLanguage;
         summary?: string;
+        excludeTitles?: string[];
       }
-): Promise<{ songs: CatalogSong[]; summary: string }> {
+): Promise<{ songs: CatalogSong[]; summary: string; personalized?: boolean }> {
   await ensureStateLoaded();
 
   let content = '';
@@ -6661,6 +6712,7 @@ export async function suggestSongs(
   let inputThemes: string[] = [];
   let inputLanguage: DiaryDetectedLanguage | undefined;
   let inputSummary: string | undefined;
+  let excludeTitles: string[] = [];
 
   if (typeof input === 'string') {
     const entry = state.diaryEntries.find((e) => e.id === input);
@@ -6690,6 +6742,7 @@ export async function suggestSongs(
     if (input.themes !== undefined) inputThemes = input.themes;
     if (input.language !== undefined) inputLanguage = input.language;
     if (input.summary !== undefined) inputSummary = input.summary;
+    if (Array.isArray(input.excludeTitles)) excludeTitles = input.excludeTitles;
   }
 
   const lower = content.toLowerCase();
@@ -6730,24 +6783,73 @@ export async function suggestSongs(
 
   const langSetting = state.songLanguageSetting || 'Mixed';
   const feedbackList = state.songFeedback || [];
+  const tasteProfile = normalizeAiTasteProfile(state.aiTasteProfile);
+
+  // Extract rich liked & disliked tracks from feedback history + previously attached diary songs!
+  const likedSongsMap = new Map<string, { title: string; artist: string; mood?: string }>();
+  for (const f of feedbackList) {
+    if ((f.action === 'liked' || f.action === 'picked') && f.title && f.artist) {
+      likedSongsMap.set(`${f.title.toLowerCase()}::${f.artist.toLowerCase()}`, {
+        title: f.title,
+        artist: f.artist,
+        mood: f.mood,
+      });
+    }
+  }
+  for (const entry of state.diaryEntries) {
+    const attached = entry.attachedSong;
+    if (attached && attached.provider !== 'mock' && attached.title && attached.artist) {
+      likedSongsMap.set(`${attached.title.toLowerCase()}::${attached.artist.toLowerCase()}`, {
+        title: attached.title,
+        artist: attached.artist,
+        mood: entry.mood,
+      });
+    }
+  }
+  const likedSongs = Array.from(likedSongsMap.values()).slice(-20);
+
+  const dislikedSongsMap = new Map<string, { title: string; artist: string }>();
+  for (const f of feedbackList) {
+    if (f.action === 'disliked' && f.title && f.artist) {
+      dislikedSongsMap.set(`${f.title.toLowerCase()}::${f.artist.toLowerCase()}`, {
+        title: f.title,
+        artist: f.artist,
+      });
+    }
+  }
+  const dislikedSongs = Array.from(dislikedSongsMap.values()).slice(-25);
+
+  const hasPersonalization = Boolean(
+    tasteProfile.favoriteArtists.length > 0 ||
+      tasteProfile.favoriteGenres.length > 0 ||
+      tasteProfile.favoriteSongs.length > 0 ||
+      likedSongs.length > 0
+  );
 
   const applyFeedbackOrder = (songs: CatalogSong[]): CatalogSong[] => {
     if (feedbackList.length === 0) return songs;
     return songs
       .map((song, idx) => {
         const pickedCount = feedbackList.filter(
-          (f) => f.trackId === song.id && f.action === 'picked' && f.mood === mood
+          (f) =>
+            (f.trackId === song.id || f.title?.toLowerCase() === song.title.toLowerCase()) &&
+            (f.action === 'picked' || f.action === 'liked')
+        ).length;
+        const dislikedCount = feedbackList.filter(
+          (f) =>
+            (f.trackId === song.id || f.title?.toLowerCase() === song.title.toLowerCase()) &&
+            f.action === 'disliked'
         ).length;
         const skippedCount = feedbackList.filter(
           (f) => f.trackId === song.id && f.action === 'skipped'
         ).length;
-        return { song, idx, boost: pickedCount * 6 - skippedCount * 4 };
+        return { song, idx, boost: pickedCount * 6 - dislikedCount * 30 - skippedCount * 2 };
       })
       .sort((a, b) => (b.boost !== a.boost ? b.boost - a.boost : a.idx - b.idx))
       .map((item) => item.song);
   };
 
-  // Primary: call backend Gemini + live iTunes/Deezer song recommender
+  // Primary: call backend Gemini + live iTunes/Deezer song recommender with full taste profile
   try {
     const authHeaders = await getBearerAuthHeaders();
     const res = await fetch('/api/recommend-songs', {
@@ -6762,19 +6864,31 @@ export async function suggestSongs(
         language: inputLanguage,
         summary: inputSummary,
         songLanguagePreference: langSetting,
+        tasteProfile: {
+          favoriteArtists: tasteProfile.favoriteArtists,
+          favoriteGenres: tasteProfile.favoriteGenres,
+          favoriteSongs: tasteProfile.favoriteSongs,
+          avoidVibes: tasteProfile.avoidVibes,
+          personalContext: tasteProfile.personalContext,
+        },
+        likedSongs,
+        dislikedSongs,
+        excludeTitles,
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(13000),
     });
 
     if (res.ok) {
       const data = (await res.json()) as {
         songs?: CatalogSong[];
         summary?: string;
+        personalized?: boolean;
       };
       if (Array.isArray(data.songs) && data.songs.length > 0) {
         return {
           songs: applyFeedbackOrder(data.songs).slice(0, 6),
           summary: (data.summary && data.summary.trim()) || summary,
+          personalized: Boolean(data.personalized ?? hasPersonalization),
         };
       }
     }
@@ -6782,18 +6896,24 @@ export async function suggestSongs(
     console.warn('[Chestlist][Songs] Live song recommender fallback to curated real songs:', err);
   }
 
-  // Fallback: real curated OPM + Western songs (never fictional mock tracks)
+  // Fallback: real curated OPM + Western songs personalized with taste profile
   const fallbackSongs = pickCuratedRealSongs({
     mood,
     energy: estimatedEnergy,
     languagePreference: langSetting,
     detectedLanguage: inputLanguage,
     limit: 6,
+    favoriteArtists: tasteProfile.favoriteArtists,
+    favoriteGenres: tasteProfile.favoriteGenres,
+    likedSongs,
+    dislikedSongs,
+    excludeTitles,
   });
 
   return {
     songs: applyFeedbackOrder(fallbackSongs),
     summary,
+    personalized: hasPersonalization,
   };
 }
 
@@ -7422,6 +7542,7 @@ function buildSampleAppState(): AppState {
     expenseCategoryMeta: sampleExpenseCategoryMeta,
     songLanguageSetting: 'Mixed',
     songFeedback: [],
+    aiTasteProfile: { ...DEFAULT_AI_TASTE_PROFILE },
     recordedReferenceNumbers: [
       'BPI-98214',
       'GC-491028',

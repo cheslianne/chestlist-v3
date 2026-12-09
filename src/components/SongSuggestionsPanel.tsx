@@ -12,6 +12,9 @@ import {
   RefreshCw,
   Music,
   Loader2,
+  Heart,
+  ThumbsDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   CatalogSong,
@@ -22,6 +25,7 @@ import {
 } from '../types';
 import * as api from '../api';
 import { buildSpotifySearchUrl } from '../domain/songs';
+import { AiTasteModal } from './AiTasteModal';
 
 interface SongSuggestionsPanelProps {
   isOpen: boolean;
@@ -57,14 +61,19 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
   const [hasError, setHasError] = useState(false);
   const [suggestedSongs, setSuggestedSongs] = useState<CatalogSong[]>([]);
   const [summary, setSummary] = useState('');
+  const [isPersonalized, setIsPersonalized] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<CatalogSong[] | null>(null);
   const [playingSongId, setPlayingSongId] = useState<string | null>(null);
   const [brokenArtworkIds, setBrokenArtworkIds] = useState<Record<string, boolean>>({});
+  const [lovedSongIds, setLovedSongIds] = useState<Record<string, boolean>>({});
+  const [hiddenSongIds, setHiddenSongIds] = useState<Record<string, boolean>>({});
+  const [isTasteModalOpen, setIsTasteModalOpen] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchDebounceRef = useRef<number | null>(null);
   const searchSeqRef = useRef(0);
+  const seenTitlesRef = useRef<string[]>([]);
 
   const stopPreview = useCallback(() => {
     const audio = audioRef.current;
@@ -75,35 +84,48 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     setPlayingSongId(null);
   }, []);
 
-  // Fetch real song suggestions from backend (Gemini + iTunes/Deezer)
-  const loadSuggestions = useCallback(async () => {
-    try {
-      const res = await api.suggestSongs({
-        noteId,
-        content: noteContent,
-        mood: noteMood,
-        energy: noteEnergy,
-        themes: noteThemes,
-        language: noteLanguage,
-        summary: noteSummary,
-      });
-      setSuggestedSongs(res.songs);
-      setSummary(res.summary);
-      setHasError(false);
-    } catch (err) {
-      console.error('SongSuggestionsPanel.fetchSuggestions failed:', err);
-      setHasError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [noteId, noteContent, noteMood, noteEnergy, noteThemes, noteLanguage, noteSummary]);
+  const loadSuggestions = useCallback(
+    async (options?: { excludeCurrent?: boolean }) => {
+      try {
+        const excludeTitles = options?.excludeCurrent ? seenTitlesRef.current.slice(-18) : [];
+        const res = await api.suggestSongs({
+          noteId,
+          content: noteContent,
+          mood: noteMood,
+          energy: noteEnergy,
+          themes: noteThemes,
+          language: noteLanguage,
+          summary: noteSummary,
+          excludeTitles,
+        });
+        setSuggestedSongs(res.songs);
+        setSummary(res.summary);
+        setIsPersonalized(Boolean(res.personalized));
+        setHiddenSongIds({});
+        seenTitlesRef.current = [
+          ...seenTitlesRef.current.slice(-12),
+          ...res.songs.map((s) => s.title),
+        ];
+        setHasError(false);
+      } catch (err) {
+        console.error('SongSuggestionsPanel.fetchSuggestions failed:', err);
+        setHasError(true);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [noteId, noteContent, noteMood, noteEnergy, noteThemes, noteLanguage, noteSummary]
+  );
 
-  const fetchSuggestions = useCallback(() => {
-    setIsLoading(true);
-    setHasError(false);
-    stopPreview();
-    void loadSuggestions();
-  }, [loadSuggestions, stopPreview]);
+  const fetchSuggestions = useCallback(
+    (excludeCurrent = false) => {
+      setIsLoading(true);
+      setHasError(false);
+      stopPreview();
+      void loadSuggestions({ excludeCurrent });
+    },
+    [loadSuggestions, stopPreview]
+  );
 
   useEffect(() => {
     let active = true;
@@ -121,6 +143,8 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         if (!active) return;
         setSuggestedSongs(res.songs);
         setSummary(res.summary);
+        setIsPersonalized(Boolean(res.personalized));
+        seenTitlesRef.current = res.songs.map((s) => s.title);
         setHasError(false);
       })
       .catch((err) => {
@@ -149,17 +173,17 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     };
   }, []);
 
-  // Close panel on Escape
+  // Close panel on Escape (when taste modal is not open on top)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isTasteModalOpen) {
         stopPreview();
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, stopPreview]);
+  }, [onClose, stopPreview, isTasteModalOpen]);
 
   // Debounced live song search
   const handleSearchChange = (query: string) => {
@@ -219,21 +243,50 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     });
   };
 
-  // Close without selecting: records "skipped" for the suggested songs
+  // Explicit ❤️ Love feedback (teaches AI to favor this artist/song/vibe)
+  const handleLoveSong = (song: CatalogSong) => {
+    setLovedSongIds((prev) => ({ ...prev, [song.id]: true }));
+    void api.recordSongFeedback(song.id, 'liked', noteMood, {
+      title: song.title,
+      artist: song.artist,
+    });
+  };
+
+  // Explicit 👎 Not my vibe feedback (hides track & prevents AI from suggesting it again)
+  const handleDislikeSong = (song: CatalogSong) => {
+    if (playingSongId === song.id) {
+      stopPreview();
+    }
+    setHiddenSongIds((prev) => ({ ...prev, [song.id]: true }));
+    void api.recordSongFeedback(song.id, 'disliked', noteMood, {
+      title: song.title,
+      artist: song.artist,
+    });
+  };
+
+  // Close without selecting: records soft "skipped" for unpicked suggestions
   const handleDismiss = () => {
     stopPreview();
     if (suggestedSongs.length > 0 && !searchResults) {
       suggestedSongs.forEach((song) => {
-        api.recordSongFeedback(song.id, 'skipped', noteMood);
+        if (!lovedSongIds[song.id] && !hiddenSongIds[song.id]) {
+          void api.recordSongFeedback(song.id, 'skipped', noteMood, {
+            title: song.title,
+            artist: song.artist,
+          });
+        }
       });
     }
     onClose();
   };
 
-  // Select song: records "picked" and notifies parent with full metadata
+  // Select song: records "picked" with title+artist and notifies parent with full metadata
   const handlePick = (song: CatalogSong) => {
     stopPreview();
-    api.recordSongFeedback(song.id, 'picked', noteMood);
+    void api.recordSongFeedback(song.id, 'picked', noteMood, {
+      title: song.title,
+      artist: song.artist,
+    });
     onSelectSong({
       provider: song.provider || 'curated',
       trackId: song.id,
@@ -249,7 +302,9 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     onClose();
   };
 
-  const displayedSongs = searchResults !== null ? searchResults : suggestedSongs;
+  const displayedSongs = (searchResults !== null ? searchResults : suggestedSongs).filter(
+    (s) => !hiddenSongIds[s.id]
+  );
 
   return (
     <div
@@ -264,27 +319,27 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         onError={() => setPlayingSongId(null)}
       />
 
-      {/* Desktop Slide-in Panel (~420px) / Mobile Bottom Sheet */}
+      {/* Desktop Slide-in Panel (~440px) / Mobile Bottom Sheet */}
       <div
-        className="w-full sm:max-w-md h-auto max-h-[85vh] sm:max-h-full sm:h-full bg-white rounded-t-[24px] sm:rounded-t-none sm:rounded-l-[24px] shadow-2xl border-t sm:border-t-0 sm:border-l border-[var(--color-border)] flex flex-col justify-between self-end sm:self-auto animate-in slide-in-from-bottom sm:slide-in-from-right duration-250"
+        className="w-full sm:max-w-md h-auto max-h-[88vh] sm:max-h-full sm:h-full bg-[var(--c-card-pure)] rounded-t-[24px] sm:rounded-t-none sm:rounded-l-[24px] shadow-2xl border-t sm:border-t-0 sm:border-l border-[var(--c-border-strong)] flex flex-col justify-between self-end sm:self-auto animate-in slide-in-from-bottom sm:slide-in-from-right duration-250"
         role="dialog"
         aria-modal="true"
         aria-labelledby="song-panel-title"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Panel Header */}
-        <div className="p-5 pb-3 border-b border-[var(--color-border)] shrink-0">
+        <div className="p-5 pb-3 border-b border-[var(--c-border)] shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-1.5 text-[var(--color-primary)]">
+              <div className="flex items-center gap-1.5 text-[var(--c-primary)]">
                 <Sparkles className="w-4 h-4" />
-                <span className="text-xs font-bold uppercase tracking-wider">
-                  Attached Song Recommender
+                <span className="text-xs font-extrabold uppercase tracking-wider">
+                  {isPersonalized ? 'Personalized For Your Taste' : 'Attached Song Recommender'}
                 </span>
               </div>
               <h3
                 id="song-panel-title"
-                className="text-lg font-bold text-[var(--color-text)] mt-0.5"
+                className="text-lg font-extrabold text-[var(--c-tertiary)] mt-0.5"
               >
                 Songs that fit this entry
               </h3>
@@ -292,7 +347,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
             <button
               type="button"
               onClick={handleDismiss}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 hover:text-[var(--color-text)] transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--c-muted)] hover:bg-[var(--c-soft)] hover:text-[var(--c-tertiary)] transition-colors cursor-pointer"
               aria-label="Close song suggestions"
             >
               <X className="w-5 h-5" />
@@ -301,14 +356,37 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
 
           {/* One-line summary of what was understood */}
           {!isLoading && !hasError && summary && (
-            <p className="text-xs text-[var(--color-muted)] mt-1.5 font-medium leading-relaxed">
+            <p className="text-xs text-[var(--c-muted)] mt-1.5 font-medium leading-relaxed">
               &ldquo;{summary}&rdquo;
             </p>
           )}
 
+          {/* Action Row: Teach AI Taste + Refresh Fresh Picks */}
+          <div className="flex items-center gap-2 mt-3">
+            <button
+              type="button"
+              onClick={() => setIsTasteModalOpen(true)}
+              className="flex-1 px-3 py-1.5 rounded-[11px] bg-[var(--c-primary-soft)] text-[var(--c-primary-btn)] border border-[var(--c-border-strong)] text-xs font-extrabold hover:bg-[var(--c-primary-btn)] hover:text-white transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Teach AI my taste</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={() => fetchSuggestions(true)}
+              className="px-3 py-1.5 rounded-[11px] bg-[var(--c-card)] text-[var(--c-tertiary)] border border-[var(--c-border-strong)] text-xs font-bold hover:bg-[var(--c-soft)] transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Get 6 fresh song picks"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Fresh picks</span>
+            </button>
+          </div>
+
           {/* Live Search field at the top */}
-          <div className="relative mt-3">
-            <Search className="w-4 h-4 text-[var(--color-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative mt-2.5">
+            <Search className="w-4 h-4 text-[var(--c-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               aria-label="Search real songs by title or artist"
@@ -318,7 +396,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               className="chest-input w-full pl-9 pr-9 py-2 text-xs"
             />
             {isSearching && (
-              <Loader2 className="w-3.5 h-3.5 text-[var(--color-primary)] animate-spin absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Loader2 className="w-3.5 h-3.5 text-[var(--c-primary)] animate-spin absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             )}
           </div>
         </div>
@@ -331,30 +409,30 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               {[0, 1, 2, 3, 4, 5].map((idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-[16px] border border-[var(--color-border)]/60 flex items-center gap-3 bg-slate-50/60"
+                  className="p-3 rounded-[16px] border border-[var(--c-border)] flex items-center gap-3 bg-[var(--c-card)]"
                 >
-                  <div className="w-12 h-12 rounded-[12px] bg-slate-200 shrink-0" />
+                  <div className="w-12 h-12 rounded-[12px] bg-[var(--c-soft)] shrink-0" />
                   <div className="flex-1 space-y-2">
-                    <div className="w-3/4 h-3.5 bg-slate-200 rounded" />
-                    <div className="w-1/2 h-2.5 bg-slate-200 rounded" />
-                    <div className="w-4/5 h-2 bg-slate-100 rounded" />
+                    <div className="w-3/4 h-3.5 bg-[var(--c-soft)] rounded" />
+                    <div className="w-1/2 h-2.5 bg-[var(--c-soft)] rounded" />
+                    <div className="w-4/5 h-2 bg-[var(--c-soft)]/70 rounded" />
                   </div>
-                  <div className="w-9 h-9 rounded-full bg-slate-200 shrink-0" />
+                  <div className="w-9 h-9 rounded-full bg-[var(--c-soft)] shrink-0" />
                 </div>
               ))}
             </div>
           ) : hasError ? (
             /* Error State with Retry */
             <div className="py-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-[var(--c-alert-soft)] text-[var(--c-alert)] flex items-center justify-center mx-auto">
                 <AlertCircle className="w-6 h-6" />
               </div>
-              <h4 className="text-sm font-bold text-[var(--color-text)]">
+              <h4 className="text-sm font-bold text-[var(--c-tertiary)]">
                 {api.GENERIC_USER_ERROR}
               </h4>
               <button
                 type="button"
-                onClick={fetchSuggestions}
+                onClick={() => fetchSuggestions(false)}
                 className="chest-button-primary px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -362,32 +440,43 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               </button>
             </div>
           ) : displayedSongs.length === 0 ? (
-            /* Empty Search State */
+            /* Empty Search / All Hidden State */
             <div className="py-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[var(--color-container)]/40 text-[var(--color-muted)] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] flex items-center justify-center mx-auto">
                 <Disc3 className="w-6 h-6" />
               </div>
-              <h4 className="text-sm font-bold text-[var(--color-text)]">
-                No matching songs found.
+              <h4 className="text-sm font-bold text-[var(--c-tertiary)]">
+                No matching songs left.
               </h4>
-              <p className="text-xs text-[var(--color-muted)] max-w-xs mx-auto">
-                Try another song title or artist name, or clear the search to see AI picks.
+              <p className="text-xs text-[var(--c-muted)] max-w-xs mx-auto">
+                Try another search, tap Fresh picks, or teach Chestlist your favorite artists.
               </p>
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => handleSearchChange('')}
-                  className="chest-button-secondary px-3.5 py-1.5 text-xs font-medium cursor-pointer"
-                >
-                  Clear search
-                </button>
-              )}
+              <div className="flex items-center justify-center gap-2">
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSearchChange('')}
+                    className="chest-button-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    Clear search
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fetchSuggestions(true)}
+                    className="chest-button-primary px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    Load fresh picks
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             /* List of Real Song Rows */
             <div className="space-y-2.5">
               {displayedSongs.map((song) => {
                 const isThisPlaying = playingSongId === song.id;
+                const isLoved = Boolean(lovedSongIds[song.id]);
                 const showArtwork = Boolean(song.artworkUrl) && !brokenArtworkIds[song.id];
                 const externalHref =
                   song.externalUrl || buildSpotifySearchUrl(song.title, song.artist);
@@ -395,101 +484,132 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                 return (
                   <div
                     key={song.id}
-                    className={`p-3 rounded-[16px] bg-white border transition-all flex items-center justify-between gap-2.5 group ${
+                    className={`p-3 rounded-[16px] bg-[var(--c-card)] border transition-all space-y-2 ${
                       isThisPlaying
-                        ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]/30 shadow-sm'
-                        : 'border-[var(--color-border)] hover:border-[var(--color-primary)]/60 hover:shadow-sm'
+                        ? 'border-[var(--c-primary-btn)] ring-1 ring-[var(--c-primary-btn)]/30 shadow-sm'
+                        : 'border-[var(--c-border-strong)] hover:border-[var(--c-primary)]/60 hover:shadow-sm'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      {/* 48px rounded album cover or colored fallback */}
-                      <div
-                        style={{ backgroundColor: song.coverColor }}
-                        className="w-12 h-12 rounded-[12px] flex items-center justify-center shrink-0 border border-black/5 shadow-xs text-slate-700 overflow-hidden relative"
-                      >
-                        {showArtwork ? (
-                          <img
-                            src={song.artworkUrl || ''}
-                            alt={`${song.title} by ${song.artist} cover`}
-                            loading="lazy"
-                            onError={() =>
-                              setBrokenArtworkIds((prev) => ({ ...prev, [song.id]: true }))
-                            }
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Music className="w-5 h-5 opacity-70" />
-                        )}
-                      </div>
-
-                      {/* Title, Artist, & "Why it fits" line */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <h5 className="text-xs sm:text-sm font-bold text-[var(--color-text)] truncate">
-                            {song.title}
-                          </h5>
-                          <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                            {song.language}
-                          </span>
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        {/* 48px rounded album cover or colored fallback */}
+                        <div
+                          style={{ backgroundColor: song.coverColor }}
+                          className="w-12 h-12 rounded-[12px] flex items-center justify-center shrink-0 border border-black/5 shadow-xs text-slate-700 overflow-hidden relative"
+                        >
+                          {showArtwork ? (
+                            <img
+                              src={song.artworkUrl || ''}
+                              alt={`${song.title} by ${song.artist} cover`}
+                              loading="lazy"
+                              onError={() =>
+                                setBrokenArtworkIds((prev) => ({ ...prev, [song.id]: true }))
+                              }
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Music className="w-5 h-5 opacity-70" />
+                          )}
                         </div>
-                        <p className="text-[11px] text-[var(--color-muted)] truncate font-medium">
-                          {song.artist} <span className="opacity-60">·</span> {song.album}
-                        </p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <p className="text-[11px] text-[var(--color-muted)]/90 truncate italic flex-1">
+
+                        {/* Title, Artist, & "Why it fits" line */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <h5 className="text-xs sm:text-sm font-extrabold text-[var(--c-tertiary)] truncate">
+                              {song.title}
+                            </h5>
+                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--c-soft)] text-[var(--c-muted)] border border-[var(--c-border)] shrink-0">
+                              {song.language}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[var(--c-muted)] truncate font-semibold">
+                            {song.artist} <span className="opacity-60">·</span> {song.album}
+                          </p>
+                          <p className="text-[11px] text-[var(--c-muted)]/95 line-clamp-2 italic mt-0.5 leading-snug">
                             {song.whyItFits}
                           </p>
-                          <a
-                            href={externalHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label={`Open ${song.title} by ${song.artist} in music app`}
-                            className="text-[10px] font-semibold text-[var(--color-primary)] hover:underline inline-flex items-center gap-0.5 shrink-0"
-                          >
-                            <span>Open</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
                         </div>
+                      </div>
+
+                      {/* Preview Play/Pause & Attach Buttons */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {song.previewUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePreview(song)}
+                            aria-pressed={isThisPlaying}
+                            aria-label={
+                              isThisPlaying
+                                ? `Pause 30-second preview of ${song.title}`
+                                : `Play 30-second preview of ${song.title}`
+                            }
+                            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                              isThisPlaying
+                                ? 'bg-[var(--c-primary-btn)] text-white shadow-xs'
+                                : 'bg-[var(--c-soft)] text-[var(--c-tertiary)] hover:bg-[var(--c-primary-soft)] hover:text-[var(--c-primary-btn)]'
+                            }`}
+                            title={isThisPlaying ? 'Pause preview' : 'Play 30s preview'}
+                          >
+                            {isThisPlaying ? (
+                              <Pause className="w-4 h-4 fill-current" />
+                            ) : (
+                              <Play className="w-4 h-4 fill-current ml-0.5" />
+                            )}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handlePick(song)}
+                          aria-label={`Attach ${song.title} by ${song.artist} to note`}
+                          className="w-11 h-11 rounded-full bg-[var(--c-primary-soft)] hover:bg-[var(--c-primary-btn)] text-[var(--c-primary-btn)] hover:text-white transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-xs active:scale-95"
+                          title="Attach to note"
+                        >
+                          <Plus className="w-5 h-5 stroke-[2.2]" />
+                        </button>
                       </div>
                     </div>
 
-                    {/* Preview Play/Pause & Attach Buttons */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {song.previewUrl && (
+                    {/* Mini Learning & External Open Bar */}
+                    <div className="flex items-center justify-between pt-1.5 border-t border-[var(--c-border)]/70">
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => handleTogglePreview(song)}
-                          aria-pressed={isThisPlaying}
-                          aria-label={
-                            isThisPlaying
-                              ? `Pause 30-second preview of ${song.title}`
-                              : `Play 30-second preview of ${song.title}`
-                          }
-                          className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
-                            isThisPlaying
-                              ? 'bg-[var(--color-primary)] text-white shadow-xs'
-                              : 'bg-slate-100 text-[var(--color-text)] hover:bg-[var(--color-container)] hover:text-[var(--color-primary)]'
+                          onClick={() => handleLoveSong(song)}
+                          aria-pressed={isLoved}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            isLoved
+                              ? 'bg-[var(--c-primary-btn)] text-white'
+                              : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] hover:text-[var(--c-primary-btn)] border border-[var(--c-border)]'
                           }`}
-                          title={isThisPlaying ? 'Pause preview' : 'Play 30s preview'}
+                          title="More songs like this"
                         >
-                          {isThisPlaying ? (
-                            <Pause className="w-4 h-4 fill-current" />
-                          ) : (
-                            <Play className="w-4 h-4 fill-current ml-0.5" />
-                          )}
+                          <Heart className={`w-2.5 h-2.5 ${isLoved ? 'fill-current' : ''}`} />
+                          <span>{isLoved ? 'Loved' : 'More like this'}</span>
                         </button>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => handlePick(song)}
-                        aria-label={`Attach ${song.title} by ${song.artist} to note`}
-                        className="w-11 h-11 rounded-full bg-[var(--color-container)] hover:bg-[var(--color-primary)] text-[var(--color-primary)] hover:text-white transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-xs active:scale-95"
-                        title="Attach to note"
+                        <button
+                          type="button"
+                          onClick={() => handleDislikeSong(song)}
+                          className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--c-card-pure)] text-[var(--c-muted)] hover:text-[var(--c-alert)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Hide & avoid this vibe"
+                        >
+                          <ThumbsDown className="w-2.5 h-2.5" />
+                          <span>Not my vibe</span>
+                        </button>
+                      </div>
+
+                      <a
+                        href={externalHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Open ${song.title} by ${song.artist} in music app`}
+                        className="text-[10px] font-extrabold text-[var(--c-primary-btn)] hover:underline inline-flex items-center gap-0.5 shrink-0"
                       >
-                        <Plus className="w-5 h-5 stroke-[2.2]" />
-                      </button>
+                        <span>Open full</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
                     </div>
                   </div>
                 );
@@ -499,13 +619,23 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         </div>
 
         {/* Panel Footer */}
-        <div className="p-4 border-t border-[var(--color-border)] bg-slate-50/60 rounded-b-[24px] sm:rounded-b-none text-center shrink-0">
-          <p className="text-[11px] text-[var(--color-muted)]">
-            Tap play for a 30s preview, Open for the full track, or + to attach to your diary entry.
+        <div className="p-4 border-t border-[var(--c-border)] bg-[var(--c-card)] rounded-b-[24px] sm:rounded-b-none text-center shrink-0">
+          <p className="text-[11px] font-medium text-[var(--c-muted)]">
+            Every ❤️, 👎, or + teaches Chestlist your music taste for next time.
           </p>
         </div>
       </div>
+
+      {/* Inline Teach Chestlist AI Modal */}
+      <AiTasteModal
+        isOpen={isTasteModalOpen}
+        onClose={() => setIsTasteModalOpen(false)}
+        onSaved={() => {
+          fetchSuggestions(false);
+        }}
+      />
     </div>
   );
 };
+
 

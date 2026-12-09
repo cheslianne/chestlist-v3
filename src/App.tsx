@@ -79,6 +79,7 @@ import {
   AddNoteModal,
 } from './components/QuickActionModals';
 import { ManageCategoriesModal } from './components/ManageCategoriesModal';
+import { AiTasteModal } from './components/AiTasteModal';
 import { RefreshCw, CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 interface CategoryWithUsage extends CategoryConfig {
@@ -160,6 +161,7 @@ export default function App() {
   const [isLogPaymentModalOpen, setIsLogPaymentModalOpen] = useState(false);
   const [isAddNoteModalOpen, setIsAddNoteModalOpen] = useState(false);
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
+  const [isAiTasteModalOpen, setIsAiTasteModalOpen] = useState(false);
   const [isResetConfirmModalOpen, setIsResetConfirmModalOpen] = useState(false);
   const [isResettingData, setIsResettingData] = useState(false);
   const [quickDepositGoalId, setQuickDepositGoalId] = useState<string | undefined>(undefined);
@@ -901,6 +903,7 @@ export default function App() {
         autoReadMoodOnSave={autoReadMoodOnSave}
         onToggleAutoReadMoodOnSave={handleToggleAutoReadMoodOnSave}
         onOpenCategoriesModal={() => setIsManageCategoriesOpen(true)}
+        onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
       >
         {isLoading ? (
           <div className="flex flex-col items-center justify-center min-h-[55vh] text-[var(--c-muted)]">
@@ -1168,6 +1171,12 @@ export default function App() {
         onClose={() => setIsManageCategoriesOpen(false)}
         onCategoriesChanged={reloadData}
         showToast={showToast}
+      />
+
+      <AiTasteModal
+        isOpen={isAiTasteModalOpen}
+        onClose={() => setIsAiTasteModalOpen(false)}
+        onSaved={() => showToast('Chestlist AI taste profile saved!')}
       />
 
       <LogoutModal

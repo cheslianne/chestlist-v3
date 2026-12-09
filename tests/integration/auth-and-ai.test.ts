@@ -122,5 +122,35 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     expect(res.body.songs.length).toBeGreaterThanOrEqual(1);
     expect(res.body.songs[0].artist).toMatch(/Cup of Joe/i);
   });
+
+  it('personalizes /api/recommend-songs using tasteProfile and respects dislikedSongs & excludeTitles', async () => {
+    const res = await request(app)
+      .post('/api/recommend-songs')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        content: 'namimiss na ako ni sealtiel',
+        mood: 'Yearning',
+        energy: 'low',
+        language: 'Tagalog',
+        songLanguagePreference: 'Western',
+        tasteProfile: {
+          favoriteArtists: ['beabadoobee', 'wave to earth'],
+          favoriteGenres: ['Bedroom Pop', 'Kilig / Soft Romance'],
+          favoriteSongs: ['Glue Song - beabadoobee'],
+          avoidVibes: ['breakup'],
+          personalContext: 'Keep it warm and sweet',
+        },
+        dislikedSongs: [{ title: 'Lover', artist: 'Taylor Swift' }],
+        excludeTitles: ['BIRDS OF A FEATHER'],
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.personalized).toBe(true);
+    const titles = res.body.songs.map((s: { title: string }) => s.title);
+    expect(titles).not.toContain('Lover');
+    expect(titles).not.toContain('BIRDS OF A FEATHER');
+    expect(titles).toContain('Glue Song');
+  });
 });
+
 
