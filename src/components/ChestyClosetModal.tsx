@@ -141,7 +141,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
             />
           </div>
 
-          <div className="flex-1 w-full space-y-3">
+          <div className="flex-1 min-w-0 w-full sm:w-auto space-y-3">
             {/* Name & Stars Row */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               {editingName ? (
