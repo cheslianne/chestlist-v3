@@ -78,6 +78,7 @@ export interface BookshelfStore {
     input: CreateMemoryPhotoInput
   ): Promise<MemoryPhotoRecord>;
   deleteMemoryPhoto(userId: string, photoId: string): Promise<boolean>;
+  deleteMemoryDay(userId: string, memoryDate: string): Promise<boolean>;
 }
 
 function parseYearMonth(dateStr: string): { year: number; month: number } {
@@ -614,6 +615,55 @@ export class SupabaseBookshelfStore implements BookshelfStore {
 
     return true;
   }
+
+  async deleteMemoryDay(userId: string, memoryDate: string): Promise<boolean> {
+    const { data: dayRow, error: daySelErr } = await this.admin
+      .from('memory_days')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('memory_date', memoryDate)
+      .maybeSingle();
+    if (daySelErr) throw daySelErr;
+    if (!dayRow) return false;
+
+    const dayId = String((dayRow as { id: string }).id);
+    const { data: photoRows, error: photoSelErr } = await this.admin
+      .from('memory_photos')
+      .select('storage_key, thumb_key')
+      .eq('user_id', userId)
+      .eq('day_id', dayId);
+    if (photoSelErr) throw photoSelErr;
+
+    const storageKeys: string[] = [];
+    for (const p of photoRows || []) {
+      const rec = p as { storage_key?: string; thumb_key?: string };
+      if (rec.storage_key) storageKeys.push(rec.storage_key);
+      if (rec.thumb_key) storageKeys.push(rec.thumb_key);
+    }
+
+    const { error: delPhotosErr } = await this.admin
+      .from('memory_photos')
+      .delete()
+      .eq('user_id', userId)
+      .eq('day_id', dayId);
+    if (delPhotosErr) throw delPhotosErr;
+
+    const { error: delDayErr } = await this.admin
+      .from('memory_days')
+      .delete()
+      .eq('user_id', userId)
+      .eq('id', dayId);
+    if (delDayErr) throw delDayErr;
+
+    if (storageKeys.length > 0) {
+      await this.admin.storage
+        .from(STORAGE_BUCKET)
+        .remove(storageKeys)
+        .catch(() => {});
+    }
+
+    return true;
+  }
 }
 
 /**
@@ -911,5 +961,15 @@ export class InMemoryBookshelfStore implements BookshelfStore {
       }
     }
     return false;
+  }
+
+  async deleteMemoryDay(userId: string, memoryDate: string): Promise<boolean> {
+    const userDays = this.days.get(userId) ?? [];
+    const idx = userDays.findIndex((d) => d.memoryDate === memoryDate);
+    if (idx < 0) return false;
+    const [removed] = userDays.splice(idx, 1);
+    this.days.set(userId, userDays);
+    this.photos.delete(removed.id);
+    return true;
   }
 }

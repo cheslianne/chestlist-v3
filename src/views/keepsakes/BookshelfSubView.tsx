@@ -35,6 +35,7 @@ import {
 import { getManilaDateString } from '../../domain/dates';
 import { compressMemoryPhotoFile } from '../../lib/photoCompress';
 import {
+  deleteMemoryDay,
   deleteMemoryPhoto,
   fetchBookshelfYear,
   fetchMonthlyBook,
@@ -244,6 +245,8 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
   const [dayStickerKey, setDayStickerKey] = useState<string>('');
   const [dayIsFavorite, setDayIsFavorite] = useState<boolean>(false);
   const [savingDay, setSavingDay] = useState<boolean>(false);
+  const [deletingDay, setDeletingDay] = useState<boolean>(false);
+  const [confirmDeleteDay, setConfirmDeleteDay] = useState<boolean>(false);
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -485,6 +488,24 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
       showToast?.('Photo removed from this day.');
     } catch {
       showToast?.('Could not delete photo right now.');
+    }
+  };
+
+  const handleDeleteDay = async () => {
+    setDeletingDay(true);
+    try {
+      await deleteMemoryDay(effectiveSelectedDate);
+      setConfirmDeleteDay(false);
+      setDayCaption('');
+      setDayStickerKey('');
+      setDayIsFavorite(false);
+      setLightboxState(null);
+      await Promise.all([loadBook(shelfYear, openMonth), loadShelf(shelfYear)]);
+      showToast?.(`Memory for ${effectiveSelectedDate} deleted.`);
+    } catch {
+      showToast?.('Could not delete this day memory right now.');
+    } finally {
+      setDeletingDay(false);
     }
   };
 
@@ -822,13 +843,16 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   const day = cell.day;
                   const cover = day?.photos[0];
                   const extraCount = day ? Math.max(0, day.photos.length - 1) : 0;
-                  const sticker = day ? getStickerGlyph(day.stickerKey) : '';
+                  const sticker = day && day.stickerKey ? getStickerGlyph(day.stickerKey) : '';
 
                   return (
                     <button
                       key={date}
                       type="button"
-                      onClick={() => setSelectedDayDate(date)}
+                      onClick={() => {
+                        setSelectedDayDate(date);
+                        setConfirmDeleteDay(false);
+                      }}
                       aria-label={`Open memories for ${date}`}
                       className={cn(
                         'relative aspect-square rounded-[13px] overflow-hidden border text-left transition-all cursor-pointer group',
@@ -917,6 +941,18 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   >
                     <Star className={cn('w-4 h-4', dayIsFavorite ? 'fill-current' : '')} />
                   </button>
+
+                  {selectedDayRecord && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteDay((prev) => !prev)}
+                      aria-label={`Delete memory for ${effectiveSelectedDate}`}
+                      title="Delete day memory"
+                      className="w-9 h-9 rounded-[11px] border border-[var(--c-border)] bg-[var(--c-card)] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] hover:border-[var(--c-alert)]/30 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
 
                   <input
                     ref={photoInputRef}
@@ -1090,10 +1126,55 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   />
                 </label>
 
-                <StitchButton type="submit" size="sm" disabled={savingDay} className="w-full">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{savingDay ? 'Saving...' : 'Save Day Memory'}</span>
-                </StitchButton>
+                <div className="space-y-2">
+                  <StitchButton type="submit" size="sm" disabled={savingDay || deletingDay} className="w-full">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{savingDay ? 'Saving...' : 'Save Day Memory'}</span>
+                  </StitchButton>
+
+                  {selectedDayRecord && (
+                    confirmDeleteDay ? (
+                      <div className="rounded-[13px] border border-[var(--c-alert)]/35 bg-[var(--c-alert-soft)] p-2.5 space-y-2">
+                        <p className="text-[11px] font-bold text-[var(--c-alert)] leading-snug">
+                          Delete {effectiveSelectedDate}&apos;s memory
+                          {currentDayPhotos.length > 0
+                            ? ` and its ${currentDayPhotos.length} ${currentDayPhotos.length === 1 ? 'photo' : 'photos'}`
+                            : ''}
+                          ?
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={deletingDay}
+                            onClick={() => setConfirmDeleteDay(false)}
+                            className="flex-1 py-1.5 px-3 rounded-[9px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] text-[11px] font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingDay}
+                            onClick={() => void handleDeleteDay()}
+                            className="flex-1 py-1.5 px-3 rounded-[9px] bg-[var(--c-alert)] text-white text-[11px] font-extrabold hover:opacity-90 cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>{deletingDay ? 'Deleting...' : 'Confirm Delete'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={savingDay || deletingDay}
+                        onClick={() => setConfirmDeleteDay(true)}
+                        className="w-full py-2 px-3 rounded-[12px] border border-[var(--c-border-strong)] bg-[var(--c-card)] text-xs font-bold text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] hover:border-[var(--c-alert)]/30 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Day Memory</span>
+                      </button>
+                    )
+                  )}
+                </div>
               </form>
             </div>
           </div>

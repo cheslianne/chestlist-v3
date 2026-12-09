@@ -704,18 +704,33 @@ export function fromDbTheme(dbTheme: string | null | undefined): ThemeName {
 }
 
 // 6. profiles.song_language
-export type DbSongLanguage = 'opm' | 'western' | 'mixed';
+export type DbSongLanguage =
+  | 'all'
+  | 'mixed'
+  | 'opm'
+  | 'western'
+  | 'korean'
+  | 'chinese'
+  | 'japanese';
 
 export const SONG_LANGUAGE_TO_DB: Record<SongLanguage, DbSongLanguage> = {
+  All: 'all',
+  Mixed: 'mixed',
   OPM: 'opm',
   Western: 'western',
-  Mixed: 'mixed',
+  Korean: 'korean',
+  Chinese: 'chinese',
+  Japanese: 'japanese',
 };
 
 export const DB_TO_SONG_LANGUAGE: Record<DbSongLanguage, SongLanguage> = {
+  all: 'All',
+  mixed: 'Mixed',
   opm: 'OPM',
   western: 'Western',
-  mixed: 'Mixed',
+  korean: 'Korean',
+  chinese: 'Chinese',
+  japanese: 'Japanese',
 };
 
 export const SONG_LANGUAGE_OPTIONS: Array<{
@@ -723,15 +738,22 @@ export const SONG_LANGUAGE_OPTIONS: Array<{
   label: string;
   dbValue: DbSongLanguage;
 }> = [
+  { value: 'All', label: 'Global Mix', dbValue: 'all' },
   { value: 'OPM', label: 'OPM', dbValue: 'opm' },
-  { value: 'Western', label: 'Western', dbValue: 'western' },
-  { value: 'Mixed', label: 'Mixed', dbValue: 'mixed' },
+  { value: 'Western', label: 'English', dbValue: 'western' },
+  { value: 'Korean', label: 'Korean', dbValue: 'korean' },
+  { value: 'Chinese', label: 'Chinese', dbValue: 'chinese' },
+  { value: 'Japanese', label: 'Japanese', dbValue: 'japanese' },
 ];
 
 export function songLanguageToDb(lang: string | null | undefined): DbSongLanguage {
   const normalized = (lang || '').trim().toLowerCase();
+  if (normalized === 'all' || normalized === 'global') return 'all';
   if (normalized === 'opm') return 'opm';
-  if (normalized === 'western') return 'western';
+  if (normalized === 'western' || normalized === 'english') return 'western';
+  if (normalized === 'korean' || normalized === 'kpop' || normalized === 'k-pop') return 'korean';
+  if (normalized === 'chinese' || normalized === 'mandopop' || normalized === 'cpop') return 'chinese';
+  if (normalized === 'japanese' || normalized === 'jpop' || normalized === 'j-pop') return 'japanese';
   return 'mixed';
 }
 
@@ -6344,7 +6366,29 @@ export async function analyzeDiaryNote(params: {
 
   const personalContext = state.aiTasteProfile?.personalContext || '';
   let responseData: any = null;
-  if (isSupabaseConfigured) {
+
+  // Call the fast same-origin Express /api/analyze-note endpoint directly first
+  // (avoids 2–5s wasted latency probing unconfigured/cold Supabase Edge Functions).
+  try {
+    const authHeaders = await getBearerAuthHeaders();
+    const res = await fetch('/api/analyze-note', {
+      method: 'POST',
+      headers: authHeaders,
+      credentials: 'include',
+      body: JSON.stringify({ content: trimmed, personalContext }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        responseData = data;
+      }
+    }
+  } catch {
+    // Fall through to Supabase Edge Function fallback only if local Express failed
+  }
+
+  if (!responseData && isSupabaseConfigured) {
     try {
       const { data, error } = await supabase.functions.invoke('analyze-note', {
         body: {
@@ -6358,33 +6402,12 @@ export async function analyzeDiaryNote(params: {
         responseData = data;
       }
     } catch {
-      // Fall through to local server /api/analyze-note
+      // Handled below
     }
   }
 
   if (!responseData) {
-    try {
-      const authHeaders = await getBearerAuthHeaders();
-      const res = await fetch('/api/analyze-note', {
-        method: 'POST',
-        headers: authHeaders,
-        credentials: 'include',
-        body: JSON.stringify({ content: trimmed, personalContext }),
-      });
-      if (!res.ok) {
-        throw new UserSafeError("Couldn't read your entry. Using a simple estimate instead.");
-      }
-      const data = await res.json();
-      if (!data || typeof data !== 'object') {
-        throw new UserSafeError("Couldn't read your entry. Using a simple estimate instead.");
-      }
-      responseData = data;
-    } catch (err) {
-      if (err instanceof DailyReadingLimitError || err instanceof UserSafeError) {
-        throw err;
-      }
-      throw new UserSafeError("Couldn't read your entry. Using a simple estimate instead.");
-    }
+    throw new UserSafeError("Couldn't read your entry. Using a simple estimate instead.");
   }
 
   const mood = normalizeAiMood(responseData.mood, trimmed);
@@ -6702,6 +6725,7 @@ export async function suggestSongs(
         language?: DiaryDetectedLanguage;
         summary?: string;
         excludeTitles?: string[];
+        songLanguageOverride?: SongLanguage;
       }
 ): Promise<{ songs: CatalogSong[]; summary: string; personalized?: boolean }> {
   await ensureStateLoaded();
@@ -6713,6 +6737,7 @@ export async function suggestSongs(
   let inputLanguage: DiaryDetectedLanguage | undefined;
   let inputSummary: string | undefined;
   let excludeTitles: string[] = [];
+  let songLanguageOverride: SongLanguage | undefined;
 
   if (typeof input === 'string') {
     const entry = state.diaryEntries.find((e) => e.id === input);
@@ -6743,6 +6768,9 @@ export async function suggestSongs(
     if (input.language !== undefined) inputLanguage = input.language;
     if (input.summary !== undefined) inputSummary = input.summary;
     if (Array.isArray(input.excludeTitles)) excludeTitles = input.excludeTitles;
+    if (input.songLanguageOverride !== undefined) {
+      songLanguageOverride = input.songLanguageOverride;
+    }
   }
 
   const lower = content.toLowerCase();
@@ -6781,7 +6809,7 @@ export async function suggestSongs(
     }
   }
 
-  const langSetting = state.songLanguageSetting || 'Mixed';
+  const langSetting = songLanguageOverride || state.songLanguageSetting || 'All';
   const feedbackList = state.songFeedback || [];
   const tasteProfile = normalizeAiTasteProfile(state.aiTasteProfile);
 

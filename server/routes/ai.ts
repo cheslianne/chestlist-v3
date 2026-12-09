@@ -16,7 +16,6 @@ import type { CatalogSong, DiaryMood, SongEnergy } from '../../src/types.ts';
 const PRIMARY_HEDGE_DELAY_MS = 1900;
 const DEFAULT_TOTAL_TIMEOUT_MS = 7800;
 const RETRY_TOTAL_TIMEOUT_MS = 11600;
-const NOTE_ATTEMPT_TIMEOUT_MS = 10000;
 
 const CATEGORIZE_SYSTEM_PROMPT = `You classify one personal expense for a Filipino student. Choose the best PRIMARY category, then the best SUBCATEGORY under it, using ONLY the provided list. The text may be English, Tagalog, Taglish or a Filipino dish, brand, place or app name, so use your general knowledge of Philippine food, brands, transport and culture to infer the type of expense even if you have never seen the exact words. Philippine ride-hailing, motorcycle taxi, and courier/delivery apps such as Angkas, JoyRide, Move It, Grab, InDrive (or "in drive"), and Lalamove are all under the 'transport' category whenever 'transport' is in the provided list (choose 'motor_taxi' for Angkas/JoyRide/Move It, 'grab_taxi' for Grab/InDrive/in drive, or null if no transport subcategory fits). Use the amount as a hint if given (for example a small amount is more likely a meal or fare). If a name could mean more than one thing (for example 'Bicol Express' could be a dish or a train), choose the most likely one and lower the confidence. If no subcategory fits, return null. If you cannot tell, return 'others' with low confidence. Reply with JSON only. Never invent a category or subcategory key.`;
 
@@ -92,6 +91,17 @@ function getThinkingConfigForModel(model: string) {
     return { thinkingLevel: ThinkingLevel.MINIMAL };
   }
   return { thinkingLevel: ThinkingLevel.LOW };
+}
+
+function getFastThinkingConfig(model: string) {
+  const lower = model.toLowerCase();
+  if (/^gemini-[34]/.test(lower)) {
+    return { thinkingLevel: ThinkingLevel.MINIMAL };
+  }
+  if (/^gemini-2\.5/.test(lower)) {
+    return { thinkingBudget: 0 };
+  }
+  return undefined;
 }
 
 function clampConfidence(val: unknown): number {
@@ -571,17 +581,19 @@ export function createAiRouter(options: {
       const { response, model: usedModel } = await generateWithTimeoutAndFallback(
         ai,
         (model, abortSignal) => {
-          const thinkingConfig = getThinkingConfigForModel(model);
+          const thinkingConfig = getFastThinkingConfig(model);
           const notePrompt = parsedBody.data.personalContext
-            ? `User context (for tone & understanding):\n${parsedBody.data.personalContext}\n\nDiary entry:\n"${parsedBody.data.content}"`
-            : `Diary entry:\n"${parsedBody.data.content}"`;
+            ? `User context:\n${parsedBody.data.personalContext}\n\nEntry:\n"${parsedBody.data.content}"`
+            : `Entry:\n"${parsedBody.data.content}"`;
           return {
             model,
             contents: notePrompt,
             config: {
               abortSignal,
+              maxOutputTokens: 220,
+              temperature: 0.3,
               systemInstruction:
-                'You read a personal diary entry from a Filipino student or young adult (English, Tagalog, or Taglish). Identify the primary mood from the allowed enum, detect the language, estimate energy (low/medium/high), extract 1-3 short themes (distinguishing warm mutual affection/kilig from heartbreak), and write one warm, concise reflection sentence. Return JSON only.',
+                'Read a short diary entry (English, Tagalog, or Taglish). Return JSON with mood (enum), language, energy (low/medium/high), 1-3 short themes (distinguish warm mutual kilig/affection from heartbreak), and one warm concise reflection sentence.',
               responseMimeType: 'application/json',
               responseSchema: analyzeSchema,
               ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -590,8 +602,8 @@ export function createAiRouter(options: {
         },
         res,
         {
-          totalTimeoutMs: NOTE_ATTEMPT_TIMEOUT_MS,
-          hedgeDelayMs: 3500,
+          totalTimeoutMs: 7500,
+          hedgeDelayMs: 1800,
         }
       );
 
@@ -644,6 +656,26 @@ export function createAiRouter(options: {
     }
   });
 
+  const ALLOWED_SONG_LANG_PREFS = [
+    'All',
+    'Mixed',
+    'OPM',
+    'Western',
+    'Korean',
+    'Chinese',
+    'Japanese',
+  ] as const;
+
+  const ALLOWED_CATALOG_LANGUAGES = [
+    'OPM',
+    'English',
+    'Western',
+    'Korean',
+    'Chinese',
+    'Japanese',
+    'Global',
+  ] as const;
+
   const recommendSongsSchema = z.object({
     content: z.string().max(4000).optional().default(''),
     mood: z.enum(ALLOWED_MOODS).optional().default('Calm'),
@@ -651,7 +683,7 @@ export function createAiRouter(options: {
     themes: z.array(z.string().max(60)).max(6).optional().default([]),
     language: z.enum(['English', 'Tagalog', 'Taglish']).optional(),
     summary: z.string().max(300).optional(),
-    songLanguagePreference: z.enum(['OPM', 'Western', 'Mixed']).optional().default('Mixed'),
+    songLanguagePreference: z.enum(ALLOWED_SONG_LANG_PREFS).optional().default('All'),
     tasteProfile: z
       .object({
         favoriteArtists: z.array(z.string().max(80)).max(30).optional().default([]),
@@ -687,10 +719,30 @@ export function createAiRouter(options: {
 
   const SONG_SWATCHES = ['#D9C5CE', '#EBD3C5', '#D2DCE2', '#D6E2CE', '#EFE0CA', '#DFD2E3'];
 
-  async function queryItunesPH(query: string, limit: number): Promise<LiveTrackHit[]> {
+  // Fast 24-hour LRU cache for verified live tracks (eliminates redundant iTunes/Deezer calls)
+  const liveTrackCache = new Map<string, { hit: LiveTrackHit | null; expiresAt: number }>();
+  const TRACK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+  const TRACK_CACHE_MAX = 600;
+
+  // Fast 2-minute response cache for identical diary note + taste requests (0ms on drawer reopen)
+  const songRecCache = new Map<
+    string,
+    { payload: { songs: CatalogSong[]; summary: string; source: 'gemini' | 'curated'; personalized: boolean }; expiresAt: number }
+  >();
+  const REC_CACHE_TTL_MS = 2 * 60 * 1000;
+
+  function setCachedTrack(key: string, hit: LiveTrackHit | null) {
+    if (liveTrackCache.size >= TRACK_CACHE_MAX) {
+      const oldestKey = liveTrackCache.keys().next().value;
+      if (oldestKey) liveTrackCache.delete(oldestKey);
+    }
+    liveTrackCache.set(key, { hit, expiresAt: Date.now() + TRACK_CACHE_TTL_MS });
+  }
+
+  async function queryItunes(query: string, limit: number, country = 'PH'): Promise<LiveTrackHit[]> {
     try {
-      const url = `https://itunes.apple.com/search?media=music&entity=song&country=PH&limit=${limit}&term=${encodeURIComponent(query)}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(3800) });
+      const url = `https://itunes.apple.com/search?media=music&entity=song&country=${country}&limit=${limit}&term=${encodeURIComponent(query)}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(1800) });
       if (!r.ok) return [];
       const json = (await r.json()) as {
         results?: Array<{
@@ -728,7 +780,7 @@ export function createAiRouter(options: {
   async function queryDeezer(query: string, limit: number): Promise<LiveTrackHit[]> {
     try {
       const url = `https://api.deezer.com/search?limit=${limit}&q=${encodeURIComponent(query)}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(3800) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(1800) });
       if (!r.ok) return [];
       const json = (await r.json()) as {
         data?: Array<{
@@ -763,31 +815,59 @@ export function createAiRouter(options: {
     }
   }
 
-  async function resolveVerifiedTrack(title: string, artist: string): Promise<LiveTrackHit | null> {
+  async function resolveVerifiedTrack(
+    title: string,
+    artist: string,
+    langHint?: string
+  ): Promise<LiveTrackHit | null> {
     if (config.nodeEnv === 'test') return null;
 
+    const cacheKey = `${normalizeTrackText(title)}::${normalizeTrackText(artist)}`;
+    const cached = liveTrackCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.hit;
+    }
+
     const searchTerm = `${title} ${artist}`.trim();
-    const itunesHits = await queryItunesPH(searchTerm, 8);
-    const bestItunes = pickBestLiveTrackMatch(title, artist, itunesHits, 35);
-    if (bestItunes && bestItunes.previewUrl) {
-      return bestItunes;
-    }
+    const itunesCountry =
+      langHint === 'Korean' || langHint === 'Chinese' || langHint === 'Japanese' ? 'US' : 'PH';
 
-    // Cross-check Deezer if iTunes had no confident original match or no 30s audio preview
-    const deezerHits = await queryDeezer(searchTerm, 8);
-    const bestDeezer = pickBestLiveTrackMatch(title, artist, deezerHits, 35);
-    if (bestDeezer && bestDeezer.previewUrl) {
-      return bestDeezer;
-    }
+    // Query iTunes & Deezer IN PARALLEL (~300–600ms total instead of 4–7s sequential!)
+    const [itunesRes, deezerRes] = await Promise.allSettled([
+      queryItunes(searchTerm, 5, itunesCountry),
+      queryDeezer(searchTerm, 5),
+    ]);
 
-    return bestItunes ?? bestDeezer ?? null;
+    const combinedHits: LiveTrackHit[] = [
+      ...(itunesRes.status === 'fulfilled' ? itunesRes.value : []),
+      ...(deezerRes.status === 'fulfilled' ? deezerRes.value : []),
+    ];
+
+    const best = pickBestLiveTrackMatch(title, artist, combinedHits, 32);
+    setCachedTrack(cacheKey, best);
+    return best;
   }
 
   async function searchLiveCatalog(query: string, limit = 10): Promise<LiveTrackHit[]> {
     if (config.nodeEnv === 'test') return [];
-    const itunesHits = await queryItunesPH(query, limit);
-    if (itunesHits.length > 0) return itunesHits;
-    return queryDeezer(query, limit);
+    const [itunesRes, deezerRes] = await Promise.allSettled([
+      queryItunes(query, limit, 'PH'),
+      queryDeezer(query, Math.min(limit, 8)),
+    ]);
+    const itunesHits = itunesRes.status === 'fulfilled' ? itunesRes.value : [];
+    const deezerHits = deezerRes.status === 'fulfilled' ? deezerRes.value : [];
+
+    // Interleave & dedupe so OPM, Western, Korean, Chinese & Japanese searches return rich results
+    const seen = new Set<string>();
+    const merged: LiveTrackHit[] = [];
+    for (const hit of [...itunesHits, ...deezerHits]) {
+      const key = `${normalizeTrackText(hit.title)}::${normalizeTrackText(hit.artist)}`;
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(hit);
+      if (merged.length >= limit) break;
+    }
+    return merged;
   }
 
   router.post('/recommend-songs', ...guards, async (req: Request, res: Response) => {
@@ -814,6 +894,30 @@ export function createAiRouter(options: {
       excludeTitles,
     } = parsedBody.data;
     const effectiveEnergy: SongEnergy = energy ?? 'medium';
+    const isWideMix = songLanguagePreference === 'All' || songLanguagePreference === 'Mixed';
+
+    const cacheKey =
+      excludeTitles.length === 0 && config.nodeEnv !== 'test'
+        ? JSON.stringify({
+            c: content.trim().slice(0, 400),
+            m: mood,
+            e: effectiveEnergy,
+            p: songLanguagePreference,
+            a: tasteProfile?.favoriteArtists ?? [],
+            g: tasteProfile?.favoriteGenres ?? [],
+            s: (tasteProfile?.favoriteSongs ?? []).slice(0, 8),
+            d: dislikedSongs.length,
+            l: likedSongs.length,
+          })
+        : '';
+
+    if (cacheKey) {
+      const cachedRec = songRecCache.get(cacheKey);
+      if (cachedRec && cachedRec.expiresAt > Date.now()) {
+        res.status(200).json(cachedRec.payload);
+        return;
+      }
+    }
 
     const blockedTitles = new Set(
       [
@@ -825,19 +929,18 @@ export function createAiRouter(options: {
     interface SongCandidate {
       title: string;
       artist: string;
-      language: 'OPM' | 'Western';
+      language: CatalogSong['language'];
       whyItFits: string;
       album?: string;
       durationMs?: number;
       coverColor?: string;
-      fromGemini?: boolean;
     }
 
     let candidates: SongCandidate[] = [];
     let resolvedSummary = summary?.trim() || '';
     let source: 'gemini' | 'curated' = 'curated';
 
-    // 1. Ask Gemini AI for 8 Instagram-Music-accurate real songs tailored to subtext + taste profile
+    // 1. Fast Gemini AI call for 6 wide Spotify/Instagram-grade songs across languages
     const ai = getAiClient();
     if (ai && (content.trim().length > 0 || mood)) {
       const songRecSchema = {
@@ -851,7 +954,7 @@ export function createAiRouter(options: {
               properties: {
                 title: { type: Type.STRING },
                 artist: { type: Type.STRING },
-                language: { type: Type.STRING, enum: ['OPM', 'Western'] },
+                language: { type: Type.STRING, enum: [...ALLOWED_CATALOG_LANGUAGES] },
                 whyItFits: { type: Type.STRING },
               },
               required: ['title', 'artist', 'language', 'whyItFits'],
@@ -868,39 +971,41 @@ export function createAiRouter(options: {
         const avoidVibes = tasteProfile?.avoidVibes ?? [];
         const personalContext = tasteProfile?.personalContext ?? '';
 
+        const langInstruction = isWideMix
+          ? 'GLOBAL WIDE MIX (Spotify/Instagram Music style): blend 6 iconic mood-matching songs across MULTIPLE languages — include OPM, English/Western, Korean (K-Pop/K-R&B/K-Indie/K-Drama OST), and Chinese (Mandopop/C-Indie/C-Drama OST) or Japanese/Global tracks that truly match the vibe!'
+          : songLanguagePreference === 'OPM'
+            ? '100% OPM (Filipino artists).'
+            : songLanguagePreference === 'Western'
+              ? '100% English / Western artists.'
+              : songLanguagePreference === 'Korean'
+                ? '100% Korean artists (K-Pop, K-R&B, K-Indie, K-Drama OST — e.g., IU, NewJeans, wave to earth, 10CM, Colde, DEAN, Crush, DAY6, Paul Kim, SEVENTEEN, BTS, Taeyeon, LeeHi, Jannabi).'
+                : songLanguagePreference === 'Chinese'
+                  ? '100% Chinese / Mandopop / Taiwanese indie artists (e.g., Jay Chou, Eric Chou, Accusefive, Sunset Rollercoaster, JJ Lin, Zhou Shen, G.E.M., Khalil Fong, Joker Xue, Wang Sulong, Faye Wong). Use common English/Pinyin + Chinese titles so iTunes/Deezer finds them easily.'
+                  : '100% Japanese artists (J-Pop, City Pop, Indie, Anime OST — e.g., Fujii Kaze, YOASOBI, Lamp, Kenshi Yonezu, Aimyon, Utada Hikaru, Official HIGE DANdism, RADWIMPS, Ichiko Aoba).';
+
         const promptLines = [
-          `Diary mood: ${mood}`,
-          `Energy level: ${effectiveEnergy}`,
-          language ? `Detected diary language: ${language}` : '',
+          `Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
           themes.length > 0 ? `Themes: ${themes.join(', ')}` : '',
-          `Catalog language preference: ${songLanguagePreference}`,
-          content.trim() ? `Exact diary entry:\n"${content.trim().slice(0, 1500)}"` : '',
-          favoriteArtists.length > 0
-            ? `User's Favorite Artists (PRIORITIZE these & closely related artists): ${favoriteArtists.join(', ')}`
-            : '',
-          favoriteGenres.length > 0
-            ? `User's Favorite Genres/Vibes: ${favoriteGenres.join(', ')}`
-            : '',
-          favoriteSongs.length > 0
-            ? `Songs the user loves / pasted as taste examples: ${favoriteSongs.slice(0, 20).join('; ')}`
-            : '',
+          `Music scope: ${langInstruction}`,
+          content.trim() ? `Diary entry:\n"${content.trim().slice(0, 1200)}"` : '',
+          favoriteArtists.length > 0 ? `Favorite artists (prioritize): ${favoriteArtists.join(', ')}` : '',
+          favoriteGenres.length > 0 ? `Favorite vibes: ${favoriteGenres.join(', ')}` : '',
+          favoriteSongs.length > 0 ? `Loved songs: ${favoriteSongs.slice(0, 15).join('; ')}` : '',
           likedSongs.length > 0
-            ? `Songs the user previously picked or loved in Chestlist: ${likedSongs
-                .slice(-12)
-                .map((s) => `${s.title} by ${s.artist}${s.mood ? ` (${s.mood})` : ''}`)
+            ? `Previously picked/loved: ${likedSongs
+                .slice(-10)
+                .map((s) => `${s.title} - ${s.artist}`)
                 .join('; ')}`
             : '',
           dislikedSongs.length > 0
-            ? `Songs the user disliked (DO NOT recommend these or copy their vibe): ${dislikedSongs
-                .slice(-15)
-                .map((s) => `${s.title} by ${s.artist}`)
+            ? `NEVER suggest (disliked): ${dislikedSongs
+                .slice(-12)
+                .map((s) => `${s.title} - ${s.artist}`)
                 .join('; ')}`
             : '',
-          avoidVibes.length > 0 ? `Vibes/artists the user wants to AVOID: ${avoidVibes.join(', ')}` : '',
-          excludeTitles.length > 0
-            ? `Already shown in this session (pick FRESH different songs): ${excludeTitles.join(', ')}`
-            : '',
-          personalContext ? `About this user: ${personalContext}` : '',
+          avoidVibes.length > 0 ? `Avoid: ${avoidVibes.join(', ')}` : '',
+          excludeTitles.length > 0 ? `Exclude already shown: ${excludeTitles.join(', ')}` : '',
+          personalContext ? `User context: ${personalContext}` : '',
         ]
           .filter(Boolean)
           .join('\n');
@@ -908,24 +1013,21 @@ export function createAiRouter(options: {
         const { response } = await generateWithTimeoutAndFallback(
           ai,
           (model, abortSignal) => {
-            const thinkingConfig = getThinkingConfigForModel(model);
+            const thinkingConfig = getFastThinkingConfig(model);
             return {
               model,
               contents: promptLines,
               config: {
                 abortSignal,
-                systemInstruction: `You are an elite Instagram Notes, Instagram Reels & Spotify music curator for a Filipino listener.
-Recommend 8 REAL, iconic, widely-streamed studio songs on Apple Music / Spotify that match BOTH the exact emotional subtext of the diary entry AND the user's personal music taste.
-
-STRICT ACCURACY RULES:
-1. Read emotional subtext carefully! Example: "namimiss na ako ni sealtiel" is WARM, affectionate, kilig / mutual longing — recommend sweet romantic/missing-you songs (e.g., Tingin, Palagi, Dilaw, Glue Song, Lover, BIRDS OF A FEATHER, Snooze, seasons), NOT depressing breakup heartbreak ballads! Conversely, if the entry describes grief, heartbreak, or burnout, match that exact pain/exhaustion honestly.
-2. Personal Taste First: If the user listed Favorite Artists, Favorite Genres, Favorite Songs, or Previously Loved Songs, make at least 4 of the 8 picks come directly from those favorite artists or artists in the exact same sonic lane (still matching today's diary mood).
-3. Respect the Catalog Language Preference strictly:
-   - OPM = 100% Filipino artists (e.g., Cup of Joe, Maki, Dionela, TJ Monterde, Arthur Nery, Ben&Ben, Over October, Lola Amour, Adie, BINI, Rob Deniel, Earl Agustin, Zack Tabudlo, Moira Dela Torre, SunKissed Lola, Silent Sanctuary, IV of Spades).
-   - Western = 100% international artists (e.g., Laufey, NIKI, Taylor Swift, Billie Eilish, beabadoobee, SZA, Gracie Abrams, Daniel Caesar, wave to earth, keshi, Sabrina Carpenter, Frank Ocean, Olivia Rodrigo, Bruno Major, Clairo, Lana Del Rey, Cigarettes After Sex).
-   - Mixed = 4 OPM + 4 Western.
-4. NEVER invent fictional songs, NEVER suggest karaoke/covers/remixes, NEVER repeat disliked songs or already-shown titles, and ALWAYS give exact official song titles and primary artist names.
-5. For every song, write a vivid, specific 1-sentence whyItFits connecting the song's lyrics/feeling directly to what the user wrote. Return JSON only.`,
+                maxOutputTokens: 680,
+                temperature: 0.7,
+                systemInstruction: `You are a Spotify & Instagram Notes global music curator. Recommend 6 REAL, widely-streamed studio songs matching BOTH the exact emotional subtext of the diary entry AND the user's taste.
+Rules:
+1. Read emotional subtext accurately: sweet mutual longing/kilig (e.g., "namimiss na ako") -> warm affectionate missing-you tracks, NOT breakup heartbreak songs! Sadness/burnout -> genuinely comforting or cathartic tracks.
+2. Follow the requested Music scope strictly (for Global Wide Mix, mix across OPM, English, Korean, Chinese/Mandopop, Japanese/Global so it feels wide like Spotify & Instagram).
+3. If user listed favorite artists/vibes/loved songs, anchor 3+ picks in their sonic lane.
+4. Give exact official song title (searchable on Apple Music/Deezer — include English or Pinyin title for Chinese/Japanese/Korean tracks!) and primary artist. Never invent songs or karaoke/covers.
+5. Keep each whyItFits punchy (under 110 chars), connecting song lyrics/vibe to the entry. Return JSON only.`,
                 responseMimeType: 'application/json',
                 responseSchema: songRecSchema,
                 ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -933,7 +1035,7 @@ STRICT ACCURACY RULES:
             };
           },
           res,
-          { totalTimeoutMs: 9200, hedgeDelayMs: 3000 }
+          { totalTimeoutMs: 6500, hedgeDelayMs: 2100 }
         );
 
         const aiJson = JSON.parse((response.text || '{}').trim()) as {
@@ -950,25 +1052,31 @@ STRICT ACCURACY RULES:
           const seen = new Set<string>();
           candidates = aiJson.songs
             .filter((s) => s.title && s.artist)
-            .map((s) => ({
-              title: String(s.title).trim(),
-              artist: String(s.artist).trim(),
-              language: (s.language === 'OPM' ? 'OPM' : 'Western') as 'OPM' | 'Western',
-              whyItFits:
-                typeof s.whyItFits === 'string' && s.whyItFits.trim()
-                  ? s.whyItFits.trim().slice(0, 170)
-                  : `Matches the emotional vibe of your ${mood.toLowerCase()} entry.`,
-              fromGemini: true,
-            }))
+            .map((s) => {
+              const rawLang = typeof s.language === 'string' ? s.language : 'Global';
+              const safeLang = (ALLOWED_CATALOG_LANGUAGES as readonly string[]).includes(rawLang)
+                ? (rawLang as CatalogSong['language'])
+                : 'Global';
+              return {
+                title: String(s.title).trim(),
+                artist: String(s.artist).trim(),
+                language: safeLang === 'English' ? 'Western' : safeLang,
+                whyItFits:
+                  typeof s.whyItFits === 'string' && s.whyItFits.trim()
+                    ? s.whyItFits.trim().slice(0, 150)
+                    : `Matches your ${mood.toLowerCase()} entry.`,
+              };
+            })
             .filter((s) => {
               const key = normalizeTrackText(s.title);
               if (!key || seen.has(key) || blockedTitles.has(key)) return false;
-              if (songLanguagePreference === 'OPM' && s.language !== 'OPM') return false;
-              if (songLanguagePreference === 'Western' && s.language !== 'Western') return false;
+              if (!isWideMix && s.language !== songLanguagePreference) {
+                return false;
+              }
               seen.add(key);
               return true;
             })
-            .slice(0, 8);
+            .slice(0, 6);
 
           if (!resolvedSummary && typeof aiJson.summary === 'string' && aiJson.summary.trim()) {
             resolvedSummary = aiJson.summary.trim().slice(0, 180);
@@ -978,18 +1086,18 @@ STRICT ACCURACY RULES:
           }
         }
       } catch {
-        // Gracefully fall back to taste-personalized curated REAL songs below
+        // Gracefully fall back to taste-personalized multilingual curated songs below
       }
     }
 
-    // 2. Supplement up to 8 candidates with taste-aware curated REAL OPM & Western favorites
-    if (candidates.length < 8) {
+    // 2. Supplement up to 6 candidates with taste-aware multilingual REAL songs
+    if (candidates.length < 6) {
       const curated = pickCuratedRealSongs({
         mood: mood as DiaryMood,
         energy: effectiveEnergy,
         languagePreference: songLanguagePreference,
         detectedLanguage: language,
-        limit: 10,
+        limit: 8,
         favoriteArtists: tasteProfile?.favoriteArtists,
         favoriteGenres: tasteProfile?.favoriteGenres,
         likedSongs,
@@ -997,7 +1105,7 @@ STRICT ACCURACY RULES:
         excludeTitles,
       });
       for (const c of curated) {
-        if (candidates.length >= 8) break;
+        if (candidates.length >= 6) break;
         const normTitle = normalizeTrackText(c.title);
         const already = candidates.some(
           (existing) => normalizeTrackText(existing.title) === normTitle
@@ -1011,16 +1119,15 @@ STRICT ACCURACY RULES:
             album: c.album,
             durationMs: c.durationMs,
             coverColor: c.coverColor,
-            fromGemini: false,
           });
         }
       }
     }
 
-    // 3. Verify every candidate against live iTunes PH + Deezer (filtering out covers/karaoke/wrong matches!)
+    // 3. Verify all 6 candidates in parallel against cached/live iTunes + Deezer (~300–600ms!)
     const resolved = await Promise.all(
-      candidates.slice(0, 8).map(async (cand, idx): Promise<{ song: CatalogSong; verified: boolean; hasPreview: boolean }> => {
-        const best = await resolveVerifiedTrack(cand.title, cand.artist);
+      candidates.slice(0, 6).map(async (cand, idx): Promise<{ song: CatalogSong; verified: boolean; hasPreview: boolean }> => {
+        const best = await resolveVerifiedTrack(cand.title, cand.artist, cand.language);
         const coverColor = cand.coverColor || SONG_SWATCHES[idx % SONG_SWATCHES.length];
 
         if (best) {
@@ -1069,7 +1176,6 @@ STRICT ACCURACY RULES:
       })
     );
 
-    // Prioritize verified studio tracks with playable 30s previews first, keeping top 6
     const ordered = [
       ...resolved.filter((r) => r.verified && r.hasPreview),
       ...resolved.filter((r) => r.verified && !r.hasPreview),
@@ -1086,7 +1192,7 @@ STRICT ACCURACY RULES:
       if (finalSongs.length >= 6) break;
     }
 
-    res.status(200).json({
+    const payload = {
       songs: finalSongs,
       summary:
         resolvedSummary || `Real songs hand-picked for your ${mood.toLowerCase()} diary reflection.`,
@@ -1097,7 +1203,17 @@ STRICT ACCURACY RULES:
           (tasteProfile?.favoriteSongs?.length ?? 0) > 0 ||
           likedSongs.length > 0
       ),
-    });
+    };
+
+    if (cacheKey) {
+      if (songRecCache.size >= 100) {
+        const oldest = songRecCache.keys().next().value;
+        if (oldest) songRecCache.delete(oldest);
+      }
+      songRecCache.set(cacheKey, { payload, expiresAt: Date.now() + REC_CACHE_TTL_MS });
+    }
+
+    res.status(200).json(payload);
   });
 
   router.get('/search-songs', ...guards, async (req: Request, res: Response) => {
@@ -1117,7 +1233,7 @@ STRICT ACCURACY RULES:
         durationMs: hit.durationMs,
         energy: 'medium',
         moods: ['Calm'],
-        language: 'Western',
+        language: 'Global',
         whyItFits: 'Live catalog match — tap play to preview or + to attach.',
         coverColor: SONG_SWATCHES[idx % SONG_SWATCHES.length],
         previewUrl: hit.previewUrl,

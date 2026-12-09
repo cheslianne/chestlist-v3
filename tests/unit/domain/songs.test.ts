@@ -8,12 +8,14 @@ import {
 } from '../../../src/domain/songs';
 
 describe('Domain: Real Song Catalog & Recommender Fallback', () => {
-  it('contains only real OPM and Western songs with Spotify search links and valid metadata', () => {
-    expect(CURATED_REAL_SONGS.length).toBeGreaterThanOrEqual(25);
+  it('contains only real multilingual songs with Spotify search links and valid metadata', () => {
+    expect(CURATED_REAL_SONGS.length).toBeGreaterThanOrEqual(40);
     for (const song of CURATED_REAL_SONGS) {
       expect(song.title.trim().length).toBeGreaterThan(0);
       expect(song.artist.trim().length).toBeGreaterThan(0);
-      expect(['OPM', 'Western']).toContain(song.language);
+      expect(['OPM', 'Western', 'English', 'Korean', 'Chinese', 'Japanese', 'Global']).toContain(
+        song.language
+      );
       expect(song.externalUrl).toMatch(/^https:\/\/open\.spotify\.com\/search\//);
       expect(song.provider).toBe('curated');
     }
@@ -29,37 +31,34 @@ describe('Domain: Real Song Catalog & Recommender Fallback', () => {
     expect(url).toBe('https://open.spotify.com/search/Multo%20Cup%20of%20Joe');
   });
 
-  it('prioritizes OPM yearning tracks for Tagalog yearning entries in Mixed mode', () => {
+  it('builds a wide global multilingual mix across OPM, English, Korean, Chinese & Japanese in All/Mixed mode', () => {
     const picks = pickCuratedRealSongs({
       mood: 'Yearning',
       energy: 'low',
-      languagePreference: 'Mixed',
+      languagePreference: 'All',
       detectedLanguage: 'Tagalog',
       limit: 6,
     });
     expect(picks).toHaveLength(6);
     expect(picks[0].language).toBe('OPM');
     expect(picks[0].moods).toContain('Yearning');
+    const uniqueLanguages = new Set(picks.map((p) => p.language));
+    expect(uniqueLanguages.size).toBeGreaterThanOrEqual(4);
+    expect(uniqueLanguages.has('Korean')).toBe(true);
+    expect(uniqueLanguages.has('Chinese')).toBe(true);
   });
 
-  it('respects strict OPM and Western language preferences', () => {
-    const opmPicks = pickCuratedRealSongs({
-      mood: 'Calm',
-      energy: 'low',
-      languagePreference: 'OPM',
-      limit: 6,
-    });
-    expect(opmPicks).toHaveLength(6);
-    expect(opmPicks.every((s) => s.language === 'OPM')).toBe(true);
-
-    const westernPicks = pickCuratedRealSongs({
-      mood: 'Happy',
-      energy: 'medium',
-      languagePreference: 'Western',
-      limit: 6,
-    });
-    expect(westernPicks).toHaveLength(6);
-    expect(westernPicks.every((s) => s.language === 'Western')).toBe(true);
+  it('respects strict OPM, Western, Korean, Chinese, and Japanese language preferences', () => {
+    for (const pref of ['OPM', 'Western', 'Korean', 'Chinese', 'Japanese'] as const) {
+      const picks = pickCuratedRealSongs({
+        mood: 'Calm',
+        energy: 'low',
+        languagePreference: pref,
+        limit: 6,
+      });
+      expect(picks).toHaveLength(6);
+      expect(picks.every((s) => s.language === pref)).toBe(true);
+    }
   });
 
   it('rejects karaoke, cover, and lullaby tracks in favor of studio originals in pickBestLiveTrackMatch', () => {
@@ -87,6 +86,26 @@ describe('Domain: Real Song Catalog & Recommender Fallback', () => {
     expect(match).not.toBeNull();
     expect(match?.artist).toContain('Cup of Joe');
     expect(match?.previewUrl).toBe('https://example.com/original.m4a');
+  });
+
+  it('matches Chinese/Korean Unicode song titles accurately in pickBestLiveTrackMatch', () => {
+    const match = pickBestLiveTrackMatch('告白氣球', 'Jay Chou', [
+      {
+        title: '告白氣球 (Karaoke)',
+        artist: 'Mandopop Karaoke',
+        album: 'Karaoke',
+        previewUrl: 'https://example.com/k.m4a',
+      },
+      {
+        title: '告白氣球',
+        artist: 'Jay Chou',
+        album: "Jay Chou's Bedtime Stories",
+        previewUrl: 'https://example.com/jay.m4a',
+      },
+    ]);
+    expect(match).not.toBeNull();
+    expect(match?.artist).toBe('Jay Chou');
+    expect(match?.previewUrl).toBe('https://example.com/jay.m4a');
   });
 
   it('parses pasted Spotify/Instagram song lists cleanly and deduplicates entries', () => {

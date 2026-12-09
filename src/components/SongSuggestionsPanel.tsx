@@ -21,11 +21,21 @@ import {
   DiaryMood,
   AttachedSong,
   SongEnergy,
+  SongLanguage,
   DiaryDetectedLanguage,
 } from '../types';
 import * as api from '../api';
 import { buildSpotifySearchUrl } from '../domain/songs';
 import { AiTasteModal } from './AiTasteModal';
+
+const DRAWER_LANGUAGE_FILTERS: ReadonlyArray<{ value: SongLanguage; label: string }> = [
+  { value: 'All', label: 'Global Mix' },
+  { value: 'OPM', label: 'OPM' },
+  { value: 'Western', label: 'English' },
+  { value: 'Korean', label: 'Korean' },
+  { value: 'Chinese', label: 'Chinese' },
+  { value: 'Japanese', label: 'Japanese' },
+];
 
 interface SongSuggestionsPanelProps {
   isOpen: boolean;
@@ -62,6 +72,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
   const [suggestedSongs, setSuggestedSongs] = useState<CatalogSong[]>([]);
   const [summary, setSummary] = useState('');
   const [isPersonalized, setIsPersonalized] = useState(false);
+  const [activeLangFilter, setActiveLangFilter] = useState<SongLanguage>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<CatalogSong[] | null>(null);
   const [playingSongId, setPlayingSongId] = useState<string | null>(null);
@@ -85,8 +96,9 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
   }, []);
 
   const loadSuggestions = useCallback(
-    async (options?: { excludeCurrent?: boolean }) => {
+    async (options?: { excludeCurrent?: boolean; langOverride?: SongLanguage }) => {
       try {
+        const chosenLang = options?.langOverride ?? activeLangFilter;
         const excludeTitles = options?.excludeCurrent ? seenTitlesRef.current.slice(-18) : [];
         const res = await api.suggestSongs({
           noteId,
@@ -97,15 +109,15 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
           language: noteLanguage,
           summary: noteSummary,
           excludeTitles,
+          songLanguageOverride: chosenLang,
         });
         setSuggestedSongs(res.songs);
         setSummary(res.summary);
         setIsPersonalized(Boolean(res.personalized));
         setHiddenSongIds({});
-        seenTitlesRef.current = [
-          ...seenTitlesRef.current.slice(-12),
-          ...res.songs.map((s) => s.title),
-        ];
+        seenTitlesRef.current = options?.excludeCurrent
+          ? [...seenTitlesRef.current.slice(-12), ...res.songs.map((s) => s.title)]
+          : res.songs.map((s) => s.title);
         setHasError(false);
       } catch (err) {
         console.error('SongSuggestionsPanel.fetchSuggestions failed:', err);
@@ -114,15 +126,24 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         setIsLoading(false);
       }
     },
-    [noteId, noteContent, noteMood, noteEnergy, noteThemes, noteLanguage, noteSummary]
+    [
+      activeLangFilter,
+      noteId,
+      noteContent,
+      noteMood,
+      noteEnergy,
+      noteThemes,
+      noteLanguage,
+      noteSummary,
+    ]
   );
 
   const fetchSuggestions = useCallback(
-    (excludeCurrent = false) => {
+    (excludeCurrent = false, langOverride?: SongLanguage) => {
       setIsLoading(true);
       setHasError(false);
       stopPreview();
-      void loadSuggestions({ excludeCurrent });
+      void loadSuggestions({ excludeCurrent, langOverride });
     },
     [loadSuggestions, stopPreview]
   );
@@ -130,14 +151,20 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
   useEffect(() => {
     let active = true;
     void api
-      .suggestSongs({
-        noteId,
-        content: noteContent,
-        mood: noteMood,
-        energy: noteEnergy,
-        themes: noteThemes,
-        language: noteLanguage,
-        summary: noteSummary,
+      .getSongLanguageSetting()
+      .then((savedLang) => {
+        const initialLang: SongLanguage = savedLang === 'Mixed' ? 'All' : savedLang;
+        if (active) setActiveLangFilter(initialLang);
+        return api.suggestSongs({
+          noteId,
+          content: noteContent,
+          mood: noteMood,
+          energy: noteEnergy,
+          themes: noteThemes,
+          language: noteLanguage,
+          summary: noteSummary,
+          songLanguageOverride: initialLang,
+        });
       })
       .then((res) => {
         if (!active) return;
@@ -220,7 +247,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
           setIsSearching(false);
         }
       }
-    }, 320);
+    }, 280);
   };
 
   // Toggle 30-second audio preview inside the suggestions drawer
@@ -302,6 +329,14 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     onClose();
   };
 
+  const handleSelectLanguagePill = (lang: SongLanguage) => {
+    setActiveLangFilter(lang);
+    setSearchQuery('');
+    setSearchResults(null);
+    void api.setSongLanguageSetting(lang).catch(() => {});
+    fetchSuggestions(false, lang);
+  };
+
   const displayedSongs = (searchResults !== null ? searchResults : suggestedSongs).filter(
     (s) => !hiddenSongIds[s.id]
   );
@@ -334,7 +369,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               <div className="flex items-center gap-1.5 text-[var(--c-primary)]">
                 <Sparkles className="w-4 h-4" />
                 <span className="text-xs font-extrabold uppercase tracking-wider">
-                  {isPersonalized ? 'Personalized For Your Taste' : 'Attached Song Recommender'}
+                  {isPersonalized ? 'Personalized For Your Taste' : 'Global Music Recommender'}
                 </span>
               </div>
               <h3
@@ -384,13 +419,37 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
             </button>
           </div>
 
+          {/* 1-Tap Global & Multilingual Filter Pills (Spotify / Instagram wide discovery) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-2.5 pb-0.5 no-scrollbar">
+            {DRAWER_LANGUAGE_FILTERS.map((opt) => {
+              const isActive =
+                activeLangFilter === opt.value ||
+                (opt.value === 'All' && activeLangFilter === 'Mixed');
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => handleSelectLanguagePill(opt.value)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[var(--c-primary-btn)] text-white border-[var(--c-primary-btn)] shadow-xs'
+                      : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border-strong)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Live Search field at the top */}
           <div className="relative mt-2.5">
             <Search className="w-4 h-4 text-[var(--c-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               aria-label="Search real songs by title or artist"
-              placeholder="Search any song or artist (OPM, Western...)..."
+              placeholder="Search any song or artist (OPM, English, K-Pop, C-Pop, J-Pop)..."
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
               className="chest-input w-full pl-9 pr-9 py-2 text-xs"

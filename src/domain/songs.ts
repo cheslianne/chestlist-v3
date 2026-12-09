@@ -37,36 +37,49 @@ export const CURATED_ARTIST_SUGGESTIONS: readonly string[] = [
   'BINI',
   'Over October',
   'Lola Amour',
-  'Adie',
   'Laufey',
   'NIKI',
   'Taylor Swift',
   'Billie Eilish',
   'beabadoobee',
   'SZA',
-  'Gracie Abrams',
   'Daniel Caesar',
-  'wave to earth',
   'keshi',
   'Sabrina Carpenter',
-  'Frank Ocean',
-  'Olivia Rodrigo',
-  'Bruno Major',
+  'IU',
+  'NewJeans',
+  'wave to earth',
+  'SEVENTEEN',
+  'DAY6',
+  '10CM',
+  'DEAN',
+  'Colde',
+  'Jay Chou',
+  'Eric Chou',
+  'Accusefive',
+  'Sunset Rollercoaster',
+  'JJ Lin',
+  'Zhou Shen',
+  'Fujii Kaze',
+  'YOASOBI',
 ];
 
 export const CURATED_GENRE_SUGGESTIONS: readonly string[] = [
   'OPM Indie',
   'Kilig / Soft Romance',
   'Pinoy R&B',
+  'K-Pop',
+  'K-R&B / K-Indie',
+  'K-Drama OST',
+  'Mandopop / C-Pop',
+  'C-Indie / Taiwanese Indie',
+  'J-Pop / City Pop',
   'Bedroom Pop',
   'Sad-Girl Indie',
   'Cozy Acoustic',
   'Alternative R&B',
-  'K-Pop / K-R&B',
   'Dream Pop',
-  'Upbeat Pop',
   'Late-Night Lo-Fi',
-  '2000s / Nostalgic OPM',
 ];
 
 export function buildSpotifySearchUrl(title: string, artist: string): string {
@@ -82,7 +95,7 @@ export function normalizeTrackText(raw: string): string {
     .replace(/\((?:feat\.?|ft\.?|featuring|with|remastered|official|single|version|deluxe)[^)]*\)/gi, ' ')
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\b(?:feat\.?|ft\.?|featuring)\b.*/gi, ' ')
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -636,20 +649,6 @@ export const CURATED_REAL_SONGS: readonly CatalogSong[] = [
     provider: 'curated',
   },
   {
-    id: 'real-birds-of-a-feather-billie-eilish',
-    title: 'BIRDS OF A FEATHER',
-    artist: 'Billie Eilish',
-    album: 'HIT ME HARD AND SOFT',
-    durationMs: 210000,
-    energy: 'medium',
-    moods: ['Yearning', 'Happy', 'Grateful'],
-    language: 'Western',
-    whyItFits: 'Warm, heart-full pop anthem about wanting someone close through every season.',
-    coverColor: '#D5DEE8',
-    externalUrl: buildSpotifySearchUrl('BIRDS OF A FEATHER', 'Billie Eilish'),
-    provider: 'curated',
-  },
-  {
     id: 'real-snooze-sza',
     title: 'Snooze',
     artist: 'SZA',
@@ -747,12 +746,267 @@ export const CURATED_REAL_SONGS: readonly CatalogSong[] = [
     externalUrl: buildSpotifySearchUrl('Espresso', 'Sabrina Carpenter'),
     provider: 'curated',
   },
+  // Korean (K-Pop / K-Indie / K-R&B / K-Drama OST)
+  {
+    id: 'real-love-wins-all-iu',
+    title: 'Love wins all',
+    artist: 'IU',
+    album: 'The Winning',
+    durationMs: 271000,
+    energy: 'low',
+    moods: ['Yearning', 'Sad', 'Grateful'],
+    language: 'Korean',
+    whyItFits: 'Cinematic, deeply tender Korean ballad about holding onto love through everything.',
+    coverColor: '#E5D5DF',
+    externalUrl: buildSpotifySearchUrl('Love wins all', 'IU'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-ditto-newjeans',
+    title: 'Ditto',
+    artist: 'NewJeans',
+    album: 'OMG',
+    durationMs: 185000,
+    energy: 'medium',
+    moods: ['Yearning', 'Calm', 'Happy'],
+    language: 'Korean',
+    whyItFits: 'Dreamy, nostalgic K-Pop groove about wanting someone to feel the exact same way.',
+    coverColor: '#D6DFEA',
+    externalUrl: buildSpotifySearchUrl('Ditto', 'NewJeans'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-spring-snow-10cm',
+    title: 'Spring Snow',
+    artist: '10CM',
+    album: 'Lovely Runner OST',
+    durationMs: 201000,
+    energy: 'medium',
+    moods: ['Yearning', 'Happy', 'Grateful'],
+    language: 'Korean',
+    whyItFits: 'Warm, fluttering K-Drama OST capturing sweet longing and soft butterflies.',
+    coverColor: '#F3DFE5',
+    externalUrl: buildSpotifySearchUrl('Spring Snow', '10CM'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-wa-r-r-colde',
+    title: 'WA-R-R',
+    artist: 'Colde',
+    album: 'Love Part 1',
+    durationMs: 204000,
+    energy: 'low',
+    moods: ['Yearning', 'Calm', 'Tired'],
+    language: 'Korean',
+    whyItFits: 'Soft, intimate K-R&B track for quiet late-night missing-you feelings.',
+    coverColor: '#DED4DF',
+    externalUrl: buildSpotifySearchUrl('WA-R-R', 'Colde'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-instagram-dean',
+    title: 'instagram',
+    artist: 'DEAN',
+    album: 'instagram - Single',
+    durationMs: 255000,
+    energy: 'low',
+    moods: ['Tired', 'Anxious', 'Sad', 'Frustrated'],
+    language: 'Korean',
+    whyItFits: 'Honest midnight K-R&B for scrolling, overthinking, and needing a breather.',
+    coverColor: '#D4D9E2',
+    externalUrl: buildSpotifySearchUrl('instagram', 'DEAN'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-every-day-every-moment-paul-kim',
+    title: 'Every day, Every Moment',
+    artist: 'Paul Kim',
+    album: 'Should We Kiss First? OST',
+    durationMs: 210000,
+    energy: 'low',
+    moods: ['Grateful', 'Calm', 'Yearning', 'Happy'],
+    language: 'Korean',
+    whyItFits: 'Gentle acoustic Korean confession celebrating ordinary moments with someone dear.',
+    coverColor: '#EADFD5',
+    externalUrl: buildSpotifySearchUrl('Every day Every Moment', 'Paul Kim'),
+    provider: 'curated',
+  },
+  // Chinese (Mandopop / C-Indie / C-Drama OST)
+  {
+    id: 'real-love-confession-jay-chou',
+    title: 'Love Confession (告白氣球)',
+    artist: 'Jay Chou',
+    album: "Jay Chou's Bedtime Stories",
+    durationMs: 215000,
+    energy: 'medium',
+    moods: ['Happy', 'Yearning', 'Grateful', 'Excited'],
+    language: 'Chinese',
+    whyItFits: 'Sweet, breezy Mandopop romance overflowing with effortless warmth and kilig.',
+    coverColor: '#F3DFD6',
+    externalUrl: buildSpotifySearchUrl('Love Confession', 'Jay Chou'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-miss-you-day-and-night-accusefive',
+    title: 'Miss You Day and Night (披星戴月的想你)',
+    artist: 'Accusefive',
+    album: 'Somewhere in Time, I Love You',
+    durationMs: 348000,
+    energy: 'medium',
+    moods: ['Yearning', 'Sad', 'Calm'],
+    language: 'Chinese',
+    whyItFits: 'Sweeping Taiwanese indie anthem about missing someone under starlight.',
+    coverColor: '#D4DCE8',
+    externalUrl: buildSpotifySearchUrl('Miss You Day and Night', 'Accusefive'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-how-have-you-been-eric-chou',
+    title: 'How Have You Been? (你，好不好？)',
+    artist: 'Eric Chou',
+    album: 'What Love Has Taught Us',
+    durationMs: 287000,
+    energy: 'low',
+    moods: ['Yearning', 'Sad', 'Tired'],
+    language: 'Chinese',
+    whyItFits: 'Heartfelt Mandopop piano ballad for tender memories and quiet longing.',
+    coverColor: '#DDD5E2',
+    externalUrl: buildSpotifySearchUrl('How Have You Been', 'Eric Chou'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-my-jinji-sunset-rollercoaster',
+    title: 'My Jinji',
+    artist: 'Sunset Rollercoaster',
+    album: 'Jinji Kikko',
+    durationMs: 400000,
+    energy: 'low',
+    moods: ['Calm', 'Yearning', 'Inspired', 'Grateful'],
+    language: 'Chinese',
+    whyItFits: 'Warm, hazy Taipei city-pop groove that feels like golden-hour slow dancing.',
+    coverColor: '#F0DFCC',
+    externalUrl: buildSpotifySearchUrl('My Jinji', 'Sunset Rollercoaster'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-big-fish-zhou-shen',
+    title: 'Big Fish (大魚)',
+    artist: 'Zhou Shen',
+    album: 'Big Fish & Begonia OST',
+    durationMs: 313000,
+    energy: 'low',
+    moods: ['Calm', 'Inspired', 'Sad', 'Anxious'],
+    language: 'Chinese',
+    whyItFits: 'Ethereal, soothing Chinese ballad that calms a busy mind like drifting water.',
+    coverColor: '#D2E2E4',
+    externalUrl: buildSpotifySearchUrl('Big Fish', 'Zhou Shen'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-light-years-away-gem',
+    title: 'Light Years Away (光年之外)',
+    artist: 'G.E.M.',
+    album: 'Light Years Away - Single',
+    durationMs: 235000,
+    energy: 'high',
+    moods: ['Inspired', 'Excited', 'Yearning', 'Frustrated'],
+    language: 'Chinese',
+    whyItFits: 'Soaring Mandopop power ballad about love and determination stretching across light-years.',
+    coverColor: '#D6D8EA',
+    externalUrl: buildSpotifySearchUrl('Light Years Away', 'G.E.M.'),
+    provider: 'curated',
+  },
+  // Japanese (J-Pop / City Pop)
+  {
+    id: 'real-shinunoga-e-wa-fujii-kaze',
+    title: 'Shinunoga E-Wa',
+    artist: 'Fujii Kaze',
+    album: 'HELP EVER HURT NEVER',
+    durationMs: 185000,
+    energy: 'medium',
+    moods: ['Yearning', 'Excited', 'Happy', 'Inspired'],
+    language: 'Japanese',
+    whyItFits: 'Iconic soulful Japanese groove packed with dramatic devotion and style.',
+    coverColor: '#E5D5CE',
+    externalUrl: buildSpotifySearchUrl('Shinunoga E-Wa', 'Fujii Kaze'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-yume-utsutsu-lamp',
+    title: 'Yume Utsutsu',
+    artist: 'Lamp',
+    album: 'Yume',
+    durationMs: 251000,
+    energy: 'low',
+    moods: ['Calm', 'Tired', 'Grateful'],
+    language: 'Japanese',
+    whyItFits: 'Floating, dreamy Japanese Shibuya-kei jazz-pop for peaceful afternoons.',
+    coverColor: '#DCE5DA',
+    externalUrl: buildSpotifySearchUrl('Yume Utsutsu', 'Lamp'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-first-love-utada-hikaru',
+    title: 'First Love',
+    artist: 'Utada Hikaru',
+    album: 'First Love',
+    durationMs: 257000,
+    energy: 'low',
+    moods: ['Yearning', 'Sad', 'Calm'],
+    language: 'Japanese',
+    whyItFits: 'Timeless Japanese R&B-pop ballad for tender memories that linger softly.',
+    coverColor: '#E7D8DF',
+    externalUrl: buildSpotifySearchUrl('First Love', 'Utada Hikaru'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-marigold-aimyon',
+    title: 'Marigold',
+    artist: 'Aimyon',
+    album: 'Momentary Sixth Sense',
+    durationMs: 306000,
+    energy: 'medium',
+    moods: ['Happy', 'Grateful', 'Yearning', 'Inspired'],
+    language: 'Japanese',
+    whyItFits: 'Warm golden-afternoon J-Pop guitar anthem full of sweet affection.',
+    coverColor: '#F4E1C6',
+    externalUrl: buildSpotifySearchUrl('Marigold', 'Aimyon'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-probably-yoasobi',
+    title: 'Probably (たぶん)',
+    artist: 'YOASOBI',
+    album: 'THE BOOK',
+    durationMs: 256000,
+    energy: 'low',
+    moods: ['Calm', 'Tired', 'Sad', 'Anxious'],
+    language: 'Japanese',
+    whyItFits: 'Crisp, understated mid-tempo J-Pop for quiet reflection and gentle closure.',
+    coverColor: '#D8DDE8',
+    externalUrl: buildSpotifySearchUrl('Tabun', 'YOASOBI'),
+    provider: 'curated',
+  },
+  {
+    id: 'real-lemon-kenshi-yonezu',
+    title: 'Lemon',
+    artist: 'Kenshi Yonezu',
+    album: 'STRAY SHEEP',
+    durationMs: 255000,
+    energy: 'medium',
+    moods: ['Sad', 'Yearning', 'Frustrated', 'Tired'],
+    language: 'Japanese',
+    whyItFits: 'Bittersweet, expressive Japanese modern classic for heavy feelings and remembrance.',
+    coverColor: '#EFE8C6',
+    externalUrl: buildSpotifySearchUrl('Lemon', 'Kenshi Yonezu'),
+    provider: 'curated',
+  },
 ];
 
 export function pickCuratedRealSongs(input: {
   mood: DiaryMood;
   energy?: SongEnergy;
-  languagePreference?: 'OPM' | 'Western' | 'Mixed';
+  languagePreference?: 'All' | 'Mixed' | 'OPM' | 'Western' | 'Korean' | 'Chinese' | 'Japanese';
   detectedLanguage?: string;
   limit?: number;
   favoriteArtists?: readonly string[];
@@ -762,10 +1016,11 @@ export function pickCuratedRealSongs(input: {
   excludeTitles?: readonly string[];
 }): CatalogSong[] {
   const limit = input.limit ?? 6;
-  const pref = input.languagePreference ?? 'Mixed';
+  const pref = input.languagePreference ?? 'All';
+  const isWideMix = pref === 'All' || pref === 'Mixed';
   const wantsOpmBoost =
     pref === 'OPM' ||
-    (pref === 'Mixed' &&
+    (isWideMix &&
       (input.detectedLanguage === 'Tagalog' || input.detectedLanguage === 'Taglish'));
 
   const favArtistsLower = (input.favoriteArtists ?? []).map((a) => normalizeTrackText(a)).filter(Boolean);
@@ -780,10 +1035,13 @@ export function pickCuratedRealSongs(input: {
     (input.excludeTitles ?? []).map((t) => normalizeTrackText(t)).filter(Boolean)
   );
 
-  const langPool =
-    pref === 'OPM' || pref === 'Western'
-      ? CURATED_REAL_SONGS.filter((song) => song.language === pref)
-      : CURATED_REAL_SONGS;
+  const matchesSpecificLang = (songLang: CatalogSong['language']): boolean => {
+    if (isWideMix) return true;
+    if (pref === 'Western') return songLang === 'Western' || songLang === 'English';
+    return songLang === pref;
+  };
+
+  const langPool = CURATED_REAL_SONGS.filter((song) => matchesSpecificLang(song.language));
 
   // Exclude explicitly disliked tracks (and recently shown tracks when refreshing if enough remain)
   const withoutDisliked = langPool.filter(
@@ -792,7 +1050,7 @@ export function pickCuratedRealSongs(input: {
   const withoutExcluded = withoutDisliked.filter(
     (song) => !excludeTitleSet.has(normalizeTrackText(song.title))
   );
-  const pool = withoutExcluded.length >= limit ? withoutExcluded : withoutDisliked;
+  const pool = withoutExcluded.length >= Math.min(limit, langPool.length) ? withoutExcluded : withoutDisliked;
 
   const scored = pool.map((song) => {
     let score = 0;
@@ -816,6 +1074,24 @@ export function pickCuratedRealSongs(input: {
       if (favGenresLower.some((g) => meta.includes(g.split('/')[0].trim()))) {
         score += 5;
       }
+      if (
+        song.language === 'Korean' &&
+        favGenresLower.some((g) => g.includes('k-pop') || g.includes('k-r&b') || g.includes('k-drama'))
+      ) {
+        score += 10;
+      }
+      if (
+        song.language === 'Chinese' &&
+        favGenresLower.some((g) => g.includes('mando') || g.includes('c-pop') || g.includes('c-indie'))
+      ) {
+        score += 10;
+      }
+      if (
+        song.language === 'Japanese' &&
+        favGenresLower.some((g) => g.includes('j-pop') || g.includes('city pop'))
+      ) {
+        score += 10;
+      }
     }
 
     return { song, score };
@@ -823,18 +1099,40 @@ export function pickCuratedRealSongs(input: {
 
   scored.sort((a, b) => b.score - a.score);
 
-  if (pref === 'Mixed') {
-    const opm = scored.filter((s) => s.song.language === 'OPM').slice(0, Math.ceil(limit / 2));
-    const west = scored.filter((s) => s.song.language === 'Western').slice(0, Math.floor(limit / 2));
-    const interleaved: CatalogSong[] = [];
-    const maxLen = Math.max(opm.length, west.length);
-    for (let i = 0; i < maxLen; i++) {
-      if (opm[i]) interleaved.push(opm[i].song);
-      if (west[i]) interleaved.push(west[i].song);
+  if (isWideMix) {
+    // Spotify/Instagram-style wide mix across OPM, Western/English, Korean, Chinese & Japanese
+    const buckets: CatalogSong[][] = [
+      scored.filter((s) => s.song.language === 'OPM').map((s) => s.song),
+      scored.filter((s) => s.song.language === 'Western' || s.song.language === 'English').map((s) => s.song),
+      scored.filter((s) => s.song.language === 'Korean').map((s) => s.song),
+      scored.filter((s) => s.song.language === 'Chinese').map((s) => s.song),
+      scored.filter((s) => s.song.language === 'Japanese').map((s) => s.song),
+    ];
+
+    const mixed: CatalogSong[] = [];
+    const usedIds = new Set<string>();
+    // Round-robin pick from highest-scoring songs in each language bucket so global variety shines
+    for (let round = 0; round < 3 && mixed.length < limit; round++) {
+      for (const bucket of buckets) {
+        const pick = bucket[round];
+        if (pick && !usedIds.has(pick.id)) {
+          usedIds.add(pick.id);
+          mixed.push(pick);
+          if (mixed.length >= limit) break;
+        }
+      }
     }
-    return interleaved.slice(0, limit);
+    for (const item of scored) {
+      if (mixed.length >= limit) break;
+      if (!usedIds.has(item.song.id)) {
+        usedIds.add(item.song.id);
+        mixed.push(item.song);
+      }
+    }
+    return mixed.slice(0, limit);
   }
 
   return scored.slice(0, limit).map((s) => s.song);
 }
+
 

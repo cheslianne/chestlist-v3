@@ -281,8 +281,16 @@ export interface DiarySticker {
   rotation: number; // degrees (-15 to 15)
 }
 
-export type SongLanguage = 'OPM' | 'Western' | 'Mixed';
+export type SongLanguage = 'All' | 'Mixed' | 'OPM' | 'Western' | 'Korean' | 'Chinese' | 'Japanese';
 export type SongEnergy = 'low' | 'medium' | 'high';
+export type CatalogSongLanguage =
+  | 'OPM'
+  | 'Western'
+  | 'English'
+  | 'Korean'
+  | 'Chinese'
+  | 'Japanese'
+  | 'Global';
 
 export interface CatalogSong {
   id: string;
@@ -292,7 +300,7 @@ export interface CatalogSong {
   durationMs: number;
   energy: SongEnergy;
   moods: DiaryMood[];
-  language: 'OPM' | 'Western';
+  language: CatalogSongLanguage;
   whyItFits: string;
   coverColor: string;
   previewUrl?: string | null;

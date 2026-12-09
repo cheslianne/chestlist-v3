@@ -216,4 +216,83 @@ describe('Phase E API integration — Unlocked Monthly Photo Bookshelf (ADR-017,
       });
     expect(retryGrant.status).toBe(201);
   });
+
+  it('deletes an entire day memory (caption, sticker & attached photos) via DELETE /api/v1/bookshelf/days/:date', async () => {
+    const { app } = createBookshelfTestApp();
+
+    // Save caption + upload 1 photo on 2026-12-10
+    const saveDay = await request(app)
+      .put('/api/v1/bookshelf/days/2026-12-10')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({
+        frameStyle: 'instant_print',
+        accentColor: '#B85D43',
+        stickerKey: '',
+        caption: 'try lang',
+        isFavorite: false,
+      });
+    expect(saveDay.status).toBe(200);
+
+    const grant = await request(app)
+      .post('/api/v1/bookshelf/upload-url')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({
+        memoryDate: '2026-12-10',
+        mimeType: 'image/webp',
+        byteSize: 28,
+        width: 640,
+        height: 480,
+      });
+    expect(grant.status).toBe(201);
+
+    const commit = await request(app)
+      .post('/api/v1/bookshelf/photos')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({
+        photoId: grant.body.data.photoId,
+        memoryDate: '2026-12-10',
+        storageKey: grant.body.data.storageKey,
+        thumbKey: grant.body.data.thumbKey,
+        width: 640,
+        height: 480,
+        byteSize: 28,
+        imageBase64: VALID_WEBP_BASE64,
+        thumbBase64: VALID_WEBP_BASE64,
+      });
+    expect(commit.status).toBe(201);
+
+    // User B cannot delete User A's day memory (idempotent false, User A's data untouched)
+    const userBDelete = await request(app)
+      .delete('/api/v1/bookshelf/days/2026-12-10')
+      .set('Authorization', 'Bearer token-user-b');
+    expect(userBDelete.status).toBe(200);
+    expect(userBDelete.body.data.deleted).toBe(false);
+
+    const beforeUserADelete = await request(app)
+      .get('/api/v1/bookshelf/books/2026/12')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(beforeUserADelete.body.data.days).toHaveLength(1);
+    expect(beforeUserADelete.body.data.days[0].photos).toHaveLength(1);
+
+    // User A deletes 2026-12-10 day memory -> day + photo removed cleanly
+    const userADelete = await request(app)
+      .delete('/api/v1/bookshelf/days/2026-12-10')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(userADelete.status).toBe(200);
+    expect(userADelete.body.data.deleted).toBe(true);
+
+    // Verify December 2026 book now has 0 days & 0 photos
+    const monthRes = await request(app)
+      .get('/api/v1/bookshelf/books/2026/12')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(monthRes.status).toBe(200);
+    expect(monthRes.body.data.days).toHaveLength(0);
+
+    const shelfRes = await request(app)
+      .get('/api/v1/bookshelf/years?year=2026')
+      .set('Authorization', 'Bearer token-user-a');
+    const decBook = shelfRes.body.data.books.find((b: { month: number }) => b.month === 12);
+    expect(decBook.dayCount).toBe(0);
+    expect(decBook.photoCount).toBe(0);
+  });
 });

@@ -534,3 +534,17 @@ export async function deleteMemoryPhoto(photoId: string): Promise<void> {
     method: 'DELETE',
   });
 }
+
+export async function deleteMemoryDay(memoryDate: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoBookshelf();
+    state.days = state.days.filter((d) => d.memoryDate !== memoryDate);
+    saveDemoBookshelf(state);
+    return;
+  }
+
+  await apiRequest(`/days/${encodeURIComponent(memoryDate)}`, {
+    method: 'DELETE',
+  });
+}
+

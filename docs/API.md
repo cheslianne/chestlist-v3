@@ -30,9 +30,9 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 - **`GET /api/health`** (Public): `{ ok, geminiConfigured, model, fallbackModel }`
 - **`GET /api/health/ready`** *(Target)*: Checks Supabase connectivity + required secrets loaded.
 - **`POST /api/categorize-expense`** (JWT, `30/min`, daily cap `50`): Gemini structured JSON classification against user's active category/subcategory list (never invents keys).
-- **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection (optionally adapted with user's `personalContext`).
-- **`POST /api/recommend-songs`** (JWT, `15/min`): Accepts `tasteProfile` (favorite artists, genres, pasted favorite songs, avoid-vibes, personal context), `likedSongs`, `dislikedSongs`, and `excludeTitles`; recommends real OPM/Western songs matching emotional subtext + personal taste via Gemini AI (with curated real-song fallback) and strictly verifies studio originals against Apple iTunes Search API (`country=PH`) + Deezer Public API (filtering out karaoke/covers/lullabies) with real album art, playable 30-second audio `previewUrl`, and `externalUrl`.
-- **`GET /api/search-songs?q=<query>`** (JWT): Live song search via Apple iTunes Search API (`country=PH`) / Deezer Public API with curated real OPM/Western fallback.
+- **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Low-latency Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection (minimal thinking + `220`-token cap, optionally adapted with user's `personalContext`). Called directly on Express `/api/analyze-note` to avoid cold-start Edge Function round-trips.
+- **`POST /api/recommend-songs`** (JWT, `15/min`): Accepts `songLanguagePreference` (`All`/`Mixed` wide Global Mix, `OPM`, `Western`/English, `Korean`, `Chinese`, `Japanese`), `tasteProfile`, `likedSongs`, `dislikedSongs`, and `excludeTitles`; recommends 6 real multilingual studio songs matching emotional subtext + personal taste via low-latency Gemini AI (minimal thinking + 2-minute response cache + 24-hour track resolution cache + parallel `1.8s` Apple iTunes & Deezer lookups filtering out karaoke/covers/lullabies) with real album art, playable 30-second audio `previewUrl`, and `externalUrl`.
+- **`GET /api/search-songs?q=<query>`** (JWT): Parallel live global song search across Apple iTunes (`PH` + `US` global CJK catalog) and Deezer Public API with curated multilingual fallback.
 
 ---
 
@@ -108,6 +108,7 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `GET /api/v1/bookshelf/years` — Returns yearly shelves of monthly books (`memory_books` + day/photo counts).
   - `GET/PUT /api/v1/bookshelf/books/:year/:month` — Monthly book metadata (title, spine color/style, favorite quote) + calendar days with short-lived signed thumbnail URLs.
   - `PUT /api/v1/bookshelf/days/:date` — Updates frame style (`instant_print`/`postage_stamp`/`clean_minimal`), accent color, sticker, caption.
+  - `DELETE /api/v1/bookshelf/days/:date` — Deletes the day memory card, all attached `memory_photos` rows for that date, and their underlying Supabase Storage objects.
   - `POST /api/v1/bookshelf/upload-url` & `POST /api/v1/bookshelf/photos` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), WebP magic bytes, and size (`<= 500 KB`), returning signed Supabase Storage upload URLs and committing photo metadata.
   - `DELETE /api/v1/bookshelf/photos/:id` — Removes photo row and deletes underlying Supabase Storage objects.
 - **Tier 3 Direct Huawei Health Kit Cloud OAuth (Phase F — `ADR-018`, `ADR-020`):**

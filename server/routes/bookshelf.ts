@@ -187,6 +187,28 @@ export function createBookshelfRouter(options: {
     }
   });
 
+  // 4b. Delete Day Memory (Removes Day Row, Attached Photos & Private Storage Objects)
+  router.delete('/days/:date', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const memoryDate = String(req.params.date || '');
+    if (!DATE_RE.test(memoryDate)) {
+      res.status(400).json({
+        data: null,
+        error: { code: 'INVALID_MEMORY_DATE', message: 'Use YYYY-MM-DD date format.' },
+      });
+      return;
+    }
+
+    try {
+      const deleted = await store.deleteMemoryDay(req.authUser!.id, memoryDate);
+      res.json({ data: { deleted }, error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'DAY_DELETE_ERROR', message: 'Could not delete this day memory right now.' },
+      });
+    }
+  });
+
   // 5. Request Signed Upload URL (Strictly Enforces R-47: <= 5 WebP photos/day, <= 500 KB)
   router.post('/upload-url', authJwt, async (req: AuthenticatedRequest, res: Response) => {
     const parsed = requestUploadUrlSchema.safeParse(req.body ?? {});

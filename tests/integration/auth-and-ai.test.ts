@@ -151,6 +151,52 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     expect(titles).not.toContain('BIRDS OF A FEATHER');
     expect(titles).toContain('Glue Song');
   });
+
+  it('supports Korean, Chinese, and wide Global Mix (All) multilingual discovery in POST /api/recommend-songs', async () => {
+    const koreanRes = await request(app)
+      .post('/api/recommend-songs')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        content: 'missing someone softly while walking home at dusk',
+        mood: 'Yearning',
+        energy: 'low',
+        songLanguagePreference: 'Korean',
+      });
+    expect(koreanRes.status).toBe(200);
+    expect(koreanRes.body.songs).toHaveLength(6);
+    expect(koreanRes.body.songs.every((s: { language: string }) => s.language === 'Korean')).toBe(
+      true
+    );
+
+    const chineseRes = await request(app)
+      .post('/api/recommend-songs')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        content: 'feeling quiet and nostalgic looking at the night sky',
+        mood: 'Yearning',
+        energy: 'low',
+        songLanguagePreference: 'Chinese',
+      });
+    expect(chineseRes.status).toBe(200);
+    expect(chineseRes.body.songs).toHaveLength(6);
+    expect(chineseRes.body.songs.every((s: { language: string }) => s.language === 'Chinese')).toBe(
+      true
+    );
+
+    const globalRes = await request(app)
+      .post('/api/recommend-songs')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        content: 'heart feels full and dreamy tonight',
+        mood: 'Yearning',
+        energy: 'low',
+        songLanguagePreference: 'All',
+      });
+    expect(globalRes.status).toBe(200);
+    expect(globalRes.body.songs).toHaveLength(6);
+    const languages = new Set(globalRes.body.songs.map((s: { language: string }) => s.language));
+    expect(languages.size).toBeGreaterThanOrEqual(4);
+  });
 });
 
 

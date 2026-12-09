@@ -159,7 +159,6 @@ export const NotesView: React.FC<NotesViewProps> = ({
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isStickerPickerOpen, setIsStickerPickerOpen] = useState(false);
   const [isSongPanelOpen, setIsSongPanelOpen] = useState(false);
-  const [isPreparingSongs, setIsPreparingSongs] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -470,7 +469,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         currentAnalyzedHash: analyzedHash,
         entrySnapshot: snapshot,
       });
-    }, 1800);
+    }, 850);
 
     return () => window.clearTimeout(timer);
   }, [
@@ -620,37 +619,33 @@ export const NotesView: React.FC<NotesViewProps> = ({
     }
   };
 
-  const handleOpenSongSuggestions = async () => {
+  const handleOpenSongSuggestions = () => {
     const trimmed = editorContent.trim();
-    if (!trimmed || isPreparingSongs) return;
+    if (!trimmed) return;
 
+    // Open the song drawer immediately so recommendations start loading right away
+    setIsSongPanelOpen(true);
+
+    // Kick off AI mood reading in parallel if not yet up to date (never block song drawer)
     const entryId = selectedEntryId || draftId;
     const currentHash = api.hashDiaryText(trimmed);
     const hasUpToDateReading = moodSource === 'ai' && analyzedHash === currentHash;
-
     if (
       !hasUpToDateReading &&
       moodSource !== 'user' &&
       api.countDiaryWords(trimmed) >= 3
     ) {
-      setIsPreparingSongs(true);
-      try {
-        const snapshot = selectedEntryId
-          ? entries.find((e) => e.id === selectedEntryId)
-          : undefined;
-        await runAiMoodReading({
-          entryId,
-          content: trimmed,
-          currentMoodSource: moodSource,
-          currentAnalyzedHash: analyzedHash,
-          entrySnapshot: snapshot,
-        });
-      } finally {
-        setIsPreparingSongs(false);
-      }
+      const snapshot = selectedEntryId
+        ? entries.find((e) => e.id === selectedEntryId)
+        : undefined;
+      void runAiMoodReading({
+        entryId,
+        content: trimmed,
+        currentMoodSource: moodSource,
+        currentAnalyzedHash: analyzedHash,
+        entrySnapshot: snapshot,
+      });
     }
-
-    setIsSongPanelOpen(true);
   };
 
   const handleManualReadEntry = () => {
@@ -1328,7 +1323,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                       <button
                         type="button"
                         onClick={handleOpenSongSuggestions}
-                        disabled={!editorContent.trim() || isPreparingSongs}
+                        disabled={!editorContent.trim()}
                         className="chest-button-primary px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                         title={
                           !editorContent.trim()
@@ -1336,11 +1331,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                             : 'Find songs that fit this entry'
                         }
                       >
-                        {isPreparingSongs ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-200" />
-                        ) : (
-                          <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-                        )}
+                        <Sparkles className="w-3.5 h-3.5 text-amber-200" />
                         <span>Find songs for this note</span>
                       </button>
 
@@ -1361,7 +1352,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                   <p className="text-[11px] text-[var(--color-muted)] leading-relaxed">
                     {autoReadMoodOnSave
-                      ? 'AI reads your entry automatically once you pause writing (~2s). '
+                      ? 'AI reads your entry automatically once you pause writing (~1s). '
                       : ''}
                     {api.MOOD_ANALYSIS_PRIVACY_TEXT}
                   </p>

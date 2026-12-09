@@ -549,22 +549,27 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   <span>Diary Song Picks</span>
                 </div>
                 <div className="grid grid-cols-3 gap-1">
-                  {(['OPM', 'Western', 'Mixed'] as SongLanguage[]).map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => void handleSongLanguageChange(lang)}
-                      className={cn(
-                        'px-2 py-1 rounded-[8px] text-[11px] font-bold cursor-pointer border transition-colors',
-                        songLanguage === lang
-                          ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
-                          : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'
-                      )}
-                    >
-                      {songLanguage === lang && <Check className="w-3 h-3 inline mr-0.5" />}
-                      {lang}
-                    </button>
-                  ))}
+                  {api.SONG_LANGUAGE_OPTIONS.map((opt) => {
+                    const isSelected =
+                      songLanguage === opt.value ||
+                      (opt.value === 'All' && songLanguage === 'Mixed');
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => void handleSongLanguageChange(opt.value)}
+                        className={cn(
+                          'px-1.5 py-1 rounded-[8px] text-[10.5px] font-bold cursor-pointer border transition-colors truncate',
+                          isSelected
+                            ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
+                            : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'
+                        )}
+                      >
+                        {isSelected && <Check className="w-3 h-3 inline mr-0.5" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

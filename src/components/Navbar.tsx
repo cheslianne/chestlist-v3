@@ -446,7 +446,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                               void applyLanguage();
                             }}
                             className={`py-1 text-[10px] font-semibold rounded-[8px] transition-colors cursor-pointer text-center ${
-                              songLanguage === opt.value
+                              songLanguage === opt.value ||
+                              (opt.value === 'All' && songLanguage === 'Mixed')
                                 ? 'bg-white text-[var(--color-primary)] shadow-xs'
                                 : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
                             }`}
