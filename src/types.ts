@@ -389,6 +389,8 @@ export interface UserProfile {
   email: string;
   theme: ThemeName;
   spendingStyle?: SpendingStyle;
+  discreteMode?: boolean;
+  showFinanceOnCalendar?: boolean;
   createdAt: number;
 }
 
@@ -422,4 +424,175 @@ export interface SignUpResult {
   user: UserProfile | null;
   requiresEmailConfirmation: boolean;
 }
+
+// =============================================================================
+// Phase B — 5-UI Stitch Navigation & Life Core Types
+// =============================================================================
+
+export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
+export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals';
+export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns';
+export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet';
+export type KeepsakesSubTab = 'diary' | 'bookshelf';
+
+export type EnergyLevel = 'rest' | '30' | '50' | '100';
+export type WeatherKind = 'Sunny' | 'Partly Cloudy' | 'Cloudy' | 'Rainy' | 'Stormy' | 'Breezy';
+export type CyclePhase = 'Menstrual' | 'Follicular' | 'Ovulatory' | 'Luteal';
+export type TaskPriority = 'very_high' | 'high' | 'medium' | 'low';
+export type TaskStatus = 'not_started' | 'in_progress' | 'done';
+export type LifeArea = 'finances' | 'career' | 'growth' | 'health' | 'relationships' | 'home';
+export type UnaccomplishedDisposition = 'moved_next_week' | 'inbox' | 'archived';
+
+export interface SleepStages {
+  deepMin?: number;
+  lightMin?: number;
+  remMin?: number;
+  awakeMin?: number;
+}
+
+export interface DailyEnergyLog {
+  id: string;
+  logDate: string; // YYYY-MM-DD
+  sleepMinutes: number | null;
+  bedtime: string | null; // HH:MM
+  wakeTime: string | null; // HH:MM
+  sleepScore: number | null;
+  sleepStages: SleepStages | null;
+  restingHr: number | null;
+  stressScore: number | null;
+  steps: number | null;
+  energyLevel: EnergyLevel | null;
+  recommendedCapacityMinutes: number | null;
+  mood: DiaryMood | null;
+  weather: WeatherKind | null;
+  moodReflection: string;
+  source: 'manual' | 'huawei_screenshot' | 'webhook' | 'huawei_api';
+  updatedAt: string;
+}
+
+export interface CycleSettings {
+  trackingEnabled: boolean;
+  avgCycleLength: number;
+  avgPeriodLength: number;
+  consentAcceptedAt: string | null;
+}
+
+export interface CycleLog {
+  id: string;
+  periodStartDate: string;
+  periodEndDate: string | null;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface HuaweiSleepProposal {
+  sleepMinutes: number;
+  bedtime: string | null;
+  wakeTime: string | null;
+  sleepScore: number | null;
+  sleepStages: SleepStages | null;
+  confidence: number;
+  summary: string;
+}
+
+export interface PlannerProject {
+  id: string;
+  title: string;
+  lifeArea: LifeArea;
+  color: string;
+  targetDate: string | null;
+  status: 'active' | 'completed' | 'archived';
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface PlannerTask {
+  id: string;
+  projectId: string | null;
+  title: string;
+  category: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  wasStartedBefore: boolean;
+  isTopThree: boolean;
+  scheduledDate: string | null; // YYYY-MM-DD or null = Inbox
+  dueDate: string | null;
+  estimatedMinutes: number | null;
+  completedAt: string | null;
+  deferredFromWeek: string | null;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface DailyPlan {
+  id: string;
+  planDate: string;
+  affirmation: string;
+  hydrationTarget: number;
+  hydrationCups: number;
+  dailyNotes: string;
+  eodWin: string;
+  eodGratitude: string;
+  eodTomorrowPlan: string;
+  topFocus: string;
+  updatedAt: string;
+}
+
+export interface TimeBlock {
+  id: string;
+  planDate: string;
+  taskId: string | null;
+  title: string;
+  lifeArea: LifeArea | null;
+  priority: TaskPriority;
+  startMinute: number;
+  endMinute: number;
+  color: string;
+  source: 'manual' | 'ics_import' | 'ai_plan';
+  isCompleted: boolean;
+}
+
+export interface UnaccomplishedSnapshotItem {
+  taskId: string;
+  title: string;
+  priority: TaskPriority;
+  scheduledDate?: string | null;
+  dueDate?: string | null;
+  disposition: UnaccomplishedDisposition;
+}
+
+export interface WeeklyReview {
+  id: string;
+  weekStart: string;
+  resetDate: string;
+  status: 'open' | 'completed';
+  tasksCompletedCount: number;
+  tasksUnaccomplishedCount: number;
+  unaccomplishedItems: UnaccomplishedSnapshotItem[];
+  habitCompletionPct: number;
+  avgSleepMinutes: number | null;
+  topMood: string | null;
+  totalSpentCentavos: number;
+  closingBalanceCentavos: number;
+  nextWeekFocus: string;
+  reflectionNote: string;
+  completedAt: string | null;
+}
+
+export interface AiPatternReport {
+  windowStart: string;
+  windowEnd: string;
+  daysTracked: number;
+  avgSleepMinutes: number | null;
+  topMood: string | null;
+  topWeather: string | null;
+  moodCounts: Record<string, number>;
+  weatherCounts: Record<string, number>;
+  summary: string;
+  observations: string[];
+  gentleSuggestions: string[];
+  source: 'gemini' | 'deterministic';
+  disclaimer: string;
+}
+
 

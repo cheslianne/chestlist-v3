@@ -1,0 +1,1143 @@
+import crypto from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { ServerConfig } from '../config.ts';
+import { decryptText, encryptText, isEncryptedPayload } from './crypto.ts';
+import type {
+  CycleLog,
+  CycleSettings,
+  DailyEnergyLog,
+  DailyPlan,
+  PlannerProject,
+  PlannerTask,
+  TimeBlock,
+  WeeklyReview,
+} from '../../src/types.ts';
+
+export interface StoredAiInsight {
+  id: string;
+  kind: 'day_plan' | 'pattern_report';
+  windowStart: string;
+  windowEnd: string;
+  payload: Record<string, unknown>;
+  applied: boolean;
+  createdAt: string;
+}
+
+export interface LifeStore {
+  // Energy & Cycle (RA 10173 SPI)
+  getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null>;
+  listDailyEnergyLogs(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<DailyEnergyLog[]>;
+  upsertDailyEnergyLog(
+    userId: string,
+    logDate: string,
+    patch: Partial<Omit<DailyEnergyLog, 'id' | 'logDate' | 'updatedAt'>>
+  ): Promise<DailyEnergyLog>;
+
+  getCycleSettings(userId: string): Promise<CycleSettings>;
+  upsertCycleSettings(userId: string, settings: CycleSettings): Promise<CycleSettings>;
+  listCycleLogs(userId: string): Promise<CycleLog[]>;
+  upsertCycleLog(
+    userId: string,
+    input: { periodStartDate: string; periodEndDate?: string | null; notes?: string }
+  ): Promise<CycleLog>;
+  deleteCycleLog(userId: string, logId: string): Promise<boolean>;
+
+  saveAiEnergyInsight(
+    userId: string,
+    input: {
+      kind: 'day_plan' | 'pattern_report';
+      windowStart: string;
+      windowEnd: string;
+      payload: Record<string, unknown>;
+    }
+  ): Promise<StoredAiInsight>;
+  getLatestAiEnergyInsight(
+    userId: string,
+    kind: 'day_plan' | 'pattern_report'
+  ): Promise<StoredAiInsight | null>;
+
+  // Planner, Tasks, Projects & Sunday Reset
+  listProjects(userId: string): Promise<PlannerProject[]>;
+  createProject(
+    userId: string,
+    input: Omit<PlannerProject, 'id' | 'createdAt' | 'sortOrder'>
+  ): Promise<PlannerProject>;
+  updateProject(
+    userId: string,
+    projectId: string,
+    patch: Partial<Omit<PlannerProject, 'id' | 'createdAt'>>
+  ): Promise<PlannerProject | null>;
+  deleteProject(userId: string, projectId: string): Promise<boolean>;
+
+  listTasks(userId: string): Promise<PlannerTask[]>;
+  createTask(
+    userId: string,
+    input: Omit<PlannerTask, 'id' | 'createdAt' | 'sortOrder'>
+  ): Promise<PlannerTask>;
+  updateTask(
+    userId: string,
+    taskId: string,
+    patch: Partial<Omit<PlannerTask, 'id' | 'createdAt'>>
+  ): Promise<PlannerTask | null>;
+  deleteTask(userId: string, taskId: string): Promise<boolean>;
+
+  getDailyPlan(userId: string, planDate: string): Promise<DailyPlan>;
+  upsertDailyPlan(
+    userId: string,
+    planDate: string,
+    patch: Partial<Omit<DailyPlan, 'id' | 'planDate' | 'updatedAt'>>
+  ): Promise<DailyPlan>;
+
+  listTimeBlocks(userId: string, fromDate: string, toDate: string): Promise<TimeBlock[]>;
+  createTimeBlock(userId: string, input: Omit<TimeBlock, 'id'>): Promise<TimeBlock>;
+  updateTimeBlock(
+    userId: string,
+    blockId: string,
+    patch: Partial<Omit<TimeBlock, 'id'>>
+  ): Promise<TimeBlock | null>;
+  deleteTimeBlock(userId: string, blockId: string): Promise<boolean>;
+
+  getWeeklyReview(userId: string, weekStart: string): Promise<WeeklyReview | null>;
+  listWeeklyReviews(userId: string, limit?: number): Promise<WeeklyReview[]>;
+  upsertWeeklyReview(
+    userId: string,
+    review: Omit<WeeklyReview, 'id'>
+  ): Promise<WeeklyReview>;
+}
+
+const DEFAULT_CYCLE_SETTINGS: CycleSettings = {
+  trackingEnabled: false,
+  avgCycleLength: 28,
+  avgPeriodLength: 5,
+  consentAcceptedAt: null,
+};
+
+function createEmptyDailyPlan(planDate: string): DailyPlan {
+  return {
+    id: `draft-${planDate}`,
+    planDate,
+    affirmation: '',
+    hydrationTarget: 8,
+    hydrationCups: 0,
+    dailyNotes: '',
+    eodWin: '',
+    eodGratitude: '',
+    eodTomorrowPlan: '',
+    topFocus: '',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function decryptCycleNoteSafe(raw: string | null | undefined, keyHex: string): string | undefined {
+  if (!raw) return undefined;
+  if (!isEncryptedPayload(raw)) return raw;
+  try {
+    return decryptText(raw, keyHex);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Supabase service-role implementation of LifeStore.
+ * Every query is strictly scoped by `user_id` derived from verified JWT.
+ * Optional cycle notes are AES-256-GCM encrypted in `cycle_logs.notes_ciphertext` (RA 10173).
+ */
+export class SupabaseLifeStore implements LifeStore {
+  private readonly admin: SupabaseClient;
+  private readonly encryptionKey: string;
+
+  constructor(config: ServerConfig) {
+    this.admin = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    this.encryptionKey = config.diaryEncryptionKey;
+  }
+
+  private mapEnergyRow(row: Record<string, unknown>): DailyEnergyLog {
+    return {
+      id: String(row.id),
+      logDate: String(row.log_date),
+      sleepMinutes: row.sleep_minutes != null ? Number(row.sleep_minutes) : null,
+      bedtime: typeof row.bedtime === 'string' ? row.bedtime.slice(0, 5) : null,
+      wakeTime: typeof row.wake_time === 'string' ? row.wake_time.slice(0, 5) : null,
+      sleepScore: row.sleep_score != null ? Number(row.sleep_score) : null,
+      sleepStages: (row.sleep_stages as DailyEnergyLog['sleepStages']) ?? null,
+      restingHr: row.resting_hr != null ? Number(row.resting_hr) : null,
+      stressScore: row.stress_score != null ? Number(row.stress_score) : null,
+      steps: row.steps != null ? Number(row.steps) : null,
+      energyLevel: (row.energy_level as DailyEnergyLog['energyLevel']) ?? null,
+      recommendedCapacityMinutes:
+        row.recommended_capacity_minutes != null ? Number(row.recommended_capacity_minutes) : null,
+      mood: (row.mood as DailyEnergyLog['mood']) ?? null,
+      weather: (row.weather as DailyEnergyLog['weather']) ?? null,
+      moodReflection: typeof row.mood_reflection === 'string' ? row.mood_reflection : '',
+      source: (row.source as DailyEnergyLog['source']) ?? 'manual',
+      updatedAt: String(row.updated_at || row.created_at || new Date().toISOString()),
+    };
+  }
+
+  async getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null> {
+    const { data, error } = await this.admin
+      .from('daily_energy_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('log_date', logDate)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapEnergyRow(data as Record<string, unknown>) : null;
+  }
+
+  async listDailyEnergyLogs(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<DailyEnergyLog[]> {
+    const { data, error } = await this.admin
+      .from('daily_energy_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('log_date', fromDate)
+      .lte('log_date', toDate)
+      .order('log_date', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapEnergyRow(row as Record<string, unknown>));
+  }
+
+  async upsertDailyEnergyLog(
+    userId: string,
+    logDate: string,
+    patch: Partial<Omit<DailyEnergyLog, 'id' | 'logDate' | 'updatedAt'>>
+  ): Promise<DailyEnergyLog> {
+    const existing = await this.getDailyEnergyLog(userId, logDate);
+    const merged = {
+      user_id: userId,
+      log_date: logDate,
+      sleep_minutes: patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null),
+      bedtime: patch.bedtime !== undefined ? patch.bedtime : (existing?.bedtime ?? null),
+      wake_time: patch.wakeTime !== undefined ? patch.wakeTime : (existing?.wakeTime ?? null),
+      sleep_score: patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
+      sleep_stages: patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
+      resting_hr: patch.restingHr !== undefined ? patch.restingHr : (existing?.restingHr ?? null),
+      stress_score: patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
+      steps: patch.steps !== undefined ? patch.steps : (existing?.steps ?? null),
+      energy_level: patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null),
+      recommended_capacity_minutes:
+        patch.recommendedCapacityMinutes !== undefined
+          ? patch.recommendedCapacityMinutes
+          : (existing?.recommendedCapacityMinutes ?? null),
+      mood: patch.mood !== undefined ? patch.mood : (existing?.mood ?? null),
+      weather: patch.weather !== undefined ? patch.weather : (existing?.weather ?? null),
+      mood_reflection:
+        patch.moodReflection !== undefined ? patch.moodReflection : (existing?.moodReflection ?? ''),
+      source: patch.source ?? existing?.source ?? 'manual',
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await this.admin
+      .from('daily_energy_logs')
+      .upsert(merged, { onConflict: 'user_id,log_date' })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapEnergyRow(data as Record<string, unknown>);
+  }
+
+  async getCycleSettings(userId: string): Promise<CycleSettings> {
+    const { data, error } = await this.admin
+      .from('cycle_settings')
+      .select('tracking_enabled, avg_cycle_length, avg_period_length, consent_accepted_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return { ...DEFAULT_CYCLE_SETTINGS };
+    return {
+      trackingEnabled: Boolean(data.tracking_enabled),
+      avgCycleLength: Number(data.avg_cycle_length || 28),
+      avgPeriodLength: Number(data.avg_period_length || 5),
+      consentAcceptedAt: data.consent_accepted_at ? String(data.consent_accepted_at) : null,
+    };
+  }
+
+  async upsertCycleSettings(userId: string, settings: CycleSettings): Promise<CycleSettings> {
+    const { data, error } = await this.admin
+      .from('cycle_settings')
+      .upsert(
+        {
+          user_id: userId,
+          tracking_enabled: settings.trackingEnabled,
+          avg_cycle_length: settings.avgCycleLength,
+          avg_period_length: settings.avgPeriodLength,
+          consent_accepted_at: settings.consentAcceptedAt,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      )
+      .select('tracking_enabled, avg_cycle_length, avg_period_length, consent_accepted_at')
+      .single();
+    if (error) throw error;
+    return {
+      trackingEnabled: Boolean(data.tracking_enabled),
+      avgCycleLength: Number(data.avg_cycle_length),
+      avgPeriodLength: Number(data.avg_period_length),
+      consentAcceptedAt: data.consent_accepted_at ? String(data.consent_accepted_at) : null,
+    };
+  }
+
+  async listCycleLogs(userId: string): Promise<CycleLog[]> {
+    const { data, error } = await this.admin
+      .from('cycle_logs')
+      .select('id, period_start_date, period_end_date, notes_ciphertext, created_at')
+      .eq('user_id', userId)
+      .order('period_start_date', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row) => ({
+      id: String(row.id),
+      periodStartDate: String(row.period_start_date),
+      periodEndDate: row.period_end_date ? String(row.period_end_date) : null,
+      notes: decryptCycleNoteSafe(row.notes_ciphertext as string | null, this.encryptionKey),
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async upsertCycleLog(
+    userId: string,
+    input: { periodStartDate: string; periodEndDate?: string | null; notes?: string }
+  ): Promise<CycleLog> {
+    const trimmedNotes = input.notes?.trim() || '';
+    const notesCiphertext = trimmedNotes ? encryptText(trimmedNotes, this.encryptionKey) : null;
+
+    const { data, error } = await this.admin
+      .from('cycle_logs')
+      .upsert(
+        {
+          user_id: userId,
+          period_start_date: input.periodStartDate,
+          period_end_date: input.periodEndDate ?? null,
+          notes_ciphertext: notesCiphertext,
+        },
+        { onConflict: 'user_id,period_start_date' }
+      )
+      .select('id, period_start_date, period_end_date, notes_ciphertext, created_at')
+      .single();
+    if (error) throw error;
+    return {
+      id: String(data.id),
+      periodStartDate: String(data.period_start_date),
+      periodEndDate: data.period_end_date ? String(data.period_end_date) : null,
+      notes: decryptCycleNoteSafe(data.notes_ciphertext as string | null, this.encryptionKey),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async deleteCycleLog(userId: string, logId: string): Promise<boolean> {
+    const { error, count } = await this.admin
+      .from('cycle_logs')
+      .delete({ count: 'exact' })
+      .eq('id', logId)
+      .eq('user_id', userId);
+    if (error) throw error;
+    return (count ?? 0) > 0;
+  }
+
+  async saveAiEnergyInsight(
+    userId: string,
+    input: {
+      kind: 'day_plan' | 'pattern_report';
+      windowStart: string;
+      windowEnd: string;
+      payload: Record<string, unknown>;
+    }
+  ): Promise<StoredAiInsight> {
+    const { data, error } = await this.admin
+      .from('ai_energy_insights')
+      .insert({
+        user_id: userId,
+        kind: input.kind,
+        window_start: input.windowStart,
+        window_end: input.windowEnd,
+        payload: input.payload,
+        applied: false,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return {
+      id: String(data.id),
+      kind: data.kind as 'day_plan' | 'pattern_report',
+      windowStart: String(data.window_start),
+      windowEnd: String(data.window_end),
+      payload: (data.payload as Record<string, unknown>) ?? {},
+      applied: Boolean(data.applied),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async getLatestAiEnergyInsight(
+    userId: string,
+    kind: 'day_plan' | 'pattern_report'
+  ): Promise<StoredAiInsight | null> {
+    const { data, error } = await this.admin
+      .from('ai_energy_insights')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('kind', kind)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      kind: data.kind as 'day_plan' | 'pattern_report',
+      windowStart: String(data.window_start),
+      windowEnd: String(data.window_end),
+      payload: (data.payload as Record<string, unknown>) ?? {},
+      applied: Boolean(data.applied),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  private mapProjectRow(row: Record<string, unknown>): PlannerProject {
+    return {
+      id: String(row.id),
+      title: String(row.title),
+      lifeArea: (row.life_area as PlannerProject['lifeArea']) ?? 'growth',
+      color: String(row.color || '#B85D43'),
+      targetDate: row.target_date ? String(row.target_date) : null,
+      status: (row.status as PlannerProject['status']) ?? 'active',
+      sortOrder: Number(row.sort_order || 0),
+      createdAt: String(row.created_at),
+    };
+  }
+
+  async listProjects(userId: string): Promise<PlannerProject[]> {
+    const { data, error } = await this.admin
+      .from('projects')
+      .select('*')
+      .eq('user_id', userId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapProjectRow(row as Record<string, unknown>));
+  }
+
+  async createProject(
+    userId: string,
+    input: Omit<PlannerProject, 'id' | 'createdAt' | 'sortOrder'>
+  ): Promise<PlannerProject> {
+    const { data, error } = await this.admin
+      .from('projects')
+      .insert({
+        user_id: userId,
+        title: input.title,
+        life_area: input.lifeArea,
+        color: input.color,
+        target_date: input.targetDate,
+        status: input.status,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapProjectRow(data as Record<string, unknown>);
+  }
+
+  async updateProject(
+    userId: string,
+    projectId: string,
+    patch: Partial<Omit<PlannerProject, 'id' | 'createdAt'>>
+  ): Promise<PlannerProject | null> {
+    const updatePayload: Record<string, unknown> = {};
+    if (patch.title !== undefined) updatePayload.title = patch.title;
+    if (patch.lifeArea !== undefined) updatePayload.life_area = patch.lifeArea;
+    if (patch.color !== undefined) updatePayload.color = patch.color;
+    if (patch.targetDate !== undefined) updatePayload.target_date = patch.targetDate;
+    if (patch.status !== undefined) updatePayload.status = patch.status;
+    if (patch.sortOrder !== undefined) updatePayload.sort_order = patch.sortOrder;
+
+    const { data, error } = await this.admin
+      .from('projects')
+      .update(updatePayload)
+      .eq('id', projectId)
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapProjectRow(data as Record<string, unknown>) : null;
+  }
+
+  async deleteProject(userId: string, projectId: string): Promise<boolean> {
+    const { error, count } = await this.admin
+      .from('projects')
+      .delete({ count: 'exact' })
+      .eq('id', projectId)
+      .eq('user_id', userId);
+    if (error) throw error;
+    return (count ?? 0) > 0;
+  }
+
+  private mapTaskRow(row: Record<string, unknown>): PlannerTask {
+    return {
+      id: String(row.id),
+      projectId: row.project_id ? String(row.project_id) : null,
+      title: String(row.title),
+      category: String(row.category || 'General'),
+      priority: (row.priority as PlannerTask['priority']) ?? 'medium',
+      status: (row.status as PlannerTask['status']) ?? 'not_started',
+      wasStartedBefore: Boolean(row.was_started_before),
+      isTopThree: Boolean(row.is_top_three),
+      scheduledDate: row.scheduled_date ? String(row.scheduled_date) : null,
+      dueDate: row.due_date ? String(row.due_date) : null,
+      estimatedMinutes: row.estimated_minutes != null ? Number(row.estimated_minutes) : null,
+      completedAt: row.completed_at ? String(row.completed_at) : null,
+      deferredFromWeek: row.deferred_from_week ? String(row.deferred_from_week) : null,
+      sortOrder: Number(row.sort_order || 0),
+      createdAt: String(row.created_at),
+    };
+  }
+
+  async listTasks(userId: string): Promise<PlannerTask[]> {
+    const { data, error } = await this.admin
+      .from('tasks')
+      .select('*')
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .order('is_top_three', { ascending: false })
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapTaskRow(row as Record<string, unknown>));
+  }
+
+  async createTask(
+    userId: string,
+    input: Omit<PlannerTask, 'id' | 'createdAt' | 'sortOrder'>
+  ): Promise<PlannerTask> {
+    const { data, error } = await this.admin
+      .from('tasks')
+      .insert({
+        user_id: userId,
+        project_id: input.projectId,
+        title: input.title,
+        category: input.category,
+        priority: input.priority,
+        status: input.status,
+        was_started_before: input.wasStartedBefore,
+        is_top_three: input.isTopThree,
+        scheduled_date: input.scheduledDate,
+        due_date: input.dueDate,
+        estimated_minutes: input.estimatedMinutes,
+        completed_at: input.completedAt,
+        deferred_from_week: input.deferredFromWeek,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapTaskRow(data as Record<string, unknown>);
+  }
+
+  async updateTask(
+    userId: string,
+    taskId: string,
+    patch: Partial<Omit<PlannerTask, 'id' | 'createdAt'>>
+  ): Promise<PlannerTask | null> {
+    const updatePayload: Record<string, unknown> = {};
+    if (patch.projectId !== undefined) updatePayload.project_id = patch.projectId;
+    if (patch.title !== undefined) updatePayload.title = patch.title;
+    if (patch.category !== undefined) updatePayload.category = patch.category;
+    if (patch.priority !== undefined) updatePayload.priority = patch.priority;
+    if (patch.status !== undefined) updatePayload.status = patch.status;
+    if (patch.wasStartedBefore !== undefined) updatePayload.was_started_before = patch.wasStartedBefore;
+    if (patch.isTopThree !== undefined) updatePayload.is_top_three = patch.isTopThree;
+    if (patch.scheduledDate !== undefined) updatePayload.scheduled_date = patch.scheduledDate;
+    if (patch.dueDate !== undefined) updatePayload.due_date = patch.dueDate;
+    if (patch.estimatedMinutes !== undefined) updatePayload.estimated_minutes = patch.estimatedMinutes;
+    if (patch.completedAt !== undefined) updatePayload.completed_at = patch.completedAt;
+    if (patch.deferredFromWeek !== undefined) updatePayload.deferred_from_week = patch.deferredFromWeek;
+    if (patch.sortOrder !== undefined) updatePayload.sort_order = patch.sortOrder;
+
+    const { data, error } = await this.admin
+      .from('tasks')
+      .update(updatePayload)
+      .eq('id', taskId)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapTaskRow(data as Record<string, unknown>) : null;
+  }
+
+  async deleteTask(userId: string, taskId: string): Promise<boolean> {
+    const { error, count } = await this.admin
+      .from('tasks')
+      .update({ deleted_at: new Date().toISOString() }, { count: 'exact' })
+      .eq('id', taskId)
+      .eq('user_id', userId)
+      .is('deleted_at', null);
+    if (error) throw error;
+    return (count ?? 0) > 0;
+  }
+
+  private mapDailyPlanRow(row: Record<string, unknown>): DailyPlan {
+    return {
+      id: String(row.id),
+      planDate: String(row.plan_date),
+      affirmation: String(row.affirmation || ''),
+      hydrationTarget: Number(row.hydration_target || 8),
+      hydrationCups: Number(row.hydration_cups || 0),
+      dailyNotes: String(row.daily_notes || ''),
+      eodWin: String(row.eod_win || ''),
+      eodGratitude: String(row.eod_gratitude || ''),
+      eodTomorrowPlan: String(row.eod_tomorrow_plan || ''),
+      topFocus: String(row.top_focus || ''),
+      updatedAt: String(row.updated_at || row.created_at || new Date().toISOString()),
+    };
+  }
+
+  async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
+    const { data, error } = await this.admin
+      .from('daily_plans')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('plan_date', planDate)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapDailyPlanRow(data as Record<string, unknown>) : createEmptyDailyPlan(planDate);
+  }
+
+  async upsertDailyPlan(
+    userId: string,
+    planDate: string,
+    patch: Partial<Omit<DailyPlan, 'id' | 'planDate' | 'updatedAt'>>
+  ): Promise<DailyPlan> {
+    const existing = await this.getDailyPlan(userId, planDate);
+    const { data, error } = await this.admin
+      .from('daily_plans')
+      .upsert(
+        {
+          user_id: userId,
+          plan_date: planDate,
+          affirmation: patch.affirmation ?? existing.affirmation,
+          hydration_target: patch.hydrationTarget ?? existing.hydrationTarget,
+          hydration_cups: patch.hydrationCups ?? existing.hydrationCups,
+          daily_notes: patch.dailyNotes ?? existing.dailyNotes,
+          eod_win: patch.eodWin ?? existing.eodWin,
+          eod_gratitude: patch.eodGratitude ?? existing.eodGratitude,
+          eod_tomorrow_plan: patch.eodTomorrowPlan ?? existing.eodTomorrowPlan,
+          top_focus: patch.topFocus ?? existing.topFocus,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,plan_date' }
+      )
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapDailyPlanRow(data as Record<string, unknown>);
+  }
+
+  private mapTimeBlockRow(row: Record<string, unknown>): TimeBlock {
+    return {
+      id: String(row.id),
+      planDate: String(row.plan_date),
+      taskId: row.task_id ? String(row.task_id) : null,
+      title: String(row.title),
+      lifeArea: (row.life_area as TimeBlock['lifeArea']) ?? null,
+      priority: (row.priority as TimeBlock['priority']) ?? 'medium',
+      startMinute: Number(row.start_minute),
+      endMinute: Number(row.end_minute),
+      color: String(row.color || '#B85D43'),
+      source: (row.source as TimeBlock['source']) ?? 'manual',
+      isCompleted: Boolean(row.is_completed),
+    };
+  }
+
+  async listTimeBlocks(userId: string, fromDate: string, toDate: string): Promise<TimeBlock[]> {
+    const { data, error } = await this.admin
+      .from('time_blocks')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('plan_date', fromDate)
+      .lte('plan_date', toDate)
+      .order('plan_date', { ascending: true })
+      .order('start_minute', { ascending: true });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapTimeBlockRow(row as Record<string, unknown>));
+  }
+
+  async createTimeBlock(userId: string, input: Omit<TimeBlock, 'id'>): Promise<TimeBlock> {
+    const { data, error } = await this.admin
+      .from('time_blocks')
+      .insert({
+        user_id: userId,
+        plan_date: input.planDate,
+        task_id: input.taskId,
+        title: input.title,
+        life_area: input.lifeArea,
+        priority: input.priority,
+        start_minute: input.startMinute,
+        end_minute: input.endMinute,
+        color: input.color,
+        source: input.source,
+        is_completed: input.isCompleted,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapTimeBlockRow(data as Record<string, unknown>);
+  }
+
+  async updateTimeBlock(
+    userId: string,
+    blockId: string,
+    patch: Partial<Omit<TimeBlock, 'id'>>
+  ): Promise<TimeBlock | null> {
+    const updatePayload: Record<string, unknown> = {};
+    if (patch.planDate !== undefined) updatePayload.plan_date = patch.planDate;
+    if (patch.taskId !== undefined) updatePayload.task_id = patch.taskId;
+    if (patch.title !== undefined) updatePayload.title = patch.title;
+    if (patch.lifeArea !== undefined) updatePayload.life_area = patch.lifeArea;
+    if (patch.priority !== undefined) updatePayload.priority = patch.priority;
+    if (patch.startMinute !== undefined) updatePayload.start_minute = patch.startMinute;
+    if (patch.endMinute !== undefined) updatePayload.end_minute = patch.endMinute;
+    if (patch.color !== undefined) updatePayload.color = patch.color;
+    if (patch.isCompleted !== undefined) updatePayload.is_completed = patch.isCompleted;
+
+    const { data, error } = await this.admin
+      .from('time_blocks')
+      .update(updatePayload)
+      .eq('id', blockId)
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapTimeBlockRow(data as Record<string, unknown>) : null;
+  }
+
+  async deleteTimeBlock(userId: string, blockId: string): Promise<boolean> {
+    const { error, count } = await this.admin
+      .from('time_blocks')
+      .delete({ count: 'exact' })
+      .eq('id', blockId)
+      .eq('user_id', userId);
+    if (error) throw error;
+    return (count ?? 0) > 0;
+  }
+
+  private mapReviewRow(row: Record<string, unknown>): WeeklyReview {
+    return {
+      id: String(row.id),
+      weekStart: String(row.week_start),
+      resetDate: String(row.reset_date),
+      status: (row.status as WeeklyReview['status']) ?? 'open',
+      tasksCompletedCount: Number(row.tasks_completed_count || 0),
+      tasksUnaccomplishedCount: Number(row.tasks_unaccomplished_count || 0),
+      unaccomplishedItems: Array.isArray(row.unaccomplished_items)
+        ? (row.unaccomplished_items as WeeklyReview['unaccomplishedItems'])
+        : [],
+      habitCompletionPct: Number(row.habit_completion_pct || 0),
+      avgSleepMinutes: row.avg_sleep_minutes != null ? Number(row.avg_sleep_minutes) : null,
+      topMood: row.top_mood ? String(row.top_mood) : null,
+      totalSpentCentavos: Number(row.total_spent_centavos || 0),
+      closingBalanceCentavos: Number(row.closing_balance_centavos || 0),
+      nextWeekFocus: String(row.next_week_focus || ''),
+      reflectionNote: String(row.reflection_note || ''),
+      completedAt: row.completed_at ? String(row.completed_at) : null,
+    };
+  }
+
+  async getWeeklyReview(userId: string, weekStart: string): Promise<WeeklyReview | null> {
+    const { data, error } = await this.admin
+      .from('weekly_reviews')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('week_start', weekStart)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapReviewRow(data as Record<string, unknown>) : null;
+  }
+
+  async listWeeklyReviews(userId: string, limit = 16): Promise<WeeklyReview[]> {
+    const { data, error } = await this.admin
+      .from('weekly_reviews')
+      .select('*')
+      .eq('user_id', userId)
+      .order('week_start', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return (data || []).map((row) => this.mapReviewRow(row as Record<string, unknown>));
+  }
+
+  async upsertWeeklyReview(userId: string, review: Omit<WeeklyReview, 'id'>): Promise<WeeklyReview> {
+    const { data, error } = await this.admin
+      .from('weekly_reviews')
+      .upsert(
+        {
+          user_id: userId,
+          week_start: review.weekStart,
+          reset_date: review.resetDate,
+          status: review.status,
+          tasks_completed_count: review.tasksCompletedCount,
+          tasks_unaccomplished_count: review.tasksUnaccomplishedCount,
+          unaccomplished_items: review.unaccomplishedItems,
+          habit_completion_pct: review.habitCompletionPct,
+          avg_sleep_minutes: review.avgSleepMinutes,
+          top_mood: review.topMood,
+          total_spent_centavos: review.totalSpentCentavos,
+          closing_balance_centavos: review.closingBalanceCentavos,
+          next_week_focus: review.nextWeekFocus,
+          reflection_note: review.reflectionNote,
+          completed_at: review.completedAt,
+        },
+        { onConflict: 'user_id,week_start' }
+      )
+      .select('*')
+      .single();
+    if (error) throw error;
+    return this.mapReviewRow(data as Record<string, unknown>);
+  }
+}
+
+/**
+ * In-memory LifeStore for deterministic Vitest integration tests & local dev without service role key.
+ * Still enforces AES-256-GCM encryption on stored cycle notes so tests verify real ciphertext handling!
+ */
+export class InMemoryLifeStore implements LifeStore {
+  private readonly encryptionKey: string;
+  private readonly energyLogs = new Map<string, DailyEnergyLog>(); // `${userId}:${date}`
+  private readonly cycleSettings = new Map<string, CycleSettings>();
+  public readonly rawCycleLogCiphertexts = new Map<string, string | null>();
+  private readonly cycleLogs = new Map<string, Array<{ userId: string; id: string; periodStartDate: string; periodEndDate: string | null; notesCiphertext: string | null; createdAt: string }>>();
+  private readonly aiInsights = new Map<string, StoredAiInsight[]>();
+  private readonly projects = new Map<string, PlannerProject[]>();
+  private readonly tasks = new Map<string, PlannerTask[]>();
+  private readonly dailyPlans = new Map<string, DailyPlan>();
+  private readonly timeBlocks = new Map<string, TimeBlock[]>();
+  private readonly weeklyReviews = new Map<string, WeeklyReview[]>();
+
+  constructor(encryptionKey: string) {
+    this.encryptionKey = encryptionKey;
+  }
+
+  async getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null> {
+    return this.energyLogs.get(`${userId}:${logDate}`) ?? null;
+  }
+
+  async listDailyEnergyLogs(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<DailyEnergyLog[]> {
+    const out: DailyEnergyLog[] = [];
+    for (const [key, value] of this.energyLogs.entries()) {
+      if (!key.startsWith(`${userId}:`)) continue;
+      if (value.logDate >= fromDate && value.logDate <= toDate) {
+        out.push(value);
+      }
+    }
+    return out.sort((a, b) => (a.logDate < b.logDate ? 1 : -1));
+  }
+
+  async upsertDailyEnergyLog(
+    userId: string,
+    logDate: string,
+    patch: Partial<Omit<DailyEnergyLog, 'id' | 'logDate' | 'updatedAt'>>
+  ): Promise<DailyEnergyLog> {
+    const key = `${userId}:${logDate}`;
+    const existing = this.energyLogs.get(key);
+    const updated: DailyEnergyLog = {
+      id: existing?.id ?? crypto.randomUUID(),
+      logDate,
+      sleepMinutes: patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null),
+      bedtime: patch.bedtime !== undefined ? patch.bedtime : (existing?.bedtime ?? null),
+      wakeTime: patch.wakeTime !== undefined ? patch.wakeTime : (existing?.wakeTime ?? null),
+      sleepScore: patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
+      sleepStages: patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
+      restingHr: patch.restingHr !== undefined ? patch.restingHr : (existing?.restingHr ?? null),
+      stressScore: patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
+      steps: patch.steps !== undefined ? patch.steps : (existing?.steps ?? null),
+      energyLevel: patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null),
+      recommendedCapacityMinutes:
+        patch.recommendedCapacityMinutes !== undefined
+          ? patch.recommendedCapacityMinutes
+          : (existing?.recommendedCapacityMinutes ?? null),
+      mood: patch.mood !== undefined ? patch.mood : (existing?.mood ?? null),
+      weather: patch.weather !== undefined ? patch.weather : (existing?.weather ?? null),
+      moodReflection:
+        patch.moodReflection !== undefined ? patch.moodReflection : (existing?.moodReflection ?? ''),
+      source: patch.source ?? existing?.source ?? 'manual',
+      updatedAt: new Date().toISOString(),
+    };
+    this.energyLogs.set(key, updated);
+    return updated;
+  }
+
+  async getCycleSettings(userId: string): Promise<CycleSettings> {
+    return this.cycleSettings.get(userId) ?? { ...DEFAULT_CYCLE_SETTINGS };
+  }
+
+  async upsertCycleSettings(userId: string, settings: CycleSettings): Promise<CycleSettings> {
+    const saved = { ...settings };
+    this.cycleSettings.set(userId, saved);
+    return saved;
+  }
+
+  async listCycleLogs(userId: string): Promise<CycleLog[]> {
+    const list = this.cycleLogs.get(userId) ?? [];
+    return [...list]
+      .sort((a, b) => (a.periodStartDate < b.periodStartDate ? 1 : -1))
+      .map((item) => ({
+        id: item.id,
+        periodStartDate: item.periodStartDate,
+        periodEndDate: item.periodEndDate,
+        notes: decryptCycleNoteSafe(item.notesCiphertext, this.encryptionKey),
+        createdAt: item.createdAt,
+      }));
+  }
+
+  async upsertCycleLog(
+    userId: string,
+    input: { periodStartDate: string; periodEndDate?: string | null; notes?: string }
+  ): Promise<CycleLog> {
+    const list = this.cycleLogs.get(userId) ?? [];
+    const trimmedNotes = input.notes?.trim() || '';
+    const notesCiphertext = trimmedNotes ? encryptText(trimmedNotes, this.encryptionKey) : null;
+    const idx = list.findIndex((i) => i.periodStartDate === input.periodStartDate);
+    const record = {
+      userId,
+      id: idx >= 0 ? list[idx].id : crypto.randomUUID(),
+      periodStartDate: input.periodStartDate,
+      periodEndDate: input.periodEndDate ?? null,
+      notesCiphertext,
+      createdAt: idx >= 0 ? list[idx].createdAt : new Date().toISOString(),
+    };
+    if (idx >= 0) {
+      list[idx] = record;
+    } else {
+      list.push(record);
+    }
+    this.cycleLogs.set(userId, list);
+    this.rawCycleLogCiphertexts.set(record.id, notesCiphertext);
+    return {
+      id: record.id,
+      periodStartDate: record.periodStartDate,
+      periodEndDate: record.periodEndDate,
+      notes: decryptCycleNoteSafe(record.notesCiphertext, this.encryptionKey),
+      createdAt: record.createdAt,
+    };
+  }
+
+  async deleteCycleLog(userId: string, logId: string): Promise<boolean> {
+    const list = this.cycleLogs.get(userId) ?? [];
+    const next = list.filter((i) => i.id !== logId);
+    if (next.length === list.length) return false;
+    this.cycleLogs.set(userId, next);
+    this.rawCycleLogCiphertexts.delete(logId);
+    return true;
+  }
+
+  async saveAiEnergyInsight(
+    userId: string,
+    input: {
+      kind: 'day_plan' | 'pattern_report';
+      windowStart: string;
+      windowEnd: string;
+      payload: Record<string, unknown>;
+    }
+  ): Promise<StoredAiInsight> {
+    const list = this.aiInsights.get(userId) ?? [];
+    const insight: StoredAiInsight = {
+      id: crypto.randomUUID(),
+      kind: input.kind,
+      windowStart: input.windowStart,
+      windowEnd: input.windowEnd,
+      payload: input.payload,
+      applied: false,
+      createdAt: new Date().toISOString(),
+    };
+    list.unshift(insight);
+    this.aiInsights.set(userId, list);
+    return insight;
+  }
+
+  async getLatestAiEnergyInsight(
+    userId: string,
+    kind: 'day_plan' | 'pattern_report'
+  ): Promise<StoredAiInsight | null> {
+    const list = this.aiInsights.get(userId) ?? [];
+    return list.find((i) => i.kind === kind) ?? null;
+  }
+
+  async listProjects(userId: string): Promise<PlannerProject[]> {
+    return [...(this.projects.get(userId) ?? [])];
+  }
+
+  async createProject(
+    userId: string,
+    input: Omit<PlannerProject, 'id' | 'createdAt' | 'sortOrder'>
+  ): Promise<PlannerProject> {
+    const list = this.projects.get(userId) ?? [];
+    const project: PlannerProject = {
+      ...input,
+      id: crypto.randomUUID(),
+      sortOrder: list.length,
+      createdAt: new Date().toISOString(),
+    };
+    list.push(project);
+    this.projects.set(userId, list);
+    return project;
+  }
+
+  async updateProject(
+    userId: string,
+    projectId: string,
+    patch: Partial<Omit<PlannerProject, 'id' | 'createdAt'>>
+  ): Promise<PlannerProject | null> {
+    const list = this.projects.get(userId) ?? [];
+    const idx = list.findIndex((p) => p.id === projectId);
+    if (idx < 0) return null;
+    list[idx] = { ...list[idx], ...patch };
+    return list[idx];
+  }
+
+  async deleteProject(userId: string, projectId: string): Promise<boolean> {
+    const list = this.projects.get(userId) ?? [];
+    const next = list.filter((p) => p.id !== projectId);
+    if (next.length === list.length) return false;
+    this.projects.set(userId, next);
+    return true;
+  }
+
+  async listTasks(userId: string): Promise<PlannerTask[]> {
+    return [...(this.tasks.get(userId) ?? [])];
+  }
+
+  async createTask(
+    userId: string,
+    input: Omit<PlannerTask, 'id' | 'createdAt' | 'sortOrder'>
+  ): Promise<PlannerTask> {
+    const list = this.tasks.get(userId) ?? [];
+    const task: PlannerTask = {
+      ...input,
+      id: crypto.randomUUID(),
+      sortOrder: list.length,
+      createdAt: new Date().toISOString(),
+    };
+    list.unshift(task);
+    this.tasks.set(userId, list);
+    return task;
+  }
+
+  async updateTask(
+    userId: string,
+    taskId: string,
+    patch: Partial<Omit<PlannerTask, 'id' | 'createdAt'>>
+  ): Promise<PlannerTask | null> {
+    const list = this.tasks.get(userId) ?? [];
+    const idx = list.findIndex((t) => t.id === taskId);
+    if (idx < 0) return null;
+    list[idx] = { ...list[idx], ...patch };
+    return list[idx];
+  }
+
+  async deleteTask(userId: string, taskId: string): Promise<boolean> {
+    const list = this.tasks.get(userId) ?? [];
+    const next = list.filter((t) => t.id !== taskId);
+    if (next.length === list.length) return false;
+    this.tasks.set(userId, next);
+    return true;
+  }
+
+  async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
+    return this.dailyPlans.get(`${userId}:${planDate}`) ?? createEmptyDailyPlan(planDate);
+  }
+
+  async upsertDailyPlan(
+    userId: string,
+    planDate: string,
+    patch: Partial<Omit<DailyPlan, 'id' | 'planDate' | 'updatedAt'>>
+  ): Promise<DailyPlan> {
+    const key = `${userId}:${planDate}`;
+    const existing = this.dailyPlans.get(key) ?? createEmptyDailyPlan(planDate);
+    const updated: DailyPlan = {
+      ...existing,
+      ...patch,
+      id: existing.id.startsWith('draft-') ? crypto.randomUUID() : existing.id,
+      planDate,
+      updatedAt: new Date().toISOString(),
+    };
+    this.dailyPlans.set(key, updated);
+    return updated;
+  }
+
+  async listTimeBlocks(userId: string, fromDate: string, toDate: string): Promise<TimeBlock[]> {
+    const list = this.timeBlocks.get(userId) ?? [];
+    return list
+      .filter((b) => b.planDate >= fromDate && b.planDate <= toDate)
+      .sort((a, b) =>
+        a.planDate !== b.planDate
+          ? a.planDate.localeCompare(b.planDate)
+          : a.startMinute - b.startMinute
+      );
+  }
+
+  async createTimeBlock(userId: string, input: Omit<TimeBlock, 'id'>): Promise<TimeBlock> {
+    const list = this.timeBlocks.get(userId) ?? [];
+    const block: TimeBlock = { ...input, id: crypto.randomUUID() };
+    list.push(block);
+    this.timeBlocks.set(userId, list);
+    return block;
+  }
+
+  async updateTimeBlock(
+    userId: string,
+    blockId: string,
+    patch: Partial<Omit<TimeBlock, 'id'>>
+  ): Promise<TimeBlock | null> {
+    const list = this.timeBlocks.get(userId) ?? [];
+    const idx = list.findIndex((b) => b.id === blockId);
+    if (idx < 0) return null;
+    list[idx] = { ...list[idx], ...patch };
+    return list[idx];
+  }
+
+  async deleteTimeBlock(userId: string, blockId: string): Promise<boolean> {
+    const list = this.timeBlocks.get(userId) ?? [];
+    const next = list.filter((b) => b.id !== blockId);
+    if (next.length === list.length) return false;
+    this.timeBlocks.set(userId, next);
+    return true;
+  }
+
+  async getWeeklyReview(userId: string, weekStart: string): Promise<WeeklyReview | null> {
+    const list = this.weeklyReviews.get(userId) ?? [];
+    return list.find((r) => r.weekStart === weekStart) ?? null;
+  }
+
+  async listWeeklyReviews(userId: string, limit = 16): Promise<WeeklyReview[]> {
+    const list = this.weeklyReviews.get(userId) ?? [];
+    return [...list]
+      .sort((a, b) => (a.weekStart < b.weekStart ? 1 : -1))
+      .slice(0, limit);
+  }
+
+  async upsertWeeklyReview(userId: string, review: Omit<WeeklyReview, 'id'>): Promise<WeeklyReview> {
+    const list = this.weeklyReviews.get(userId) ?? [];
+    const idx = list.findIndex((r) => r.weekStart === review.weekStart);
+    const saved: WeeklyReview = {
+      ...review,
+      id: idx >= 0 ? list[idx].id : crypto.randomUUID(),
+    };
+    if (idx >= 0) {
+      list[idx] = saved;
+    } else {
+      list.push(saved);
+    }
+    this.weeklyReviews.set(userId, list);
+    return saved;
+  }
+}

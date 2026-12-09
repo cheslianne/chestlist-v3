@@ -7,7 +7,7 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## NOW — Phase A: Foundation, P0 Security, Modularization & Stitch Design Tokens
+## COMPLETED — Phase A: Foundation, P0 Security, Modularization & Stitch Design Tokens ✅
 
 1. **P0 Security & Schema Hardening (`SECURITY.md`, `DATABASE.md`, `ADR-006`, `ADR-007`)**
    - Add versioned `supabase/migrations/` for missing `categories`, `subcategories`, and `learned_category_rules` with strict RLS + 13 default category seeds.
@@ -29,22 +29,22 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## NEXT — Phase B: Life Core (5-UI Shell, Energy & Cycle, Planner & Sunday Reset)
+## COMPLETED — Phase B: Life Core (5-UI Shell, Energy & Cycle, Planner & Sunday Reset) ✅
 
 1. **5-UI Stitch App Shell (`ADR-023`, `ADR-025`):** Collapsible Left Vertical Sidebar (`Overview`, `Planner`, `Energy & Cycle`, `Finances`, `Keepsakes`), Horizontal Module Sub-Tabs, **Discrete Mode** eye toggle, and **Stitch Floating 5-Icon Mobile Capsule Dock** (zero "More" drawer, zero Quick Capture).
-2. **Unified `Overview` Dashboard:** Interactive 7-day Week Strip, Sunday Reset modal trigger, Energy & Cycle check-in (honoring Discrete Mode), Top Priorities with inline add, Habit Tree 1-tap bloom, and Money Pulse hover chart + Alkansya deposit (`R-36`).
-3. **Sunday Reset & Weekly History (`ADR-014`, `R-38`, `R-39`):** 4-step Sunday Reset modal runnable anytime Sunday (keeping Finance week cutoff strictly at Sunday `23:59:59 Asia/Manila`), capturing **unaccomplished tasks** (`Carry to next week` / `Move to Inbox` / `Archive`), weekly habits/sleep/finance recap, and immutable `weekly_reviews` history archive.
+2. **Unified `Overview` Dashboard:** Interactive 7-day Week Strip, Sunday Reset modal trigger, Energy & Cycle check-in (honoring Discrete Mode), Top Priorities with inline add, unlocked Checklist Companion progress, and Money Pulse + Alkansya deposit (`R-36`).
+3. **Sunday Reset & Weekly History (`ADR-014`, `R-38`, `R-39`):** 4-step Sunday Reset modal runnable anytime Sunday (keeping Finance week cutoff strictly at Sunday `23:59:59 Asia/Manila`), capturing **unaccomplished tasks** (`Carry to next week` / `Move to Inbox` / `Archive`), weekly sleep/mood/finance recap, and immutable `weekly_reviews` history archive.
 4. **Unified `Energy & Cycle` Space (`ADR-018`, `ADR-020`, `ADR-021`):**
    - Two clean sub-tabs (`Dashboard` and `Mood & Patterns`).
-   - Sleep log + color-coded sleep guide + Energy Arc Scrubber (`Rest / 30% / 50% / 100%`) + one-way mood flow (`Energy & Cycle` → `Keepsakes → Diary 🔒` only).
+   - Sleep log + color-coded sleep guide + Energy Battery (`Rest / 30% / 50% / 100%`) + one-way mood flow (`Energy & Cycle` → `Keepsakes → Diary 🔒` only).
    - Opt-in **Menstrual Cycle Tracking** with phases (`Menstrual`, `Follicular`, `Ovulatory`, `Luteal`), period logging, predicted cycle calendar, and RA 10173 SPI protections.
-   - **Tier 1 Huawei Integration (Infinix Android + Huawei Health):** `"Import Huawei Health Screenshot"` via Gemini Vision (zero API wait, works day 1).
+   - **Tier 1 Huawei Integration (Infinix Android + Huawei Health):** `"Import Huawei Health Screenshot"` via Gemini Vision (zero API wait, works day 1, RAM-only & immediately wiped).
    - **Gemini AI Energy Day Coach & Pattern Analysis** (deterministic capacity + AI suggestions user confirms).
 5. **Core `Planner` Space (`ADR-015`, `ADR-022`):** `Today` (inline add, custom time blocks, Top 3, Affirmation, Hydration cups, End-of-Day notes, unlocked Checklist & 5-state Companion) and `Calendar` (Weekly/Monthly + 4 priority levels + Tasks/Projects queues + toggleable quiet Finances Debt/Savings deadline markers).
 
 ---
 
-## NEXT — Phase C: Planner Habits & Goals + Finance Backend Parity
+## NOW — Phase C: Planner Habits & Goals + Finance Backend Parity
 
 1. **`Planner → Habits` (`R-40`–`R-42`):** 12 monthly daily habit grids (up to 15/mo), 1-click ticking, **5-Stage Growing Habit Tree & Daily Forest**, goal-based streaks, habit time tracking & archive, Weekly/Monthly/Yearly habits, Monthly Learning & Reflection, and self-updating **Yearly Dashboard**.
 2. **`Planner → Goals`:** **6 Areas of Life Compass** (Board & Table views across `Current Reality`, `Ideal Vision`, `Non-Negotiables`, `Challenges`, `Opportunities`), Monthly/Yearly **Goals & Sub-Goals**, 6-area progress bars, **Word of the Year**, and **Yearly Focus**.

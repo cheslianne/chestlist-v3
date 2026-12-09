@@ -13,26 +13,45 @@ import {
   ContainerSkin,
   DebtItem,
   DebtType,
+  DiaryEntry,
+  EnergyCycleSubTab,
+  EnergyLevel,
   Expense,
   ExpenseCategory,
+  FinancesSubTab,
   FinancialHealthOverview,
-  LifeNote,
+  KeepsakesSubTab,
+  PlannerSubTab,
+  PrimarySpace,
   SavingsGoal,
   ThemeName,
-  DiaryEntry,
   UserProfile,
 } from './types';
 import * as api from './api';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
-import { Navbar, NavTab } from './components/Navbar';
 import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
-import { ChecklistView } from './views/ChecklistView';
-import { DashboardView } from './views/DashboardView';
-import { BudgetView } from './views/BudgetView';
-import { SavingsView } from './views/SavingsView';
-import { DebtView } from './views/DebtView';
-import { NotesView } from './views/NotesView';
-import { WalletView } from './views/WalletView';
+import { getManilaDateString } from './domain/dates';
+import { PRIORITY_META } from './domain/planner';
+import type { DayPlanProposal } from './domain/energy';
+import { useDiscreteMode } from './hooks/useDiscreteMode';
+import {
+  fetchEnergyCycleDashboard,
+  saveDailyEnergyLog,
+  type EnergyCycleDashboardPayload,
+} from './services/energyCycle';
+import {
+  createPlannerTask,
+  createTimeBlock,
+  fetchPlannerDashboard,
+  updatePlannerTask,
+  type PlannerDashboardPayload,
+} from './services/planner';
+import { AppShell } from './layout/AppShell';
+import { OverviewView } from './views/overview/OverviewView';
+import { PlannerView } from './views/planner/PlannerView';
+import { EnergyCycleView } from './views/energy-cycle/EnergyCycleView';
+import { FinancesView } from './views/finances/FinancesView';
+import { KeepsakesView } from './views/keepsakes/KeepsakesView';
 import { LandingView } from './views/LandingView';
 import { SignUpView } from './views/SignUpView';
 import { LoginView } from './views/LoginView';
@@ -42,7 +61,6 @@ import {
   LogPaymentModal,
   AddNoteModal,
 } from './components/QuickActionModals';
-import { EditExpenseModal } from './components/EditExpenseModal';
 import { ManageCategoriesModal } from './components/ManageCategoriesModal';
 import { RefreshCw, CheckCircle2, AlertCircle, X } from 'lucide-react';
 
@@ -53,10 +71,19 @@ interface CategoryWithUsage extends CategoryConfig {
 
 export default function App() {
   const [currentTheme, setCurrentTheme] = useState<ThemeName>(DEFAULT_THEME);
-  const [currentTab, setCurrentTab] = useState<NavTab | 'wallet'>('home');
-  const [previousTab, setPreviousTab] = useState<NavTab>('home');
 
-  // App data states
+  // 5-UI Stitch Navigation State (ADR-025)
+  const [activeSpace, setActiveSpace] = useState<PrimarySpace>('overview');
+  const [plannerSubTab, setPlannerSubTab] = useState<PlannerSubTab>('today');
+  const [energySubTab, setEnergySubTab] = useState<EnergyCycleSubTab>('dashboard');
+  const [financesSubTab, setFinancesSubTab] = useState<FinancesSubTab>('budget');
+  const [keepsakesSubTab, setKeepsakesSubTab] = useState<KeepsakesSubTab>('diary');
+  const [selectedDate, setSelectedDate] = useState<string>(() => getManilaDateString());
+
+  // Quiet Cross-Space Calendar preference (ADR-022)
+  const [showFinanceOnCalendar, setShowFinanceOnCalendar] = useState<boolean>(true);
+
+  // App data states (Finances & Keepsakes)
   const [financialHealth, setFinancialHealth] = useState<FinancialHealthOverview | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>(api.DEFAULT_CATEGORIES);
@@ -66,13 +93,15 @@ export default function App() {
   const [debts, setDebts] = useState<DebtItem[]>([]);
   const [accounts, setAccounts] = useState<AccountWallet[]>([]);
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
-  const [notes, setNotes] = useState<LifeNote[]>([]);
   const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
+
+  // Phase B Life Core data states (Planner & Energy/Cycle)
+  const [plannerData, setPlannerData] = useState<PlannerDashboardPayload | null>(null);
+  const [energyData, setEnergyData] = useState<EnergyCycleDashboardPayload | null>(null);
 
   // Diary PIN Session State (10-minute inactivity timeout)
   const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
   const [lastNotesActivity, setLastNotesActivity] = useState<number>(Date.now());
-  const [notesActiveTab, setNotesActiveTab] = useState<'diary' | 'checklist'>('diary');
   const [autoReadMoodOnSave, setAutoReadMoodOnSave] = useState<boolean>(() =>
     api.getAutoReadMoodOnSaveSetting()
   );
@@ -83,9 +112,16 @@ export default function App() {
   const [authView, setAuthView] = useState<'landing' | 'signup' | 'login'>('landing');
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
+  const { discreteMode, toggleDiscreteMode } = useDiscreteMode(
+    currentUser?.id,
+    currentUser?.discreteMode
+  );
+
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [actionError, setActionError] = useState<{ message: string; retry: () => void } | null>(null);
+  const [actionError, setActionError] = useState<{ message: string; retry: () => void } | null>(
+    null
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Modals
@@ -95,23 +131,29 @@ export default function App() {
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [isResetConfirmModalOpen, setIsResetConfirmModalOpen] = useState(false);
   const [isResettingData, setIsResettingData] = useState(false);
+  const [quickDepositGoalId, setQuickDepositGoalId] = useState<string | undefined>(undefined);
   const cancelResetBtnRef = useRef<HTMLButtonElement>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3500);
+  }, []);
 
   // Apply theme to document element
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', normalizeThemeName(currentTheme));
   }, [currentTheme]);
 
-  // Session activity listener: track clicks, keys, touch
+  // Session activity listener for 10-minute Private Diary auto-lock
   useEffect(() => {
     const handleUserActivity = () => {
       setLastNotesActivity(Date.now());
     };
-
     window.addEventListener('click', handleUserActivity);
     window.addEventListener('keydown', handleUserActivity);
     window.addEventListener('touchstart', handleUserActivity);
-
     return () => {
       window.removeEventListener('click', handleUserActivity);
       window.removeEventListener('keydown', handleUserActivity);
@@ -119,21 +161,33 @@ export default function App() {
     };
   }, []);
 
-  // 10-minute inactivity timer check for Private Diary
   useEffect(() => {
     if (!isNotesUnlocked) return;
-
     const interval = setInterval(() => {
       if (Date.now() - lastNotesActivity > 10 * 60 * 1000) {
         setIsNotesUnlocked(false);
+        setDiaryEntries([]);
         void api.lockNotesSession();
       }
     }, 15000);
-
     return () => clearInterval(interval);
   }, [isNotesUnlocked, lastNotesActivity]);
 
-  // Load all initial data from data layer
+  // Load Phase B Planner & Energy/Cycle data for the selected Manila calendar date
+  const reloadLifeData = useCallback(async (targetDate: string) => {
+    try {
+      const [plannerPayload, energyPayload] = await Promise.all([
+        fetchPlannerDashboard(targetDate).catch(() => null),
+        fetchEnergyCycleDashboard(targetDate).catch(() => null),
+      ]);
+      if (plannerPayload) setPlannerData(plannerPayload);
+      if (energyPayload) setEnergyData(energyPayload);
+    } catch (err) {
+      console.error('[Chestlist][reloadLifeData]', err);
+    }
+  }, []);
+
+  // Load all initial data
   const reloadData = useCallback(async () => {
     setLoadError(false);
     try {
@@ -147,7 +201,6 @@ export default function App() {
         debtsData,
         accountsData,
         checklistData,
-        notesData,
         diaryData,
       ] = await Promise.all([
         api.getFinancialHealth(),
@@ -159,7 +212,6 @@ export default function App() {
         api.getDebts(true),
         api.getAccounts(),
         api.getChecklist(),
-        api.getLifeNotes(),
         api.getDiaryEntries(),
       ]);
 
@@ -172,16 +224,22 @@ export default function App() {
       setDebts(debtsData);
       setAccounts(accountsData);
       setChecklist(checklistData);
-      setNotes(notesData);
       setDiaryEntries(diaryData);
       setAutoReadMoodOnSave(api.getAutoReadMoodOnSaveSetting());
+      await reloadLifeData(selectedDate);
     } catch (err) {
       console.error('[Chestlist][reloadData]', err);
       setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [reloadLifeData, selectedDate]);
+
+  // Refresh Phase B data whenever selectedDate changes while signed in
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void reloadLifeData(selectedDate);
+  }, [isAuthenticated, selectedDate, reloadLifeData]);
 
   // Check auth session on startup and subscribe to Supabase auth changes
   useEffect(() => {
@@ -196,6 +254,9 @@ export default function App() {
           setCurrentUser(session.user);
           if (session.user.theme) {
             setCurrentTheme(session.user.theme);
+          }
+          if (typeof session.user.showFinanceOnCalendar === 'boolean') {
+            setShowFinanceOnCalendar(session.user.showFinanceOnCalendar);
           }
           await reloadData();
         } else {
@@ -212,7 +273,7 @@ export default function App() {
       }
     }
 
-    initSession();
+    void initSession();
 
     const authSubscription = isSupabaseConfigured
       ? supabase.auth.onAuthStateChange((event) => {
@@ -221,15 +282,16 @@ export default function App() {
             setIsAuthenticated(false);
             setCurrentUser(null);
             setIsNotesUnlocked(false);
-            setNotesActiveTab('diary');
+            setDiaryEntries([]);
+            setPlannerData(null);
+            setEnergyData(null);
             setLoadError(false);
             setActionError(null);
             setAuthView('landing');
             setIsLoading(false);
           } else if (event === 'SIGNED_IN') {
-            // Defer outside lock callback to avoid deadlocks during signIn/signUp
             setTimeout(() => {
-              if (mounted) initSession();
+              if (mounted) void initSession();
             }, 0);
           }
         }).data.subscription
@@ -252,8 +314,7 @@ export default function App() {
       console.error('[Chestlist][handleAuthSuccess]', err);
     }
     setIsAuthenticated(true);
-    setNotesActiveTab('diary');
-    setCurrentTab('home');
+    setActiveSpace('overview');
     setIsLoading(true);
     await reloadData();
   };
@@ -264,7 +325,9 @@ export default function App() {
       setIsAuthenticated(false);
       setCurrentUser(null);
       setIsNotesUnlocked(false);
-      setNotesActiveTab('diary');
+      setDiaryEntries([]);
+      setPlannerData(null);
+      setEnergyData(null);
       setIsLogoutModalOpen(false);
       setLoadError(false);
       setActionError(null);
@@ -279,30 +342,80 @@ export default function App() {
     }
   };
 
-  const showToast = (message: string) => {
-    setToastMessage(message);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
+  // Cross-Space Navigation Helper
+  const handleOpenSpace = (space: PrimarySpace, subTab?: string) => {
+    setActiveSpace(space);
+    if (!subTab) return;
+    if (space === 'planner') setPlannerSubTab(subTab as PlannerSubTab);
+    if (space === 'energy-cycle') setEnergySubTab(subTab as EnergyCycleSubTab);
+    if (space === 'finances') setFinancesSubTab(subTab as FinancesSubTab);
+    if (space === 'keepsakes') setKeepsakesSubTab(subTab as KeepsakesSubTab);
   };
 
-  // Quick deposit pre-selected goal
-  const [quickDepositGoalId, setQuickDepositGoalId] = useState<string | undefined>(undefined);
+  const handleToggleFinanceOnCalendar = (enabled: boolean) => {
+    setShowFinanceOnCalendar(enabled);
+    if (isSupabaseConfigured && currentUser?.id) {
+      void supabase
+        .from('profiles')
+        .update({ show_finance_on_calendar: enabled })
+        .eq('id', currentUser.id);
+    }
+  };
+
+  // Overview Inline Actions
+  const handleQuickAddTask = async (title: string) => {
+    await createPlannerTask({
+      title,
+      priority: 'high',
+      isTopThree: true,
+      scheduledDate: selectedDate,
+      dueDate: selectedDate,
+      estimatedMinutes: 30,
+    });
+    await reloadLifeData(selectedDate);
+    showToast('Added to today’s priorities.');
+  };
+
+  const handleToggleTaskDone = async (taskId: string, currentlyDone: boolean) => {
+    await updatePlannerTask(taskId, {
+      status: currentlyDone ? 'not_started' : 'done',
+    });
+    await reloadLifeData(selectedDate);
+  };
+
+  const handleQuickSetEnergy = async (level: EnergyLevel) => {
+    await saveDailyEnergyLog(selectedDate, { energyLevel: level });
+    await reloadLifeData(selectedDate);
+    showToast('Energy check-in saved.');
+  };
+
+  // Apply Gemini Energy Day Coach Proposal to Planner -> Today
+  const handleApplyDayPlanToPlanner = async (plan: DayPlanProposal) => {
+    for (const taskId of plan.suggestedTop3TaskIds) {
+      await updatePlannerTask(taskId, {
+        isTopThree: true,
+        scheduledDate: plan.date,
+      }).catch(() => {});
+    }
+    for (const block of plan.suggestedBlocks) {
+      await createTimeBlock({
+        planDate: plan.date,
+        taskId: block.taskId ?? null,
+        title: block.title,
+        lifeArea: null,
+        priority: block.priority,
+        startMinute: block.startMinute,
+        endMinute: block.endMinute,
+        color: PRIORITY_META[block.priority].dotColor,
+        source: 'ai_plan',
+        isCompleted: false,
+      }).catch(() => {});
+    }
+    await reloadLifeData(plan.date);
+  };
 
   // Expense Handlers
-  const handleAddExpense = async (expenseData: {
-    title: string;
-    amountCentavos: number;
-    category: CategoryName;
-    categoryId?: string;
-    subcategoryId?: string | null;
-    subcategoryLabel?: string | null;
-    categoryConfidence?: number | null;
-    subcategoryConfidence?: number | null;
-    categoryUserConfirmed?: boolean;
-    date: string;
-    account?: string;
-  }) => {
+  const handleAddExpense = async (expenseData: Parameters<typeof api.addExpense>[0]) => {
     await api.addExpense(expenseData);
     await reloadData();
     showToast('Expense added.');
@@ -430,29 +543,7 @@ export default function App() {
     showToast('Payment deleted.');
   };
 
-  // Checklist Handlers
-  const handleToggleChecklist = async (id: string) => {
-    try {
-      setActionError(null);
-      const res = await api.toggleChecklistTask(id);
-      setChecklist(res.items);
-      if (res.isNewlyCompletedAll) {
-        showToast('All tasks completed! Great job! 🎉');
-      }
-    } catch (err) {
-      console.error('[Chestlist][handleToggleChecklist]', err);
-      setActionError({
-        message: api.GENERIC_USER_ERROR,
-        retry: () => handleToggleChecklist(id),
-      });
-    }
-  };
-
-  const handleNavigateToChecklist = () => {
-    setCurrentTab('checklist');
-  };
-
-  // Notes & Diary Handlers
+  // Diary Handlers
   const handleSaveDiaryEntry = async (
     data: Parameters<typeof api.saveDiaryEntry>[0],
     options?: { silent?: boolean }
@@ -480,26 +571,12 @@ export default function App() {
   const handleAddNote = async (noteData: {
     title: string;
     body: string;
-    category?: any;
+    category?: string;
     date?: string;
   }) => {
-    await api.addLifeNote(noteData as any);
+    await api.addLifeNote(noteData as Parameters<typeof api.addLifeNote>[0]);
     await reloadData();
     showToast('Note saved.');
-  };
-
-  const handleDeleteNote = async (id: string) => {
-    await api.deleteLifeNote(id);
-    await reloadData();
-    showToast('Note deleted.');
-  };
-
-  // Wallet Navigation
-  const handleOpenWallet = () => {
-    if (currentTab !== 'wallet') {
-      setPreviousTab(currentTab);
-    }
-    setCurrentTab('wallet');
   };
 
   // Account & Wallet Handlers
@@ -559,25 +636,6 @@ export default function App() {
     showToast(`Savings goal backed by ${backingAccountName}.`);
   };
 
-  // Quick Action Router
-  const handleQuickAction = (action: 'addExpense' | 'addSavings' | 'logPayment' | 'newNote') => {
-    switch (action) {
-      case 'addExpense':
-        setCurrentTab('budget');
-        break;
-      case 'addSavings':
-        setIsAddSavingsModalOpen(true);
-        break;
-      case 'logPayment':
-        setIsLogPaymentModalOpen(true);
-        break;
-      case 'newNote':
-        setNotesActiveTab('diary');
-        setCurrentTab('notes');
-        break;
-    }
-  };
-
   // Export Data JSON
   const handleExportData = async () => {
     try {
@@ -587,7 +645,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `chestlist_data_${new Date().toISOString().split('T')[0]}.json`;
+      link.download = `chestlist_data_${getManilaDateString()}.json`;
       link.click();
       URL.revokeObjectURL(url);
       showToast('Export file downloaded.');
@@ -600,7 +658,7 @@ export default function App() {
     }
   };
 
-  // Focus Cancel by default and close reset confirmation modal on Escape
+  // Focus Cancel by default on dev reset modal
   useEffect(() => {
     if (!isResetConfirmModalOpen) return;
     cancelResetBtnRef.current?.focus();
@@ -613,7 +671,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isResetConfirmModalOpen, isResettingData]);
 
-  // Reset to default sample data
   const runResetData = async () => {
     setIsResettingData(true);
     try {
@@ -634,23 +691,19 @@ export default function App() {
     }
   };
 
-  const handleResetData = () => {
-    setIsResetConfirmModalOpen(true);
-  };
-
   // Signed-out visitors see only Landing, Sign-up, and Login
   if (!isAuthenticated) {
     if (isLoading) {
       return (
-        <div className="min-h-screen bg-[var(--color-surface)] text-[var(--color-text)] flex flex-col items-center justify-center p-4">
-          <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--color-primary)]" />
-          <p className="text-xs font-medium text-[var(--color-muted)]">Opening Chestlist...</p>
+        <div className="min-h-screen bg-[var(--c-canvas)] text-[var(--c-tertiary)] flex flex-col items-center justify-center p-4">
+          <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--c-primary)]" />
+          <p className="text-xs font-bold text-[var(--c-muted)]">Opening Chestlist...</p>
         </div>
       );
     }
 
     return (
-      <div className="min-h-screen bg-[var(--color-surface)] text-[var(--color-text)] flex flex-col font-['Inter'] selection:bg-[var(--color-container)] selection:text-[var(--color-primary)]">
+      <div className="min-h-screen bg-[var(--c-canvas)] text-[var(--c-tertiary)] flex flex-col">
         {authView === 'landing' && (
           <LandingView
             currentTheme={currentTheme}
@@ -682,9 +735,9 @@ export default function App() {
         )}
 
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-[var(--c-tertiary)] text-white shadow-xl text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="font-medium">{toastMessage}</span>
+            <span className="font-bold">{toastMessage}</span>
           </div>
         )}
       </div>
@@ -692,11 +745,10 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-surface)] text-[var(--color-text)] flex flex-col font-['Inter'] selection:bg-[var(--color-container)] selection:text-[var(--color-primary)]">
-      {/* 1. Top Navbar (Fixed 72px) */}
-      <Navbar
-        currentTab={currentTab}
-        onSelectTab={setCurrentTab}
+    <>
+      <AppShell
+        activeSpace={activeSpace}
+        onSelectSpace={setActiveSpace}
         currentTheme={currentTheme}
         onThemeChange={(theme) => {
           setCurrentTheme(theme);
@@ -706,57 +758,46 @@ export default function App() {
               message: api.GENERIC_USER_ERROR,
               retry: () => {
                 setActionError(null);
-                api.updateUserTheme(theme).catch((retryErr) => {
-                  console.error('[Chestlist][updateUserThemeRetry]', retryErr);
-                });
+                void api.updateUserTheme(theme);
               },
             });
           });
         }}
-        onError={(retry) =>
-          setActionError({
-            message: api.GENERIC_USER_ERROR,
-            retry,
-          })
-        }
-        onExportData={handleExportData}
-        onResetData={handleResetData}
-        notificationCount={financialHealth?.activeReminders?.length || 0}
+        discreteMode={discreteMode}
+        onToggleDiscreteMode={toggleDiscreteMode}
         activeReminders={financialHealth?.activeReminders || []}
         categoryLimits={categoryLimits}
-        onLogPaymentReminder={() => {
-          setCurrentTab('debt');
-        }}
+        onNavigateDebtReminder={() => handleOpenSpace('finances', 'debt-wallet')}
+        onNavigateBudgetAlert={() => handleOpenSpace('finances', 'budget')}
         user={currentUser}
+        onExportData={handleExportData}
+        onResetData={() => setIsResetConfirmModalOpen(true)}
         onOpenLogoutModal={() => setIsLogoutModalOpen(true)}
         autoReadMoodOnSave={autoReadMoodOnSave}
         onToggleAutoReadMoodOnSave={handleToggleAutoReadMoodOnSave}
         onOpenCategoriesModal={() => setIsManageCategoriesOpen(true)}
-      />
-
-      {/* 2. Main Page Content Viewport with 250ms fade + 12px upward slide transition */}
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-[92px] pb-10">
+      >
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center min-h-[50vh] text-[var(--color-muted)]">
-            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--color-primary)]" />
-            <p className="text-xs font-medium">Opening Chestlist...</p>
+          <div className="flex flex-col items-center justify-center min-h-[55vh] text-[var(--c-muted)]">
+            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--c-primary)]" />
+            <p className="text-xs font-bold">Opening Chestlist...</p>
           </div>
         ) : loadError || !financialHealth ? (
-          <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-6">
-            <div className="chest-card p-8 max-w-sm w-full bg-white space-y-4">
-              <div className="w-12 h-12 rounded-full bg-rose-50 text-[#A84255] flex items-center justify-center mx-auto">
+          <div className="flex flex-col items-center justify-center min-h-[55vh] text-center p-6">
+            <div className="chest-card p-8 max-w-sm w-full space-y-4">
+              <div className="w-12 h-12 rounded-full bg-[var(--c-alert-soft)] text-[var(--c-alert)] flex items-center justify-center mx-auto">
                 <AlertCircle className="w-6 h-6" />
               </div>
-              <p className="text-sm font-semibold text-[var(--color-text)]">
+              <p className="text-sm font-extrabold text-[var(--c-tertiary)]">
                 {api.GENERIC_USER_ERROR}
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setIsLoading(true);
-                  reloadData();
+                  void reloadData();
                 }}
-                className="chest-button-primary px-5 py-2.5 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="chest-button-primary px-5 py-2.5 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
@@ -764,44 +805,74 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div
-            key={currentTab}
-            className="animate-in fade-in slide-in-from-bottom-3 duration-250 fill-mode-both"
-          >
-            {currentTab === 'home' && (
-              <DashboardView
+          <div key={activeSpace}>
+            {activeSpace === 'overview' && (
+              <OverviewView
                 userName={currentUser?.name}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                discreteMode={discreteMode}
                 financialHealth={financialHealth}
-                expenses={expenses}
-                categories={categories}
-                savingsGoals={savingsGoals}
-                debts={debts}
-                accounts={accounts}
                 checklist={checklist}
-                notes={notes}
-                onOpenWallet={handleOpenWallet}
-                onQuickAction={handleQuickAction}
-                onToggleChecklist={handleToggleChecklist}
-                onNavigateTab={setCurrentTab}
-                onNavigateToChecklist={handleNavigateToChecklist}
-              />
-            )}
-
-            {currentTab === 'checklist' && (
-              <ChecklistView
-                items={checklist}
-                onRefresh={reloadData}
+                plannerData={plannerData}
+                energyData={energyData}
+                onQuickAddTask={handleQuickAddTask}
+                onToggleTaskDone={handleToggleTaskDone}
+                onQuickSetEnergy={handleQuickSetEnergy}
+                onOpenSpace={handleOpenSpace}
+                onOpenQuickDeposit={() => setIsAddSavingsModalOpen(true)}
+                onRefreshAll={reloadData}
                 showToast={showToast}
               />
             )}
 
-            {currentTab === 'budget' && (
-              <BudgetView
+            {activeSpace === 'planner' && (
+              <PlannerView
+                activeSubTab={plannerSubTab}
+                onSubTabChange={setPlannerSubTab}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                discreteMode={discreteMode}
+                showFinanceOnCalendar={showFinanceOnCalendar}
+                onToggleFinanceOnCalendar={handleToggleFinanceOnCalendar}
+                data={plannerData}
+                checklistItems={checklist}
+                debts={debts}
+                savingsGoals={savingsGoals}
+                onRefreshPlanner={() => reloadLifeData(selectedDate)}
+                onRefreshChecklist={reloadData}
+                onJumpToFinances={(sub) => handleOpenSpace('finances', sub)}
+                showToast={showToast}
+              />
+            )}
+
+            {activeSpace === 'energy-cycle' && (
+              <EnergyCycleView
+                activeSubTab={energySubTab}
+                onSubTabChange={setEnergySubTab}
+                selectedDate={selectedDate}
+                discreteMode={discreteMode}
+                data={energyData}
+                plannerTasks={plannerData?.tasks ?? []}
+                onRefresh={() => reloadLifeData(selectedDate)}
+                onApplyDayPlanToPlanner={handleApplyDayPlanToPlanner}
+                showToast={showToast}
+              />
+            )}
+
+            {activeSpace === 'finances' && (
+              <FinancesView
+                activeSubTab={financesSubTab}
+                onSubTabChange={setFinancesSubTab}
+                discreteMode={discreteMode}
+                onToggleDiscreteMode={toggleDiscreteMode}
                 financialHealth={financialHealth}
                 expenses={expenses}
                 categories={categories}
                 useSubcategories={useSubcategories}
                 categoryLimits={categoryLimits}
+                savingsGoals={savingsGoals}
+                debts={debts}
                 accounts={accounts}
                 onAddExpense={handleAddExpense}
                 onUpdateExpense={handleUpdateExpense}
@@ -810,47 +881,34 @@ export default function App() {
                 onRemoveCategoryLimit={handleRemoveCategoryLimit}
                 onSubcategoryCreated={reloadData}
                 onOpenManageCategories={() => setIsManageCategoriesOpen(true)}
-                showToast={showToast}
-              />
-            )}
-
-            {currentTab === 'savings' && (
-              <SavingsView
-                savingsGoals={savingsGoals}
-                accounts={accounts}
-                totalSavedCentavos={financialHealth.totalSavedCentavos}
                 onAddDeposit={handleAddDeposit}
                 onCreateGoal={handleCreateGoal}
                 onUpdateSkin={handleUpdateSkin}
                 onUpdateGoal={handleUpdateGoal}
                 onMarkGoalCompleted={handleMarkGoalCompleted}
-                onOpenWallet={handleOpenWallet}
                 onOpenQuickDeposit={(goalId) => {
                   setQuickDepositGoalId(goalId);
                   setIsAddSavingsModalOpen(true);
                 }}
-              />
-            )}
-
-            {currentTab === 'debt' && (
-              <DebtView
-                debts={debts}
-                accounts={accounts}
-                targetFreeDateLabel={financialHealth.targetFreeDateLabel}
-                onLogPayment={handleLogDebtPayment}
+                onLogDebtPayment={handleLogDebtPayment}
                 onCreateDebt={handleCreateDebt}
                 onArchiveDebt={handleArchiveDebt}
                 onUnarchiveDebt={handleUnarchiveDebt}
-                onDeletePayment={handleDeleteDebtPayment}
+                onDeleteDebtPayment={handleDeleteDebtPayment}
+                onAddAccount={handleAddAccount}
+                onUpdateBalance={handleUpdateAccountBalance}
+                onImportMessage={handleImportMessage}
+                onLinkGoalBackingAccount={handleLinkGoalBackingAccount}
+                showToast={showToast}
               />
             )}
 
-            {currentTab === 'notes' && (
-              <NotesView
+            {activeSpace === 'keepsakes' && (
+              <KeepsakesView
+                activeSubTab={keepsakesSubTab}
+                onSubTabChange={setKeepsakesSubTab}
                 entries={isNotesUnlocked ? diaryEntries : []}
                 checklistItems={checklist}
-                activeTab={notesActiveTab}
-                onTabChange={setNotesActiveTab}
                 isDiaryUnlocked={isNotesUnlocked}
                 onUnlockDiary={() => {
                   setIsNotesUnlocked(true);
@@ -862,36 +920,24 @@ export default function App() {
                   setDiaryEntries([]);
                   void api.lockNotesSession();
                 }}
-                onBackToDashboard={() => setCurrentTab('home')}
+                onBackToDashboard={() => setActiveSpace('overview')}
                 onSaveEntry={handleSaveDiaryEntry}
                 onDeleteEntry={handleDeleteDiaryEntry}
                 onRefreshChecklist={reloadData}
                 autoReadMoodOnSave={autoReadMoodOnSave}
+                energyMoodPrefill={energyData?.dailyLog?.mood ?? null}
                 showToast={showToast}
-              />
-            )}
-
-            {currentTab === 'wallet' && (
-              <WalletView
-                accounts={accounts}
-                savingsGoals={savingsGoals}
-                categories={categories}
-                onBack={() => setCurrentTab(previousTab)}
-                onAddAccount={handleAddAccount}
-                onUpdateBalance={handleUpdateAccountBalance}
-                onImportMessage={handleImportMessage}
-                onLinkGoalBackingAccount={handleLinkGoalBackingAccount}
               />
             )}
           </div>
         )}
-      </main>
+      </AppShell>
 
-      {/* 3. Global Floating Toast with coin icon for savings */}
+      {/* Global Floating Toast */}
       {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-slate-900 text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed bottom-24 md:bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-[var(--c-tertiary)] text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="font-medium">{toastMessage}</span>
+          <span className="font-bold">{toastMessage}</span>
         </div>
       )}
 
@@ -899,10 +945,10 @@ export default function App() {
       {actionError && (
         <div
           role="alert"
-          className="fixed bottom-20 md:bottom-6 left-6 z-50 p-3.5 px-4 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] shadow-xl text-xs flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          className="fixed bottom-24 md:bottom-6 left-6 z-50 p-3.5 px-4 rounded-[14px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 text-[var(--c-alert)] shadow-xl text-xs flex items-center gap-3"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span className="font-semibold">{actionError.message}</span>
+          <span className="font-bold">{actionError.message}</span>
           <button
             type="button"
             onClick={() => {
@@ -910,14 +956,14 @@ export default function App() {
               setActionError(null);
               fn();
             }}
-            className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-[8px] bg-[var(--c-alert)] text-white font-bold cursor-pointer"
           >
             Retry
           </button>
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="p-0.5 rounded hover:bg-rose-100 cursor-pointer"
+            className="p-0.5 rounded cursor-pointer"
             aria-label="Dismiss error"
           >
             <X className="w-3.5 h-3.5" />
@@ -925,8 +971,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 4. Global Modals */}
-
+      {/* Global Modals */}
       <AddSavingsModal
         isOpen={isAddSavingsModalOpen}
         onClose={() => {
@@ -969,7 +1014,7 @@ export default function App() {
 
       {isResetConfirmModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-sample-data-title"
@@ -978,49 +1023,48 @@ export default function App() {
           }}
         >
           <div
-            className="relative w-full max-w-md rounded-[24px] bg-white border border-[var(--color-border)] p-6 md:p-7 text-center shadow-2xl animate-in zoom-in-95 duration-200"
+            className="relative w-full max-w-md rounded-[22px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-6 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               disabled={isResettingData}
               onClick={() => setIsResetConfirmModalOpen(false)}
-              className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+              className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--c-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
               aria-label="Close reset confirmation modal"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto mb-4 shadow-xs">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--c-alert-soft)] flex items-center justify-center text-[var(--c-alert)] mx-auto mb-4">
               <RefreshCw className={`w-6 h-6 ${isResettingData ? 'animate-spin' : ''}`} />
             </div>
 
             <h3
               id="reset-sample-data-title"
-              className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']"
+              className="text-lg font-extrabold text-[var(--c-tertiary)]"
             >
               Replace all your data with sample data?
             </h3>
-            <p className="text-xs text-[var(--color-muted)] mt-2 leading-relaxed">
-              This permanently deletes all your accounts, expenses, savings, debts, notes, and tasks, and replaces them with sample data. This cannot be undone.
+            <p className="text-xs font-semibold text-[var(--c-muted)] mt-2 leading-relaxed">
+              This permanently replaces your local sample accounts, expenses, savings, debts, and tasks. This cannot be undone.
             </p>
 
             <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3">
               <button
                 ref={cancelResetBtnRef}
                 type="button"
-                autoFocus
                 disabled={isResettingData}
                 onClick={() => setIsResetConfirmModalOpen(false)}
-                className="min-h-[44px] sm:min-w-[110px] chest-button-secondary py-2.5 px-5 text-xs font-semibold cursor-pointer disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+                className="min-h-[44px] sm:min-w-[110px] chest-button-secondary py-2.5 px-5 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 disabled={isResettingData}
-                onClick={runResetData}
-                className="min-h-[44px] flex-1 rounded-[12px] bg-rose-600 hover:bg-rose-700 text-white py-2.5 px-5 text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-rose-600 focus:ring-offset-2"
+                onClick={() => void runResetData()}
+                className="min-h-[44px] flex-1 rounded-[12px] bg-[var(--c-alert)] text-white py-2.5 px-5 text-xs font-bold cursor-pointer"
               >
                 {isResettingData ? 'Resetting...' : 'Delete and load sample data'}
               </button>
@@ -1028,6 +1072,6 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

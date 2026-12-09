@@ -71,6 +71,7 @@ interface NotesViewProps {
   onLockNow: () => void;
   onRefreshChecklist?: () => Promise<void>;
   autoReadMoodOnSave?: boolean;
+  prefillMood?: DiaryMood;
   showToast?: (message: string) => void;
 }
 
@@ -87,6 +88,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   onLockNow,
   onRefreshChecklist,
   autoReadMoodOnSave = true,
+  prefillMood,
   showToast,
 }) => {
   // Local checklist state
@@ -140,7 +142,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   // Editor form state
   const [editorDate, setEditorDate] = useState<string>(() => api.getManilaDateString());
   const [editorContent, setEditorContent] = useState<string>('');
-  const [editorMood, setEditorMood] = useState<DiaryMood>('Calm');
+  const [editorMood, setEditorMood] = useState<DiaryMood>(prefillMood ?? 'Calm');
   const [moodSource, setMoodSource] = useState<DiaryMoodSource>('auto');
   const [detectedLanguage, setDetectedLanguage] = useState<DiaryDetectedLanguage | undefined>(undefined);
   const [aiSummary, setAiSummary] = useState<string | undefined>(undefined);
@@ -198,7 +200,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
     setDraftId(createDraftId());
     setEditorDate(api.getManilaDateString());
     setEditorContent('');
-    setEditorMood('Calm');
+    setEditorMood(prefillMood ?? 'Calm');
     setMoodSource('auto');
     setDetectedLanguage(undefined);
     setAiSummary(undefined);

@@ -1,0 +1,641 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CalendarCheck2,
+  Sparkles,
+  CheckCircle2,
+  Circle,
+  Plus,
+  Wallet,
+  PiggyBank,
+  AlertCircle,
+  ArrowUpRight,
+  Moon,
+  ShieldCheck,
+  Clock,
+} from 'lucide-react';
+import {
+  StitchCard,
+  StitchButton,
+  StitchMedallion,
+  StitchProgressTrack,
+} from '../../components/ui';
+import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
+import { formatPHP } from '../../domain/money';
+import { computeChecklistProgress } from '../../domain/checklist';
+import { ENERGY_PRESETS, formatSleepDuration } from '../../domain/energy';
+import { formatMinuteOfDay, PRIORITY_META } from '../../domain/planner';
+import type { EnergyCycleDashboardPayload } from '../../services/energyCycle';
+import type { PlannerDashboardPayload } from '../../services/planner';
+import type {
+  ChecklistItem,
+  EnergyLevel,
+  FinancialHealthOverview,
+  PrimarySpace,
+} from '../../types';
+import { SundayResetModal } from './SundayResetModal';
+import { cn } from '../../lib/cn';
+
+interface OverviewViewProps {
+  userName?: string;
+  selectedDate: string;
+  onSelectDate: (date: string) => void;
+  discreteMode: boolean;
+  financialHealth: FinancialHealthOverview;
+  checklist: ChecklistItem[];
+  plannerData: PlannerDashboardPayload | null;
+  energyData: EnergyCycleDashboardPayload | null;
+  onQuickAddTask: (title: string) => Promise<void>;
+  onToggleTaskDone: (taskId: string, currentlyDone: boolean) => Promise<void>;
+  onQuickSetEnergy: (level: EnergyLevel) => Promise<void>;
+  onOpenSpace: (space: PrimarySpace, subTab?: string) => void;
+  onOpenQuickDeposit: () => void;
+  onRefreshAll: () => Promise<void>;
+  showToast?: (message: string) => void;
+}
+
+const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const OverviewView: React.FC<OverviewViewProps> = ({
+  userName,
+  selectedDate,
+  onSelectDate,
+  discreteMode,
+  financialHealth,
+  checklist,
+  plannerData,
+  energyData,
+  onQuickAddTask,
+  onToggleTaskDone,
+  onQuickSetEnergy,
+  onOpenSpace,
+  onOpenQuickDeposit,
+  onRefreshAll,
+  showToast,
+}) => {
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [addingTask, setAddingTask] = useState(false);
+  const [isSundayModalOpen, setIsSundayModalOpen] = useState(false);
+
+  const { weekStart, isSunday } = useMemo(
+    () => getManilaWeekBounds(selectedDate),
+    [selectedDate]
+  );
+
+  const weekDays = useMemo(() => {
+    return Array.from({ length: 7 }, (_, idx) => {
+      const dateStr = addCalendarDays(weekStart, idx);
+      return {
+        dateStr,
+        label: WEEKDAY_SHORT[idx],
+        dayNum: Number(dateStr.slice(8, 10)),
+        isResetDay: idx === 6,
+      };
+    });
+  }, [weekStart]);
+
+  const checklistProgress = useMemo(() => computeChecklistProgress(checklist), [checklist]);
+
+  const topTasks = useMemo(() => {
+    const all = plannerData?.tasks ?? [];
+    const open = all.filter((t) => t.status !== 'done');
+    const flagged = open.filter((t) => t.isTopThree);
+    const rest = open.filter((t) => !t.isTopThree);
+    return [...flagged, ...rest].slice(0, 5);
+  }, [plannerData]);
+
+  const budgetPercent =
+    financialHealth.weeklyBudgetCentavos > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (financialHealth.budgetSpentCentavos / financialHealth.weeklyBudgetCentavos) * 100
+          )
+        )
+      : 0;
+
+  const activeEnergy = energyData?.dailyLog?.energyLevel ?? null;
+  const cycleStatus = energyData?.cycleStatus;
+  const cycleBadgeText = useMemo(() => {
+    if (!cycleStatus || !cycleStatus.trackingEnabled) {
+      return 'Cycle tracking off (opt-in)';
+    }
+    if (!cycleStatus.hasLogs || !cycleStatus.phase) {
+      return 'Cycle tracking on · Log start date';
+    }
+    if (discreteMode) {
+      return cycleStatus.discreteLabel;
+    }
+    return `${cycleStatus.phase} · Day ${cycleStatus.cycleDay}`;
+  }, [cycleStatus, discreteMode]);
+
+  const handleAddInlineTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickTaskTitle.trim();
+    if (!trimmed || addingTask) return;
+    setAddingTask(true);
+    try {
+      await onQuickAddTask(trimmed);
+      setQuickTaskTitle('');
+    } finally {
+      setAddingTask(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+            {selectedDate} · {isSunday ? 'Sunday Reset Day' : 'Daily Overview'}
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight mt-1">
+            Good day{userName ? `, ${userName.split(' ')[0]}` : ''}
+          </h1>
+          <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)] mt-1">
+            Everything calm in one glance — tasks, energy, and money.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <StitchButton
+            variant={isSunday && !plannerData?.sundayResetCompleted ? 'primary' : 'secondary'}
+            onClick={() => setIsSundayModalOpen(true)}
+          >
+            <CalendarCheck2 className="w-4 h-4" />
+            <span>
+              {plannerData?.sundayResetCompleted ? 'View Weekly Reset' : 'Sunday Reset'}
+            </span>
+          </StitchButton>
+        </div>
+      </div>
+
+      {/* Interactive 7-Day Week Strip (Sunday clearly marked as Reset Day) */}
+      <StitchCard className="p-3.5 sm:p-4">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          {weekDays.map((day) => {
+            const isSelected = day.dateStr === selectedDate;
+            return (
+              <button
+                key={day.dateStr}
+                type="button"
+                onClick={() => onSelectDate(day.dateStr)}
+                aria-pressed={isSelected}
+                className={cn(
+                  'rounded-[14px] py-2.5 px-1 flex flex-col items-center justify-center transition-all cursor-pointer border',
+                  isSelected
+                    ? 'bg-[var(--c-primary-btn)] text-white border-transparent shadow-sm'
+                    : day.isResetDay
+                      ? 'bg-[var(--c-primary-soft)]/70 text-[var(--c-tertiary)] border-[var(--c-border-strong)] hover:bg-[var(--c-primary-soft)]'
+                      : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
+                )}
+              >
+                <span
+                  className={cn(
+                    'text-[10px] font-extrabold uppercase tracking-wider',
+                    isSelected ? 'text-white/85' : 'text-[var(--c-muted)]'
+                  )}
+                >
+                  {day.label}
+                </span>
+                <span className="text-base font-extrabold tabular-numbers mt-0.5">
+                  {day.dayNum}
+                </span>
+                {day.isResetDay && (
+                  <span
+                    className={cn(
+                      'text-[9px] font-extrabold uppercase mt-0.5 px-1.5 rounded-full',
+                      isSelected
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[var(--c-card-pure)] text-[var(--c-primary)]'
+                    )}
+                  >
+                    Reset
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </StitchCard>
+
+      {/* Conditional Sunday Reset Banner */}
+      {isSunday && !plannerData?.sundayResetCompleted && (
+        <StitchCard tone="primarySoft" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <StitchMedallion tone="primary" size="md">
+              <CalendarCheck2 className="w-5 h-5" />
+            </StitchMedallion>
+            <div>
+              <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                Ready for your Sunday Reset?
+              </h2>
+              <p className="text-xs font-semibold text-[var(--c-muted)] mt-0.5">
+                Carry unfinished tasks cleanly into next week and keep a calm record of your wins. Evening expenses still count through 11:59 PM.
+              </p>
+            </div>
+          </div>
+          <StitchButton onClick={() => setIsSundayModalOpen(true)} className="shrink-0">
+            Start Sunday Reset
+          </StitchButton>
+        </StitchCard>
+      )}
+
+      {/* Main 12-Col Bento Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left 7 Cols: Priorities + Time Blocks + Unlocked Checklist */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* Today's Priorities Card with inline add (zero Cmd+K modal) */}
+          <StitchCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <StitchMedallion tone="primary" size="sm">
+                  <CheckCircle2 className="w-4 h-4" />
+                </StitchMedallion>
+                <div>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    Today’s Priorities
+                  </h2>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    Unlocked &amp; separate from your PIN-locked Diary
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenSpace('planner', 'today')}
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+              >
+                <span>Open Planner</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddInlineTask} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={quickTaskTitle}
+                onChange={(e) => setQuickTaskTitle(e.target.value)}
+                placeholder="Add a priority for today..."
+                aria-label="Add a priority for today"
+                className="flex-1 chest-input px-3.5 py-2.5 text-xs"
+              />
+              <StitchButton type="submit" size="sm" disabled={addingTask || !quickTaskTitle.trim()}>
+                <Plus className="w-4 h-4" />
+                <span>Add</span>
+              </StitchButton>
+            </form>
+
+            {topTasks.length === 0 ? (
+              <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-4 text-center">
+                <p className="text-xs font-bold text-[var(--c-muted)]">
+                  Your priority list is clear! Add a task above or head to Planner.
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {topTasks.map((task) => {
+                  const pMeta = PRIORITY_META[task.priority];
+                  return (
+                    <li
+                      key={task.id}
+                      className="flex items-center justify-between gap-3 rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3.5 py-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void onToggleTaskDone(task.id, task.status === 'done')}
+                        className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+                      >
+                        {task.status === 'done' ? (
+                          <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary)] shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-[var(--c-muted)] group-hover:text-[var(--c-primary)] shrink-0" />
+                        )}
+                        <span
+                          className={cn(
+                            'text-xs font-bold truncate',
+                            task.status === 'done'
+                              ? 'line-through text-[var(--c-muted)]'
+                              : 'text-[var(--c-tertiary)]'
+                          )}
+                        >
+                          {task.title}
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {task.isTopThree && (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
+                            Top 3
+                          </span>
+                        )}
+                        <span
+                          className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: pMeta.softBg, color: pMeta.inkColor }}
+                        >
+                          {pMeta.shortLabel}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {/* Unlocked Checklist Companion Progress Strip */}
+            <div className="pt-3 border-t border-[var(--c-border)] space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-extrabold text-[var(--c-tertiary)]">
+                  Daily Checklist Companion
+                </span>
+                <span className="font-extrabold tabular-numbers text-[var(--c-secondary)]">
+                  {checklistProgress.label}
+                </span>
+              </div>
+              <StitchProgressTrack
+                value={checklistProgress.percentage}
+                tone="secondary"
+                label="Daily checklist completion"
+              />
+              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                {checklistProgress.mascotCaption}
+              </p>
+            </div>
+          </StitchCard>
+
+          {/* Today's Time Blocks Preview */}
+          <StitchCard className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[var(--c-primary)]" />
+                <h2 className="text-sm font-extrabold text-[var(--c-tertiary)]">
+                  Today’s Time Blocks
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSpace('planner', 'today')}
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] hover:underline cursor-pointer"
+              >
+                Edit schedule
+              </button>
+            </div>
+
+            {plannerData && plannerData.todayBlocks.length > 0 ? (
+              <div className="space-y-2">
+                {plannerData.todayBlocks.slice(0, 4).map((block) => (
+                  <div
+                    key={block.id}
+                    className="flex items-center justify-between gap-3 rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-2.5 h-8 rounded-full shrink-0"
+                        style={{ backgroundColor: block.color }}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
+                          {block.title}
+                        </p>
+                        <p className="text-[11px] font-semibold text-[var(--c-muted)] tabular-numbers">
+                          {formatMinuteOfDay(block.startMinute)} –{' '}
+                          {formatMinuteOfDay(block.endMinute)}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
+                      {block.isCompleted ? 'Done' : 'Planned'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs font-semibold text-[var(--c-muted)]">
+                No time blocks set yet for {selectedDate}. Add one in Planner or let the Energy Day Coach draft a gentle schedule.
+              </p>
+            )}
+          </StitchCard>
+        </div>
+
+        {/* Right 5 Cols: Energy & Cycle Pulse + Money Pulse */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Energy & Cycle Check-in Card (Discrete Mode aware!) */}
+          <StitchCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <StitchMedallion tone="secondary" size="sm">
+                  <Sparkles className="w-4 h-4" />
+                </StitchMedallion>
+                <div>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    Energy &amp; Cycle
+                  </h2>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    {cycleBadgeText}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+              >
+                <span>Open</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Quick Energy Scrubber */}
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                How charged do you feel today?
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {ENERGY_PRESETS.map((preset) => {
+                  const selected = activeEnergy === preset.level;
+                  return (
+                    <button
+                      key={preset.level}
+                      type="button"
+                      onClick={() => void onQuickSetEnergy(preset.level)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'py-2 px-2 rounded-[12px] text-xs font-extrabold border transition-all cursor-pointer',
+                        selected
+                          ? 'bg-[var(--c-primary-btn)] text-white border-transparent shadow-xs'
+                          : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
+                      )}
+                    >
+                      {preset.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sleep & Capacity Snapshot */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                  <Moon className="w-3 h-3 text-[var(--c-primary)]" />
+                  Sleep
+                </span>
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
+                  {formatSleepDuration(energyData?.dailyLog?.sleepMinutes)}
+                </p>
+                <p className="text-[10px] font-semibold text-[var(--c-muted)] truncate">
+                  {energyData?.sleepQuality.label || 'Log sleep or import Huawei'}
+                </p>
+              </div>
+
+              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                  Gentle Focus Budget
+                </span>
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
+                  {formatSleepDuration(energyData?.recommendedCapacityMinutes ?? 180)}
+                </p>
+                <p className="text-[10px] font-semibold text-[var(--c-muted)]">
+                  Auto-adjusted to your pace
+                </p>
+              </div>
+            </div>
+
+            {discreteMode && (
+              <p className="text-[11px] font-semibold text-[var(--c-secondary)] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Discrete Mode is active — balances &amp; cycle labels stay subtle.</span>
+              </p>
+            )}
+          </StitchCard>
+
+          {/* Money Pulse Card (Honors Discrete Mode ₱••••) */}
+          <StitchCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <StitchMedallion tone="primary" size="sm">
+                  <Wallet className="w-4 h-4" />
+                </StitchMedallion>
+                <div>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    Money Pulse
+                  </h2>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    {financialHealth.weekRangeLabel}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSpace('finances', 'budget')}
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+              >
+                <span>Finances</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-bold text-[var(--c-muted)]">
+                  Left in weekly budget
+                </span>
+                <span className="text-xl font-extrabold tabular-numbers text-[var(--c-tertiary)]">
+                  {formatPHP(financialHealth.budgetLeftCentavos, { discrete: discreteMode })}
+                </span>
+              </div>
+              <StitchProgressTrack
+                value={budgetPercent}
+                tone={budgetPercent >= 80 ? 'alert' : 'primary'}
+                label="Weekly budget usage"
+              />
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--c-muted)] tabular-numbers">
+                <span>
+                  Spent:{' '}
+                  {formatPHP(financialHealth.budgetSpentCentavos, { discrete: discreteMode })}
+                </span>
+                <span>
+                  Limit:{' '}
+                  {formatPHP(financialHealth.weeklyBudgetCentavos, { discrete: discreteMode })}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                  Alkansya Saved
+                </span>
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
+                  {formatPHP(financialHealth.totalSavedCentavos, { discrete: discreteMode })}
+                </p>
+              </div>
+              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                  All Accounts
+                </span>
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
+                  {formatPHP(financialHealth.allAccountsTotalCentavos, { discrete: discreteMode })}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <StitchButton
+                variant="secondary"
+                size="sm"
+                onClick={onOpenQuickDeposit}
+                className="flex-1"
+              >
+                <PiggyBank className="w-4 h-4 text-[var(--c-secondary)]" />
+                <span>Deposit to Alkansya</span>
+              </StitchButton>
+              <StitchButton
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenSpace('finances', 'debt-wallet')}
+              >
+                <Wallet className="w-4 h-4 text-[var(--c-primary)]" />
+                <span>Wallet</span>
+              </StitchButton>
+            </div>
+
+            {/* Conditional 3-day Debt Reminder */}
+            {financialHealth.activeReminders.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenSpace('finances', 'debt-wallet')}
+                className="w-full text-left rounded-[14px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 p-3 flex items-start gap-2.5 cursor-pointer hover:opacity-95"
+              >
+                <AlertCircle className="w-4 h-4 text-[var(--c-alert)] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-[var(--c-alert)]">
+                    {financialHealth.activeReminders[0].debt.title} ·{' '}
+                    {financialHealth.activeReminders[0].message}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[var(--c-tertiary)]">
+                    Remaining:{' '}
+                    {formatPHP(financialHealth.activeReminders[0].debt.remainingCentavos, {
+                      discrete: discreteMode,
+                    })}
+                  </p>
+                </div>
+              </button>
+            )}
+          </StitchCard>
+        </div>
+      </div>
+
+      <SundayResetModal
+        open={isSundayModalOpen}
+        onOpenChange={setIsSundayModalOpen}
+        date={selectedDate}
+        financialHealth={financialHealth}
+        discreteMode={discreteMode}
+        onCompleted={onRefreshAll}
+        showToast={showToast}
+      />
+    </div>
+  );
+};

@@ -1,4 +1,4 @@
-import express, { type Express, type Request, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { loadServerConfig, type ServerConfig } from './config.ts';
 import { applySecurityMiddleware } from './middleware/securityHeaders.ts';
@@ -14,12 +14,24 @@ import {
   SupabaseNotesStore,
   type NotesSecurityStore,
 } from './services/notesStore.ts';
+import {
+  InMemoryLifeStore,
+  SupabaseLifeStore,
+  type LifeStore,
+} from './services/lifeStore.ts';
 import { createNotesRouter, type PasswordVerifier } from './routes/notes.ts';
 import { createAiRouter } from './routes/ai.ts';
+import {
+  createEnergyCycleRouter,
+  type HuaweiScreenshotExtractor,
+} from './routes/energyCycle.ts';
+import { createPlannerRouter } from './routes/planner.ts';
 
 export interface CreateAppOptions {
   config?: ServerConfig;
   notesStore?: NotesSecurityStore;
+  lifeStore?: LifeStore;
+  huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   verifyToken?: TokenVerifier;
   verifyPassword?: PasswordVerifier;
   enableRateLimits?: boolean;
@@ -31,12 +43,22 @@ export function createApp(options: CreateAppOptions = {}): {
   app: Express;
   config: ServerConfig;
   notesStore: NotesSecurityStore;
+  lifeStore: LifeStore;
 } {
   const config = options.config ?? loadServerConfig();
   const app = express();
 
   applySecurityMiddleware(app, config);
-  app.use(express.json({ limit: '64kb' }));
+
+  // Enforce strict 64kb JSON limit everywhere except the dedicated Huawei screenshot upload route (5mb)
+  const standardJsonParser = express.json({ limit: '64kb' });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api/v1/energy-cycle/import-huawei-screenshot') {
+      next();
+      return;
+    }
+    standardJsonParser(req, res, next);
+  });
   app.use(cookieParser());
 
   const { apiLimiter, aiLimiter, pinLimiter } = createRateLimiters(
@@ -48,6 +70,12 @@ export function createApp(options: CreateAppOptions = {}): {
     (config.supabaseUrl && config.supabaseServiceRoleKey
       ? new SupabaseNotesStore(config)
       : new InMemoryNotesStore(config.diaryEncryptionKey));
+
+  const lifeStore: LifeStore =
+    options.lifeStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseLifeStore(config)
+      : new InMemoryLifeStore(config.diaryEncryptionKey));
 
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
@@ -89,7 +117,27 @@ export function createApp(options: CreateAppOptions = {}): {
     })
   );
 
+  app.use(
+    '/api/v1/energy-cycle',
+    createEnergyCycleRouter({
+      config,
+      store: lifeStore,
+      authJwt,
+      aiLimiter,
+      huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
+    })
+  );
+
+  app.use(
+    '/api/v1',
+    createPlannerRouter({
+      store: lifeStore,
+      authJwt,
+    })
+  );
+
   app.use(errorHandler);
 
-  return { app, config, notesStore };
+  return { app, config, notesStore, lifeStore };
 }
+

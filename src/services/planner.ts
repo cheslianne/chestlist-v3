@@ -1,0 +1,656 @@
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../domain/dates';
+import {
+  bucketTasksByPriority,
+  buildWeeklyReviewSnapshot,
+  categorizeSmartQueues,
+  computeProjectProgress,
+  detectUnaccomplishedWeekTasks,
+  sortTimeBlocks,
+} from '../domain/planner';
+import type {
+  DailyPlan,
+  PlannerProject,
+  PlannerTask,
+  TaskPriority,
+  TaskStatus,
+  TimeBlock,
+  UnaccomplishedDisposition,
+  WeeklyReview,
+} from '../types';
+
+export interface ProjectWithProgress extends PlannerProject {
+  progress: {
+    totalTasks: number;
+    doneTasks: number;
+    remainingTasks: number;
+    percent: number;
+    daysLeft: number | null;
+  };
+}
+
+export interface PlannerDashboardPayload {
+  date: string;
+  weekStart: string;
+  weekEnd: string;
+  isSunday: boolean;
+  sundayResetCompleted: boolean;
+  dailyPlan: DailyPlan;
+  todayBlocks: TimeBlock[];
+  weekBlocks: TimeBlock[];
+  tasks: PlannerTask[];
+  queues: ReturnType<typeof categorizeSmartQueues<PlannerTask>>;
+  priorityBuckets: Record<TaskPriority, PlannerTask[]>;
+  projects: ProjectWithProgress[];
+}
+
+export interface SundayResetPayload {
+  weekStart: string;
+  resetDate: string;
+  nextWeekStart: string;
+  isSunday: boolean;
+  completedTasks: PlannerTask[];
+  unaccomplishedTasks: PlannerTask[];
+  energySummary: {
+    daysTracked: number;
+    avgSleepMinutes: number | null;
+    topMood: string | null;
+  };
+  existingReview: WeeklyReview | null;
+  financeTimingNote: string;
+}
+
+const DEMO_PLANNER_KEY = 'chestlist_dev_demo_planner_v1';
+
+interface DemoPlannerState {
+  projects: PlannerProject[];
+  tasks: PlannerTask[];
+  dailyPlans: Record<string, DailyPlan>;
+  timeBlocks: TimeBlock[];
+  weeklyReviews: WeeklyReview[];
+}
+
+async function getBearerToken(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token ?? null;
+}
+
+async function shouldUseDevDemoStore(): Promise<boolean> {
+  if (!isDevDemoModeEnabled()) return false;
+  const token = await getBearerToken();
+  return !token;
+}
+
+function emptyDailyPlan(planDate: string): DailyPlan {
+  return {
+    id: `draft-${planDate}`,
+    planDate,
+    affirmation: '',
+    hydrationTarget: 8,
+    hydrationCups: 0,
+    dailyNotes: '',
+    eodWin: '',
+    eodGratitude: '',
+    eodTomorrowPlan: '',
+    topFocus: '',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function loadDemoPlannerState(): DemoPlannerState {
+  try {
+    const raw = window.localStorage.getItem(DEMO_PLANNER_KEY);
+    if (raw) return JSON.parse(raw) as DemoPlannerState;
+  } catch {
+    // ignore
+  }
+  const today = getManilaDateString();
+  const yesterday = addCalendarDays(today, -1);
+  const initial: DemoPlannerState = {
+    projects: [
+      {
+        id: 'demo-proj-1',
+        title: 'Midterm Study Sprint',
+        lifeArea: 'career',
+        color: '#B85D43',
+        targetDate: addCalendarDays(today, 10),
+        status: 'active',
+        sortOrder: 0,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'demo-proj-2',
+        title: 'Dorm Room Calm Reset',
+        lifeArea: 'home',
+        color: '#2C5E5A',
+        targetDate: addCalendarDays(today, 5),
+        status: 'active',
+        sortOrder: 1,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    tasks: [
+      {
+        id: 'demo-task-1',
+        projectId: 'demo-proj-1',
+        title: 'Finish Chapter 4 lecture summary',
+        category: 'School Activity',
+        priority: 'very_high',
+        status: 'in_progress',
+        wasStartedBefore: true,
+        isTopThree: true,
+        scheduledDate: today,
+        dueDate: today,
+        estimatedMinutes: 45,
+        completedAt: null,
+        deferredFromWeek: null,
+        sortOrder: 0,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'demo-task-2',
+        projectId: 'demo-proj-2',
+        title: 'Organize receipts & weekly allowance envelope',
+        category: 'General',
+        priority: 'high',
+        status: 'not_started',
+        wasStartedBefore: false,
+        isTopThree: true,
+        scheduledDate: today,
+        dueDate: today,
+        estimatedMinutes: 20,
+        completedAt: null,
+        deferredFromWeek: null,
+        sortOrder: 1,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'demo-task-3',
+        projectId: null,
+        title: 'Reply to group project chat',
+        category: 'School Activity',
+        priority: 'medium',
+        status: 'not_started',
+        wasStartedBefore: false,
+        isTopThree: false,
+        scheduledDate: yesterday,
+        dueDate: yesterday,
+        estimatedMinutes: 15,
+        completedAt: null,
+        deferredFromWeek: null,
+        sortOrder: 2,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'demo-task-4',
+        projectId: null,
+        title: 'Pick a new book for weekend reading',
+        category: 'General',
+        priority: 'low',
+        status: 'not_started',
+        wasStartedBefore: false,
+        isTopThree: false,
+        scheduledDate: null,
+        dueDate: null,
+        estimatedMinutes: 15,
+        completedAt: null,
+        deferredFromWeek: null,
+        sortOrder: 3,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    dailyPlans: {
+      [today]: {
+        ...emptyDailyPlan(today),
+        id: `demo-plan-${today}`,
+        affirmation: 'Steady steps beat rushed perfection.',
+        hydrationCups: 4,
+        topFocus: 'Finish Chapter 4 notes calmly before dinner',
+      },
+    },
+    timeBlocks: [
+      {
+        id: 'demo-block-1',
+        planDate: today,
+        taskId: 'demo-task-1',
+        title: 'Deep Study · Chapter 4 Notes',
+        lifeArea: 'career',
+        priority: 'very_high',
+        startMinute: 570,
+        endMinute: 630,
+        color: '#B85D43',
+        source: 'manual',
+        isCompleted: false,
+      },
+      {
+        id: 'demo-block-2',
+        planDate: today,
+        taskId: 'demo-task-2',
+        title: 'Budget & Allowance Check-in',
+        lifeArea: 'finances',
+        priority: 'high',
+        startMinute: 840,
+        endMinute: 870,
+        color: '#2C5E5A',
+        source: 'manual',
+        isCompleted: false,
+      },
+    ],
+    weeklyReviews: [],
+  };
+  saveDemoPlannerState(initial);
+  return initial;
+}
+
+function saveDemoPlannerState(state: DemoPlannerState): void {
+  try {
+    window.localStorage.setItem(DEMO_PLANNER_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await getBearerToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`/api/v1${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: { ...headers, ...(init.headers || {}) },
+  });
+
+  let payload: { data?: T | null; error?: { code?: string; message?: string } | null } = {};
+  try {
+    payload = (await res.json()) as typeof payload;
+  } catch {
+    payload = {};
+  }
+
+  if (!res.ok || !payload.data) {
+    throw new Error(payload.error?.message || 'Could not complete your Planner request.');
+  }
+
+  return payload.data;
+}
+
+export async function fetchPlannerDashboard(
+  date: string = getManilaDateString()
+): Promise<PlannerDashboardPayload> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const { weekStart, weekEnd, isSunday } = getManilaWeekBounds(date);
+    const weekBlocks = state.timeBlocks
+      .filter((b) => b.planDate >= weekStart && b.planDate <= weekEnd)
+      .sort((a, b) =>
+        a.planDate !== b.planDate
+          ? a.planDate.localeCompare(b.planDate)
+          : a.startMinute - b.startMinute
+      );
+    const todayBlocks = sortTimeBlocks(weekBlocks.filter((b) => b.planDate === date));
+    const review = state.weeklyReviews.find((r) => r.weekStart === weekStart);
+
+    return {
+      date,
+      weekStart,
+      weekEnd,
+      isSunday,
+      sundayResetCompleted: review?.status === 'completed',
+      dailyPlan: state.dailyPlans[date] ?? emptyDailyPlan(date),
+      todayBlocks,
+      weekBlocks,
+      tasks: state.tasks,
+      queues: categorizeSmartQueues(state.tasks, date),
+      priorityBuckets: bucketTasksByPriority(state.tasks),
+      projects: state.projects.map((p) => ({
+        ...p,
+        progress: computeProjectProgress(p, state.tasks, date),
+      })),
+    };
+  }
+
+  return apiRequest<PlannerDashboardPayload>(`/planner/dashboard?date=${encodeURIComponent(date)}`);
+}
+
+export async function saveDailyPlan(
+  date: string,
+  patch: Partial<Omit<DailyPlan, 'id' | 'planDate' | 'updatedAt'>>
+): Promise<DailyPlan> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const existing = state.dailyPlans[date] ?? emptyDailyPlan(date);
+    const updated: DailyPlan = {
+      ...existing,
+      ...patch,
+      planDate: date,
+      updatedAt: new Date().toISOString(),
+    };
+    state.dailyPlans[date] = updated;
+    saveDemoPlannerState(state);
+    return updated;
+  }
+
+  const res = await apiRequest<{ dailyPlan: DailyPlan }>(
+    `/planner/daily/${encodeURIComponent(date)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    }
+  );
+  return res.dailyPlan;
+}
+
+export async function createTimeBlock(input: Omit<TimeBlock, 'id'>): Promise<TimeBlock> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const block: TimeBlock = { ...input, id: `demo-block-${Date.now()}` };
+    state.timeBlocks.push(block);
+    saveDemoPlannerState(state);
+    return block;
+  }
+
+  const res = await apiRequest<{ timeBlock: TimeBlock }>('/planner/time-blocks', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.timeBlock;
+}
+
+export async function updateTimeBlock(
+  id: string,
+  patch: Partial<Omit<TimeBlock, 'id'>>
+): Promise<TimeBlock> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const idx = state.timeBlocks.findIndex((b) => b.id === id);
+    if (idx < 0) throw new Error('Time block not found.');
+    state.timeBlocks[idx] = { ...state.timeBlocks[idx], ...patch };
+    saveDemoPlannerState(state);
+    return state.timeBlocks[idx];
+  }
+
+  const res = await apiRequest<{ timeBlock: TimeBlock }>(
+    `/planner/time-blocks/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }
+  );
+  return res.timeBlock;
+}
+
+export async function deleteTimeBlock(id: string): Promise<boolean> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    state.timeBlocks = state.timeBlocks.filter((b) => b.id !== id);
+    saveDemoPlannerState(state);
+    return true;
+  }
+
+  const res = await apiRequest<{ deleted: boolean }>(
+    `/planner/time-blocks/${encodeURIComponent(id)}`,
+    { method: 'DELETE' }
+  );
+  return res.deleted;
+}
+
+export async function createPlannerTask(input: {
+  title: string;
+  projectId?: string | null;
+  category?: string;
+  priority?: TaskPriority;
+  status?: TaskStatus;
+  isTopThree?: boolean;
+  scheduledDate?: string | null;
+  dueDate?: string | null;
+  estimatedMinutes?: number | null;
+}): Promise<PlannerTask> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const status = input.status ?? 'not_started';
+    const task: PlannerTask = {
+      id: `demo-task-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+      projectId: input.projectId ?? null,
+      title: input.title.trim(),
+      category: input.category ?? 'General',
+      priority: input.priority ?? 'medium',
+      status,
+      wasStartedBefore: status !== 'not_started',
+      isTopThree: Boolean(input.isTopThree),
+      scheduledDate: input.scheduledDate ?? null,
+      dueDate: input.dueDate ?? null,
+      estimatedMinutes: input.estimatedMinutes ?? null,
+      completedAt: status === 'done' ? new Date().toISOString() : null,
+      deferredFromWeek: null,
+      sortOrder: state.tasks.length,
+      createdAt: new Date().toISOString(),
+    };
+    state.tasks.unshift(task);
+    saveDemoPlannerState(state);
+    return task;
+  }
+
+  const res = await apiRequest<{ task: PlannerTask }>('/tasks', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.task;
+}
+
+export async function updatePlannerTask(
+  id: string,
+  patch: Partial<Omit<PlannerTask, 'id' | 'createdAt'>>
+): Promise<PlannerTask> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const idx = state.tasks.findIndex((t) => t.id === id);
+    if (idx < 0) throw new Error('Task not found.');
+    const nextPatch = { ...patch };
+    if (patch.status === 'done') {
+      nextPatch.completedAt = new Date().toISOString();
+      nextPatch.wasStartedBefore = true;
+    } else if (patch.status === 'in_progress') {
+      nextPatch.completedAt = null;
+      nextPatch.wasStartedBefore = true;
+    } else if (patch.status === 'not_started') {
+      nextPatch.completedAt = null;
+    }
+    state.tasks[idx] = { ...state.tasks[idx], ...nextPatch };
+    saveDemoPlannerState(state);
+    return state.tasks[idx];
+  }
+
+  const res = await apiRequest<{ task: PlannerTask }>(`/tasks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+  return res.task;
+}
+
+export async function deletePlannerTask(id: string): Promise<boolean> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    state.tasks = state.tasks.filter((t) => t.id !== id);
+    saveDemoPlannerState(state);
+    return true;
+  }
+
+  const res = await apiRequest<{ deleted: boolean }>(`/tasks/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  return res.deleted;
+}
+
+export async function createPlannerProject(input: {
+  title: string;
+  lifeArea?: PlannerProject['lifeArea'];
+  color?: string;
+  targetDate?: string | null;
+}): Promise<PlannerProject> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const project: PlannerProject = {
+      id: `demo-proj-${Date.now()}`,
+      title: input.title.trim(),
+      lifeArea: input.lifeArea ?? 'growth',
+      color: input.color ?? '#B85D43',
+      targetDate: input.targetDate ?? null,
+      status: 'active',
+      sortOrder: state.projects.length,
+      createdAt: new Date().toISOString(),
+    };
+    state.projects.push(project);
+    saveDemoPlannerState(state);
+    return project;
+  }
+
+  const res = await apiRequest<{ project: PlannerProject }>('/projects', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.project;
+}
+
+export async function deletePlannerProject(id: string): Promise<boolean> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    state.projects = state.projects.filter((p) => p.id !== id);
+    saveDemoPlannerState(state);
+    return true;
+  }
+
+  const res = await apiRequest<{ deleted: boolean }>(`/projects/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  return res.deleted;
+}
+
+export async function fetchSundayResetPreview(
+  weekDate: string = getManilaDateString()
+): Promise<SundayResetPayload> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const { weekStart, weekEnd, isSunday } = getManilaWeekBounds(weekDate);
+    const nextWeekStart = addCalendarDays(weekEnd, 1);
+    const { completedInWeek, unaccomplishedInWeek } = detectUnaccomplishedWeekTasks(
+      state.tasks,
+      weekStart,
+      weekEnd
+    );
+    return {
+      weekStart,
+      resetDate: weekEnd,
+      nextWeekStart,
+      isSunday,
+      completedTasks: completedInWeek,
+      unaccomplishedTasks: unaccomplishedInWeek,
+      energySummary: {
+        daysTracked: 1,
+        avgSleepMinutes: 445,
+        topMood: 'Calm',
+      },
+      existingReview: state.weeklyReviews.find((r) => r.weekStart === weekStart) ?? null,
+      financeTimingNote:
+        'Your weekly budget stays open through Sunday 11:59 PM Manila time — evening expenses still count toward this week.',
+    };
+  }
+
+  return apiRequest<SundayResetPayload>(
+    `/reviews/sunday-reset?week=${encodeURIComponent(weekDate)}`
+  );
+}
+
+export async function completeSundayReset(input: {
+  weekDate?: string;
+  dispositions: Record<string, UnaccomplishedDisposition>;
+  nextWeekFocus: string;
+  reflectionNote: string;
+  totalSpentCentavos: number;
+  closingBalanceCentavos: number;
+  habitCompletionPct?: number;
+}): Promise<{ review: WeeklyReview; updatedTasksCount: number; nextWeekStart: string }> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    const refDate = input.weekDate || getManilaDateString();
+    const { weekStart, weekEnd } = getManilaWeekBounds(refDate);
+    const { completedInWeek, unaccomplishedInWeek } = detectUnaccomplishedWeekTasks(
+      state.tasks,
+      weekStart,
+      weekEnd
+    );
+    const snapshot = buildWeeklyReviewSnapshot({
+      referenceDate: refDate,
+      completedCount: completedInWeek.length,
+      unaccomplishedTasks: unaccomplishedInWeek,
+      dispositions: input.dispositions,
+    });
+
+    let updatedTasksCount = 0;
+    for (const item of snapshot.unaccomplishedItems) {
+      const idx = state.tasks.findIndex((t) => t.id === item.taskId);
+      if (idx < 0) continue;
+      if (item.disposition === 'moved_next_week') {
+        state.tasks[idx] = {
+          ...state.tasks[idx],
+          scheduledDate: snapshot.nextWeekStart,
+          deferredFromWeek: snapshot.weekStart,
+          isTopThree: false,
+        };
+        updatedTasksCount += 1;
+      } else if (item.disposition === 'inbox') {
+        state.tasks[idx] = {
+          ...state.tasks[idx],
+          scheduledDate: null,
+          deferredFromWeek: snapshot.weekStart,
+          isTopThree: false,
+        };
+        updatedTasksCount += 1;
+      } else if (item.disposition === 'archived') {
+        state.tasks.splice(idx, 1);
+        updatedTasksCount += 1;
+      }
+    }
+
+    const review: WeeklyReview = {
+      id: `demo-review-${snapshot.weekStart}`,
+      weekStart: snapshot.weekStart,
+      resetDate: snapshot.resetDate,
+      status: 'completed',
+      tasksCompletedCount: snapshot.tasksCompletedCount,
+      tasksUnaccomplishedCount: snapshot.tasksUnaccomplishedCount,
+      unaccomplishedItems: snapshot.unaccomplishedItems,
+      habitCompletionPct: input.habitCompletionPct ?? 0,
+      avgSleepMinutes: 445,
+      topMood: 'Calm',
+      totalSpentCentavos: input.totalSpentCentavos,
+      closingBalanceCentavos: input.closingBalanceCentavos,
+      nextWeekFocus: input.nextWeekFocus.trim(),
+      reflectionNote: input.reflectionNote.trim(),
+      completedAt: new Date().toISOString(),
+    };
+
+    const existingIdx = state.weeklyReviews.findIndex((r) => r.weekStart === review.weekStart);
+    if (existingIdx >= 0) state.weeklyReviews[existingIdx] = review;
+    else state.weeklyReviews.unshift(review);
+    saveDemoPlannerState(state);
+
+    return { review, updatedTasksCount, nextWeekStart: snapshot.nextWeekStart };
+  }
+
+  return apiRequest('/reviews/sunday-reset/complete', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchWeeklyReviewHistory(): Promise<WeeklyReview[]> {
+  if (await shouldUseDevDemoStore()) {
+    return loadDemoPlannerState().weeklyReviews;
+  }
+
+  const res = await apiRequest<{ reviews: WeeklyReview[] }>('/reviews/weekly');
+  return res.reviews;
+}

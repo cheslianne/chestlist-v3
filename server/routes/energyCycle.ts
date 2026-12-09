@@ -1,0 +1,931 @@
+import express, { Router, type RequestHandler, type Response } from 'express';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { z } from 'zod';
+import type { ServerConfig } from '../config.ts';
+import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
+import type { LifeStore } from '../services/lifeStore.ts';
+import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
+import {
+  buildCycleCalendarMap,
+  clampCycleLength,
+  clampPeriodLength,
+  computeCycleStatus,
+  CYCLE_NON_MEDICAL_DISCLAIMER,
+} from '../../src/domain/cycle.ts';
+import {
+  buildDeterministicDayPlan,
+  CANONICAL_MOODS,
+  classifySleepQuality,
+  computeDailyFocusCapacityMinutes,
+  computePersonalPatternStats,
+  formatSleepDuration,
+  type DayPlanProposal,
+} from '../../src/domain/energy.ts';
+import type { AiPatternReport, HuaweiSleepProposal } from '../../src/types.ts';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_SCREENSHOT_BYTES = 3 * 1024 * 1024; // 3 MB strict cap (SECURITY.md §8)
+
+export type HuaweiScreenshotExtractor = (
+  imageBuffer: Buffer,
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp'
+) => Promise<HuaweiSleepProposal | null>;
+
+/**
+ * Verifies real image format by magic bytes (never trusts client MIME strings alone).
+ * Supports JPEG, PNG, and WebP only.
+ */
+export function detectVerifiedImageMime(
+  buf: Buffer
+): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (buf.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg';
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+
+  // WebP: RIFF .... WEBP
+  if (
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+
+  return null;
+}
+
+const dailyEnergySchema = z.object({
+  sleepMinutes: z.number().int().min(0).max(1440).nullable().optional(),
+  bedtime: z.string().regex(TIME_RE).nullable().optional(),
+  wakeTime: z.string().regex(TIME_RE).nullable().optional(),
+  sleepScore: z.number().int().min(0).max(100).nullable().optional(),
+  sleepStages: z
+    .object({
+      deepMin: z.number().int().min(0).max(1440).optional(),
+      lightMin: z.number().int().min(0).max(1440).optional(),
+      remMin: z.number().int().min(0).max(1440).optional(),
+      awakeMin: z.number().int().min(0).max(1440).optional(),
+    })
+    .nullable()
+    .optional(),
+  restingHr: z.number().int().min(30).max(220).nullable().optional(),
+  stressScore: z.number().int().min(0).max(100).nullable().optional(),
+  steps: z.number().int().min(0).max(200000).nullable().optional(),
+  energyLevel: z.enum(['rest', '30', '50', '100']).nullable().optional(),
+  mood: z.enum(CANONICAL_MOODS).nullable().optional(),
+  weather: z
+    .enum(['Sunny', 'Partly Cloudy', 'Cloudy', 'Rainy', 'Stormy', 'Breezy'])
+    .nullable()
+    .optional(),
+  moodReflection: z.string().max(600).optional(),
+  source: z.enum(['manual', 'huawei_screenshot', 'webhook', 'huawei_api']).optional(),
+});
+
+const cycleSettingsSchema = z.object({
+  trackingEnabled: z.boolean(),
+  avgCycleLength: z.number().int().min(20).max(45).optional(),
+  avgPeriodLength: z.number().int().min(2).max(10).optional(),
+  consentAccepted: z.boolean().optional(),
+});
+
+const cycleLogSchema = z
+  .object({
+    periodStartDate: z.string().regex(DATE_RE),
+    periodEndDate: z.string().regex(DATE_RE).nullable().optional(),
+    notes: z.string().max(500).optional(),
+  })
+  .refine(
+    (data) => !data.periodEndDate || data.periodEndDate >= data.periodStartDate,
+    { message: 'Period end date must be on or after the start date.' }
+  );
+
+const screenshotBodySchema = z.object({
+  imageBase64: z.string().min(16).max(5_200_000),
+});
+
+const dayPlanBodySchema = z.object({
+  date: z.string().regex(DATE_RE).optional(),
+  discreteMode: z.boolean().optional().default(false),
+});
+
+const patternsBodySchema = z.object({
+  days: z.number().int().min(14).max(60).optional().default(30),
+  endDate: z.string().regex(DATE_RE).optional(),
+});
+
+function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExtractor {
+  let client: GoogleGenAI | null = null;
+  const getClient = () => {
+    if (!config.geminiApiKey) return null;
+    if (!client) {
+      client = new GoogleGenAI({ apiKey: config.geminiApiKey });
+    }
+    return client;
+  };
+
+  return async (imageBuffer, mimeType) => {
+    const ai = getClient();
+    if (!ai) {
+      const err = new Error('GEMINI_API_KEY is not configured for screenshot reading.');
+      err.name = 'MissingApiKeyError';
+      throw err;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await ai.models.generateContent({
+        model: config.geminiPrimaryModel,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: 'Extract sleep metrics from this Huawei Health sleep screenshot. Return JSON only. If this image is not a sleep summary or sleep hours cannot be read, set readable to false.',
+              },
+              {
+                inlineData: {
+                  mimeType,
+                  data: imageBuffer.toString('base64'),
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          abortSignal: controller.signal,
+          systemInstruction:
+            'You read a Huawei Health mobile sleep screen screenshot for a personal wellness planner. Extract total sleep in minutes, bedtime (HH:MM 24h or null), wakeTime (HH:MM 24h or null), sleepScore (0-100 or null), sleep stage minutes if visible (deepMin, lightMin, remMin, awakeMin), confidence (0..1), and a short 1-sentence friendly summary. Never provide medical advice.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              readable: { type: Type.BOOLEAN },
+              sleepMinutes: { type: Type.INTEGER },
+              bedtime: { type: Type.STRING, nullable: true },
+              wakeTime: { type: Type.STRING, nullable: true },
+              sleepScore: { type: Type.INTEGER, nullable: true },
+              deepMin: { type: Type.INTEGER, nullable: true },
+              lightMin: { type: Type.INTEGER, nullable: true },
+              remMin: { type: Type.INTEGER, nullable: true },
+              awakeMin: { type: Type.INTEGER, nullable: true },
+              confidence: { type: Type.NUMBER },
+              summary: { type: Type.STRING },
+            },
+            required: ['readable', 'sleepMinutes', 'confidence', 'summary'],
+          },
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        },
+      });
+
+      const parsed = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+      if (!parsed.readable || typeof parsed.sleepMinutes !== 'number' || parsed.sleepMinutes <= 0) {
+        return null;
+      }
+
+      const sleepMinutes = Math.max(15, Math.min(1440, Math.round(parsed.sleepMinutes)));
+      const bedtime =
+        typeof parsed.bedtime === 'string' && TIME_RE.test(parsed.bedtime.trim())
+          ? parsed.bedtime.trim()
+          : null;
+      const wakeTime =
+        typeof parsed.wakeTime === 'string' && TIME_RE.test(parsed.wakeTime.trim())
+          ? parsed.wakeTime.trim()
+          : null;
+      const sleepScore =
+        typeof parsed.sleepScore === 'number' && parsed.sleepScore >= 0 && parsed.sleepScore <= 100
+          ? Math.round(parsed.sleepScore)
+          : null;
+
+      const stages: NonNullable<HuaweiSleepProposal['sleepStages']> = {};
+      if (typeof parsed.deepMin === 'number' && parsed.deepMin >= 0) stages.deepMin = Math.round(parsed.deepMin);
+      if (typeof parsed.lightMin === 'number' && parsed.lightMin >= 0) stages.lightMin = Math.round(parsed.lightMin);
+      if (typeof parsed.remMin === 'number' && parsed.remMin >= 0) stages.remMin = Math.round(parsed.remMin);
+      if (typeof parsed.awakeMin === 'number' && parsed.awakeMin >= 0) stages.awakeMin = Math.round(parsed.awakeMin);
+
+      return {
+        sleepMinutes,
+        bedtime,
+        wakeTime,
+        sleepScore,
+        sleepStages: Object.keys(stages).length > 0 ? stages : null,
+        confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0.7)),
+        summary:
+          typeof parsed.summary === 'string' && parsed.summary.trim()
+            ? parsed.summary.trim().slice(0, 180)
+            : `Detected ${formatSleepDuration(sleepMinutes)} of sleep from your Huawei Health screenshot.`,
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+}
+
+export function createEnergyCycleRouter(options: {
+  config: ServerConfig;
+  store: LifeStore;
+  authJwt: RequestHandler;
+  aiLimiter: RequestHandler;
+  huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
+}): Router {
+  const { config, store, authJwt, aiLimiter } = options;
+  const extractHuaweiScreenshot =
+    options.huaweiScreenshotExtractor ?? createDefaultHuaweiExtractor(config);
+
+  const router = Router();
+  const largeScreenshotJson = express.json({ limit: '5mb' });
+
+  // 1. Unified Energy & Cycle Dashboard
+  router.get('/dashboard', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const userId = req.authUser!.id;
+      const rawDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+      const date = DATE_RE.test(rawDate) ? rawDate : getManilaDateString();
+      const [yearStr, monthStr] = date.split('-');
+      const fromDate = addCalendarDays(date, -29);
+
+      const [dailyLog, recentLogs, cycleSettings, cycleLogs, latestDayPlan, latestPatternReport] =
+        await Promise.all([
+          store.getDailyEnergyLog(userId, date),
+          store.listDailyEnergyLogs(userId, fromDate, date),
+          store.getCycleSettings(userId),
+          store.listCycleLogs(userId),
+          store.getLatestAiEnergyInsight(userId, 'day_plan'),
+          store.getLatestAiEnergyInsight(userId, 'pattern_report'),
+        ]);
+
+      const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
+      const cycleCalendar = buildCycleCalendarMap(
+        Number(yearStr),
+        Number(monthStr),
+        cycleSettings,
+        cycleLogs
+      );
+      const sleepQuality = classifySleepQuality(dailyLog?.sleepMinutes);
+      const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+        energyLevel: dailyLog?.energyLevel,
+        sleepMinutes: dailyLog?.sleepMinutes,
+        cyclePhase: cycleStatus.phase,
+      });
+      const patternStats = computePersonalPatternStats(recentLogs);
+
+      res.json({
+        data: {
+          date,
+          dailyLog,
+          sleepQuality,
+          recommendedCapacityMinutes,
+          cycleSettings,
+          cycleStatus,
+          cycleLogs,
+          cycleCalendar,
+          recentLogs,
+          patternStats,
+          latestDayPlan: latestDayPlan?.payload ?? null,
+          latestPatternReport: latestPatternReport?.payload ?? null,
+          disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'ENERGY_DASHBOARD_ERROR',
+          message: 'Could not load Energy & Cycle right now. Please try again.',
+        },
+      });
+    }
+  });
+
+  // 2. Upsert Daily Sleep, Energy, Mood & Weather Log
+  router.put('/daily/:date', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const date = String(req.params.date || '');
+    if (!DATE_RE.test(date)) {
+      res.status(400).json({
+        data: null,
+        error: { code: 'INVALID_DATE', message: 'Please use a valid YYYY-MM-DD date.' },
+      });
+      return;
+    }
+
+    const parsed = dailyEnergySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        data: null,
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'Please check your sleep, energy, or mood values and try again.',
+        },
+      });
+      return;
+    }
+
+    try {
+      const userId = req.authUser!.id;
+      const [existing, cycleSettings, cycleLogs] = await Promise.all([
+        store.getDailyEnergyLog(userId, date),
+        store.getCycleSettings(userId),
+        store.listCycleLogs(userId),
+      ]);
+      const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
+
+      const nextEnergy =
+        parsed.data.energyLevel !== undefined
+          ? parsed.data.energyLevel
+          : (existing?.energyLevel ?? null);
+      const nextSleep =
+        parsed.data.sleepMinutes !== undefined
+          ? parsed.data.sleepMinutes
+          : (existing?.sleepMinutes ?? null);
+
+      const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+        energyLevel: nextEnergy,
+        sleepMinutes: nextSleep,
+        cyclePhase: cycleStatus.phase,
+      });
+
+      const saved = await store.upsertDailyEnergyLog(userId, date, {
+        ...parsed.data,
+        recommendedCapacityMinutes,
+      });
+
+      res.json({
+        data: {
+          dailyLog: saved,
+          sleepQuality: classifySleepQuality(saved.sleepMinutes),
+          recommendedCapacityMinutes,
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: {
+          code: 'ENERGY_SAVE_ERROR',
+          message: 'Could not save your Energy & Cycle check-in.',
+        },
+      });
+    }
+  });
+
+  // 3. Cycle Settings (Opt-in RA 10173 SPI)
+  router.get('/cycle/settings', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const settings = await store.getCycleSettings(req.authUser!.id);
+      res.json({
+        data: { settings, disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CYCLE_SETTINGS_ERROR', message: 'Could not load cycle settings.' },
+      });
+    }
+  });
+
+  router.put('/cycle/settings', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = cycleSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        data: null,
+        error: {
+          code: 'INVALID_CYCLE_SETTINGS',
+          message: 'Cycle length must be 20–45 days and period length 2–10 days.',
+        },
+      });
+      return;
+    }
+
+    try {
+      const userId = req.authUser!.id;
+      const existing = await store.getCycleSettings(userId);
+      const consentAcceptedAt =
+        parsed.data.consentAccepted
+          ? existing.consentAcceptedAt || new Date().toISOString()
+          : existing.consentAcceptedAt;
+
+      if (parsed.data.trackingEnabled && !consentAcceptedAt) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'CONSENT_REQUIRED',
+            message:
+              'Please review and accept the privacy consent before turning on menstrual cycle tracking.',
+          },
+        });
+        return;
+      }
+
+      const saved = await store.upsertCycleSettings(userId, {
+        trackingEnabled: parsed.data.trackingEnabled,
+        avgCycleLength: clampCycleLength(parsed.data.avgCycleLength ?? existing.avgCycleLength),
+        avgPeriodLength: clampPeriodLength(parsed.data.avgPeriodLength ?? existing.avgPeriodLength),
+        consentAcceptedAt,
+      });
+
+      const logs = await store.listCycleLogs(userId);
+      const today = getManilaDateString();
+      res.json({
+        data: {
+          settings: saved,
+          cycleStatus: computeCycleStatus(today, saved, logs),
+          disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CYCLE_SETTINGS_SAVE_ERROR', message: 'Could not save cycle settings.' },
+      });
+    }
+  });
+
+  // 4. Cycle Logs (Period start/end + AES-256-GCM encrypted notes)
+  router.get('/cycle/logs', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const userId = req.authUser!.id;
+      const [settings, logs] = await Promise.all([
+        store.getCycleSettings(userId),
+        store.listCycleLogs(userId),
+      ]);
+      const today = getManilaDateString();
+      const [yearStr, monthStr] = today.split('-');
+      res.json({
+        data: {
+          logs,
+          cycleStatus: computeCycleStatus(today, settings, logs),
+          cycleCalendar: buildCycleCalendarMap(Number(yearStr), Number(monthStr), settings, logs),
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CYCLE_LOGS_ERROR', message: 'Could not load cycle logs.' },
+      });
+    }
+  });
+
+  router.post('/cycle/logs', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = cycleLogSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        data: null,
+        error: {
+          code: 'INVALID_CYCLE_LOG',
+          message: parsed.error.issues[0]?.message || 'Please enter a valid period date.',
+        },
+      });
+      return;
+    }
+
+    try {
+      const userId = req.authUser!.id;
+      const settings = await store.getCycleSettings(userId);
+      if (!settings.trackingEnabled) {
+        res.status(403).json({
+          data: null,
+          error: {
+            code: 'CYCLE_TRACKING_DISABLED',
+            message: 'Turn on menstrual cycle tracking first before logging period dates.',
+          },
+        });
+        return;
+      }
+
+      const log = await store.upsertCycleLog(userId, parsed.data);
+      const allLogs = await store.listCycleLogs(userId);
+      const today = getManilaDateString();
+      res.status(201).json({
+        data: {
+          log,
+          cycleStatus: computeCycleStatus(today, settings, allLogs),
+        },
+        error: null,
+      });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CYCLE_LOG_SAVE_ERROR', message: 'Could not save period log.' },
+      });
+    }
+  });
+
+  router.delete('/cycle/logs/:id', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const deleted = await store.deleteCycleLog(req.authUser!.id, String(req.params.id || ''));
+      if (!deleted) {
+        res.status(404).json({
+          data: null,
+          error: { code: 'CYCLE_LOG_NOT_FOUND', message: 'Period log not found.' },
+        });
+        return;
+      }
+      res.json({ data: { deleted: true }, error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CYCLE_LOG_DELETE_ERROR', message: 'Could not remove period log.' },
+      });
+    }
+  });
+
+  // 5. Huawei Health Sleep Screenshot Import (RAM-only, magic-byte verified, never stored)
+  router.post(
+    '/import-huawei-screenshot',
+    largeScreenshotJson,
+    authJwt,
+    aiLimiter,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = screenshotBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'INVALID_SCREENSHOT_PAYLOAD',
+            message: 'Please choose a clear JPEG, PNG, or WebP screenshot up to 3 MB.',
+          },
+        });
+        return;
+      }
+
+      const raw = parsed.data.imageBase64.trim();
+      const commaIdx = raw.indexOf(',');
+      const pureBase64 = raw.startsWith('data:') && commaIdx > 0 ? raw.slice(commaIdx + 1) : raw;
+
+      let buf: Buffer;
+      try {
+        buf = Buffer.from(pureBase64, 'base64');
+      } catch {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'INVALID_BASE64',
+            message: 'Could not read that image file. Please try another screenshot.',
+          },
+        });
+        return;
+      }
+
+      try {
+        if (buf.length < 16 || buf.length > MAX_SCREENSHOT_BYTES) {
+          res.status(413).json({
+            data: null,
+            error: {
+              code: 'SCREENSHOT_TOO_LARGE',
+              message: 'Please upload a screenshot smaller than 3 MB.',
+            },
+          });
+          return;
+        }
+
+        const verifiedMime = detectVerifiedImageMime(buf);
+        if (!verifiedMime) {
+          res.status(400).json({
+            data: null,
+            error: {
+              code: 'INVALID_IMAGE_FORMAT',
+              message: 'Only real JPEG, PNG, or WebP screenshots are accepted.',
+            },
+          });
+          return;
+        }
+
+        const proposal = await extractHuaweiScreenshot(buf, verifiedMime);
+        if (!proposal) {
+          res.status(422).json({
+            data: null,
+            error: {
+              code: 'UNREADABLE_SCREENSHOT',
+              message:
+                'We could not read sleep hours from that screenshot. Try the Huawei Health Sleep summary screen or enter your hours manually.',
+            },
+          });
+          return;
+        }
+
+        res.json({
+          data: {
+            proposal,
+            disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+          },
+          error: null,
+        });
+      } catch (err) {
+        const errName = err instanceof Error ? err.name : '';
+        if (errName === 'MissingApiKeyError') {
+          res.status(503).json({
+            data: null,
+            error: {
+              code: 'AI_UNAVAILABLE',
+              message:
+                'Screenshot reader is not connected right now — you can enter your sleep hours directly below.',
+            },
+          });
+          return;
+        }
+        res.status(502).json({
+          data: null,
+          error: {
+            code: 'SCREENSHOT_EXTRACT_FAILED',
+            message: 'Could not read the screenshot right now. Please try again or enter hours manually.',
+          },
+        });
+      } finally {
+        // Immediately wipe image bytes from RAM; never write screenshots to disk or Storage
+        buf.fill(0);
+      }
+    }
+  );
+
+  // 6. Gemini Energy Day Coach ("Plan my day") — deterministic math + optional Gemini refinement
+  router.post(
+    '/day-plan',
+    authJwt,
+    aiLimiter,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = dayPlanBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          data: null,
+          error: { code: 'INVALID_REQUEST', message: 'Please pass a valid YYYY-MM-DD date.' },
+        });
+        return;
+      }
+
+      try {
+        const userId = req.authUser!.id;
+        const date = parsed.data.date || getManilaDateString();
+
+        const [dailyLog, cycleSettings, cycleLogs, tasks] = await Promise.all([
+          store.getDailyEnergyLog(userId, date),
+          store.getCycleSettings(userId),
+          store.listCycleLogs(userId),
+          store.listTasks(userId),
+        ]);
+
+        const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
+        const openTasks = tasks
+          .filter((t) => t.status !== 'done')
+          .map((t) => ({
+            id: t.id,
+            title: t.title,
+            priority: t.priority,
+            estimatedMinutes: t.estimatedMinutes,
+            isTopThree: t.isTopThree,
+            dueDate: t.dueDate,
+          }));
+
+        let proposal: DayPlanProposal = buildDeterministicDayPlan({
+          date,
+          energyLevel: dailyLog?.energyLevel,
+          sleepMinutes: dailyLog?.sleepMinutes,
+          cyclePhase: cycleStatus.phase,
+          cycleDay: cycleStatus.cycleDay,
+          discreteMode: parsed.data.discreteMode,
+          tasks: openTasks,
+        });
+
+        // Enrich warm summary & gentle habit focus via Gemini when API key is configured
+        if (config.geminiApiKey) {
+          try {
+            const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 8000);
+            try {
+              const prompt = JSON.stringify({
+                date,
+                energyContext: proposal.energyContext,
+                recommendedCapacityMinutes: proposal.recommendedCapacityMinutes,
+                suggestedTopTasks: proposal.suggestedTop3TaskIds.map(
+                  (id) => openTasks.find((t) => t.id === id)?.title || ''
+                ),
+                deferredCount: proposal.suggestedDeferrals.length,
+              });
+
+              const response = await ai.models.generateContent({
+                model: config.geminiPrimaryModel,
+                contents: `Personal pacing context:\n${prompt}`,
+                config: {
+                  abortSignal: controller.signal,
+                  systemInstruction:
+                    'You are a warm, calm, non-medical daily pacing coach for a student/young adult. Write a concise, reassuring 1-2 sentence day summary and a 1-sentence gentle habit suggestion matched to their sleep and energy budget. Never give medical advice, never shame missed tasks. Return JSON only.',
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      summary: { type: Type.STRING },
+                      gentleHabitFocus: { type: Type.STRING },
+                    },
+                    required: ['summary', 'gentleHabitFocus'],
+                  },
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+                },
+              });
+
+              const aiJson = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+              if (typeof aiJson.summary === 'string' && aiJson.summary.trim()) {
+                proposal = {
+                  ...proposal,
+                  summary: aiJson.summary.trim().slice(0, 260),
+                  gentleHabitFocus:
+                    typeof aiJson.gentleHabitFocus === 'string' && aiJson.gentleHabitFocus.trim()
+                      ? aiJson.gentleHabitFocus.trim().slice(0, 220)
+                      : proposal.gentleHabitFocus,
+                  source: 'gemini',
+                };
+              }
+            } finally {
+              clearTimeout(timer);
+            }
+          } catch {
+            // Gracefully fall back to the deterministic plan without breaking the user's flow
+          }
+        }
+
+        await store.saveAiEnergyInsight(userId, {
+          kind: 'day_plan',
+          windowStart: date,
+          windowEnd: date,
+          payload: proposal as unknown as Record<string, unknown>,
+        });
+
+        res.json({ data: { plan: proposal }, error: null });
+      } catch {
+        res.status(500).json({
+          data: null,
+          error: {
+            code: 'DAY_PLAN_ERROR',
+            message: 'Could not prepare today’s gentle plan. Please try again.',
+          },
+        });
+      }
+    }
+  );
+
+  // 7. 14–60 Day Personal Pattern Insights (Non-medical)
+  router.post(
+    '/patterns',
+    authJwt,
+    aiLimiter,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = patternsBodySchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'INVALID_PATTERN_WINDOW',
+            message: 'Choose a pattern window between 14 and 60 days.',
+          },
+        });
+        return;
+      }
+
+      try {
+        const userId = req.authUser!.id;
+        const windowEnd = parsed.data.endDate || getManilaDateString();
+        const windowStart = addCalendarDays(windowEnd, -(parsed.data.days - 1));
+
+        const [logs, cycleSettings, cycleLogs] = await Promise.all([
+          store.listDailyEnergyLogs(userId, windowStart, windowEnd),
+          store.getCycleSettings(userId),
+          store.listCycleLogs(userId),
+        ]);
+
+        const stats = computePersonalPatternStats(logs);
+        let report: AiPatternReport = {
+          windowStart,
+          windowEnd,
+          daysTracked: stats.daysTracked,
+          avgSleepMinutes: stats.avgSleepMinutes,
+          topMood: stats.topMood,
+          topWeather: stats.topWeather,
+          moodCounts: stats.moodCounts,
+          weatherCounts: stats.weatherCounts,
+          summary:
+            stats.daysTracked >= 3
+              ? `Across ${stats.daysTracked} check-in days, your rhythm looks clearest when sleep stays near 7–9 hours.`
+              : 'Keep checking in for a few more days — your sleep, energy, and mood patterns will bloom here automatically.',
+          observations: stats.highlights,
+          gentleSuggestions: [
+            'Protect lighter days (Rest or 30%) for 1 small essential so your weekly momentum stays calm.',
+            'Try logging your bedtime or importing a Huawei Health sleep screenshot right after waking up.',
+          ],
+          source: 'deterministic',
+          disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+        };
+
+        if (config.geminiApiKey && logs.length >= 3) {
+          try {
+            const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 9000);
+            try {
+              const summaryInput = {
+                windowDays: parsed.data.days,
+                daysTracked: stats.daysTracked,
+                avgSleepMinutes: stats.avgSleepMinutes,
+                sweetSpotSleepDays: stats.sweetSpotSleepDays,
+                topMood: stats.topMood,
+                topWeather: stats.topWeather,
+                highEnergyDaysCount: stats.highEnergyDaysCount,
+                restDaysCount: stats.restDaysCount,
+                cycleTrackingEnabled: cycleSettings.trackingEnabled,
+                loggedPeriodsCount: cycleSettings.trackingEnabled ? cycleLogs.length : 0,
+              };
+
+              const response = await ai.models.generateContent({
+                model: config.geminiPrimaryModel,
+                contents: `Aggregated wellness rhythm summary:\n${JSON.stringify(summaryInput)}`,
+                config: {
+                  abortSignal: controller.signal,
+                  systemInstruction:
+                    'You summarize personal sleep, energy, and mood pacing patterns warmly in plain English. Never provide medical advice or diagnoses. Return JSON with summary (1-2 sentences), observations (2-3 short bullets), and gentleSuggestions (2 practical planning ideas).',
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      summary: { type: Type.STRING },
+                      observations: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      gentleSuggestions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['summary', 'observations', 'gentleSuggestions'],
+                  },
+                  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+                },
+              });
+
+              const aiJson = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+              if (typeof aiJson.summary === 'string' && aiJson.summary.trim()) {
+                report = {
+                  ...report,
+                  summary: aiJson.summary.trim().slice(0, 260),
+                  observations: Array.isArray(aiJson.observations)
+                    ? aiJson.observations
+                        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                        .slice(0, 4)
+                    : report.observations,
+                  gentleSuggestions: Array.isArray(aiJson.gentleSuggestions)
+                    ? aiJson.gentleSuggestions
+                        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                        .slice(0, 3)
+                    : report.gentleSuggestions,
+                  source: 'gemini',
+                };
+              }
+            } finally {
+              clearTimeout(timer);
+            }
+          } catch {
+            // Keep deterministic report
+          }
+        }
+
+        await store.saveAiEnergyInsight(userId, {
+          kind: 'pattern_report',
+          windowStart,
+          windowEnd,
+          payload: report as unknown as Record<string, unknown>,
+        });
+
+        res.json({ data: { report }, error: null });
+      } catch {
+        res.status(500).json({
+          data: null,
+          error: {
+            code: 'PATTERN_INSIGHTS_ERROR',
+            message: 'Could not generate pattern insights right now.',
+          },
+        });
+      }
+    }
+  );
+
+  return router;
+}

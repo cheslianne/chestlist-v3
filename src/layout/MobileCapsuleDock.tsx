@@ -1,0 +1,230 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { motion } from 'motion/react';
+import { Eye, EyeOff, Bell, LogOut, Download, Tags, Sparkles, RefreshCw } from 'lucide-react';
+import { PRIMARY_SPACES } from './navigation';
+import { getSpaceIcon, type ShellControlsProps } from './VerticalSidebar';
+import { ChestIcon } from '../components/Navbar';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
+import { CATEGORY_WARNING_THRESHOLD_PERCENT } from '../domain/budget';
+import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { cn } from '../lib/cn';
+
+export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
+  onSelectSpace,
+  currentTheme,
+  onThemeChange,
+  discreteMode,
+  onToggleDiscreteMode,
+  activeReminders,
+  categoryLimits,
+  onNavigateDebtReminder,
+  user,
+  onExportData,
+  onResetData,
+  onOpenLogoutModal,
+  autoReadMoodOnSave,
+  onToggleAutoReadMoodOnSave,
+  onOpenCategoriesModal,
+}) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  const warningCount = categoryLimits.filter(
+    (c) => c.limitCentavos > 0 && c.percent >= CATEGORY_WARNING_THRESHOLD_PERCENT
+  ).length;
+  const totalAlerts = activeReminders.length + warningCount;
+  const userInitial = (user?.name || user?.email || 'C').trim().charAt(0).toUpperCase();
+
+  return (
+    <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-[var(--c-card)]/95 backdrop-blur-md border-b border-[var(--c-border-strong)]">
+      <button
+        type="button"
+        onClick={() => onSelectSpace('overview')}
+        className="flex items-center gap-2 cursor-pointer"
+      >
+        <span className="w-8 h-8 rounded-[11px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary)] flex items-center justify-center">
+          <ChestIcon className="w-4 h-4" />
+        </span>
+        <span className="text-base font-extrabold tracking-tight text-[var(--c-tertiary)]">
+          Chestlist
+        </span>
+      </button>
+
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onToggleDiscreteMode}
+          aria-pressed={discreteMode}
+          aria-label={discreteMode ? 'Turn off Discrete Mode' : 'Turn on Discrete Mode'}
+          className={cn(
+            'w-10 h-10 rounded-[12px] border flex items-center justify-center cursor-pointer transition-colors',
+            discreteMode
+              ? 'bg-[var(--c-secondary-soft)] border-[var(--c-secondary)] text-[var(--c-secondary)]'
+              : 'bg-[var(--c-card-pure)] border-[var(--c-border)] text-[var(--c-muted)]'
+          )}
+        >
+          {discreteMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </button>
+
+        <ThemeSwitcher currentTheme={currentTheme} onThemeChange={onThemeChange} />
+
+        {totalAlerts > 0 && (
+          <button
+            type="button"
+            onClick={onNavigateDebtReminder}
+            aria-label={`${totalAlerts} alerts`}
+            className="relative w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[10px] font-extrabold flex items-center justify-center">
+              {totalAlerts}
+            </span>
+          </button>
+        )}
+
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label="Open settings menu"
+            className="w-10 h-10 rounded-full bg-[var(--c-primary-btn)] text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
+          >
+            {userInitial}
+          </button>
+
+          {menuOpen && (
+            <div className="absolute right-0 mt-2 w-60 rounded-[18px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xl p-2.5 space-y-1 z-50">
+              <div className="px-2.5 py-1.5 border-b border-[var(--c-border)]">
+                <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
+                  {user?.name || 'My Chestlist'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenCategoriesModal();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+              >
+                <Tags className="w-4 h-4 text-[var(--c-primary)]" />
+                <span>Expense Categories</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleAutoReadMoodOnSave(!autoReadMoodOnSave)}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[var(--c-secondary)]" />
+                  <span>Auto-read mood</span>
+                </span>
+                <span className="text-[10px] font-extrabold">
+                  {autoReadMoodOnSave ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onExportData();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-[var(--c-secondary)]" />
+                <span>Export Backup</span>
+              </button>
+              {isDevDemoModeEnabled() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onResetData();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Reset Sample Data</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenLogoutModal();
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+/**
+ * Stitch Floating 5-Icon Mobile Capsule Dock (ADR-025).
+ * Fits all 5 spaces in one tap on mobile — zero "More" overflow drawer, zero Quick Capture.
+ */
+export const MobileCapsuleDock: React.FC<{
+  activeSpace: ShellControlsProps['activeSpace'];
+  onSelectSpace: ShellControlsProps['onSelectSpace'];
+}> = ({ activeSpace, onSelectSpace }) => {
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1.5 shadow-[0_12px_28px_-8px_var(--c-shadow)]"
+    >
+      <div className="grid grid-cols-5 gap-1">
+        {PRIMARY_SPACES.map((space) => {
+          const Icon = getSpaceIcon(space.id);
+          const isActive = activeSpace === space.id;
+          return (
+            <button
+              key={space.id}
+              type="button"
+              onClick={() => onSelectSpace(space.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={cn(
+                'relative flex flex-col items-center justify-center rounded-full py-2 min-h-[48px] transition-colors cursor-pointer',
+                isActive ? 'text-[var(--c-tertiary)]' : 'text-[var(--c-muted)]'
+              )}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="stitch-mobile-capsule-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)]"
+                />
+              )}
+              <Icon
+                className={cn(
+                  'w-[18px] h-[18px]',
+                  isActive ? 'text-[var(--c-primary)]' : 'text-[var(--c-muted)]'
+                )}
+                strokeWidth={isActive ? 2.4 : 2}
+              />
+              <span className="text-[10px] font-extrabold mt-0.5 leading-none">
+                {space.shortLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+};

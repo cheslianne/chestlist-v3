@@ -1,0 +1,443 @@
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { addCalendarDays, getManilaDateString } from '../domain/dates';
+import {
+  buildCycleCalendarMap,
+  clampCycleLength,
+  clampPeriodLength,
+  computeCycleStatus,
+  CYCLE_NON_MEDICAL_DISCLAIMER,
+  type CycleCalendarDayInfo,
+  type CyclePhaseStatus,
+} from '../domain/cycle';
+import {
+  buildDeterministicDayPlan,
+  classifySleepQuality,
+  computeDailyFocusCapacityMinutes,
+  computePersonalPatternStats,
+  type DayPlanProposal,
+  type PersonalPatternStats,
+  type SleepQualityGuide,
+} from '../domain/energy';
+import type {
+  AiPatternReport,
+  CycleLog,
+  CycleSettings,
+  DailyEnergyLog,
+  HuaweiSleepProposal,
+  PlannerTask,
+} from '../types';
+
+export interface EnergyCycleDashboardPayload {
+  date: string;
+  dailyLog: DailyEnergyLog | null;
+  sleepQuality: SleepQualityGuide;
+  recommendedCapacityMinutes: number;
+  cycleSettings: CycleSettings;
+  cycleStatus: CyclePhaseStatus;
+  cycleLogs: CycleLog[];
+  cycleCalendar: CycleCalendarDayInfo[];
+  recentLogs: DailyEnergyLog[];
+  patternStats: PersonalPatternStats;
+  latestDayPlan: DayPlanProposal | null;
+  latestPatternReport: AiPatternReport | null;
+  disclaimer: string;
+}
+
+const DEMO_STORAGE_KEY = 'chestlist_dev_demo_energy_cycle_v1';
+
+interface DemoEnergyState {
+  logs: Record<string, DailyEnergyLog>;
+  cycleSettings: CycleSettings;
+  cycleLogs: CycleLog[];
+  latestDayPlan: DayPlanProposal | null;
+  latestPatternReport: AiPatternReport | null;
+}
+
+async function getBearerToken(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token ?? null;
+}
+
+async function shouldUseDevDemoStore(): Promise<boolean> {
+  if (!isDevDemoModeEnabled()) return false;
+  const token = await getBearerToken();
+  return !token;
+}
+
+function loadDemoState(): DemoEnergyState {
+  try {
+    const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as DemoEnergyState;
+  } catch {
+    // ignore storage errors in dev demo
+  }
+  const today = getManilaDateString();
+  const initial: DemoEnergyState = {
+    logs: {
+      [today]: {
+        id: 'demo-energy-today',
+        logDate: today,
+        sleepMinutes: 445,
+        bedtime: '23:15',
+        wakeTime: '06:40',
+        sleepScore: 81,
+        sleepStages: { deepMin: 112, lightMin: 238, remMin: 95, awakeMin: 14 },
+        restingHr: 64,
+        stressScore: 34,
+        steps: 6420,
+        energyLevel: '50',
+        recommendedCapacityMinutes: 180,
+        mood: 'Calm',
+        weather: 'Partly Cloudy',
+        moodReflection: 'Steady morning energy — ready for focused school blocks.',
+        source: 'manual',
+        updatedAt: new Date().toISOString(),
+      },
+    },
+    cycleSettings: {
+      trackingEnabled: false,
+      avgCycleLength: 28,
+      avgPeriodLength: 5,
+      consentAcceptedAt: null,
+    },
+    cycleLogs: [],
+    latestDayPlan: null,
+    latestPatternReport: null,
+  };
+  saveDemoState(initial);
+  return initial;
+}
+
+function saveDemoState(state: DemoEnergyState): void {
+  try {
+    window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await getBearerToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`/api/v1/energy-cycle${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: { ...headers, ...(init.headers || {}) },
+  });
+
+  let payload: { data?: T | null; error?: { code?: string; message?: string } | null } = {};
+  try {
+    payload = (await res.json()) as typeof payload;
+  } catch {
+    payload = {};
+  }
+
+  if (!res.ok || !payload.data) {
+    throw new Error(payload.error?.message || 'Could not complete your Energy & Cycle request.');
+  }
+
+  return payload.data;
+}
+
+export async function fetchEnergyCycleDashboard(
+  date: string = getManilaDateString()
+): Promise<EnergyCycleDashboardPayload> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    const dailyLog = state.logs[date] ?? null;
+    const [yearStr, monthStr] = date.split('-');
+    const fromDate = addCalendarDays(date, -29);
+    const recentLogs = Object.values(state.logs)
+      .filter((l) => l.logDate >= fromDate && l.logDate <= date)
+      .sort((a, b) => (a.logDate < b.logDate ? 1 : -1));
+    const cycleStatus = computeCycleStatus(date, state.cycleSettings, state.cycleLogs);
+    const cycleCalendar = buildCycleCalendarMap(
+      Number(yearStr),
+      Number(monthStr),
+      state.cycleSettings,
+      state.cycleLogs
+    );
+    return {
+      date,
+      dailyLog,
+      sleepQuality: classifySleepQuality(dailyLog?.sleepMinutes),
+      recommendedCapacityMinutes: computeDailyFocusCapacityMinutes({
+        energyLevel: dailyLog?.energyLevel,
+        sleepMinutes: dailyLog?.sleepMinutes,
+        cyclePhase: cycleStatus.phase,
+      }),
+      cycleSettings: state.cycleSettings,
+      cycleStatus,
+      cycleLogs: state.cycleLogs,
+      cycleCalendar,
+      recentLogs,
+      patternStats: computePersonalPatternStats(recentLogs),
+      latestDayPlan: state.latestDayPlan,
+      latestPatternReport: state.latestPatternReport,
+      disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+    };
+  }
+
+  return apiRequest<EnergyCycleDashboardPayload>(`/dashboard?date=${encodeURIComponent(date)}`);
+}
+
+export async function saveDailyEnergyLog(
+  date: string,
+  patch: Partial<Omit<DailyEnergyLog, 'id' | 'logDate' | 'updatedAt'>>
+): Promise<{
+  dailyLog: DailyEnergyLog;
+  sleepQuality: SleepQualityGuide;
+  recommendedCapacityMinutes: number;
+}> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    const existing = state.logs[date];
+    const cycleStatus = computeCycleStatus(date, state.cycleSettings, state.cycleLogs);
+    const nextSleep =
+      patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null);
+    const nextEnergy =
+      patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null);
+    const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+      energyLevel: nextEnergy,
+      sleepMinutes: nextSleep,
+      cyclePhase: cycleStatus.phase,
+    });
+    const dailyLog: DailyEnergyLog = {
+      id: existing?.id ?? `demo-energy-${date}`,
+      logDate: date,
+      sleepMinutes: nextSleep,
+      bedtime: patch.bedtime !== undefined ? patch.bedtime : (existing?.bedtime ?? null),
+      wakeTime: patch.wakeTime !== undefined ? patch.wakeTime : (existing?.wakeTime ?? null),
+      sleepScore: patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
+      sleepStages:
+        patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
+      restingHr: patch.restingHr !== undefined ? patch.restingHr : (existing?.restingHr ?? null),
+      stressScore:
+        patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
+      steps: patch.steps !== undefined ? patch.steps : (existing?.steps ?? null),
+      energyLevel: nextEnergy,
+      recommendedCapacityMinutes,
+      mood: patch.mood !== undefined ? patch.mood : (existing?.mood ?? null),
+      weather: patch.weather !== undefined ? patch.weather : (existing?.weather ?? null),
+      moodReflection:
+        patch.moodReflection !== undefined ? patch.moodReflection : (existing?.moodReflection ?? ''),
+      source: patch.source ?? existing?.source ?? 'manual',
+      updatedAt: new Date().toISOString(),
+    };
+    state.logs[date] = dailyLog;
+    saveDemoState(state);
+    return {
+      dailyLog,
+      sleepQuality: classifySleepQuality(dailyLog.sleepMinutes),
+      recommendedCapacityMinutes,
+    };
+  }
+
+  return apiRequest(`/daily/${encodeURIComponent(date)}`, {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function updateCycleSettings(input: {
+  trackingEnabled: boolean;
+  avgCycleLength?: number;
+  avgPeriodLength?: number;
+  consentAccepted?: boolean;
+}): Promise<{ settings: CycleSettings; cycleStatus: CyclePhaseStatus }> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    const consentAcceptedAt = input.consentAccepted
+      ? state.cycleSettings.consentAcceptedAt || new Date().toISOString()
+      : state.cycleSettings.consentAcceptedAt;
+    if (input.trackingEnabled && !consentAcceptedAt) {
+      throw new Error(
+        'Please review and accept the privacy consent before turning on menstrual cycle tracking.'
+      );
+    }
+    state.cycleSettings = {
+      trackingEnabled: input.trackingEnabled,
+      avgCycleLength: clampCycleLength(input.avgCycleLength ?? state.cycleSettings.avgCycleLength),
+      avgPeriodLength: clampPeriodLength(
+        input.avgPeriodLength ?? state.cycleSettings.avgPeriodLength
+      ),
+      consentAcceptedAt,
+    };
+    saveDemoState(state);
+    return {
+      settings: state.cycleSettings,
+      cycleStatus: computeCycleStatus(getManilaDateString(), state.cycleSettings, state.cycleLogs),
+    };
+  }
+
+  return apiRequest('/cycle/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function saveCycleLog(input: {
+  periodStartDate: string;
+  periodEndDate?: string | null;
+  notes?: string;
+}): Promise<{ log: CycleLog; cycleStatus: CyclePhaseStatus }> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    if (!state.cycleSettings.trackingEnabled) {
+      throw new Error('Turn on menstrual cycle tracking first before logging period dates.');
+    }
+    const existingIdx = state.cycleLogs.findIndex(
+      (l) => l.periodStartDate === input.periodStartDate
+    );
+    const log: CycleLog = {
+      id: existingIdx >= 0 ? state.cycleLogs[existingIdx].id : `demo-cycle-${Date.now()}`,
+      periodStartDate: input.periodStartDate,
+      periodEndDate: input.periodEndDate ?? null,
+      notes: input.notes?.trim() || undefined,
+      createdAt:
+        existingIdx >= 0 ? state.cycleLogs[existingIdx].createdAt : new Date().toISOString(),
+    };
+    if (existingIdx >= 0) {
+      state.cycleLogs[existingIdx] = log;
+    } else {
+      state.cycleLogs.unshift(log);
+    }
+    saveDemoState(state);
+    return {
+      log,
+      cycleStatus: computeCycleStatus(getManilaDateString(), state.cycleSettings, state.cycleLogs),
+    };
+  }
+
+  return apiRequest('/cycle/logs', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteCycleLog(logId: string): Promise<boolean> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    state.cycleLogs = state.cycleLogs.filter((l) => l.id !== logId);
+    saveDemoState(state);
+    return true;
+  }
+
+  const res = await apiRequest<{ deleted: boolean }>(`/cycle/logs/${encodeURIComponent(logId)}`, {
+    method: 'DELETE',
+  });
+  return res.deleted;
+}
+
+export async function importHuaweiHealthScreenshot(
+  imageBase64: string
+): Promise<{ proposal: HuaweiSleepProposal; disclaimer: string }> {
+  if (await shouldUseDevDemoStore()) {
+    return {
+      proposal: {
+        sleepMinutes: 452,
+        bedtime: '23:18',
+        wakeTime: '06:50',
+        sleepScore: 84,
+        sleepStages: { deepMin: 118, lightMin: 244, remMin: 90, awakeMin: 12 },
+        confidence: 0.91,
+        summary: 'Sample preview: 7h 32m sleep (84 score) from Huawei Health.',
+      },
+      disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+    };
+  }
+
+  return apiRequest('/import-huawei-screenshot', {
+    method: 'POST',
+    body: JSON.stringify({ imageBase64 }),
+  });
+}
+
+export async function generateEnergyDayPlan(input: {
+  date?: string;
+  discreteMode?: boolean;
+  demoTasks?: readonly PlannerTask[];
+}): Promise<DayPlanProposal> {
+  const date = input.date || getManilaDateString();
+
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    const dailyLog = state.logs[date] ?? null;
+    const cycleStatus = computeCycleStatus(date, state.cycleSettings, state.cycleLogs);
+    const plan = buildDeterministicDayPlan({
+      date,
+      energyLevel: dailyLog?.energyLevel,
+      sleepMinutes: dailyLog?.sleepMinutes,
+      cyclePhase: cycleStatus.phase,
+      cycleDay: cycleStatus.cycleDay,
+      discreteMode: input.discreteMode,
+      tasks: (input.demoTasks || [])
+        .filter((t) => t.status !== 'done')
+        .map((t) => ({
+          id: t.id,
+          title: t.title,
+          priority: t.priority,
+          estimatedMinutes: t.estimatedMinutes,
+          isTopThree: t.isTopThree,
+          dueDate: t.dueDate,
+        })),
+    });
+    state.latestDayPlan = plan;
+    saveDemoState(state);
+    return plan;
+  }
+
+  const res = await apiRequest<{ plan: DayPlanProposal }>('/day-plan', {
+    method: 'POST',
+    body: JSON.stringify({ date, discreteMode: Boolean(input.discreteMode) }),
+  });
+  return res.plan;
+}
+
+export async function generateEnergyPatternReport(
+  days: number = 30
+): Promise<AiPatternReport> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    const windowEnd = getManilaDateString();
+    const windowStart = addCalendarDays(windowEnd, -(days - 1));
+    const logs = Object.values(state.logs).filter(
+      (l) => l.logDate >= windowStart && l.logDate <= windowEnd
+    );
+    const stats = computePersonalPatternStats(logs);
+    const report: AiPatternReport = {
+      windowStart,
+      windowEnd,
+      daysTracked: stats.daysTracked,
+      avgSleepMinutes: stats.avgSleepMinutes,
+      topMood: stats.topMood,
+      topWeather: stats.topWeather,
+      moodCounts: stats.moodCounts,
+      weatherCounts: stats.weatherCounts,
+      summary:
+        stats.daysTracked >= 2
+          ? `Across ${stats.daysTracked} check-ins, keeping your sleep near 7–9 hours pairs with calmer, steadier days.`
+          : 'Log a few more days of sleep, energy, and mood to see your personal trends take shape.',
+      observations: stats.highlights,
+      gentleSuggestions: [
+        'Use Rest or 30% mode on short-sleep days so you still finish 1 calm priority.',
+        'Drop a Huawei Health sleep screenshot in the morning to log in two taps.',
+      ],
+      source: 'deterministic',
+      disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+    };
+    state.latestPatternReport = report;
+    saveDemoState(state);
+    return report;
+  }
+
+  const res = await apiRequest<{ report: AiPatternReport }>('/patterns', {
+    method: 'POST',
+    body: JSON.stringify({ days }),
+  });
+  return res.report;
+}
