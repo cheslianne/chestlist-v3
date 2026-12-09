@@ -42,6 +42,7 @@ interface SundayResetModalProps {
   date: string;
   financialHealth: FinancialHealthOverview;
   discreteMode: boolean;
+  habitCompletionPct?: number;
   onCompleted: () => Promise<void>;
   showToast?: (message: string) => void;
 }
@@ -62,6 +63,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
   date,
   financialHealth,
   discreteMode,
+  habitCompletionPct = 0,
   onCompleted,
   showToast,
 }) => {
@@ -129,6 +131,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
         reflectionNote,
         totalSpentCentavos: financialHealth.budgetSpentCentavos,
         closingBalanceCentavos: financialHealth.allAccountsTotalCentavos,
+        habitCompletionPct,
       });
       await onCompleted();
       const updatedHistory = await fetchWeeklyReviewHistory();

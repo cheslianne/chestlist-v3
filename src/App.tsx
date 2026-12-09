@@ -33,6 +33,7 @@ import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
 import { getManilaDateString } from './domain/dates';
 import { PRIORITY_META } from './domain/planner';
 import type { DayPlanProposal } from './domain/energy';
+import type { YearlyHabitDashboard } from './domain/habits';
 import { useDiscreteMode } from './hooks/useDiscreteMode';
 import {
   fetchEnergyCycleDashboard,
@@ -46,6 +47,16 @@ import {
   updatePlannerTask,
   type PlannerDashboardPayload,
 } from './services/planner';
+import {
+  fetchMonthlyHabits,
+  fetchYearlyHabits,
+  tickHabit,
+  type MonthlyHabitsPayload,
+} from './services/habits';
+import {
+  fetchCompassAndGoals,
+  type CompassGoalsPayload,
+} from './services/compass';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -95,9 +106,16 @@ export default function App() {
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
   const [diaryEntries, setDiaryEntries] = useState<DiaryEntry[]>([]);
 
-  // Phase B Life Core data states (Planner & Energy/Cycle)
+  // Phase B & C Life Core data states (Planner, Energy/Cycle, Habits & Goals/Compass)
   const [plannerData, setPlannerData] = useState<PlannerDashboardPayload | null>(null);
   const [energyData, setEnergyData] = useState<EnergyCycleDashboardPayload | null>(null);
+  const [habitsYear, setHabitsYear] = useState<number>(() => Number(getManilaDateString().slice(0, 4)));
+  const [habitsMonth, setHabitsMonth] = useState<number>(() => Number(getManilaDateString().slice(5, 7)));
+  const [habitsData, setHabitsData] = useState<MonthlyHabitsPayload | null>(null);
+  const [yearlyHabitsData, setYearlyHabitsData] = useState<YearlyHabitDashboard | null>(null);
+  const [loadingYearlyHabits, setLoadingYearlyHabits] = useState<boolean>(false);
+  const [goalsYear, setGoalsYear] = useState<number>(() => Number(getManilaDateString().slice(0, 4)));
+  const [compassData, setCompassData] = useState<CompassGoalsPayload | null>(null);
 
   // Diary PIN Session State (10-minute inactivity timeout)
   const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
@@ -187,6 +205,37 @@ export default function App() {
     }
   }, []);
 
+  // Load Phase C Habits & Compass data
+  const reloadHabits = useCallback(async (year: number, month: number) => {
+    try {
+      const payload = await fetchMonthlyHabits(year, month);
+      setHabitsData(payload);
+    } catch (err) {
+      console.error('[Chestlist][reloadHabits]', err);
+    }
+  }, []);
+
+  const reloadCompass = useCallback(async (year: number) => {
+    try {
+      const payload = await fetchCompassAndGoals(year);
+      setCompassData(payload);
+    } catch (err) {
+      console.error('[Chestlist][reloadCompass]', err);
+    }
+  }, []);
+
+  const handleLoadYearlyHabits = useCallback(async (year: number) => {
+    setLoadingYearlyHabits(true);
+    try {
+      const dashboard = await fetchYearlyHabits(year);
+      setYearlyHabitsData(dashboard);
+    } catch (err) {
+      console.error('[Chestlist][handleLoadYearlyHabits]', err);
+    } finally {
+      setLoadingYearlyHabits(false);
+    }
+  }, []);
+
   // Load all initial data
   const reloadData = useCallback(async () => {
     setLoadError(false);
@@ -226,20 +275,36 @@ export default function App() {
       setChecklist(checklistData);
       setDiaryEntries(diaryData);
       setAutoReadMoodOnSave(api.getAutoReadMoodOnSaveSetting());
-      await reloadLifeData(selectedDate);
+      await Promise.all([
+        reloadLifeData(selectedDate),
+        reloadHabits(habitsYear, habitsMonth),
+        reloadCompass(goalsYear),
+      ]);
     } catch (err) {
       console.error('[Chestlist][reloadData]', err);
       setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, [reloadLifeData, selectedDate]);
+  }, [reloadLifeData, reloadHabits, reloadCompass, selectedDate, habitsYear, habitsMonth, goalsYear]);
 
   // Refresh Phase B data whenever selectedDate changes while signed in
   useEffect(() => {
     if (!isAuthenticated) return;
     void reloadLifeData(selectedDate);
   }, [isAuthenticated, selectedDate, reloadLifeData]);
+
+  // Refresh Phase C Habits when month/year changes
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void reloadHabits(habitsYear, habitsMonth);
+  }, [isAuthenticated, habitsYear, habitsMonth, reloadHabits]);
+
+  // Refresh Phase C Compass/Goals when year changes
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void reloadCompass(goalsYear);
+  }, [isAuthenticated, goalsYear, reloadCompass]);
 
   // Check auth session on startup and subscribe to Supabase auth changes
   useEffect(() => {
@@ -816,9 +881,20 @@ export default function App() {
                 checklist={checklist}
                 plannerData={plannerData}
                 energyData={energyData}
+                habitsData={habitsData}
                 onQuickAddTask={handleQuickAddTask}
                 onToggleTaskDone={handleToggleTaskDone}
                 onQuickSetEnergy={handleQuickSetEnergy}
+                onQuickTickHabit={async (habitId, currentlyDone) => {
+                  const res = await tickHabit(habitId, {
+                    logDate: habitsData?.todayStr ?? selectedDate,
+                    completed: !currentlyDone,
+                  });
+                  await reloadHabits(habitsYear, habitsMonth);
+                  if (!currentlyDone && res.dayTree.stage === 5) {
+                    showToast('100% Full Bloom! Your habit tree blossomed today!');
+                  }
+                }}
                 onOpenSpace={handleOpenSpace}
                 onOpenQuickDeposit={() => setIsAddSavingsModalOpen(true)}
                 onRefreshAll={reloadData}
@@ -839,6 +915,21 @@ export default function App() {
                 checklistItems={checklist}
                 debts={debts}
                 savingsGoals={savingsGoals}
+                habitsYear={habitsYear}
+                habitsMonth={habitsMonth}
+                onChangeHabitsYearMonth={(y, m) => {
+                  setHabitsYear(y);
+                  setHabitsMonth(m);
+                }}
+                habitsData={habitsData}
+                yearlyHabitsData={yearlyHabitsData}
+                loadingYearlyHabits={loadingYearlyHabits}
+                onLoadYearlyHabits={handleLoadYearlyHabits}
+                onRefreshHabits={() => reloadHabits(habitsYear, habitsMonth)}
+                goalsYear={goalsYear}
+                onChangeGoalsYear={setGoalsYear}
+                compassData={compassData}
+                onRefreshCompass={() => reloadCompass(goalsYear)}
                 onRefreshPlanner={() => reloadLifeData(selectedDate)}
                 onRefreshChecklist={reloadData}
                 onJumpToFinances={(sub) => handleOpenSpace('finances', sub)}

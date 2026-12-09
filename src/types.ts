@@ -595,4 +595,96 @@ export interface AiPatternReport {
   disclaimer: string;
 }
 
+// =============================================================================
+// Phase C — Habits & Growing Forest, Life Compass, Goals & Word of the Year
+// =============================================================================
+
+export type HabitCadence = 'daily' | 'weekly' | 'monthly' | 'yearly';
+export type CompassDimension =
+  | 'current_reality'
+  | 'ideal_vision'
+  | 'non_negotiable'
+  | 'challenge'
+  | 'opportunity';
+export type GoalStatus = 'not_started' | 'in_progress' | 'achieved';
+
+export interface HabitRecord {
+  id: string;
+  title: string;
+  cadence: HabitCadence;
+  weeklyGoalCount: number;
+  lifeArea: LifeArea;
+  icon: string;
+  color: string;
+  isArchived: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface HabitLogRecord {
+  id: string;
+  habitId: string;
+  logDate: string; // YYYY-MM-DD
+  completed: boolean;
+  durationMinutes: number | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface MonthlyLearningRecord {
+  id: string;
+  year: number;
+  month: number;
+  learnings: string[];
+  habitReflection: string;
+  moodReflection: string;
+  reminders: string[];
+  updatedAt: string;
+}
+
+export interface LifeCompassItem {
+  id: string;
+  lifeArea: LifeArea;
+  dimension: CompassDimension;
+  title: string;
+  description: string;
+  icon: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LifeSubgoal {
+  id: string;
+  goalId: string;
+  title: string;
+  completed: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface LifeGoal {
+  id: string;
+  title: string;
+  lifeArea: LifeArea;
+  year: number;
+  month: number | null;
+  status: GoalStatus;
+  targetDate: string | null;
+  createdAt: string;
+  subgoals: LifeSubgoal[];
+}
+
+export interface VisionBoardYear {
+  id: string;
+  year: number;
+  wordOfYear: string;
+  yearlyFocus: string;
+  bigVision: string[];
+  nonNegotiables: string[];
+  gratitudeIntentions: string[];
+  updatedAt: string;
+}
+
+
 

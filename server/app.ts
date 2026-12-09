@@ -19,6 +19,11 @@ import {
   SupabaseLifeStore,
   type LifeStore,
 } from './services/lifeStore.ts';
+import {
+  InMemoryGrowthStore,
+  SupabaseGrowthStore,
+  type GrowthStore,
+} from './services/growthStore.ts';
 import { createNotesRouter, type PasswordVerifier } from './routes/notes.ts';
 import { createAiRouter } from './routes/ai.ts';
 import {
@@ -26,11 +31,14 @@ import {
   type HuaweiScreenshotExtractor,
 } from './routes/energyCycle.ts';
 import { createPlannerRouter } from './routes/planner.ts';
+import { createHabitsRouter } from './routes/habits.ts';
+import { createCompassRouter } from './routes/compass.ts';
 
 export interface CreateAppOptions {
   config?: ServerConfig;
   notesStore?: NotesSecurityStore;
   lifeStore?: LifeStore;
+  growthStore?: GrowthStore;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   verifyToken?: TokenVerifier;
   verifyPassword?: PasswordVerifier;
@@ -44,6 +52,7 @@ export function createApp(options: CreateAppOptions = {}): {
   config: ServerConfig;
   notesStore: NotesSecurityStore;
   lifeStore: LifeStore;
+  growthStore: GrowthStore;
 } {
   const config = options.config ?? loadServerConfig();
   const app = express();
@@ -76,6 +85,12 @@ export function createApp(options: CreateAppOptions = {}): {
     (config.supabaseUrl && config.supabaseServiceRoleKey
       ? new SupabaseLifeStore(config)
       : new InMemoryLifeStore(config.diaryEncryptionKey));
+
+  const growthStore: GrowthStore =
+    options.growthStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseGrowthStore(config)
+      : new InMemoryGrowthStore());
 
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
@@ -129,6 +144,23 @@ export function createApp(options: CreateAppOptions = {}): {
   );
 
   app.use(
+    '/api/v1/habits',
+    createHabitsRouter({
+      growthStore,
+      lifeStore,
+      authJwt,
+    })
+  );
+
+  app.use(
+    '/api/v1',
+    createCompassRouter({
+      growthStore,
+      authJwt,
+    })
+  );
+
+  app.use(
     '/api/v1',
     createPlannerRouter({
       store: lifeStore,
@@ -138,6 +170,6 @@ export function createApp(options: CreateAppOptions = {}): {
 
   app.use(errorHandler);
 
-  return { app, config, notesStore, lifeStore };
+  return { app, config, notesStore, lifeStore, growthStore };
 }
 

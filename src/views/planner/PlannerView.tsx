@@ -11,8 +11,6 @@ import {
   Sparkles,
   FolderKanban,
   Wallet,
-  Sprout,
-  Compass,
   Sun,
 } from 'lucide-react';
 import {
@@ -25,6 +23,7 @@ import {
 import { ChecklistTab } from '../../components/ChecklistTab';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
+import type { YearlyHabitDashboard } from '../../domain/habits';
 import {
   buildQuietFinanceMarkers,
   formatMinuteOfDay,
@@ -43,6 +42,8 @@ import {
   updateTimeBlock,
   type PlannerDashboardPayload,
 } from '../../services/planner';
+import type { MonthlyHabitsPayload } from '../../services/habits';
+import type { CompassGoalsPayload } from '../../services/compass';
 import type {
   ChecklistItem,
   DebtItem,
@@ -51,6 +52,8 @@ import type {
   SavingsGoal,
   TaskPriority,
 } from '../../types';
+import { HabitsSubView } from './HabitsSubView';
+import { GoalsSubView } from './GoalsSubView';
 import { cn } from '../../lib/cn';
 
 interface PlannerViewProps {
@@ -65,6 +68,18 @@ interface PlannerViewProps {
   checklistItems: ChecklistItem[];
   debts: DebtItem[];
   savingsGoals: SavingsGoal[];
+  habitsYear: number;
+  habitsMonth: number;
+  onChangeHabitsYearMonth: (year: number, month: number) => void;
+  habitsData: MonthlyHabitsPayload | null;
+  yearlyHabitsData: YearlyHabitDashboard | null;
+  loadingYearlyHabits: boolean;
+  onLoadYearlyHabits: (year: number) => Promise<void>;
+  onRefreshHabits: () => Promise<void>;
+  goalsYear: number;
+  onChangeGoalsYear: (year: number) => void;
+  compassData: CompassGoalsPayload | null;
+  onRefreshCompass: () => Promise<void>;
   onRefreshPlanner: () => Promise<void>;
   onRefreshChecklist: () => Promise<void>;
   onJumpToFinances: (subTab: 'savings' | 'debt-wallet') => void;
@@ -91,6 +106,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   checklistItems,
   debts,
   savingsGoals,
+  habitsYear,
+  habitsMonth,
+  onChangeHabitsYearMonth,
+  habitsData,
+  yearlyHabitsData,
+  loadingYearlyHabits,
+  onLoadYearlyHabits,
+  onRefreshHabits,
+  goalsYear,
+  onChangeGoalsYear,
+  compassData,
+  onRefreshCompass,
   onRefreshPlanner,
   onRefreshChecklist,
   onJumpToFinances,
@@ -1239,44 +1266,30 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         </div>
       )}
 
-      {/* SUB-TAB 3: HABITS (Phase C Preview) */}
+      {/* SUB-TAB 3: HABITS (12-Month Grid, Growing Habit Tree, Daily Forest, W/M/Y & Yearly) */}
       {activeSubTab === 'habits' && (
-        <StitchCard className="p-6 sm:p-8 flex flex-col sm:flex-row items-start gap-4">
-          <StitchMedallion tone="secondary" size="lg">
-            <Sprout className="w-6 h-6" />
-          </StitchMedallion>
-          <div className="space-y-1.5">
-            <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
-              Coming Next · Phase C
-            </span>
-            <h2 className="text-xl font-extrabold text-[var(--c-tertiary)]">
-              12-Month Habit Forest &amp; Growing Tree
-            </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)] max-w-2xl leading-relaxed">
-              Daily, weekly, monthly, and yearly habits with one-click ticking, goal-based streaks, habit time tracking, and a 5-stage tree that grows from seed to bloom beside your tracker.
-            </p>
-          </div>
-        </StitchCard>
+        <HabitsSubView
+          year={habitsYear}
+          month={habitsMonth}
+          onChangeYearMonth={onChangeHabitsYearMonth}
+          monthlyData={habitsData}
+          yearlyData={yearlyHabitsData}
+          loadingYearly={loadingYearlyHabits}
+          onLoadYearly={onLoadYearlyHabits}
+          onRefresh={onRefreshHabits}
+          showToast={showToast}
+        />
       )}
 
-      {/* SUB-TAB 4: GOALS (Phase C Preview) */}
+      {/* SUB-TAB 4: GOALS (6 Areas of Life Compass, Goals & Sub-Goals, Word of the Year) */}
       {activeSubTab === 'goals' && (
-        <StitchCard className="p-6 sm:p-8 flex flex-col sm:flex-row items-start gap-4">
-          <StitchMedallion tone="primary" size="lg">
-            <Compass className="w-6 h-6" />
-          </StitchMedallion>
-          <div className="space-y-1.5">
-            <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
-              Coming Next · Phase C
-            </span>
-            <h2 className="text-xl font-extrabold text-[var(--c-tertiary)]">
-              Life Compass, 6-Area Goals &amp; Vision Board
-            </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)] max-w-2xl leading-relaxed">
-              Map your 6 Areas of Life (Finances, Career, Growth, Health, Relationships, Home), set your Word of the Year, break goals into sub-goals, and pin monthly vision images.
-            </p>
-          </div>
-        </StitchCard>
+        <GoalsSubView
+          year={goalsYear}
+          onChangeYear={onChangeGoalsYear}
+          data={compassData}
+          onRefresh={onRefreshCompass}
+          showToast={showToast}
+        />
       )}
     </div>
   );

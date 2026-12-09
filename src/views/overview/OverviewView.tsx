@@ -12,6 +12,7 @@ import {
   Moon,
   ShieldCheck,
   Clock,
+  Check,
 } from 'lucide-react';
 import {
   StitchCard,
@@ -19,6 +20,7 @@ import {
   StitchMedallion,
   StitchProgressTrack,
 } from '../../components/ui';
+import { HabitTreeIllustration } from '../../components/HabitTreeIllustration';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
 import { computeChecklistProgress } from '../../domain/checklist';
@@ -26,6 +28,7 @@ import { ENERGY_PRESETS, formatSleepDuration } from '../../domain/energy';
 import { formatMinuteOfDay, PRIORITY_META } from '../../domain/planner';
 import type { EnergyCycleDashboardPayload } from '../../services/energyCycle';
 import type { PlannerDashboardPayload } from '../../services/planner';
+import type { MonthlyHabitsPayload } from '../../services/habits';
 import type {
   ChecklistItem,
   EnergyLevel,
@@ -44,9 +47,11 @@ interface OverviewViewProps {
   checklist: ChecklistItem[];
   plannerData: PlannerDashboardPayload | null;
   energyData: EnergyCycleDashboardPayload | null;
+  habitsData: MonthlyHabitsPayload | null;
   onQuickAddTask: (title: string) => Promise<void>;
   onToggleTaskDone: (taskId: string, currentlyDone: boolean) => Promise<void>;
   onQuickSetEnergy: (level: EnergyLevel) => Promise<void>;
+  onQuickTickHabit: (habitId: string, currentlyDone: boolean) => Promise<void>;
   onOpenSpace: (space: PrimarySpace, subTab?: string) => void;
   onOpenQuickDeposit: () => void;
   onRefreshAll: () => Promise<void>;
@@ -64,9 +69,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   checklist,
   plannerData,
   energyData,
+  habitsData,
   onQuickAddTask,
   onToggleTaskDone,
   onQuickSetEnergy,
+  onQuickTickHabit,
   onOpenSpace,
   onOpenQuickDeposit,
   onRefreshAll,
@@ -416,6 +423,86 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </p>
             )}
           </StitchCard>
+
+          {/* Today's Growing Habit Tree 1-Tap Bloom Card (R-40) */}
+          <StitchCard className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <HabitTreeIllustration
+                  stage={habitsData?.analytics.todayTree.stage ?? 1}
+                  size="md"
+                />
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">
+                    Today’s Habit Tree · Stage {habitsData?.analytics.todayTree.stage ?? 1}/5
+                  </span>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    {habitsData?.analytics.todayTree.name ?? 'Seed'} (
+                    {habitsData?.analytics.momentumRings.todayPct ?? 0}%)
+                  </h2>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    Tap a habit below to watch your tree grow
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSpace('planner', 'habits')}
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer shrink-0"
+              >
+                <span>Habit Forest</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {(() => {
+              const dailyHabits = (habitsData?.habits ?? []).filter(
+                (h) => h.cadence === 'daily' && !h.isArchived
+              );
+              const todayKey = habitsData?.todayStr ?? selectedDate;
+              if (dailyHabits.length === 0) {
+                return (
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    Plant your first habit in Planner → Habits to grow your daily forest.
+                  </p>
+                );
+              }
+              return (
+                <div className="flex flex-wrap gap-2">
+                  {dailyHabits.slice(0, 6).map((h) => {
+                    const done = (habitsData?.logs ?? []).some(
+                      (l) => l.habitId === h.id && l.logDate === todayKey && l.completed
+                    );
+                    return (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => void onQuickTickHabit(h.id, done)}
+                        aria-pressed={done}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer',
+                          done
+                            ? 'text-white border-transparent shadow-xs'
+                            : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border-strong)] hover:bg-[var(--c-soft)]'
+                        )}
+                        style={done ? { backgroundColor: h.color } : undefined}
+                      >
+                        <span
+                          className={cn(
+                            'w-4 h-4 rounded-full flex items-center justify-center',
+                            done ? 'bg-white/25' : 'border border-[var(--c-border-strong)]'
+                          )}
+                        >
+                          {done && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                        </span>
+                        <span>{h.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </StitchCard>
         </div>
 
         {/* Right 5 Cols: Energy & Cycle Pulse + Money Pulse */}
@@ -633,6 +720,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         date={selectedDate}
         financialHealth={financialHealth}
         discreteMode={discreteMode}
+        habitCompletionPct={habitsData?.analytics.momentumRings.last7DaysPct ?? 0}
         onCompleted={onRefreshAll}
         showToast={showToast}
       />

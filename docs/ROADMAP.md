@@ -44,15 +44,15 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## NOW — Phase C: Planner Habits & Goals + Finance Backend Parity
+## COMPLETED — Phase C: Planner Habits & Goals ✅
 
-1. **`Planner → Habits` (`R-40`–`R-42`):** 12 monthly daily habit grids (up to 15/mo), 1-click ticking, **5-Stage Growing Habit Tree & Daily Forest**, goal-based streaks, habit time tracking & archive, Weekly/Monthly/Yearly habits, Monthly Learning & Reflection, and self-updating **Yearly Dashboard**.
-2. **`Planner → Goals`:** **6 Areas of Life Compass** (Board & Table views across `Current Reality`, `Ideal Vision`, `Non-Negotiables`, `Challenges`, `Opportunities`), Monthly/Yearly **Goals & Sub-Goals**, 6-area progress bars, **Word of the Year**, and **Yearly Focus**.
-3. **Finance Backend Parity (`Finances`: `Budget`, `Savings`, `Debt & Wallet`):** Persisted `budgets` & `budget_category_limits` + Monday rollover cron, atomic RPC ledger mutations with `Idempotency-Key`, server-side SMS/CSV import, live **Deezer + Spotify Search** song curation pipeline (`ADR-005`), persisted debt reminder notifications, 15-min signed JSON/CSV exports, Calm Reset snapshot, and Playwright E2E + axe suite across all 5 Stitch Light Themes.
+1. **`Planner → Habits` (`R-40`–`R-42`):** 12 monthly daily habit grids (up to 15/mo), 1-click ticking, **5-Stage Growing Habit Tree & Daily Forest**, goal-based streaks, habit time tracking & archive, Weekly/Monthly/Yearly habits, Monthly Learning & Reflection, Overview 1-tap Habit Tree card, and self-updating **Yearly Dashboard**.
+2. **`Planner → Goals`:** **6 Areas of Life Compass** (Board & Table views across `Current Reality`, `Ideal Vision`, `Non-Negotiables`, `Challenges`, `Opportunities`), Monthly/Yearly **Goals & Sub-Goals**, 6-area progress bars, status donut, **Word of the Year**, and **Yearly Focus**.
+3. **Calm Reset Snapshot Table (`R-29`):** Added `calm_reset_snapshots` with strict RLS in migration `0004` *(live Deezer/Spotify external adapter & Playwright E2E remain optional follow-up polish when external API keys are connected)*.
 
 ---
 
-## LATER — Phase D: Compact Focus Timer, Warm Dark Mode, `.ics` Import & Android Sync
+## NOW — Phase D: Compact Focus Timer, Warm Dark Mode, `.ics` Import & Android Sync
 
 - **Compact Optional Focus Timer (`ADR-015`, `ADR-025`):** Unobtrusive `Start / Pause / Reset` timer card tucked cleanly inside `Planner → Today` + non-judgmental **Planned vs. Actual** reflection.
 - **Warm Dark Mode (`ADR-025`):** Warm matte dark variants across all **5 Stitch themes** (`[data-mode="dark"]`) + swappable Mood/Weather/Habit Tree icon packs.
