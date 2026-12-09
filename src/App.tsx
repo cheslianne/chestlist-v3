@@ -551,6 +551,16 @@ export default function App() {
     showToast('Expense removed.');
   };
 
+  const handleSetWeeklyBudget = async (amountCentavos: number) => {
+    const saved = await api.setWeeklyBudget(amountCentavos);
+    await reloadData();
+    showToast(
+      saved > 0
+        ? `Weekly allowance updated to ${api.formatPHP(saved)}.`
+        : 'Weekly allowance cap removed.'
+    );
+  };
+
   const handleSetCategoryLimit = async (categoryIdOrKey: string, limitCentavos: number) => {
     await api.setCategoryLimit(categoryIdOrKey, limitCentavos);
     await reloadData();
@@ -1044,6 +1054,7 @@ export default function App() {
                 onAddExpense={handleAddExpense}
                 onUpdateExpense={handleUpdateExpense}
                 onDeleteExpense={handleDeleteExpense}
+                onSetWeeklyBudget={handleSetWeeklyBudget}
                 onSetCategoryLimit={handleSetCategoryLimit}
                 onRemoveCategoryLimit={handleRemoveCategoryLimit}
                 onSubcategoryCreated={reloadData}

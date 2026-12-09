@@ -45,6 +45,7 @@ interface FinancesViewProps {
   onAddExpense: React.ComponentProps<typeof BudgetView>['onAddExpense'];
   onUpdateExpense: React.ComponentProps<typeof BudgetView>['onUpdateExpense'];
   onDeleteExpense: React.ComponentProps<typeof BudgetView>['onDeleteExpense'];
+  onSetWeeklyBudget?: React.ComponentProps<typeof BudgetView>['onSetWeeklyBudget'];
   onSetCategoryLimit: React.ComponentProps<typeof BudgetView>['onSetCategoryLimit'];
   onRemoveCategoryLimit: React.ComponentProps<typeof BudgetView>['onRemoveCategoryLimit'];
   onSubcategoryCreated: () => Promise<void>;
@@ -109,6 +110,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
+  onSetWeeklyBudget,
   onSetCategoryLimit,
   onRemoveCategoryLimit,
   onSubcategoryCreated,
@@ -203,6 +205,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             onAddExpense={onAddExpense}
             onUpdateExpense={onUpdateExpense}
             onDeleteExpense={onDeleteExpense}
+            onSetWeeklyBudget={onSetWeeklyBudget}
             onSetCategoryLimit={onSetCategoryLimit}
             onRemoveCategoryLimit={onRemoveCategoryLimit}
             onSubcategoryCreated={onSubcategoryCreated}

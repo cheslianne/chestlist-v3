@@ -679,7 +679,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <span>
                   Limit:{' '}
-                  {formatPHP(financialHealth.weeklyBudgetCentavos, { discrete: discreteMode })}
+                  {financialHealth.weeklyBudgetCentavos > 0
+                    ? formatPHP(financialHealth.weeklyBudgetCentavos, { discrete: discreteMode })
+                    : 'Not set'}
                 </span>
               </div>
             </div>

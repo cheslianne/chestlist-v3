@@ -4,6 +4,23 @@
 
 export const CATEGORY_WARNING_THRESHOLD_PERCENT = 80;
 export const CATEGORY_OVER_THRESHOLD_PERCENT = 100;
+export const MAX_WEEKLY_ALLOWANCE_CENTAVOS = 10_000_000_000; // ₱100,000,000 safety ceiling
+
+export const WEEKLY_ALLOWANCE_PRESETS_CENTAVOS = [
+  50000,   // ₱500
+  100000,  // ₱1,000
+  150000,  // ₱1,500
+  200000,  // ₱2,000
+  300000,  // ₱3,000
+  500000,  // ₱5,000
+] as const;
+
+export function sanitizeWeeklyAllowanceCentavos(amountCentavos: number): number {
+  if (!Number.isFinite(amountCentavos) || amountCentavos <= 0) {
+    return 0;
+  }
+  return Math.min(MAX_WEEKLY_ALLOWANCE_CENTAVOS, Math.round(amountCentavos));
+}
 
 export type CategoryAlertStatus = 'none' | 'normal' | 'near' | 'over';
 

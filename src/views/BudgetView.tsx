@@ -21,13 +21,18 @@ import {
   getCurrentWeekRange,
   resolveExpenseCategory,
 } from '../api';
+import { WEEKLY_ALLOWANCE_PRESETS_CENTAVOS } from '../domain/budget';
+import { parsePesoToCentavos } from '../domain/money';
 import {
   AlertOctagon,
   AlertTriangle,
   Calendar,
+  Check,
   CheckCircle2,
   History,
+  Pencil,
   Sparkles,
+  X,
 } from 'lucide-react';
 
 interface CategoryWithUsage extends CategoryConfig {
@@ -57,6 +62,7 @@ interface BudgetViewProps {
   }) => Promise<void>;
   onUpdateExpense: (id: string, updates: Partial<Expense>) => Promise<void>;
   onDeleteExpense: (id: string) => Promise<void>;
+  onSetWeeklyBudget?: (amountCentavos: number) => Promise<void>;
   onSetCategoryLimit?: (categoryIdOrKey: string, limitCentavos: number) => Promise<void>;
   onRemoveCategoryLimit?: (categoryIdOrKey: string) => Promise<void>;
   onSubcategoryCreated?: () => Promise<void>;
@@ -74,6 +80,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
+  onSetWeeklyBudget,
   onSetCategoryLimit,
   onRemoveCategoryLimit,
   onSubcategoryCreated,
@@ -84,6 +91,57 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   const [chartViewMode, setChartViewMode] = useState<'category' | 'subcategory'>('category');
   const [selectedBreakdownCatId, setSelectedBreakdownCatId] = useState<string>('');
   const [selectedCategoryFilterId, setSelectedCategoryFilterId] = useState<string | null>(null);
+  const [isEditingAllowance, setIsEditingAllowance] = useState(false);
+  const [allowanceInput, setAllowanceInput] = useState('');
+  const [allowanceError, setAllowanceError] = useState<string | null>(null);
+  const [isSavingAllowance, setIsSavingAllowance] = useState(false);
+
+  const openAllowanceEditor = () => {
+    const currentPesos = financialHealth.weeklyBudgetCentavos / 100;
+    setAllowanceInput(
+      currentPesos > 0
+        ? Number.isInteger(currentPesos)
+          ? String(currentPesos)
+          : currentPesos.toFixed(2)
+        : ''
+    );
+    setAllowanceError(null);
+    setIsEditingAllowance(true);
+  };
+
+  const handleSaveAllowance = async (overrideCentavos?: number) => {
+    if (!onSetWeeklyBudget) return;
+    let nextCentavos: number;
+    if (typeof overrideCentavos === 'number') {
+      nextCentavos = overrideCentavos;
+    } else {
+      const cleaned = allowanceInput.replace(/[₱,\s]/g, '').trim();
+      if (!cleaned) {
+        setAllowanceError('Enter your weekly allowance amount (for example, 1500).');
+        return;
+      }
+      if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) {
+        setAllowanceError('Use numbers only (for example, 1500 or 1500.50).');
+        return;
+      }
+      nextCentavos = parsePesoToCentavos(cleaned);
+      if (nextCentavos <= 0) {
+        setAllowanceError('Allowance must be greater than ₱0, or choose "Remove cap".');
+        return;
+      }
+    }
+
+    setIsSavingAllowance(true);
+    setAllowanceError(null);
+    try {
+      await onSetWeeklyBudget(nextCentavos);
+      setIsEditingAllowance(false);
+    } catch {
+      setAllowanceError('Could not save your allowance right now. Please try again.');
+    } finally {
+      setIsSavingAllowance(false);
+    }
+  };
 
   const activeCategories = useMemo(
     () => categories.filter((c) => !c.isArchived),
@@ -282,19 +340,41 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     financialHealth.budgetLeftCentavos,
   ]);
 
+  const previewAllowanceCentavos = useMemo(() => {
+    const cleaned = allowanceInput.replace(/[₱,\s]/g, '').trim();
+    if (!cleaned || !/^\d+(\.\d{1,2})?$/.test(cleaned)) return 0;
+    return parsePesoToCentavos(cleaned);
+  }, [allowanceInput]);
+
   return (
     <div className="space-y-7 pb-20 md:pb-12 animate-in fade-in duration-300">
-      {/* 1. Header with Week Range and "Past weeks" button */}
+      {/* 1. Header with Week Range, Editable Weekly Allowance & "Past weeks" button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
               Weekly budget
             </h1>
-            {hasWeeklyBudget && (
-              <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--color-container)] text-[var(--color-primary)] tabular-numbers">
-                {formatPHP(financialHealth.weeklyBudgetCentavos)} allowance
-              </span>
+            {onSetWeeklyBudget ? (
+              <button
+                type="button"
+                onClick={openAllowanceEditor}
+                title="Click to change your weekly allowance"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--color-container)] text-[var(--color-primary)] hover:opacity-90 transition-opacity tabular-numbers cursor-pointer"
+              >
+                <span>
+                  {hasWeeklyBudget
+                    ? `${formatPHP(financialHealth.weeklyBudgetCentavos)} allowance`
+                    : 'Set weekly allowance'}
+                </span>
+                <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </button>
+            ) : (
+              hasWeeklyBudget && (
+                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--color-container)] text-[var(--color-primary)] tabular-numbers">
+                  {formatPHP(financialHealth.weeklyBudgetCentavos)} allowance
+                </span>
+              )
             )}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] mt-1">
@@ -303,7 +383,17 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {onSetWeeklyBudget && (
+            <button
+              type="button"
+              onClick={() => (isEditingAllowance ? setIsEditingAllowance(false) : openAllowanceEditor())}
+              className="chest-button-secondary px-3.5 py-2 min-h-[40px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 text-[var(--color-primary)]" strokeWidth={1.9} aria-hidden="true" />
+              <span>{hasWeeklyBudget ? 'Edit allowance' : 'Set allowance'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsRecapOpen(true)}
@@ -326,6 +416,146 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             : 'bg-white'
         }`}
       >
+        {isEditingAllowance && onSetWeeklyBudget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveAllowance();
+            }}
+            className="mb-5 pb-5 border-b border-[var(--color-border)] space-y-3 animate-in fade-in duration-150"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-[var(--color-text)]">
+                  Set your weekly allowance
+                </h2>
+                <p className="text-xs text-[var(--color-muted)]">
+                  Enter your real weekly baon or budget (resets every Monday).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditingAllowance(false)}
+                aria-label="Close allowance editor"
+                className="p-1.5 rounded-lg text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-container)]/50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1 max-w-xs">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--color-muted)]">
+                  ₱
+                </span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  autoFocus
+                  value={allowanceInput}
+                  onChange={(e) => {
+                    setAllowanceInput(e.target.value);
+                    if (allowanceError) setAllowanceError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setIsEditingAllowance(false);
+                    }
+                  }}
+                  placeholder="1500"
+                  aria-label="Weekly allowance in Philippine pesos"
+                  className="w-full pl-8 pr-3.5 py-2.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--c-card-pure,white)] text-sm font-bold text-[var(--color-text)] tabular-numbers focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30 focus:border-[var(--color-primary)]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={isSavingAllowance}
+                  className="chest-button-primary px-4 py-2.5 min-h-[40px] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{isSavingAllowance ? 'Saving...' : 'Save allowance'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingAllowance(false)}
+                  disabled={isSavingAllowance}
+                  className="chest-button-secondary px-3.5 py-2.5 min-h-[40px] text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                {hasWeeklyBudget && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveAllowance(0)}
+                    disabled={isSavingAllowance}
+                    className="px-2.5 py-2 text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-danger)] underline underline-offset-2 cursor-pointer"
+                  >
+                    Remove cap
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Quick student presets */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[var(--color-muted)] mr-1">
+                Quick pick:
+              </span>
+              {WEEKLY_ALLOWANCE_PRESETS_CENTAVOS.map((presetCentavos) => {
+                const presetPesos = String(presetCentavos / 100);
+                const isSelected = previewAllowanceCentavos === presetCentavos;
+                return (
+                  <button
+                    key={presetCentavos}
+                    type="button"
+                    onClick={() => {
+                      setAllowanceInput(presetPesos);
+                      setAllowanceError(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold tabular-numbers border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
+                        : 'bg-[var(--color-container)]/50 text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]'
+                    }`}
+                  >
+                    {formatPHP(presetCentavos)}
+                  </button>
+                );
+              })}
+            </div>
+
+            {previewAllowanceCentavos > 0 && (
+              <p className="text-[11px] font-medium text-[var(--color-muted)] tabular-numbers">
+                Daily average:{' '}
+                <strong className="font-bold text-[var(--color-text)]">
+                  ~{formatPHP(Math.round(previewAllowanceCentavos / 7))}/day
+                </strong>
+                {' · '}
+                {previewAllowanceCentavos >= financialHealth.budgetSpentCentavos ? (
+                  <>
+                    Remaining this week:{' '}
+                    <strong className="font-bold text-[var(--color-text)]">
+                      {formatPHP(previewAllowanceCentavos - financialHealth.budgetSpentCentavos)}
+                    </strong>
+                  </>
+                ) : (
+                  <span className="text-[var(--color-danger)] font-semibold">
+                    Already {formatPHP(financialHealth.budgetSpentCentavos - previewAllowanceCentavos)} over this cap
+                  </span>
+                )}
+              </p>
+            )}
+
+            {allowanceError && (
+              <p className="text-xs font-semibold text-[var(--color-danger)]" role="alert">
+                {allowanceError}
+              </p>
+            )}
+          </form>
+        )}
+
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">

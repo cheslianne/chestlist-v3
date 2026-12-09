@@ -19,6 +19,7 @@ import {
   unlockServerNotesWithPin,
 } from './services/notes';
 import { classifyExpenseLocally } from './domain/categorizer';
+import { sanitizeWeeklyAllowanceCentavos } from './domain/budget';
 import {
   CURATED_REAL_SONGS,
   DEFAULT_AI_TASTE_PROFILE,
@@ -1684,7 +1685,15 @@ async function updateProfileFields(
   );
   if (error && isMissingColumnError(error)) {
     // Retry with only base columns that exist prior to schema.sql migration
-    const baseAllowed = ['email', 'display_name', 'theme', 'spending_style', 'song_language', 'timezone'];
+    const baseAllowed = [
+      'email',
+      'display_name',
+      'theme',
+      'spending_style',
+      'song_language',
+      'timezone',
+      'weekly_budget_centavos',
+    ];
     const filtered: Record<string, any> = {};
     for (const k of baseAllowed) {
       if (k in sanitizedUpdates) filtered[k] = sanitizedUpdates[k];
@@ -2107,10 +2116,15 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
     }
 
     if (prof) {
-      nextState.weeklyBudgetCentavos =
-        typeof prof.weekly_budget_centavos === 'number'
-          ? Number(prof.weekly_budget_centavos)
-          : fb.weeklyBudgetCentavos ?? 0;
+      const rawWeeklyBudget = prof.weekly_budget_centavos;
+      const hasValidDbWeeklyBudget =
+        rawWeeklyBudget !== null &&
+        rawWeeklyBudget !== undefined &&
+        rawWeeklyBudget !== '' &&
+        Number.isFinite(Number(rawWeeklyBudget));
+      nextState.weeklyBudgetCentavos = hasValidDbWeeklyBudget
+        ? sanitizeWeeklyAllowanceCentavos(Number(rawWeeklyBudget))
+        : sanitizeWeeklyAllowanceCentavos(fb.weeklyBudgetCentavos ?? 0);
 
       nextState.categoryLimits =
         prof.category_limits && typeof prof.category_limits === 'object'
@@ -4039,6 +4053,14 @@ export async function deleteLearnedRule(ruleId: string): Promise<void> {
       console.warn('[Chestlist][deleteLearnedRule]', error);
     }
   }
+}
+
+export async function setWeeklyBudget(amountCentavos: number): Promise<number> {
+  const userId = await ensureStateLoaded();
+  const safeBudget = sanitizeWeeklyAllowanceCentavos(amountCentavos);
+  state.weeklyBudgetCentavos = safeBudget;
+  await updateProfileFields(userId, { weekly_budget_centavos: safeBudget });
+  return safeBudget;
 }
 
 export async function setCategoryLimit(
