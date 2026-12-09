@@ -1,0 +1,111 @@
+# API Contracts
+
+**Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
+**Last Updated:** 2026-12-08
+
+Single source of truth for Express HTTP endpoints and atomic database operations.
+
+---
+
+## 1. Conventions & Response Envelopes
+
+- **Paths:** Legacy `/api/*` (`/api/health`, `/api/categorize-expense`, `/api/analyze-note`) stays aliased for backward compatibility; all new endpoints live under `/api/v1/*`.
+- **Auth:** `Authorization: Bearer <supabase_access_token>` required on every protected endpoint (`req.user.id` derived strictly from verified JWT).
+- **Diary Unlock:** `/api/v1/notes/*` diary content routes also require a valid 10-min sliding `HttpOnly` unlock cookie (`chestlist_notes_unlock`) or `X-Notes-Unlock-Token`.
+- **Idempotency:** Money-mutating `POST` routes require/honor `Idempotency-Key: <uuid>`.
+- **Money & Dates:** Integer centavos (`number`); UTC ISO-8601 timestamps; `YYYY-MM-DD` local calendar dates.
+
+**Unified `/api/v1/*` Envelope:**
+```json
+{ "data": {}, "error": null }
+```
+```json
+{ "data": null, "error": { "code": "ERROR_CODE", "message": "Safe user message", "details": {} } }
+```
+
+---
+
+## 2. Live v3 Endpoints (`server.ts` — Harden with JWT + Rate Limit in P0)
+
+- **`GET /api/health`** (Public): `{ ok, geminiConfigured, model, fallbackModel }`
+- **`GET /api/health/ready`** *(Target)*: Checks Supabase connectivity + required secrets loaded.
+- **`POST /api/categorize-expense`** (JWT, `30/min`, daily cap `50`): Gemini structured JSON classification against user's active category/subcategory list (never invents keys).
+- **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection.
+
+---
+
+## 3. Target Hardened Endpoints (`/api/v1/*`)
+
+### 3.1 Overview & Sunday Reset (`R-38`, `R-39`)
+| Method & Path | Auth | Purpose |
+|---|---|---|
+| `GET /api/v1/overview` | JWT | Unified Life + Money snapshot (today's Energy & Cycle summary honoring `discrete_mode`, Top 3 Priorities, Checklist Mascot, Habit Tree bloom, Financial Health `R-36`, Sunday Reset banner, active debt reminders) |
+| `GET /api/v1/reviews/sunday-reset?week=YYYY-MM-DD` | JWT | Aggregates ending week's completed vs. **unaccomplished tasks**, habit %, sleep/energy/mood stats, and weekly Finance spend/balance (`R-9`) |
+| `POST /api/v1/reviews/sunday-reset/complete` | JWT | Saves immutable `weekly_reviews` snapshot (preserving unaccomplished items & dispositions) and applies task moves; Finance cutoff finalizes at Sunday `23:59:59 Asia/Manila` (`ADR-014`) |
+| `GET /api/v1/reviews/weekly` | JWT | Paginated history of past weekly resets & unaccomplished archives |
+
+### 3.2 Energy & Cycle: Sleep, Energy, Cycle, Huawei & AI Coach (`ADR-018`)
+| Method & Path | Auth | Purpose |
+|---|---|---|
+| `GET /api/v1/energy-cycle/dashboard?date=YYYY-MM-DD` | JWT | Unified Energy & Cycle dashboard payload: today's sleep/energy/mood/weather, computed cycle day & phase (`Menstrual`/`Follicular`/`Ovulatory`/`Luteal`), predicted next period, capacity minutes, latest AI plan |
+| `PUT /api/v1/energy-cycle/daily/:date` | JWT | Upserts daily sleep, bedtime/wake-up, energy (`rest`/`30`/`50`/`100`), mood, and weather |
+| `GET/PUT /api/v1/energy-cycle/cycle/settings` | JWT | Opt-in toggle, cycle length (`20–45`), period length (`2–10`), explicit RA 10173 consent timestamp |
+| `GET/POST/DELETE /api/v1/energy-cycle/cycle/logs` | JWT | Log period start/end dates & optional AES-256-GCM encrypted notes; returns computed calendar phase map |
+| `POST /api/v1/energy-cycle/import-huawei-screenshot` | JWT (`10/min`) | Accepts compressed screenshot (`<= 3MB`, JPEG/PNG/WebP) from Huawei Health on Infinix Android; **Gemini Vision** extracts sleep duration, deep/light/REM stages, bedtime/wake-up, and sleep score as a user-confirmed proposal (image discarded immediately, never stored) |
+| `POST /api/v1/energy-cycle/day-plan` | JWT (`15/min`, daily cap) | Deterministic capacity math + Gemini suggests Top 3 Priorities, realistic time blocks, gentle habit focus, and tasks to slide to stronger days |
+| `POST /api/v1/energy-cycle/patterns` | JWT (`5/day`) | Analyzes 14–60 days of sleep + cycle + energy + mood + habits + planned-vs-actual time to surface non-medical personal patterns |
+| `POST /api/v1/energy-cycle/health-sync` | Personal Sync Token *(Phase D)* | Webhook for MacroDroid/Tasker automated daily sleep push from Infinix Android |
+| `GET /api/v1/integrations/huawei/auth-url` & `GET .../callback` & `POST .../sync` & `DELETE .../disconnect` | JWT *(Phase F)* | Official Huawei Health Kit Cloud REST API OAuth 2.0 flow (Developer Sandbox/Personal Mode first); encrypted refresh token in `health_integrations` |
+
+**Example — `POST /api/v1/energy-cycle/day-plan` Response:**
+```json
+{
+  "data": {
+    "date": "2026-12-09",
+    "recommendedCapacityMinutes": 90,
+    "energyContext": "Low energy (30%) · 5.5h sleep · Menstrual Day 2",
+    "summary": "Keep today gentle — focus on one essential win and rest without guilt.",
+    "suggestedTop3TaskIds": ["uuid-1", "uuid-2"],
+    "suggestedDeferrals": [
+      { "taskId": "uuid-5", "suggestedDate": "2026-12-11", "reason": "Higher-energy Follicular day" }
+    ],
+    "suggestedBlocks": [
+      { "title": "Review capstone notes", "startMinute": 600, "endMinute": 660, "priority": "high" }
+    ]
+  },
+  "error": null
+}
+```
+
+### 3.3 Planner, Tasks, Projects & Focus (`ADR-015`, `ADR-022`)
+| Method & Path | Auth | Purpose |
+|---|---|---|
+| `GET /api/v1/planner/dashboard?date=YYYY-MM-DD` | JWT | Today's progress, Top 3, overdue/inbox counts, active projects, weekly report |
+| `GET/PUT /api/v1/planner/daily/:date` | JWT | Daily plan (affirmation, hydration cups, notes, EOD win/gratitude/tomorrow) + time blocks |
+| `POST/PATCH/DELETE /api/v1/planner/time-blocks/:id?` | JWT | CRUD for color-coded custom time blocks |
+| `GET /api/v1/planner/weekly?week=YYYY-MM-DD` & `GET /api/v1/planner/monthly?month=YYYY-MM` | JWT | Weekly 4-priority view & Monthly calendar + upcoming events (plus optional read-only Debt/Savings deadline markers when `show_finance_on_calendar = true`) |
+| `POST /api/v1/planner/import-ics` | JWT *(Phase D)* | Parses uploaded `.ics` timetable (`<= 1MB`, `text/calendar`) into previewed recurring/dated time blocks for user confirmation |
+| `GET/POST/PATCH/DELETE /api/v1/tasks/:id?` | JWT | Task/Checklist CRUD (`Today`/`Yesterday`/`Overdue`/`Inbox`), Top 3 flag, priority, status + Mascot progress (`R-27`, `R-28`) |
+| `GET/POST/PATCH/DELETE /api/v1/projects/:id?` | JWT | Project Manager CRUD with computed task progress & days remaining |
+| `POST/PATCH /api/v1/planner/focus-sessions` & `GET /api/v1/planner/reflect?date=` | JWT *(Phase D)* | Live Focus Timer sessions + Planned vs. Actual reflection variance |
+
+### 3.4 Habits & Compass
+| Method & Path | Auth | Purpose |
+|---|---|---|
+| `GET/POST/PATCH/DELETE /api/v1/habits/:id?` | JWT | Habit CRUD (`daily`/`weekly`/`monthly`/`yearly`, weekly goal streak target, archive) |
+| `PUT /api/v1/habits/:id/tick` | JWT | One-click tick/untick + optional `durationMinutes`; returns recalculated streak, daily %, and 5-stage Tree level (`R-40`, `R-41`) |
+| `GET /api/v1/habits/monthly?year=YYYY&month=MM` & `GET /api/v1/habits/yearly/:year` | JWT | Monthly grid + Daily Forest + Weekly bars + Monthly Learning; Yearly 12-month trees & Year in Numbers (`R-42`) |
+| `GET/POST/PATCH/DELETE /api/v1/compass/items/:id?` | JWT | 6-Area Life Compass Board/Table CRUD |
+| `GET/POST/PATCH/DELETE /api/v1/compass/goals/:id?` | JWT | Goals & Sub-Goals CRUD + 6-Area progress + Year donut |
+| `GET/PUT /api/v1/vision/:year` & `POST /api/v1/vision/upload-url` | JWT | Word of the Year, Vision Board checklists, and signed WebP upload URLs |
+
+### 3.5 Finances, Private Diary & Bookshelf
+- **Finances:** `POST /api/v1/accounts/:id/balance`, `GET/POST/PATCH/DELETE /api/v1/transactions`, `POST /api/v1/import/parse`, `POST /api/v1/import/confirm`, `POST /api/v1/import/csv`, `GET/PUT /api/v1/budgets/current`, `GET /api/v1/budgets/weeks`, `POST /api/v1/goals/:id/deposits`, `POST /api/v1/debts/:id/payments`.
+- **Diary (PIN-Locked — `ADR-006`):** `GET /api/v1/notes/security/status`, `POST /api/v1/notes/pin`, `POST /api/v1/notes/unlock`, `POST /api/v1/notes/lock`, `POST /api/v1/notes/pin/reset`, `GET/POST/PATCH/DELETE /api/v1/notes/:id?`, `GET /api/v1/notes/mood-weather`, `POST /api/v1/notes/:id/songs/suggest`, `POST /api/v1/notes/:id/songs/select`, `POST /api/v1/songs/feedback`, `GET /api/v1/songs/search`.
+- **Bookshelf (Unlocked — Phase E, `ADR-017`):**
+  - `GET /api/v1/bookshelf/years` — Returns yearly shelves of monthly books (`memory_books` + day/photo counts).
+  - `GET/PUT /api/v1/bookshelf/books/:year/:month` — Monthly book metadata (title, spine color/style, favorite quote) + calendar days with short-lived signed thumbnail URLs.
+  - `PUT /api/v1/bookshelf/days/:date` — Updates frame style (`instant_print`/`postage_stamp`/`clean_minimal`), accent color, sticker, caption.
+  - `POST /api/v1/bookshelf/upload-url` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), and size (`<= 500 KB`), returning signed Supabase Storage upload URLs for full image + thumbnail.
+  - `DELETE /api/v1/bookshelf/photos/:id` — Removes photo row and deletes underlying Supabase Storage objects.
+- **Data Ownership & Jobs:** `POST/GET /api/v1/exports`, `POST /api/v1/reset/calm`, `DELETE /api/v1/me`, and `X-Jobs-Secret`-protected `/api/v1/jobs/weekly-rollover`, `/api/v1/jobs/debt-reminders`, `/api/v1/jobs/huawei-sync`, `/api/v1/jobs/cleanup`.

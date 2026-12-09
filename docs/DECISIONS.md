@@ -1,0 +1,179 @@
+# Architecture & Product Decisions (DECISIONS.md)
+
+**Product:** Chestlist (`chestlist-v3` → Life + Finance OS Blueprint v4.0)
+**Last Updated:** 2026-12-08
+
+This log is the permanent record of every product and technical decision. Do not re-debate or silently contradict accepted decisions — propose a new superseding ADR if circumstances change.
+
+---
+
+## Part A — Foundational Product Decisions (Carried Forward from v1, C1–C17)
+
+| ID | Status | Decision | Impact |
+|---|---|---|---|
+| **C1** | Accepted | Real backend authentication (email/password, Google/Apple OAuth, passkeys in Phase 6) | Supabase Auth + `profiles` |
+| **C2** | Accepted | Zero fake social proof (no fabricated testimonials, ratings, user counts, or "Free forever" claims) and strictly truthful privacy & non-medical copy | Landing, Settings, Energy & Cycle, `SECURITY.md` §6 |
+| **C3** | Accepted | Diary PIN is a **server-verified app lock** (strong hashing, attempt limits, escalating lockout) — never described as a "client-side encrypted vault" | `ADR-006`, `notes_security`, `SECURITY.md` |
+| **C4** | Accepted | No bank syncing, no "coming soon" bank links, and no Open Finance wording. Users add accounts manually and Chestlist computes totals | Wallet UX, `accounts.connection_type` |
+| **C5** | Accepted | Provider-agnostic music pipeline beyond Spotify alone (Deezer primary lookup + 30s preview, Spotify Search verifier + optional embed) | `API.md`, `ARCHITECTURE.md` |
+| **C6** | Accepted | No background audio, lofi radio, vinyl static, or ambient chimes anywhere. Vinyl is strictly a visual for an attached diary song | `Diary` module, `AttachedSongPlayer` |
+| **C7** | Accepted | Wallet supports `bank`, `ewallet`, `digital_bank`, and `cash_stash` accounts only — no transit, ticket, or loyalty passes | `accounts.type` |
+| **C8** | Accepted | Single reward currency in Companion phase: **Stars** (XP and Petals permanently retired) | `companion`, `reward_events` |
+| **C9** | Accepted | Two independent mascot systems: (a) daily checklist progress (computed, never stored) and (b) long-term Chesty level from Stars/streaks (stored) | `ChecklistMascot`, `companion` |
+| **C10** | Refined | Weekly budget rollover uses Monday–Sunday (`Asia/Manila`); **Refined by ADR-014** designating **Sunday** as official Reset & Reflection Day with unaccomplished history | See `ADR-014` |
+| **C11** | Accepted | Paste-to-import only (no on-device SMS reading). Strip OTP-like codes before parsing and reject OTP-only messages. Never store raw pasted text | `PasteImportModal`, `/api/v1/import/parse` |
+| **C12** | Accepted | No receipt OCR / receipt scanner | Permanently out of scope |
+| **C13** | Superseded | Originally fixed 8 categories → **Superseded by ADR-002** (13 customizable default categories + subcategories + legacy alias mapping) | See `ADR-002` |
+| **C14** | Accepted | Financial totals are always computed from real ledger records (Rule `R-36`) | Overview, Finances |
+| **C15** | Accepted | Savings daily/weekly pace figures (Rule `R-12`) are always computed dynamically — never hardcoded copy like "₱120/day" | Savings views |
+| **C16** | Accepted | Calm Reset archives active financial trackers, preserves diary/life history/settings/Stars, creates a server-side snapshot first, and offers explicit download | `/api/v1/reset/calm` |
+| **C17** | Superseded | Raw v1 Stitch design tokens → **Superseded by ADR-008, ADR-016 & ADR-025** (Approved 5-Theme Stitch UI Kit + WCAG-AA hardening + Bold Poppins + 5-UI Architecture) | See `ADR-008`, `ADR-016`, `ADR-025` |
+| **C18** | Superseded | Fastify + Prisma + Neon + Anthropic → **Superseded by ADR-001** (Supabase + Express + Gemini) | See `ADR-001` |
+
+---
+
+## Part B — Core v3 Hardening & Reconciliation ADRs (ADR-001 to ADR-012)
+
+### ADR-001 — Standardize on Supabase + Express BFF + Gemini Stack
+- **Status:** Accepted (Supersedes C18)
+- **Decision:** Standardize on **React 19 + Vite 8 + Tailwind v4** frontend, **Express (TypeScript)** backend API/BFF for all server-only secrets (Gemini AI, Diary PIN/encryption, music adapters, SMS/CSV import, Huawei Health OAuth, signed storage URLs, scheduled jobs), **Supabase** (PostgreSQL + Auth + RLS + Storage), and **Google Gemini** (`@google/genai`: `gemini-3.1-flash-lite` primary + `gemini-4-hydrogen` hedged fallback, plus stronger Gemini model for deep weekly pattern analysis & Vision sleep screenshot extraction).
+
+### ADR-002 — Expand to 13 Customizable Categories + Subcategories + Learned Rules
+- **Status:** Accepted (Supersedes C13)
+- **Decision:** Adopt v3's **13 Philippine-tailored default categories** + 60+ subcategories + custom user categories + per-user `learned_category_rules`, with legacy alias compatibility (`School → Education`, `Shopping → Apparel`, `Entertainment → Culture`).
+
+### ADR-003 — Unify Category Limit Warning Threshold at 80% / 100%
+- **Status:** Accepted
+- **Decision:** Standardize everywhere (`CategoryLimitsGrid`, Notification Bell, API): `< 80%` `normal`, `80%–99%` `near` (`"Malapit na sa limit"`), `>= 100%` `over` (`"Lampas na"`).
+
+### ADR-004 — Standardize on 10 Mood Tags (Including `Inspired` & `Yearning`)
+- **Status:** Accepted
+- **Decision:** Canonicalize all **10 moods** shared across Diary and Energy & Cycle (`Happy`, `Calm`, `Excited`, `Grateful`, `Inspired`, `Tired`, `Anxious`, `Sad`, `Frustrated`, `Yearning`). One-way privacy boundary enforced via `ADR-021`.
+
+### ADR-005 — Default 6 Song Suggestions & Provider-Agnostic Server Pipeline
+- **Status:** Accepted
+- **Decision:** Default **6** songs per diary note (configurable 5–8; search up to 8) via server-side Gemini → Deezer (primary + 30s preview) → Spotify Search (verifier + optional embed). Retain local `MOCK_SONG_CATALOG` for dev/test only.
+
+### ADR-006 — Server-Verified Diary PIN & Field-Level AES-256-GCM Encryption
+- **Status:** Accepted (P0 Security Hardening)
+- **Decision:** Replace client-side FNV-1a `hashPin` (`src/api.ts`) with server-only `notes_security` (Argon2id/scrypt, 5-attempt escalating lockout `60s/300s/900s`, 10-min sliding unlock token) and server-side AES-256-GCM encryption for `diary_entries.body_ciphertext` (and sensitive cycle notes) using `DIARY_ENCRYPTION_KEY`. Remove `notes_pin_hash` from `profiles` and `auth.users` metadata.
+
+### ADR-007 — Unified `transactions` Ledger & Removal of `account_number`
+- **Status:** Accepted
+- **Decision:** Drop legacy unused `public.expenses` table and prohibited `accounts.account_number` column (`last4` max 4 digits only). All financial flows live in `transactions` with `deleted_at` soft deletes and unique partial index on `(user_id, external_ref)`.
+
+### ADR-008 — WCAG-AA Hardened Theme Palette as Base Color Tokens
+- **Status:** Accepted (Extended by ADR-016 & ADR-025)
+- **Decision:** Retain WCAG 2.1 AA contrast (`>= 4.5:1` body/button text via `--c-primary-btn`, dark text on category pastels) across all 5 Stitch themes.
+
+### ADR-009 — Mandatory Backing Account on Savings Goals & All 4 Account Types
+- **Status:** Accepted
+- **Decision:** Support `Bank`, `E-wallet`, `Digital bank`, and `Cash stash` everywhere; require `backing_account_id` on savings goals (`R-14`).
+
+### ADR-010 — Honest Server-Backed Export Copy
+- **Status:** Accepted
+- **Decision:** Use truthful export wording (`"Download a personal backup copy of your Chestlist data anytime."`), never implying browser-only storage.
+
+### ADR-011 — Restrict LocalStorage Fallback Strictly to Dev/Demo Mode
+- **Status:** Accepted
+- **Decision:** Disable `localStorage` auth and sensitive data caching in `NODE_ENV=production`; allow demo mode only when `import.meta.env.DEV && VITE_ENABLE_DEMO_MODE === 'true'`.
+
+### ADR-012 — Decompose `src/api.ts` Monolith into Modular Domain & Service Layers
+- **Status:** Accepted
+- **Decision:** Split the 7,966-line `src/api.ts` into pure calculators (`src/domain/*`), focused client services (`src/services/*`), and modular Express routes/services (`server/`).
+
+---
+
+## Part C — Life + Finance OS Expansion ADRs (ADR-013 to ADR-025)
+
+### ADR-013 — Vertical Sidebar Spaces + Horizontal Module Sub-Tabs & Separating Checklist from Diary
+- **Date:** 2026-12-08
+- **Status:** Partially Superseded by `ADR-025` *(Checklist separation from PIN-locked Diary retained; 8-space list, Quick-Capture, and Mobile "More" drawer superseded by streamlined 5-UI architecture in `ADR-025`)*
+- **Decision (Retained Principle):** Keep daily Checklist + 5-state Mascot unlocked inside `Planner` and strictly separated from PIN-locked `Diary` (now housed inside `Keepsakes → Diary 🔒`). Use a collapsible Left Vertical Sidebar + Horizontal Module Sub-Tabs without copying third-party reference app names.
+
+### ADR-014 — Sunday as Official Reset Day + Weekly Unaccomplished History & Timing Safety
+- **Date:** 2026-12-08
+- **Status:** Accepted (Refines C10)
+- **Decision:**
+  1. **Sunday** is Chestlist's dedicated **Reset & Reflection Day** (`Asia/Manila` default).
+  2. **Timing Safety:** Users can run their **Sunday Reset Ritual** anytime on Sunday (reviewing Mon–Sun spending so far, triaging unaccomplished tasks, setting next week's budget & focus), while the actual Finance week cutoff strictly finalizes at **Sunday 23:59:59 → Monday 00:00 `Asia/Manila`** so Sunday evening expenses still land in the ending week cleanly.
+  3. Every closed week writes an immutable `weekly_reviews` snapshot preserving completed counts AND **unaccomplished tasks** with explicit triage (`Move to next week`, `Return to Inbox`, or `Archive / Let go`), habit summary, sleep/energy summary, and Finance recap (`R-9`).
+
+### ADR-015 — Original Chestlist Planner & Compact Optional Focus Timer (Inspired by, Never Copied from References)
+- **Date:** 2026-12-08 *(Updated 2026-12-09)*
+- **Status:** Accepted
+- **Decision:** Build an original Chestlist Planner inside the consolidated `Planner` space (`Today · Calendar · Habits · Goals`):
+  - **Phase B (Core Planner):** `Today` (custom time blocks, Top 3 Priorities, 4 priority tiers, Hydration cups, Daily Affirmation, End-of-Day notes, unlocked Checklist + 5-state Companion), `Calendar` (Weekly/Monthly + quiet Finances due-date markers + Tasks/Projects queues).
+  - **Phase C (`Habits` & `Goals` tabs inside `Planner`):** 12 monthly habit grids + 5-stage Growing Habit Tree + Daily Forest + Yearly breakdown, plus 6 Areas of Life Compass, Goals & Sub-Goals, and Word of the Year.
+  - **Phase D (Focus & Calm Review):** Keep a **compact optional Focus Timer** (`Start / Pause / Reset`, tucked cleanly inside `Planner → Today`, never cluttering `Overview`) plus non-judgmental Planned vs. Actual reflection and `.ics` timetable import.
+
+### ADR-016 — Warm Matte Minimalist Aesthetic ("Anti-AI-Slop") + Visual Approval Gate
+- **Date:** 2026-12-08 *(Gate Passed 2026-12-09)*
+- **Status:** Accepted — Visual Approval Gate **PASSED** (Final Visual Spec Locked in `ADR-025` & `DESIGN_SYSTEM.md`)
+- **Decision:** Enforce strict Anti-AI-Slop rules (warm matte canvases, crisp `1px` hairline borders, high-contrast curated color accents, zero neon gradients/glow blobs/sparkle-spam). Interactive HTML prototypes were reviewed and iterated with the user until the 5-UI Stitch UI Kit prototype (`chestlist_v4_stitch_5ui.html`) received full approval.
+
+### ADR-017 — Unlocked Bookshelf & Monthly Photo Calendar (Up to 5 WebP Photos/Day)
+- **Date:** 2026-12-08
+- **Status:** Accepted (Phase E — Housed in `Keepsakes → Bookshelf`)
+- **Decision:** Unlocked sub-tab beside PIN-locked Diary inside `Keepsakes` (private per-user via Auth + Storage RLS); up to **5 photos/day** compressed client-side to **WebP** (`max 1440px`, `<= 500 KB` stored + `320px` thumbnail, EXIF GPS stripped) served via short-lived signed URLs from private `memories` bucket.
+
+### ADR-018 — 3-Tier Huawei Smartwatch (Infinix Android + Huawei Health) Sync + Gemini Pattern Coach
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Context:** The user wears a Huawei smartwatch paired with an **Infinix Android phone** running the **Huawei Health app** (installed via AppGallery/APK). Huawei Health on non-Huawei Android does not natively write to Google Health Connect, while Huawei Health Kit provides a Cloud REST API (`health-api.cloud.huawei.com`) once Cloud Data Sharing is enabled in Huawei Health (`Settings → Privacy Management → Data Sharing and Authorization → Huawei Health Kit`).
+- **Decision:** Implement a 3-tier progressive path optimized for Infinix Android + Huawei Health:
+  1. **Tier 1 (Phase B — Day 1, Zero Wait):** Manual morning check-in **plus** `"Import Huawei Health Screenshot"` via **Gemini Vision** (`POST /api/v1/energy-cycle/import-huawei-screenshot`) extracting total sleep, deep/light/REM stages, bedtime/wake-up, and sleep score instantly (screenshot processed in RAM and discarded immediately).
+  2. **Tier 2 (Phase D — Android Automation):** Token-authenticated personal webhook (`POST /api/v1/energy-cycle/health-sync`) supporting **MacroDroid / Tasker** routines on Infinix Android.
+  3. **Tier 3 (Phase F — Direct Cloud OAuth):** Official **Huawei Health Kit Cloud REST API** OAuth 2.0 on Express backend (fast-tracked via Huawei AppGallery Connect **Developer Sandbox/Personal Mode** for personal + close-friends use, with encrypted tokens in server-only `health_integrations`).
+  4. **Gemini Pattern Engine:** Deterministic capacity rules + Gemini Day Coach & 14–60 day pattern insights — always user-confirmed and non-medical.
+
+### ADR-019 — Defer Detailed Workout & Meal Calorie Logs
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Decision:** Keep lightweight Hydration cups in `Planner → Today`; defer detailed workout sets/weight/reps and meal calorie logging to `ROADMAP.md` → `DEFERRED`.
+
+### ADR-020 — Treat Menstrual Cycle & Biometric Sleep Data as RA 10173 Sensitive Personal Information
+- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Decision:** Classify `cycle_logs`, `daily_energy_logs` (biometrics), and `health_integrations` as RA 10173 Sensitive Personal Information (SPI): explicit opt-in consent, strict RLS, encrypted cycle notes & OAuth tokens, zero biometric values in logs, export/delete portability, and prominent non-medical disclaimer.
+
+### ADR-021 — One-Way Mood Privacy Boundary (`Energy & Cycle` → `Keepsakes → Diary`)
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:** Daily mood logged in unlocked `Energy & Cycle` may gently pre-fill a suggestion when composing a `Diary` entry for that day, whereas PIN-locked `Diary` entries and private diary moods **NEVER** leak out to `Energy & Cycle`, `Overview`, or any unlocked view.
+
+### ADR-022 — Quiet Cross-Space Connections & Lightweight `.ics` Calendar Import
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:**
+  1. Allow optional, toggleable soft markers inside `Planner → Calendar` surfacing **Debt due dates** and **Savings goal deadlines** from `Finances` (read-only links — zero double entry).
+  2. Support lightweight, one-time/re-importable **`.ics` timetable upload** (`Phase D`) to import school/work recurring schedules into `Planner` without building heavy 2-way Google Calendar OAuth sync.
+
+### ADR-023 — Discrete Mode for Public & School Screens (Quick Capture Removed)
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:** Provide a one-click **Discrete Mode** eye toggle in the sidebar footer (and mobile header), persisted in profile preference: masks exact `₱` monetary figures (`₱••••`) across `Overview` & `Finances` summaries AND replaces explicit cycle phase labels (`"Menstrual · Day 2"`) on `Overview` with neutral capacity copy (`"Rest day · Gentle pace"`), keeping full details safely inside `Energy & Cycle`. Global Quick Capture (`Cmd+K`) is explicitly **removed** per user direction (`ADR-025`).
+
+### ADR-024 — Personal-First + Close-Friends Rollout Model (`chestlist-v3`)
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:** Target `chestlist-v3` as the single active repository for **personal use first, expanding optionally to close friends (`1–20` users)**. Keep hosting lean (`$0–$5/month` target) and use Huawei Developer Sandbox/Personal Mode to accelerate Huawei Health Kit testing, while retaining production-grade multi-tenant RLS, encryption, and configurable soft AI/Storage quotas so public expansion later requires zero re-architecture.
+
+### ADR-025 — Approved Stitch UI Kit Design System, 5-UI Consolidated Architecture, Bold Poppins & Light-First Rollout
+- **Date:** 2026-12-09
+- **Status:** Accepted (Supersedes `ADR-013` 8-space nav & Quick Capture; Resolves `ADR-016` Visual Approval Gate)
+- **Context:** After evaluating interactive layout prototypes and user-provided Stitch UI Kit screens, the user approved consolidating Chestlist to **5 clean, zero-overflow UIs** styled with the exact **5-Theme Stitch UI Kit**, **ExtraBold/Bold Poppins**, and tactile micro-interactions.
+- **Decision:**
+  1. **5 Cohesive UI Spaces (Zero Mobile "More" Drawer):**
+     - `Overview` (Unified Home + Week Strip + Sunday Reset + Energy/Cycle Glance + Top Priorities + Habit Tree + Money Pulse)
+     - `Planner` (`Today` · `Calendar` · `Habits` · `Goals`)
+     - `Energy & Cycle` (`Dashboard` · `Mood & Patterns`)
+     - `Finances` (`Budget` · `Savings` · `Debt & Wallet`)
+     - `Keepsakes` (`Diary 🔒` · `Bookshelf`)
+     - Desktop uses the collapsible vertical sidebar + horizontal sub-tabs; Mobile uses the **Stitch Floating 5-Icon Capsule Dock** with direct 1-tap access to all 5 spaces.
+  2. **Explicit Removals:** Remove Global Quick Capture (`Cmd+K` bar/modal), Mobile "More" overflow drawer, separate top-level `Habits` / `Compass` / `Diary` / `Bookshelf` sidebar tabs, separate Vision Board tab (Word of the Year & focus live in `Planner → Goals`, visual memories in `Keepsakes → Bookshelf`), and Overview Focus Timer.
+  3. **5 Exact Stitch Light Themes (`Sand & Terracotta` Default):** Ship `sand-terracotta` (default), `blush-espresso`, `pistachio-cream`, `honeybee-amber`, and `sakura-blossom` in Phases A–C with WCAG 2.1 AA small-text hardening (`--c-primary-btn`). Defer **Warm Dark Mode** to **Phase D**.
+  4. **Bold/ExtraBold Poppins Across All Themes:** Bundle `@fontsource/poppins` (`500, 600, 700, 800`) uniformly across all 5 themes (`600` body, `700` controls, `800` headings/wordmark/KPI numbers with `tabular-nums lining-nums`).
+  5. **UI & Motion Library Stack:** Use **`shadcn/ui`** (Radix UI accessible primitives) + **`Animate UI`** (open-source copy-paste animated components & icons powered by our existing `motion` `^12.23.24` dependency) + `lucide-react` inside Stitch circular medallions. Skip GSAP (redundant) and UI Lora (freemium/React Native).
+  6. **Compact Optional Focus Timer:** Retain a minimal, unobtrusive Focus Timer (`Start / Pause / Reset`) tucked inside `Planner → Today` (Phase D).
+

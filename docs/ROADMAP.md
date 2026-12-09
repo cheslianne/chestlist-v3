@@ -1,0 +1,100 @@
+# Roadmap
+
+**Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
+**Last Updated:** 2026-12-09
+
+Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in **DEFERRED** and **NOT PLANNED** MUST NOT be built unless explicitly promoted by the user.
+
+---
+
+## NOW — Phase A: Foundation, P0 Security, Modularization & Stitch Design Tokens
+
+1. **P0 Security & Schema Hardening (`SECURITY.md`, `DATABASE.md`, `ADR-006`, `ADR-007`)**
+   - Add versioned `supabase/migrations/` for missing `categories`, `subcategories`, and `learned_category_rules` with strict RLS + 13 default category seeds.
+   - Drop unused `public.expenses` table and prohibited `accounts.account_number` column (`last4` only).
+   - Migrate `profiles.theme` to the **5 approved Stitch Light Themes** (`sand-terracotta` default, `blush-espresso`, `pistachio-cream`, `honeybee-amber`, `sakura-blossom`) with automatic remapping for any existing v3 rows (`ADR-025`).
+   - Add `authJwt`, `helmet` + CSP, `cors` allowlist, Zod validation, and `express-rate-limit` to Express.
+   - Replace client-side FNV-1a `hashPin` with server-only `notes_security` (Argon2id/scrypt + `60s/300s/900s` lockout + 10m unlock token) and AES-256-GCM encryption for `diary_entries.body_ciphertext`.
+   - Restrict `localStorage` fallback strictly to dev/demo mode (`ADR-011`).
+2. **Code Quality, Tests & CI (`TESTING.md`, `ADR-003`, `ADR-012`)**
+   - Unify `Navbar` category warning threshold (`90%` → `80%`).
+   - Fix `.github/workflows/keep-alive.yml` YAML and add `.github/workflows/ci.yml`.
+   - Install Vitest, React Testing Library, Supertest, ESLint 9, and Prettier; add unit tests (`src/domain/*`) and `100%` RLS isolation tests.
+   - Begin decomposing 7,966-line `src/api.ts` into `src/domain/*` and `src/services/*`.
+3. **Separate Checklist from Diary (`ADR-013`, `ADR-025`)**
+   - Decouple daily Checklist + 5-state Daily Companion from PIN-locked Diary so Checklist is unlocked and ready inside `Planner → Today`.
+4. **Stitch Design System & UI Stack Setup (`ADR-016` PASSED, `ADR-025`)**
+   - Install `@fontsource/poppins` (`500, 600, 700, 800`), `shadcn/ui` (Radix primitives), and `Animate UI` primitives powered by `motion` v12.
+   - Define the 5 exact Stitch Light Theme token sets (`Sand & Terracotta` default) with WCAG 2.1 AA `--c-primary-btn` hardening in `src/index.css`.
+
+---
+
+## NEXT — Phase B: Life Core (5-UI Shell, Energy & Cycle, Planner & Sunday Reset)
+
+1. **5-UI Stitch App Shell (`ADR-023`, `ADR-025`):** Collapsible Left Vertical Sidebar (`Overview`, `Planner`, `Energy & Cycle`, `Finances`, `Keepsakes`), Horizontal Module Sub-Tabs, **Discrete Mode** eye toggle, and **Stitch Floating 5-Icon Mobile Capsule Dock** (zero "More" drawer, zero Quick Capture).
+2. **Unified `Overview` Dashboard:** Interactive 7-day Week Strip, Sunday Reset modal trigger, Energy & Cycle check-in (honoring Discrete Mode), Top Priorities with inline add, Habit Tree 1-tap bloom, and Money Pulse hover chart + Alkansya deposit (`R-36`).
+3. **Sunday Reset & Weekly History (`ADR-014`, `R-38`, `R-39`):** 4-step Sunday Reset modal runnable anytime Sunday (keeping Finance week cutoff strictly at Sunday `23:59:59 Asia/Manila`), capturing **unaccomplished tasks** (`Carry to next week` / `Move to Inbox` / `Archive`), weekly habits/sleep/finance recap, and immutable `weekly_reviews` history archive.
+4. **Unified `Energy & Cycle` Space (`ADR-018`, `ADR-020`, `ADR-021`):**
+   - Two clean sub-tabs (`Dashboard` and `Mood & Patterns`).
+   - Sleep log + color-coded sleep guide + Energy Arc Scrubber (`Rest / 30% / 50% / 100%`) + one-way mood flow (`Energy & Cycle` → `Keepsakes → Diary 🔒` only).
+   - Opt-in **Menstrual Cycle Tracking** with phases (`Menstrual`, `Follicular`, `Ovulatory`, `Luteal`), period logging, predicted cycle calendar, and RA 10173 SPI protections.
+   - **Tier 1 Huawei Integration (Infinix Android + Huawei Health):** `"Import Huawei Health Screenshot"` via Gemini Vision (zero API wait, works day 1).
+   - **Gemini AI Energy Day Coach & Pattern Analysis** (deterministic capacity + AI suggestions user confirms).
+5. **Core `Planner` Space (`ADR-015`, `ADR-022`):** `Today` (inline add, custom time blocks, Top 3, Affirmation, Hydration cups, End-of-Day notes, unlocked Checklist & 5-state Companion) and `Calendar` (Weekly/Monthly + 4 priority levels + Tasks/Projects queues + toggleable quiet Finances Debt/Savings deadline markers).
+
+---
+
+## NEXT — Phase C: Planner Habits & Goals + Finance Backend Parity
+
+1. **`Planner → Habits` (`R-40`–`R-42`):** 12 monthly daily habit grids (up to 15/mo), 1-click ticking, **5-Stage Growing Habit Tree & Daily Forest**, goal-based streaks, habit time tracking & archive, Weekly/Monthly/Yearly habits, Monthly Learning & Reflection, and self-updating **Yearly Dashboard**.
+2. **`Planner → Goals`:** **6 Areas of Life Compass** (Board & Table views across `Current Reality`, `Ideal Vision`, `Non-Negotiables`, `Challenges`, `Opportunities`), Monthly/Yearly **Goals & Sub-Goals**, 6-area progress bars, **Word of the Year**, and **Yearly Focus**.
+3. **Finance Backend Parity (`Finances`: `Budget`, `Savings`, `Debt & Wallet`):** Persisted `budgets` & `budget_category_limits` + Monday rollover cron, atomic RPC ledger mutations with `Idempotency-Key`, server-side SMS/CSV import, live **Deezer + Spotify Search** song curation pipeline (`ADR-005`), persisted debt reminder notifications, 15-min signed JSON/CSV exports, Calm Reset snapshot, and Playwright E2E + axe suite across all 5 Stitch Light Themes.
+
+---
+
+## LATER — Phase D: Compact Focus Timer, Warm Dark Mode, `.ics` Import & Android Sync
+
+- **Compact Optional Focus Timer (`ADR-015`, `ADR-025`):** Unobtrusive `Start / Pause / Reset` timer card tucked cleanly inside `Planner → Today` + non-judgmental **Planned vs. Actual** reflection.
+- **Warm Dark Mode (`ADR-025`):** Warm matte dark variants across all **5 Stitch themes** (`[data-mode="dark"]`) + swappable Mood/Weather/Habit Tree icon packs.
+- **Lightweight `.ics` Calendar Import (`ADR-022`):** Upload school/work `.ics` timetables (`<= 1 MB`) directly into `Planner → Calendar`.
+- **Tier 2 Health Sync (Infinix Android):** Personal token-authenticated webhook (`POST /api/v1/energy-cycle/health-sync`) for **MacroDroid / Tasker** automated daily pushes.
+
+---
+
+## LATER — Phase E: Keepsakes → Unlocked Bookshelf & Monthly Photo Calendar (`ADR-017`)
+
+- Unlocked **`Bookshelf`** sub-tab sitting cleanly beside PIN-locked `Diary 🔒` inside `Keepsakes`.
+- Monthly calendar where tapping any date saves up to **5 client-compressed WebP photos** (EXIF GPS stripped, private Storage signed URLs) with custom frame styles (`Instant Print`, `Postage Stamp`, `Clean Minimal`), accent color, sticker, and caption.
+- Automatic compilation into customizable **Monthly Book Spines** on the visual **Shelf of Years**, plus Favorites & Quotes.
+
+---
+
+## LATER — Phase F: Direct Huawei Health Kit OAuth & Chesty Companion
+
+- **Tier 3 Direct Huawei Integration (`ADR-018`, `ADR-024`):** Enable Huawei Health Kit Data Sharing in Huawei Health on Infinix Android → Express backend syncs via **Huawei Health Kit Cloud REST API** (`health-api.cloud.huawei.com`) OAuth 2.0 (fast-tracked via Huawei Developer Sandbox/Personal Mode for personal + close-friends rollout).
+- **Chesty Companion (`R-32`–`R-34`):** Daily streaks, single **Stars** append-only ledger, evolution stages, and Closet customization (independent of daily Checklist Companion).
+
+---
+
+## DEFERRED — Future Recommendations (Not in Active Scope)
+
+- **Detailed Workout Logs** (exercises, sets, weight, reps) and **Meal & Calorie Logs** (`ADR-019` — explicitly deferred by user).
+- Transaction splits (`split_parent_id`).
+- WebAuthn passkeys for sign-in & Diary unlock.
+- Debt Snowball vs. Avalanche payoff comparator.
+- Configurable pay-cycle budgets (15th/30th) alongside weekly mode.
+- Installable PWA with Web Push notifications.
+
+---
+
+## NOT PLANNED (Permanent Anti-Roadmap)
+
+- Live bank syncing, Open Finance connectors, bank credentials, MPINs, or OTP storage.
+- On-device SMS inbox scanning permissions.
+- Wallet transit/ticket/loyalty passes or camera receipt OCR.
+- Background audio, lofi radio, vinyl static, or ambient chimes.
+- Spotify user-library OAuth linking.
+- Global Quick Capture (`Cmd+K`) modal/bar or Mobile "More" overflow drawer (`ADR-025`).
+- Separate Vision Board tab or Overview Focus Timer (`ADR-025`).
+- Medical/clinical diagnosis or contraception claims.
+- Copying third-party app designs verbatim or publishing fake social proof.

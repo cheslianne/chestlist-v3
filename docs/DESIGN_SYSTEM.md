@@ -1,0 +1,164 @@
+# Design System
+
+**Product:** Chestlist (`chestlist-v3` — Life & Finance OS)
+**Status:** Approved Visual Specification — Stitch UI Kit + Bold Poppins + 5-UI Layout (`ADR-008`, `ADR-016`, `ADR-025`)
+**Last Updated:** 2026-12-09
+
+> **Visual Approval Gate (`ADR-016`, `ADR-025`) — PASSED:** The Stitch UI Kit 5-theme matte visual system, **ExtraBold/Bold Poppins** typography across all themes, **`shadcn/ui` + `Animate UI`** interactive primitives, and streamlined **5-UI Navigation Architecture** (`Overview · Planner · Energy & Cycle · Finances · Keepsakes`) are approved and locked as the single visual source of truth.
+
+---
+
+## 1. Design Direction — Warm Matte Minimalism ("Anti-AI-Slop")
+
+**Style:**
+Warm, matte, tactile minimalism powered by the **5-Theme Stitch UI Kit** — crisp rounded cards (`22px`), solid circular icon medallions, clear color-contrasting accent pairs, generous whitespace, and bold geometric typography (`Poppins`).
+
+**Mood:**
+Grounded, expressive yet calm, modern, and deeply human — inspired by tactile stationery and bespoke craft tools, **never generic AI-generated SaaS templates**.
+
+**Anti-"AI Slop" Guardrails (Mandatory for Every AI Coding Agent):**
+- **NEVER** use neon purple/cyan/indigo gradients, glowing glassmorphic blobs, dark-navy SaaS cards, or animated gradient borders.
+- **NEVER** sprinkle sparkle emojis (`✨`) or decorative AI badges on buttons and headings.
+- **NEVER** add Global Quick Capture bars (`Cmd+K`) or cluttered icon rows that crowd the header (`ADR-025`).
+- **USE** the exact **5 Stitch warm matte canvases** where Primary, Secondary, and Tertiary tones carry deliberate semantic hierarchy.
+- **KEEP** density calm: generous card padding (`18–22px`), crisp hairline borders (`1px`), max 1 primary CTA per card, and clear visual contrast (`>= 4.5:1`).
+
+---
+
+## 2. Brand
+
+- **Brand Name:** Chestlist
+- **Logo:** Minimalist keepsake chest line icon (`ChestIcon`, `1.85px` stroke, `24x24` grid) housed in a `Primary` rounded badge paired with the `Chestlist` wordmark in **Poppins ExtraBold (`800`)**, tight `-0.03em` tracking.
+- **Brand Voice:** Clean, calm English interface copy paired with gentle, encouraging Taglish microcopy in toasts, empty states, budget threshold badges (`"Malapit na"`, `"Lampas na"`), Sunday Reset prompts, and milestone celebrations.
+- **Truthful Copy:** Strict adherence to `SECURITY.md` §6 (no fake social proof, no bank-sync claims, `last4` max wallet digits, explicit non-medical disclaimer on Cycle/Sleep/AI coaching, zero background audio in Diary).
+
+---
+
+## 3. Color Palette — 5 Stitch UI Kit Light Themes (WCAG 2.1 AA Hardened)
+
+All themes are controlled via `[data-theme="<slug>"]` on `<html>` (with `color-scheme: light` for Phases A–C; **Warm Dark Mode** is deferred to **Phase D** per `ADR-025`).
+
+**Default Theme:** **`sand-terracotta`** (*Sand & Terracotta*). All 5 themes are selectable anytime in Settings and during Onboarding.
+
+### 3.1 Exact 5 Stitch Theme Tokens (Light-First MVP — Phases A–C)
+
+| Token | Sand & Terracotta *(DEFAULT)* | Blush & Espresso | Pistachio Cream | Honeybee Amber | Sakura Blossom | Role |
+|---|---|---|---|---|---|---|
+| `--c-canvas` | `#F4ECE8` | `#F3EEED` | `#EEF4E6` | `#F5EEEB` | `#F5ECEF` | Warm matte app canvas |
+| `--c-card` | `#FAF7F5` | `#FAF7F6` | `#F6FBEE` | `#FAF6F4` | `#FBF8F9` | Primary card & sidebar surface |
+| `--c-card-pure` | `#FFF8F6` | `#FDF7F6` | `#FAFEF5` | `#FFF8F6` | `#FFF8F8` | Elevated nested tiles, inputs, dialogs |
+| `--c-soft` | `#ECE2DC` | `#EAE1DF` | `#E5EEDD` | `#EDE4DF` | `#F2E4E8` | Soft tracks, recessed rows, subtle pills |
+| `--c-primary` | `#B85D43` | `#4A322D` | `#6D8C54` | `#C26D1F` | `#C45B76` | Exact Stitch primary accent (bars, medallions, swatches, active borders) |
+| `--c-primary-btn` | `#A54E35` | `#4A322D` | `#526E3C` | `#A15714` | `#A8445E` | **WCAG AA (`>= 4.5:1`)** white-on-primary button & small text ink |
+| `--c-primary-soft` | `#F3DFD8` | `#ECE2E0` | `#E3EED8` | `#F6E5D6` | `#F4DFE5` | Tinted primary cards & soft pill fills |
+| `--c-secondary` | `#2C5E5A` | `#9E6363` *(fill `#C48B8B`)* | `#B1583D` *(fill `#C86D51`)* | `#2B3A67` | `#4A6B53` | Contrasting secondary accent (`>= 4.5:1` ink; exact Stitch fill on swatches/bars) |
+| `--c-secondary-soft` | `#DFECEA` | `#F4E3E3` | `#F6E2DB` | `#E1E5F2` | `#E3EDE6` | Tinted secondary cards & calm pills |
+| `--c-tertiary` | `#2B211E` | `#283C37` | `#2A3B1E` | `#2C221B` | `#332229` | Primary headings, body text & Inverted button fill (`>= 10:1` on card) |
+| `--c-muted` | `#6C5D57` | `#6B5B57` | `#5B6B4F` | `#6C5D52` | `#6E5962` | Secondary labels & metadata (`>= 4.5:1` contrast) |
+| `--c-border` | `rgba(43,33,30,0.10)` | `rgba(74,50,45,0.10)` | `#D6E2CA` | `rgba(44,34,27,0.10)` | `#E8DCE0` | Crisp `1px` hairline border |
+| `--c-alert` | `#A93829` | `#A93434` | `#B13B2E` | `#B33329` | `#AE3544` | Expenses, over-limit (`>= 100%`), destructive actions |
+| `--c-alert-soft` | `#FAE6E3` | `#FAE6E6` | `#F9E4E1` | `#FBE6E4` | `#FCE5E8` | Over-limit / error pill tint |
+
+> **WCAG 2.1 AA Hardening Rule:** Raw Stitch accent hexes (`#B85D43`, `#6D8C54`, `#C26D1F`, `#C45B76`) remain untouched on large fills, progress bars, chart bars, circular medallions, and theme swatches. For small white button labels and accent text, always use `--c-primary-btn` (6–8% deepened same-hue token guaranteed `>= 4.5:1`).
+
+### 3.2 Legacy v3 Theme Migration Mapping (`profiles.theme`)
+Existing v3 profiles map seamlessly without breaking user accounts:
+- `blush` → `blush-espresso`
+- `sage` → `pistachio-cream`
+- `sky` → `sand-terracotta` *(new default)*
+- `lavender` → `sakura-blossom`
+
+### 3.3 Semantic, Priority, Cycle, Sleep & Category Colors
+
+- **Financial & Task Status:**
+  - Safe / Income / Done / Restorative Sleep (`7–9h`): theme `--c-secondary` (or `#1E6F50` when secondary is warm)
+  - Warning / Near (`80–99%`) / High Priority / Moderate Sleep: theme `--c-primary-btn` (`#9A4D06` fallback)
+  - Danger / Expense / Over (`>= 100%`) / Overdue / Very High Priority: theme `--c-alert`
+- **Menstrual Cycle Phase Accents (Soft, Non-Alarming):**
+  - `Menstrual`: Theme Primary Soft / Rose (`#D98C9B`)
+  - `Follicular`: Theme Secondary Soft / Sage (`#6EA37D`)
+  - `Ovulatory`: Warm Honey (`#D99B52`)
+  - `Luteal`: Calm Soft Neutral / Lavender (`#9B86D6`)
+- **13 Finance Category Pastels (Always Paired with Dark `#2B211E` / `#3A2E33` Text):**
+  `Food #F4B6A6`, `Social Life #F7C99B`, `Pets #D7E8BA`, `Transport #A9CDE8`, `Culture #BFE3E0`, `Household #E7D8C9`, `Apparel #B8DDB5`, `Beauty #FAD2E1`, `Health #F0A9C0`, `Education #C9B8EA`, `Bills #F2D48F`, `Gift #E8C5DF`, `Others #D3D3D8`.
+- **10 Canonical Mood Pill Colors:**
+  `Happy (#FEF3CF/#5A450F)`, `Calm (#D9F3E5/#134D31)`, `Excited (#FCE3D0/#5C3110)`, `Grateful (#F7DFE2/#531D28)`, `Inspired (#EAE3F7/#3D275E)`, `Tired (#EFECE6/#423C35)`, `Anxious (#D9E8FA/#153C66)`, `Sad (#E0E7FF/#2A3568)`, `Frustrated (#FEE2E2/#7F1D1D)`, `Yearning (#F2DCEB/#3A2E33)`.
+
+### 3.4 Warm Dark Mode (Deferred — Phase D)
+Warm dark variants for all 5 Stitch themes (never pure `#000000`, using dark espresso/forest/plum warm matte canvases matching each theme's undertone) will be introduced in **Phase D** via `[data-mode="dark"]`. Until Phase D, always build with CSS custom properties (`var(--c-*)`) and zero hardcoded light hexes in components so Dark Mode drops in cleanly.
+
+---
+
+## 4. Typography — Bold / ExtraBold Poppins Across All 5 Themes
+
+- **Single Unified Font Family:** **`Poppins`** bundled self-hosted via **`@fontsource/poppins`** (`500`, `600`, `700`, `800`) — no serif switching or per-theme font overrides in MVP (`ADR-025`).
+- **Weight Hierarchy (Bold-Forward Readability):**
+  - **Brand Wordmark, Page H1, Hero KPI Figures, Card Titles, Active Nav/Tabs & Pills:** `font-weight: 800` (`ExtraBold`), tight display tracking (`-0.025em` to `-0.03em`).
+  - **Buttons, Inactive Nav/Sub-Tabs, Sub-Headings, Labels & Badges:** `font-weight: 700` (`Bold`).
+  - **Body Copy, Descriptions, Inputs & Checklist Rows:** `font-weight: 600` (`SemiBold`, `13.5–15px`, `line-height: 1.55–1.65`; Diary reading prose `15–16px`, `line-height: 1.8`).
+  - **Numeric Alignment (Mandatory):** Apply `.tabular-numbers` (`font-variant-numeric: tabular-nums lining-nums; font-weight: 800;`) on every `₱` amount, hour counter, percentage, timer, and streak.
+- **Scale:** `11.5px` (`kicker/badge`), `12.5px` (`subtext`), `13.5px` (`body`), `15px` (`card-title`), `20px` (`section-title`), `24–28px` (`page-h1 / KPI`), `30–34px` (`hero-peso`).
+
+---
+
+## 5. Spacing, Radius & Elevation
+
+- **Spacing Base:** `4px` (`4, 8, 12, 16, 20, 24, 32, 48px`). Main workspace max width `1240px` beside the vertical sidebar.
+- **Stitch Radius Tokens:**
+  - Shell container: `28px`
+  - Cards & Modals: `22px`
+  - Nested inner cards & recessed rows: `14px`
+  - Buttons & inputs: `11px`
+  - Circular icon medallions, progress bars, pills & mobile dock: `9999px`
+- **Elevation Discipline:** Matte layering (`--c-canvas` → `--c-card` → `--c-card-pure`) with `1px solid var(--c-border)` and whisper-soft warm shadows (`0 2px 10px -4px var(--c-shadow)`). Never use harsh black drop shadows or colored neon glows.
+
+---
+
+## 6. 5-UI Navigation Architecture (`ADR-025`, Supersedes `ADR-013`)
+
+Every space fits directly into **5 clean, self-explanatory top-level UIs** — eliminating the Mobile "More" overflow drawer and removing Global Quick Capture (`Cmd+K`) completely:
+
+### Desktop (`>= 1024px`) — Collapsible Left Vertical Sidebar + Horizontal Sub-Tabs
+- **Left Vertical Sidebar (`236px` expanded / `72px` collapsed):**
+  - Top: Chestlist medallion + `Chestlist` ExtraBold wordmark + collapse toggle.
+  - **5 Vertical Spaces** (with smooth gliding spring pill indicator):
+    1. **`Overview`** — Unified Home (7-day interactive Week Strip, Sunday Reset modal, Energy & Cycle check-in + Daily Guidance, Top Priorities with inline add, Habit Tree 1-tap bloom, Money Pulse hover chart + Alkansya deposit & 3-track pulse).
+    2. **`Planner`** → Horizontal Sub-Tabs: `Today` *(Unlocked Checklist + 5-State Companion + Hydration + compact optional Focus Timer in Phase D)* · `Calendar` *(Weekly/Monthly + toggleable Finance due dates + Phase D `.ics` timetable import)* · `Habits` *(Monthly interactive grid + 5-Stage Growing Habit Tree + Daily Forest + W/M/Y)* · `Goals` *(6 Areas of Life Compass + Word of the Year + Monthly/Yearly Goals)*.
+    3. **`Energy & Cycle`** → Horizontal Sub-Tabs: `Dashboard` *(Sleep + Huawei Health screenshot OCR / MacroDroid / Cloud REST API + Energy Arc Scrubber + opt-in 4-phase Cycle strip)* · `Mood & Patterns` *(10 Moods & Weather with one-way Diary pre-fill + 14–60 day AI Patterns)*.
+    4. **`Finances`** → Horizontal Sub-Tabs: `Budget` *(Weekly PHP centavos budget, Sunday 23:59 Manila cutoff, 80%/100% category alerts, Ledger + Record Expense)* · `Savings` *(Alkansya jars)* · `Debt & Wallet` *(Combined Obligations + Manual Wallets, `last4` max)*.
+    5. **`Keepsakes`** → Horizontal Sub-Tabs: `Diary 🔒` *(Server PIN-locked AES-256-GCM Journal + spinning vinyl visual tag, zero background audio)* · `Bookshelf` *(Unlocked Phase E 3D Monthly Photo Bookshelf + calendar frames, up to 5 EXIF-stripped WebP photos/day)*.
+  - Bottom Footer: **Discrete Mode** eye toggle (`₱••••` & neutral `"Rest Day · Gentle"` cycle copy on Overview), Theme picker (5 Stitch Light Themes), Notification Bell, and Profile/Settings menu.
+
+### Tablet (`768px–1023px`) & Mobile (`< 768px`)
+- **Tablet:** Auto-collapsed icon sidebar (`72px`) + horizontal sub-tabs.
+- **Mobile (`< 768px`):** Compact top header (Space title + Discrete eye + Bell/Profile), horizontally scrollable sub-tabs, and the **Stitch Floating 5-Icon Capsule Dock** pinned cleanly at the bottom (`Overview`, `Planner`, `Energy & Cycle`, `Finances`, `Keepsakes`) — **zero "More" drawer needed**.
+
+---
+
+## 7. Stitch Component Kit (`shadcn/ui` + `Animate UI` + `motion` v12)
+
+- **Primitive & Motion Stack (`ADR-025`):**
+  - **`shadcn/ui`** (Radix UI accessible primitives: Dialog, Tabs, Select, Switch, Tooltip, Popover) styled strictly with Chestlist's `--c-*` Stitch tokens.
+  - **`Animate UI`** (`animate-ui.com`, open-source copy-paste animated React primitives & Lucide icons powered by our existing `motion` `^12.23.24` dependency — smooth gliding active tab/sidebar pills, tactile checkboxes, animated number counters, subtle spring popovers).
+- **Stitch Circular Icon Medallions (`32–44px`):** Solid circular icon badges in 4 semantic tones (`Primary`, `Secondary`, `Tertiary`, `Alert`) anchoring card headers and key callouts.
+- **4 Stitch Button Variants:**
+  - `Primary`: `--c-primary-btn` fill, white ExtraBold/Bold text (max 1 per card).
+  - `Secondary`: `--c-secondary` fill, white Bold text (positive/financial/sync actions).
+  - `Inverted`: `--c-tertiary` dark espresso/pine fill, white Bold text (high-emphasis dark utility actions like `"Apply"` or `"Settle"`).
+  - `Outlined`: transparent/`--c-card-pure` fill with `1.5px solid var(--c-border-strong)`, `--c-tertiary` Bold text.
+- **Stitch 3-Track Thin Progress Bars:** `6px` rounded pill tracks (`--c-soft` track, animated `--c-primary` / `--c-secondary` / `--c-alert` fill) with numeric labels beside every bar.
+- **Recessed Inline Inputs:** `--c-soft` / `--c-card-pure` rounded (`11px`) inputs with `1.5px` border and `:focus-visible` `2px` `--c-primary-btn` outline.
+- **Compact Optional Focus Timer (`Planner → Today` — Phase D):** Small horizontal card (`Start` / `Pause` / `Reset` + `25:00` tabular readout) tucked neatly below Hydration inside `Planner → Today` — never crowding `Overview`.
+- **Growing Habit Tree, Daily Companion & Alkansya Jars:** Original minimalist vector illustrations styled cleanly with active Stitch theme variables (`--c-primary`, `--c-secondary`, `--c-tertiary`).
+
+---
+
+## 8. Icons, Motion & Accessibility
+
+- **Icons:** `lucide-react` (`1.85px–2px` stroke matching Bold Poppins weight) + `Animate UI` animated Lucide variants for micro-feedback on check/deposit/unlock actions. No bank logos or copyrighted characters.
+- **Motion:** Spring (`cubic-bezier(0.22, 1.2, 0.36, 1)`) for gliding tab indicators, checkboxes, and coin-drop feedback; Smooth (`cubic-bezier(0.16, 1, 0.3, 1)`) for cards and theme switches. Strict `@media (prefers-reduced-motion: reduce)` fallback disabling all non-essential transitions.
+- **Accessibility (WCAG 2.1 AA Mandatory):**
+  - `>= 4.5:1` text contrast across all **5 Stitch Light Themes** (and Phase D Dark variants).
+  - Full keyboard navigation (`Tab`, `Escape`, `ArrowLeft`/`ArrowRight` on sub-tabs and Energy selector).
+  - Minimum `44×44px` touch targets on mobile capsule dock & primary controls.
+  - Native `<dialog>` / Radix Dialog focus trapping, `aria-label` on all icon buttons, `role="status"` live toasts, and text + icon pairing (never color-only meaning).

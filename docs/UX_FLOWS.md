@@ -1,0 +1,112 @@
+# UX Flows
+
+**Product:** Chestlist (`chestlist-v3` — Life & Finance OS)
+**Last Updated:** 2026-12-09
+
+This document maps every end-to-end user journey across the **5 cohesive Chestlist UI Spaces** (`ADR-025`) and their horizontal sub-tabs, specifying **Success**, **Failure**, **Loading**, and **Empty** states.
+
+---
+
+## Application Navigation Map (`ADR-025`, Supersedes `ADR-013`)
+
+```text
+Public Landing (5 Stitch Light Themes) ─┬─► 3-Step Sign Up & Onboarding ──┐
+                                        └─► Sign In / OAuth / Reset ──────┴─► App Shell (5-UI Sidebar / Mobile Capsule Dock + Discrete Eye)
+                                                                                 ├── Overview       (Unified Home + Week Strip + Sunday Reset)
+                                                                                 ├── Planner        [Today | Calendar | Habits | Goals]
+                                                                                 ├── Energy & Cycle [Dashboard | Mood & Patterns]
+                                                                                 ├── Finances       [Budget | Savings | Debt & Wallet]
+                                                                                 └── Keepsakes      [Diary 🔒 (PIN Gate) | Bookshelf (Unlocked, Phase E)]
+```
+
+> **Mobile Navigation:** All 5 top-level spaces sit directly inside the **Stitch Floating 5-Icon Capsule Dock** — zero "More" overflow drawer. Global Quick Capture (`Cmd+K`) is intentionally removed (`ADR-025`).
+
+---
+
+## Part A — Core Identity, Global Controls & Unified Home
+
+### Flow 1 — Public Landing, Sign-Up Onboarding & Sign-In
+1. Visitor previews the **5 Stitch Light Themes** (`Sand & Terracotta` default, `Blush & Espresso`, `Pistachio Cream`, `Honeybee Amber`, `Sakura Blossom`) on Landing (truthful copy only — zero fake testimonials/ratings).
+2. **Sign-Up (3 Steps):**
+   - Step 1: Name, Email, Password (or Google/Apple OAuth).
+   - Step 2: Spending style, starter Alkansya (`cash_stash`) name, optional starter bank/e-wallet, optional **Menstrual Cycle Tracking opt-in** (with cycle length default `28` days).
+   - Step 3: Pick Stitch Light Theme (`Sand & Terracotta` default) + optional 4-digit Diary PIN. *(Warm Dark Mode toggle added in Phase D.)*
+3. **Sign-In:** Generic breach-safe errors (`"Hindi tugma ang email o password. Try again."`), `300ms` shake, 5-attempt lockout.
+- **Loading / Failure:** Disabled CTA spinner; clear inline validation; email-confirmation holding screen when enabled.
+
+### Flow 2 — Unified Overview Dashboard & Discrete Mode
+1. Authenticated user lands on **Overview**.
+2. Top greeting shows `Asia/Manila` date, interactive **7-day Week Strip**, and conditional **Sunday Reset** trigger (`R-38`).
+3. **Energy & Cycle Card:** Displays last night's sleep (or `"Import Huawei Screenshot"`), interactive **Energy Arc Scrubber** (`Rest / 30% / 50% / 100%`), current Cycle phase badge (or calm `"Rest day · Gentle pace"` when **Discrete Mode** is active), and 1-tap `"Apply to today"` AI Day Coach recommendation.
+4. **Top Priorities & Habit Tree:** Inline quick-add task input, Top Priorities checklist with live companion progress, and **Today's Habit Tree** 1-tap bloom toggles.
+5. **Money Pulse Tile:** Computed weekly budget left (`R-36`, masked as `₱••••` when **Discrete Mode** is toggled), interactive 7-day hover spend chart, 3-track Stitch progress pulse, Alkansya quick deposit, and conditional 3-day debt reminder banner.
+- **Loading / Error:** Matched skeleton blocks; non-destructive retry banner on failure.
+
+### Flow 3 — Sunday Reset Ritual & Unaccomplished History (`R-38`, `R-39`)
+1. Anytime on **Sunday** (or clicking `"Sunday Reset"` in Overview/Planner), the **Sunday Reset** modal opens without prematurely locking out Sunday evening expenses (Finance cutoff occurs strictly at Sunday `23:59:59 Asia/Manila`):
+   - **Step 1 — Unaccomplished Review:** Lists every task/priority from Mon–Sun not marked `Done`. User picks per item (or bulk): `Carry to next week`, `Move to Inbox`, or `Archive` (calm, zero-guilt copy).
+   - **Step 2 — Habits & Energy Recap:** Shows weekly habit completion %, best habit, average sleep hours, energy curve, and top mood.
+   - **Step 3 — Finance Weekly Recap (`R-9`):** Shows `"Total spent: ₱X"`, `"Total money now: ₱Y"`, category donut, and confirms next week's budget (no carryover `R-8`).
+   - **Step 4 — Set Next Week's Focus:** User sets Top Focus + optional key commitments and taps `"Done / Complete Sunday Reset"`.
+2. System saves an immutable `weekly_reviews` snapshot (preserving both accomplished and unaccomplished history) and refreshes Monday's slate cleanly.
+- **Empty State:** If all tasks were completed, Step 1 displays a calm celebratory check: `"Lahat natapos mo ngayong linggo!"`.
+
+---
+
+## Part B — Life Operating System Flows
+
+### Flow 4 — Planner (`Today` | `Calendar` | `Habits` | `Goals`)
+1. User clicks **Planner** in the vertical sidebar (or floating capsule dock) → opens **`Today`** by default with horizontal tabs above (`Today`, `Calendar`, `Habits`, `Goals`).
+2. **`Today` Tab (Unlocked Checklist + Companion + Hydration + Optional Focus Timer):**
+   - Pick any date; add/check **Top Priorities** & **Checklist** items (`General` / `School Activity` / project) updating the unlocked **5-state Daily Companion** (`R-27`, `R-28`).
+   - Manage custom color-coded **Time Blocks**, set **Daily Affirmation**, tap **Hydration** cups to fill water intake, and log **End-of-Day** notes (Win, Gratitude, Tomorrow's Plan).
+   - *(Phase D)* Use the **compact optional Focus Timer** (`Start / Pause / Reset`) tucked below Hydration + review **Planned vs. Actual** calmly.
+3. **`Calendar` Tab:**
+   - Switch between 7-day Weekly time-blocked grid (Sunday marked Reset Day) and Monthly Calendar populated with dated tasks, **4 Priority Buckets**, **Smart Queues & Projects** (`Today`, `Yesterday`, `Overdue`, `Inbox`, Project Manager), and optional toggleable soft markers for **Finances Debt due dates & Savings goal deadlines** (`ADR-022`).
+   - *(Phase D)* Upload a lightweight **`.ics` timetable file** (`<= 1 MB`) to populate recurring school/work blocks.
+4. **`Habits` Tab (Phase C — Monthly Grid, Growing Habit Tree & Yearly Overview):**
+   - Pick any month (`Jan`–`Dec`); up to 15 daily habits in a visual grid. Ticking any cell **instantly** recalculates goal/done/%/streak, **Today's Bloom** 5-stage tree (`Seed → Sprout → Sapling → Budding → Full Bloom`), daily progress chart with mini trees (**Daily Forest**), and weekly bars highlighting Best Week.
+   - Switch sub-views for Weekly (Weeks 1–5 + ring), Monthly (up to 16 + Monthly Learning & Reflection), Yearly habits (up to 15), and **Yearly Overview** (12 monthly trees, Year in Numbers, monthly breakdown rings).
+5. **`Goals` Tab (Phase C — 6 Areas of Life Compass & Goals):**
+   - Manage **6 Areas of Life** (`Finances`, `Career / School`, `Personal Growth`, `Health & Wellness`, `Relationships`, `Home`) in Board/Table Life Compass views (`Current Reality`, `Ideal Vision`, `Non-Negotiables`, `Challenges`, `Opportunities`).
+   - Create monthly/yearly **Goals & Sub-Goals** with 6-area progress bars, status donut, **Word of the Year**, and **Yearly Focus**.
+- **Empty States:** Calm editorial prompts (`"Wala pang tasks ngayon. Ano ang Top 3 mo?"`, `"Plant your first habit"`).
+
+### Flow 5 — Energy & Cycle (`Dashboard` | `Mood & Patterns`)
+1. User clicks **Energy & Cycle** → opens the unified **`Dashboard`** displaying Sleep + Energy Arc Scrubber + Opt-In Cycle Phases + Huawei Import in one view, with **`Mood & Patterns`** beside it.
+2. **`Dashboard` Tab:**
+   - Log bedtime, wake-up time, and sleep hours (color-coded sleep guide updates live), OR tap **"Import Huawei Health Screenshot"** (from Huawei Health on Infinix Android) → upload screenshot → Gemini Vision extracts sleep hours, stages, and sleep score → confirm with one tap.
+   - Slide Energy selector (`Rest`, `30%`, `50%`, `100%`) → updates recommended daily focus hours immediately.
+   - Manage opt-in **Menstrual Cycle Phases** (`Menstrual`, `Follicular`, `Ovulatory`, `Luteal`), predicted next period, `"My period started today"` / `"Started on another day"`, monthly cycle/capacity calendar, and prominent non-medical disclaimer.
+   - *(Phase D)* Optional MacroDroid/Tasker webhook sync; *(Phase F)* Connect Huawei ID via OAuth (Developer Sandbox/Personal Mode) for automatic morning sync.
+3. **`Mood & Patterns` Tab (`R-45`, `R-46`, `R-50`):**
+   - Pick daily mood (10 canonical moods) and weather; view monthly Mood & Weather donut charts + reflection notes. Daily mood here may pre-fill a suggestion in `Keepsakes → Diary 🔒`, while `Diary` moods never leak back out.
+   - Tap `"Plan my day based on my energy"` → deterministic capacity + Gemini proposes Top 3 Priorities, realistic time blocks, and tasks to slide to higher-energy days (user confirms before applying).
+   - Tap `"Analyze my patterns"` (14–60 day window) → Gemini summarizes calm non-medical sleep/cycle/energy/habit correlations.
+- **Failure / Loading:** Unreadable Huawei screenshot falls back cleanly to manual sleep inputs without losing form state; AI timeout never blocks manual planning.
+
+---
+
+## Part C — Money & Keepsakes Flows
+
+### Flow 6 — Finances (`Budget` | `Savings` | `Debt & Wallet`)
+All existing Chestlist Finance flows live cleanly inside **Finances**:
+- **`Budget`:** Weekly Monday–Sunday budget (`Asia/Manila`, paired with Sunday Reset), Record Expense modal with instant learned-rule / Gemini categorization, 13 customizable categories + 60+ subcategories (`ManageCategoriesModal`, `CategoryDeleteModal`), unified `80%` (`"Malapit na"`) / `100%` (`"Lampas na"`) limit cards, Donut & 7-day charts, Past Weeks recaps, and OTP-stripping SMS/email paste & CSV import (`C11`).
+- **`Savings`:** Alkansya jars grid with mandatory backing account (`R-14`) & future deadline (`R-16`), 4 skins, dynamic `required_per_day` / `required_per_week` (`R-12`), coin-drop deposit animation, Goal Reached celebration (`R-15`).
+- **`Debt & Wallet`:** Side-by-side manual account stack (`Bank`, `E-wallet`, `Digital bank`, `Cash stash`; `last4` max, auditable adjustments `R-2`, 7-day staleness prompt `R-37`) and Obligations list (overpayment prevention `R-17`, partial/full payments, 3-day reminders `R-19`, `"Bayad na lahat!"` celebration `R-20`, synced read-only to `Planner → Calendar`).
+
+### Flow 7 — Keepsakes (`Diary 🔒` | `Bookshelf`)
+1. **`Diary 🔒` Tab (Server PIN-Locked, Separate from Checklist):**
+   - Selecting `Diary 🔒` while locked renders `NotesPinGate` (4-digit PIN verified server-side, 5-attempt escalating lockout `60s/300s/900s`, Forgot PIN password re-auth preserving encrypted entries, 10-minute inactivity auto-lock + `"Lock Diary"`).
+   - Unlocked view offers chronological journal entries, subtle paper composer (`"Ano'ng nangyari ngayon?"`), draggable stickers, 10-mood AI/manual tag pill (optionally pre-filled from `Energy & Cycle` without ever leaking back out `R-50`), Weekly Emotional Weather chart (`R-26`), and 6 verified song suggestions (Gemini → Deezer → Spotify Search) with visual spinning vinyl & 30s preview / optional Spotify embed (zero background audio `C6`).
+2. **`Bookshelf` Tab (Phase E — Unlocked Archive):**
+   - Switching to `Bookshelf` inside `Keepsakes` requires **no Diary PIN**.
+   - **Shelf of Years:** Horizontal shelves by year (`2026`, `2027`...) lined with tactile vertical **Monthly Book Spines** (`Jan`–`Dec`). Tapping a spine opens that month's folio scrapbook + Favorites & Quotes.
+   - **Monthly Calendar & Photo Framing:** Tapping any date opens `"Save Today's Moment"`: choose frame style (`Instant Print`, `Postage Stamp`, `Clean Minimal`), accent color, sticker, 1-line caption, and up to **5 photos** (client-compressed to WebP `<= 500 KB` with EXIF GPS stripped).
+- **Loading / Failure:** Upload progress bar per photo; clear inline message if >5 photos selected for a day or upload fails (with per-photo Retry).
+
+### Flow 8 — Export, Calm Reset & Account Deletion
+- Opened from Profile/Settings in the sidebar footer (or mobile header):
+  - **Export:** JSON (full dataset; re-auth required before including Diary or Cycle SPI) and CSV (ledger/tasks/habits; excludes Diary/Cycle) delivered via 15-minute signed URLs (`R-30`).
+  - **Calm Reset (`R-29`):** Creates downloadable snapshot first, archives active finance trackers while keeping Diary, Weekly History, Habits, Energy & Cycle, Bookshelf, and Settings.
+  - **Delete Account (`R-31`):** Offers export first, requires password re-auth, triggers 30-day grace purge across Postgres and Supabase Storage.
