@@ -109,6 +109,7 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `POST /api/v1/bookshelf/upload-url` & `POST /api/v1/bookshelf/photos` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), WebP magic bytes, and size (`<= 500 KB`), returning signed Supabase Storage upload URLs and committing photo metadata.
   - `DELETE /api/v1/bookshelf/photos/:id` — Removes photo row and deletes underlying Supabase Storage objects.
 - **Tier 3 Direct Huawei Health Kit Cloud OAuth (Phase F — `ADR-018`, `ADR-020`):**
+  - `POST /api/v1/energy-cycle/import-huawei-json` — Parses & bulk-imports up to 90 days of sleep, steps, resting HR, and stress from official Huawei Privacy Center JSON exports (works on Infinix & non-Huawei Android phones with no Huawei Health Kit switch).
   - `GET /api/v1/integrations/huawei/status` — Returns `{ oauthConfigured, status, scopes, lastSyncedAt, redirectUri }` without exposing any tokens.
   - `GET /api/v1/integrations/huawei/auth-url` — Generates an HMAC-SHA256 CSRF-signed OAuth 2.0 authorization URL with minimal read-only Health Kit scopes.
   - `GET /api/v1/integrations/huawei/callback` — Verifies CSRF `state`, exchanges `code`, encrypts tokens with AES-256-GCM (`HEALTH_TOKEN_ENCRYPTION_KEY`) in service-role-only `health_integrations`, and redirects to `/?huawei=connected`.

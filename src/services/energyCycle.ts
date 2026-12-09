@@ -19,7 +19,7 @@ import {
   type PersonalPatternStats,
   type SleepQualityGuide,
 } from '../domain/energy';
-import { HUAWEI_MIN_SCOPES } from '../domain/huawei';
+import { HUAWEI_MIN_SCOPES, parseHuaweiHealthExportJson } from '../domain/huawei';
 import type {
   AiPatternReport,
   CycleLog,
@@ -359,10 +359,75 @@ export async function importHuaweiHealthScreenshot(
   });
 }
 
+export async function importHuaweiHealthExportJson(exportData: unknown): Promise<{
+  importedCount: number;
+  latestDate: string | null;
+  dates: string[];
+}> {
+  if (await shouldUseDevDemoStore()) {
+    const parsedDays = parseHuaweiHealthExportJson(exportData);
+    if (parsedDays.length === 0) {
+      throw new Error(
+        'No sleep, step, heart rate, or stress entries found in that JSON file. Upload a Health detail JSON file from Huawei Privacy Center.'
+      );
+    }
+    const state = loadDemoState();
+    const nowIso = new Date().toISOString();
+    const dates: string[] = [];
+
+    for (const day of parsedDays) {
+      const existing = state.logs[day.logDate] ?? null;
+      const mergedSleep = day.sleepMinutes ?? existing?.sleepMinutes ?? null;
+      const cycleStatus = computeCycleStatus(day.logDate, state.cycleSettings, state.cycleLogs);
+      const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+        energyLevel: existing?.energyLevel ?? null,
+        sleepMinutes: mergedSleep,
+        cyclePhase: cycleStatus.phase,
+      });
+
+      state.logs[day.logDate] = {
+        id: existing?.id || `demo-huawei-json-${day.logDate}`,
+        logDate: day.logDate,
+        sleepMinutes: mergedSleep,
+        bedtime: day.bedtime ?? existing?.bedtime ?? null,
+        wakeTime: day.wakeTime ?? existing?.wakeTime ?? null,
+        sleepScore: day.sleepScore ?? existing?.sleepScore ?? null,
+        sleepStages: day.sleepStages ?? existing?.sleepStages ?? null,
+        restingHr: day.restingHr ?? existing?.restingHr ?? null,
+        stressScore: day.stressScore ?? existing?.stressScore ?? null,
+        steps: day.steps ?? existing?.steps ?? null,
+        energyLevel: existing?.energyLevel ?? null,
+        recommendedCapacityMinutes,
+        mood: existing?.mood ?? null,
+        weather: existing?.weather ?? null,
+        moodReflection: existing?.moodReflection ?? '',
+        source: 'huawei_api',
+        updatedAt: nowIso,
+      };
+      dates.push(day.logDate);
+    }
+
+    saveDemoState(state);
+    return {
+      importedCount: dates.length,
+      latestDate: dates[0] ?? null,
+      dates,
+    };
+  }
+
+  return apiRequest('/import-huawei-json', {
+    method: 'POST',
+    body: JSON.stringify({ exportData }),
+  });
+}
+
 export async function generateEnergyDayPlan(input: {
   date?: string;
   discreteMode?: boolean;
   demoTasks?: readonly PlannerTask[];
+  fallbackDailyLog?: DailyEnergyLog | null;
+  fallbackCyclePhase?: 'Menstrual' | 'Follicular' | 'Ovulatory' | 'Luteal' | null;
+  fallbackCycleDay?: number | null;
 }): Promise<DayPlanProposal> {
   const date = input.date || getManilaDateString();
 
@@ -393,15 +458,38 @@ export async function generateEnergyDayPlan(input: {
     return plan;
   }
 
-  const res = await apiRequest<{ plan: DayPlanProposal }>('/day-plan', {
-    method: 'POST',
-    body: JSON.stringify({ date, discreteMode: Boolean(input.discreteMode) }),
-  });
-  return res.plan;
+  try {
+    const res = await apiRequest<{ plan: DayPlanProposal }>('/day-plan', {
+      method: 'POST',
+      body: JSON.stringify({ date, discreteMode: Boolean(input.discreteMode) }),
+    });
+    return res.plan;
+  } catch (err) {
+    console.warn('[Chestlist][generateEnergyDayPlan] Falling back to local smart pacing:', err);
+    return buildDeterministicDayPlan({
+      date,
+      energyLevel: input.fallbackDailyLog?.energyLevel,
+      sleepMinutes: input.fallbackDailyLog?.sleepMinutes,
+      cyclePhase: input.fallbackCyclePhase ?? null,
+      cycleDay: input.fallbackCycleDay ?? null,
+      discreteMode: input.discreteMode,
+      tasks: (input.demoTasks || [])
+        .filter((t) => t.status !== 'done')
+        .map((t) => ({
+          id: t.id,
+          title: t.title,
+          priority: t.priority,
+          estimatedMinutes: t.estimatedMinutes,
+          isTopThree: t.isTopThree,
+          dueDate: t.dueDate,
+        })),
+    });
+  }
 }
 
 export async function generateEnergyPatternReport(
-  days: number = 30
+  days: number = 30,
+  fallbackRecentLogs?: readonly DailyEnergyLog[]
 ): Promise<AiPatternReport> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemoState();
@@ -427,7 +515,7 @@ export async function generateEnergyPatternReport(
       observations: stats.highlights,
       gentleSuggestions: [
         'Use Rest or 30% mode on short-sleep days so you still finish 1 calm priority.',
-        'Drop a Huawei Health sleep screenshot in the morning to log in two taps.',
+        'Drop a Huawei Health sleep screenshot or JSON export to log in two taps.',
       ],
       source: 'deterministic',
       disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
@@ -437,11 +525,39 @@ export async function generateEnergyPatternReport(
     return report;
   }
 
-  const res = await apiRequest<{ report: AiPatternReport }>('/patterns', {
-    method: 'POST',
-    body: JSON.stringify({ days }),
-  });
-  return res.report;
+  try {
+    const res = await apiRequest<{ report: AiPatternReport }>('/patterns', {
+      method: 'POST',
+      body: JSON.stringify({ days }),
+    });
+    return res.report;
+  } catch (err) {
+    console.warn('[Chestlist][generateEnergyPatternReport] Falling back to local stats:', err);
+    const windowEnd = getManilaDateString();
+    const windowStart = addCalendarDays(windowEnd, -(days - 1));
+    const stats = computePersonalPatternStats(fallbackRecentLogs ?? []);
+    return {
+      windowStart,
+      windowEnd,
+      daysTracked: stats.daysTracked,
+      avgSleepMinutes: stats.avgSleepMinutes,
+      topMood: stats.topMood,
+      topWeather: stats.topWeather,
+      moodCounts: stats.moodCounts,
+      weatherCounts: stats.weatherCounts,
+      summary:
+        stats.daysTracked >= 2
+          ? `Across ${stats.daysTracked} check-ins, keeping your sleep near 7–9 hours pairs with calmer, steadier days.`
+          : 'Log a few more days of sleep, energy, and mood to see your personal trends take shape.',
+      observations: stats.highlights,
+      gentleSuggestions: [
+        'Use Rest or 30% mode on short-sleep days so you still finish 1 calm priority.',
+        'Drop a Huawei Health sleep screenshot or JSON export to log in two taps.',
+      ],
+      source: 'deterministic',
+      disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
+    };
+  }
 }
 
 const DEMO_HEALTH_SYNC_KEY = 'chestlist_dev_demo_health_sync_v1';

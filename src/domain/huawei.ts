@@ -98,3 +98,270 @@ export function buildHuaweiAuthorizeUrl(input: {
   });
   return `${HUAWEI_OAUTH_AUTHORIZE_URL}?${params.toString()}`;
 }
+
+function toManilaDateFromTimestamp(ms: number): string | null {
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  // Handle seconds vs milliseconds timestamps safely
+  const normalizedMs = ms < 1e12 ? ms * 1000 : ms;
+  const manilaMs = normalizedMs + 8 * 60 * 60 * 1000;
+  const d = new Date(manilaMs);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getUTCFullYear();
+  if (y < 2018 || y > 2100) return null;
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function toManilaHHMM(ms: number): string | null {
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const normalizedMs = ms < 1e12 ? ms * 1000 : ms;
+  const manilaMs = normalizedMs + 8 * 60 * 60 * 1000;
+  const d = new Date(manilaMs);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+function parseDateValue(raw: unknown): string | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const compact = trimmed.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (compact) return `${compact[1]}-${compact[2]}-${compact[3]}`;
+    const parsedMs = Date.parse(trimmed);
+    if (!Number.isNaN(parsedMs)) return toManilaDateFromTimestamp(parsedMs);
+  }
+  if (typeof raw === 'number') {
+    if (raw >= 20180101 && raw <= 21001231 && Number.isInteger(raw)) {
+      const s = String(raw);
+      return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+    }
+    return toManilaDateFromTimestamp(raw);
+  }
+  return null;
+}
+
+/**
+ * Parses official Huawei Health data exports (Me -> Profile -> Privacy Center -> Request Your Data -> Health)
+ * as well as clean JSON arrays/objects of daily health summaries.
+ * Works on ALL Android phones (including Infinix) with zero Huawei Health Kit toggle required!
+ */
+export function parseHuaweiHealthExportJson(rawJson: unknown): HuaweiNormalizedDayMetrics[] {
+  const byDate = new Map<
+    string,
+    {
+      sleepMinutes: number | null;
+      bedtime: string | null;
+      wakeTime: string | null;
+      sleepScore: number | null;
+      deepMin: number | null;
+      lightMin: number | null;
+      remMin: number | null;
+      awakeMin: number | null;
+      hrSum: number;
+      hrCount: number;
+      stressSum: number;
+      stressCount: number;
+      steps: number | null;
+    }
+  >();
+
+  const ensureDay = (logDate: string) => {
+    let entry = byDate.get(logDate);
+    if (!entry) {
+      entry = {
+        sleepMinutes: null,
+        bedtime: null,
+        wakeTime: null,
+        sleepScore: null,
+        deepMin: null,
+        lightMin: null,
+        remMin: null,
+        awakeMin: null,
+        hrSum: 0,
+        hrCount: 0,
+        stressSum: 0,
+        stressCount: 0,
+        steps: null,
+      };
+      byDate.set(logDate, entry);
+    }
+    return entry;
+  };
+
+  const numOrNull = (val: unknown): number | null => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val === 'string' && val.trim() !== '') {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
+  };
+
+  const ingestRecord = (rec: Record<string, unknown>) => {
+    const startMs = numOrNull(rec.startTime ?? rec.fallAsleepTime ?? rec.start_time);
+    const endMs = numOrNull(rec.endTime ?? rec.wakeupTime ?? rec.end_time);
+    const dateKey =
+      parseDateValue(rec.logDate ?? rec.date ?? rec.recordDay ?? rec.day) ??
+      (endMs ? toManilaDateFromTimestamp(endMs) : null) ??
+      (startMs ? toManilaDateFromTimestamp(startMs) : null);
+
+    // Handle nested Huawei Health samplePoints / sampleSet structures
+    const samplePoints = Array.isArray(rec.samplePoints) ? rec.samplePoints : null;
+    if (samplePoints) {
+      for (const pt of samplePoints) {
+        if (pt && typeof pt === 'object') {
+          ingestRecord(pt as Record<string, unknown>);
+        }
+      }
+    }
+
+    if (!dateKey) return;
+    const day = ensureDay(dateKey);
+
+    // Try JSON-stringified Huawei `value` field if present (official Huawei export stores details as stringified JSON!)
+    let detail: Record<string, unknown> = rec;
+    if (typeof rec.value === 'string' && rec.value.trim().startsWith('{')) {
+      try {
+        const parsedVal = JSON.parse(rec.value) as Record<string, unknown>;
+        if (parsedVal && typeof parsedVal === 'object') {
+          detail = { ...rec, ...parsedVal };
+        }
+      } catch {
+        // ignore malformed nested string
+      }
+    } else if (rec.value && typeof rec.value === 'object' && !Array.isArray(rec.value)) {
+      detail = { ...rec, ...(rec.value as Record<string, unknown>) };
+    }
+
+    // Sleep metrics (Huawei keys: allSleepTime, totalSleepTime, sleepMinutes, sleepHours, sleepScore, deepSleepTime, etc.)
+    const sleepMinsRaw = numOrNull(
+      detail.sleepMinutes ??
+        detail.allSleepTime ??
+        detail.totalSleepTime ??
+        detail.sleep_minutes ??
+        detail.sleepTime
+    );
+    const sleepHoursRaw = numOrNull(detail.sleepHours ?? detail.sleep_hours);
+    const effectiveSleepMins =
+      sleepMinsRaw != null
+        ? sleepMinsRaw
+        : sleepHoursRaw != null
+          ? Math.round(sleepHoursRaw * 60)
+          : null;
+
+    if (effectiveSleepMins != null && effectiveSleepMins > 0 && effectiveSleepMins <= 1440) {
+      day.sleepMinutes = Math.max(day.sleepMinutes ?? 0, Math.round(effectiveSleepMins));
+    }
+
+    const scoreRaw = numOrNull(detail.sleepScore ?? detail.sleep_score ?? detail.score);
+    if (scoreRaw != null && scoreRaw >= 1 && scoreRaw <= 100 && effectiveSleepMins != null) {
+      day.sleepScore = Math.round(scoreRaw);
+    }
+
+    const deepRaw = numOrNull(detail.deepMin ?? detail.deepSleepTime ?? detail.deep_sleep_time);
+    const lightRaw = numOrNull(detail.lightMin ?? detail.shallowSleepTime ?? detail.lightSleepTime);
+    const remRaw = numOrNull(detail.remMin ?? detail.dreamTime ?? detail.remSleepTime);
+    const awakeRaw = numOrNull(detail.awakeMin ?? detail.awakeTime ?? detail.wakeUpTime);
+    if (deepRaw != null && deepRaw >= 0) day.deepMin = Math.round(deepRaw);
+    if (lightRaw != null && lightRaw >= 0) day.lightMin = Math.round(lightRaw);
+    if (remRaw != null && remRaw >= 0) day.remMin = Math.round(remRaw);
+    if (awakeRaw != null && awakeRaw >= 0) day.awakeMin = Math.round(awakeRaw);
+
+    if (typeof detail.bedtime === 'string') {
+      day.bedtime = detail.bedtime;
+    } else if (startMs && effectiveSleepMins != null) {
+      day.bedtime = toManilaHHMM(startMs);
+    }
+    if (typeof detail.wakeTime === 'string') {
+      day.wakeTime = detail.wakeTime;
+    } else if (endMs && effectiveSleepMins != null) {
+      day.wakeTime = toManilaHHMM(endMs);
+    }
+
+    // Steps (Huawei keys: steps, step, totalSteps, stepCount)
+    const stepsRaw = numOrNull(detail.steps ?? detail.step ?? detail.totalSteps ?? detail.stepCount);
+    if (stepsRaw != null && stepsRaw >= 0 && stepsRaw <= 200000) {
+      day.steps = Math.max(day.steps ?? 0, Math.round(stepsRaw));
+    }
+
+    // Resting HR (Huawei keys: restingHr, resting_hr, restHeartRate, avgHeartRate, heartRate)
+    const hrRaw = numOrNull(
+      detail.restingHr ?? detail.resting_hr ?? detail.restHeartRate ?? detail.avgHeartRate
+    );
+    if (hrRaw != null && hrRaw >= 30 && hrRaw <= 220) {
+      day.hrSum += hrRaw;
+      day.hrCount += 1;
+    }
+
+    // Stress (Huawei keys: stressScore, stress_score, avgStress, stress)
+    const stressRaw = numOrNull(
+      detail.stressScore ?? detail.stress_score ?? detail.avgStress ?? detail.stress
+    );
+    if (stressRaw != null && stressRaw >= 1 && stressRaw <= 100) {
+      day.stressSum += stressRaw;
+      day.stressCount += 1;
+    }
+  };
+
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const obj = node as Record<string, unknown>;
+    if (Array.isArray(obj.data)) {
+      visit(obj.data);
+    } else if (Array.isArray(obj.records)) {
+      visit(obj.records);
+    } else if (Array.isArray(obj.days)) {
+      visit(obj.days);
+    } else if (Array.isArray(obj.sampleSets)) {
+      visit(obj.sampleSets);
+    } else {
+      ingestRecord(obj);
+    }
+  };
+
+  visit(rawJson);
+
+  const normalized: HuaweiNormalizedDayMetrics[] = [];
+  for (const [logDate, day] of byDate.entries()) {
+    const hasAnyMetric =
+      day.sleepMinutes != null ||
+      day.steps != null ||
+      day.hrCount > 0 ||
+      day.stressCount > 0;
+    if (!hasAnyMetric) continue;
+
+    normalized.push(
+      normalizeHuaweiDayMetrics({
+        logDate,
+        sleepMinutes: day.sleepMinutes,
+        bedtime: day.bedtime,
+        wakeTime: day.wakeTime,
+        sleepScore: day.sleepScore,
+        sleepStages:
+          day.deepMin != null || day.lightMin != null || day.remMin != null || day.awakeMin != null
+            ? {
+                deepMin: day.deepMin ?? undefined,
+                lightMin: day.lightMin ?? undefined,
+                remMin: day.remMin ?? undefined,
+                awakeMin: day.awakeMin ?? undefined,
+              }
+            : null,
+        restingHr: day.hrCount > 0 ? day.hrSum / day.hrCount : null,
+        stressScore: day.stressCount > 0 ? day.stressSum / day.stressCount : null,
+        steps: day.steps,
+      })
+    );
+  }
+
+  // Sort newest first and cap to most recent 90 days
+  return normalized
+    .sort((a, b) => (a.logDate < b.logDate ? 1 : -1))
+    .slice(0, 90);
+}
+

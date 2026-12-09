@@ -842,7 +842,9 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                 <span>
                   {aiErrorInfo.code === 'quota_exceeded' || aiErrorInfo.status === 429
                     ? 'AI is busy right now. Pick a category below.'
-                    : 'Could not reach AI right now. Pick a category below.'}
+                    : aiErrorInfo.code === 'missing_api_key'
+                      ? 'Pick a category below (add GEMINI_API_KEY in .env for AI on custom terms).'
+                      : 'Could not reach AI right now. Pick a category below.'}
                 </span>
                 <button
                   type="button"

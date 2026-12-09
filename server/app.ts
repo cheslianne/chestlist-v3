@@ -77,11 +77,12 @@ export function createApp(options: CreateAppOptions = {}): {
 
   applySecurityMiddleware(app, config);
 
-  // Enforce strict 64kb JSON limit everywhere except dedicated upload routes (Huawei screenshot 5mb, .ics 1.5mb, bookshelf photo 1.5mb)
+  // Enforce strict 64kb JSON limit everywhere except dedicated upload routes (Huawei screenshot/JSON 5mb, .ics 1.5mb, bookshelf photo 1.5mb)
   const standardJsonParser = express.json({ limit: '64kb' });
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (
       req.path === '/api/v1/energy-cycle/import-huawei-screenshot' ||
+      req.path === '/api/v1/energy-cycle/import-huawei-json' ||
       req.path === '/api/v1/planner/import-ics' ||
       req.path === '/api/v1/bookshelf/photos'
     ) {
@@ -142,9 +143,11 @@ export function createApp(options: CreateAppOptions = {}): {
     });
   });
 
-  // Require JWT on AI endpoints in production or whenever Supabase auth is configured
+  // Require JWT on AI endpoints in production or whenever Supabase auth is configured (allow local Dev Demo Mode when explicitly enabled)
+  const devDemoEnabled = !config.isProd && process.env.VITE_ENABLE_DEMO_MODE === 'true';
   const shouldProtectAi =
-    options.enforceAiAuth ?? (config.isProd || Boolean(config.supabaseUrl && config.supabaseAnonKey));
+    options.enforceAiAuth ??
+    (config.isProd || (!devDemoEnabled && Boolean(config.supabaseUrl && config.supabaseAnonKey)));
 
   const aiRouter = createAiRouter({
     config,

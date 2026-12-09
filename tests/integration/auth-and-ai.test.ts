@@ -47,4 +47,46 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
       .send({ content: '   ' });
     expect(noteRes.status).toBe(400);
   });
+
+  it('categorizes common Philippine student expenses even when GEMINI_API_KEY is not configured', async () => {
+    const res = await request(app)
+      .post('/api/categorize-expense')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        description: 'Angkas papuntang school',
+        useSubcategories: true,
+        categories: [
+          { key: 'food', label: 'Food', subcategories: [] },
+          {
+            key: 'transport',
+            label: 'Transport',
+            subcategories: [{ key: 'motor_taxi', label: 'Motor taxi' }],
+          },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.category).toBe('transport');
+    expect(res.body.subcategory).toBe('motor_taxi');
+    expect(res.body.source).toBe('smart_local');
+  });
+
+  it('imports official Huawei Privacy Center JSON exports via /api/v1/energy-cycle/import-huawei-json', async () => {
+    const res = await request(app)
+      .post('/api/v1/energy-cycle/import-huawei-json')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        exportData: [
+          {
+            recordDay: 20261209,
+            allSleepTime: 460,
+            sleepScore: 85,
+            steps: 7900,
+            restHeartRate: 62,
+          },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.data.importedCount).toBe(1);
+    expect(res.body.data.latestDate).toBe('2026-12-09');
+  });
 });

@@ -6,7 +6,7 @@ const envSchema = z.object({
   APP_URL: z.string().trim().optional().default('http://localhost:3000'),
   ALLOWED_ORIGINS: z.string().optional().default('http://localhost:3000,http://localhost:5173'),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
-  GEMINI_MODEL: z.string().trim().optional().default('gemini-3.1-flash-lite'),
+  GEMINI_MODEL: z.string().trim().optional().default('gemini-3.5-flash-lite'),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),
   SUPABASE_URL: z.string().trim().optional().default(''),
   VITE_SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
@@ -62,9 +62,9 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
 
   const supabaseUrl = parsed.SUPABASE_URL || parsed.VITE_SUPABASE_URL;
   const supabaseAnonKey = parsed.SUPABASE_ANON_KEY || parsed.VITE_SUPABASE_ANON_KEY;
-  const primaryModel = parsed.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+  const primaryModel = parsed.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const secondaryModel =
-    primaryModel === 'gemini-4-hydrogen' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+    primaryModel === 'gemini-3.6-flash' ? 'gemini-3.5-flash-lite' : 'gemini-3.6-flash';
 
   const allowedOrigins = parsed.ALLOWED_ORIGINS.split(',')
     .map((origin) => origin.trim())

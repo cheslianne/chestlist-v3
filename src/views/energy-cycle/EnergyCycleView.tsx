@@ -24,6 +24,7 @@ import {
   RefreshCw,
   Link2,
   Unlink,
+  FileJson,
 } from 'lucide-react';
 import {
   StitchAnimatedTabs,
@@ -49,6 +50,7 @@ import {
   generateEnergyDayPlan,
   generateEnergyPatternReport,
   generateHealthSyncToken,
+  importHuaweiHealthExportJson,
   importHuaweiHealthScreenshot,
   requestHuaweiAuthUrl,
   revokeHealthSyncToken,
@@ -109,8 +111,46 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   const [sleepScore, setSleepScore] = useState<string>('');
   const [savingSleep, setSavingSleep] = useState(false);
 
-  // Huawei screenshot import state
+  // Huawei screenshot & Privacy Center JSON import state
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+  const [importingJson, setImportingJson] = useState(false);
+
+  const handleJsonExportSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setScreenshotError('Please upload a Huawei JSON export smaller than 5 MB.');
+      return;
+    }
+
+    setImportingJson(true);
+    setScreenshotError(null);
+    try {
+      const text = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        setScreenshotError(
+          'That file is not valid JSON. Unzip your Huawei Privacy Center download first and select one of the .json files inside.'
+        );
+        return;
+      }
+      const res = await importHuaweiHealthExportJson(parsed);
+      await onRefresh();
+      showToast?.(
+        `Imported ${res.importedCount} day${res.importedCount === 1 ? '' : 's'} of Huawei Health data!`
+      );
+    } catch (err) {
+      setScreenshotError(
+        err instanceof Error ? err.message : 'Could not import that Huawei JSON export.'
+      );
+    } finally {
+      setImportingJson(false);
+    }
+  };
 
   // Tier 2 Infinix Android Health Sync Webhook state (ADR-018)
   const [syncPanelOpen, setSyncPanelOpen] = useState(false);
@@ -495,6 +535,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
         date: selectedDate,
         discreteMode,
         demoTasks: plannerTasks,
+        fallbackDailyLog: data?.dailyLog ?? null,
+        fallbackCyclePhase: data?.cycleStatus?.phase ?? null,
+        fallbackCycleDay: data?.cycleStatus?.cycleDay ?? null,
       });
       setDayPlan(plan);
       showToast?.('Gentle day plan ready — review before applying.');
@@ -519,7 +562,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   const handleGeneratePatterns = async () => {
     setLoadingPatterns(true);
     try {
-      const report = await generateEnergyPatternReport(patternDays);
+      const report = await generateEnergyPatternReport(patternDays, data?.recentLogs);
       setPatternReport(report);
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not build pattern report.');
@@ -638,12 +681,12 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       Sleep Log &amp; Huawei Health Import
                     </h2>
                     <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                      Enter hours manually or upload a Huawei Health sleep screenshot
+                      Enter hours manually, upload a Huawei sleep screenshot, or import your Huawei JSON export
                     </p>
                   </div>
                 </div>
 
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -651,21 +694,46 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     onChange={(e) => void handleScreenshotSelected(e)}
                     className="hidden"
                   />
+                  <input
+                    ref={jsonInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(e) => void handleJsonExportSelected(e)}
+                    className="hidden"
+                  />
                   <StitchButton
                     variant="secondary"
                     size="sm"
-                    disabled={extractingScreenshot}
+                    disabled={extractingScreenshot || importingJson}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     {extractingScreenshot ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Reading screenshot...</span>
+                        <span>Reading...</span>
                       </>
                     ) : (
                       <>
                         <Upload className="w-4 h-4 text-[var(--c-primary)]" />
-                        <span>Import Huawei Screenshot</span>
+                        <span>Huawei Screenshot</span>
+                      </>
+                    )}
+                  </StitchButton>
+                  <StitchButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={importingJson || extractingScreenshot}
+                    onClick={() => jsonInputRef.current?.click()}
+                  >
+                    {importingJson ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Importing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileJson className="w-4 h-4 text-[var(--c-secondary)]" />
+                        <span>Huawei JSON</span>
                       </>
                     )}
                   </StitchButton>
@@ -813,11 +881,111 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
                 <span>
-                  Screenshots are read strictly in memory and discarded immediately — never stored.
+                  Screenshots are read strictly in memory and discarded immediately — never stored. JSON files come from Huawei Health → Me → Profile Picture → Privacy Center → Request Your Data → Health.
                 </span>
               </p>
             </StitchCard>
           </div>
+
+          {/* Row 1b: AI Day Recommendation (Energy Day Coach right on Dashboard!) */}
+          <StitchCard className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <StitchMedallion tone="primary" size="md">
+                  <Wand2 className="w-5 h-5" />
+                </StitchMedallion>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-extrabold text-[var(--c-tertiary)]">
+                      AI Day Recommendation
+                    </h2>
+                    {dayPlan && (
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
+                        {dayPlan.source === 'gemini' ? 'Gemini AI' : 'Smart Pacing'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    Turns today’s sleep, energy level, and open tasks into a calm, realistic schedule
+                  </p>
+                </div>
+              </div>
+              <StitchButton
+                size="sm"
+                disabled={loadingDayPlan}
+                onClick={() => void handleGenerateDayPlan()}
+              >
+                {loadingDayPlan ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Planning...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>{dayPlan ? 'Refresh Plan' : 'Plan My Day'}</span>
+                  </>
+                )}
+              </StitchButton>
+            </div>
+
+            {dayPlan ? (
+              <div className="space-y-3.5">
+                <div className="rounded-[16px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] p-3.5 space-y-1">
+                  <p className="text-[11px] font-extrabold text-[var(--c-primary)]">
+                    {dayPlan.energyContext} · {formatSleepDuration(dayPlan.recommendedCapacityMinutes)} focus budget
+                  </p>
+                  <p className="text-xs font-bold text-[var(--c-tertiary)] leading-relaxed">
+                    {dayPlan.summary}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    Gentle habit cue: {dayPlan.gentleHabitFocus}
+                  </p>
+                </div>
+
+                {dayPlan.suggestedBlocks.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {dayPlan.suggestedBlocks.map((b, idx) => (
+                      <div
+                        key={`dash-block-${b.title}-${idx}`}
+                        className="rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="font-extrabold text-[var(--c-tertiary)] truncate">
+                          {b.title}
+                        </span>
+                        <span className="text-[11px] font-bold text-[var(--c-muted)] tabular-numbers shrink-0">
+                          {formatMinuteOfDay(b.startMinute)} – {formatMinuteOfDay(b.endMinute)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <StitchButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={applyingPlan}
+                    onClick={() => void handleApplyPlan()}
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary)]" />
+                    <span>{applyingPlan ? 'Applying...' : 'Apply to Planner → Today'}</span>
+                  </StitchButton>
+                  <button
+                    type="button"
+                    onClick={() => onSubTabChange('mood-patterns')}
+                    className="text-xs font-extrabold text-[var(--c-primary-btn)] hover:underline cursor-pointer px-2"
+                  >
+                    View 14–60 day patterns →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs font-semibold text-[var(--c-muted)] leading-relaxed">
+                Tap <strong>Plan My Day</strong> to get a tailored focus budget, gentle time blocks, and task pacing based on your sleep and energy today — nothing changes in your Planner until you click Apply.
+              </p>
+            )}
+          </StitchCard>
 
           {/* Row 2: Opt-In Menstrual Cycle Tracking (RA 10173 SPI) */}
           <StitchCard className="space-y-5">
@@ -1356,11 +1524,11 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   </div>
                 </div>
 
-                {/* Plain-English 3-Step Huawei Phone + AppGallery Guide */}
+                {/* Honest Guide for Infinix & Non-Huawei Android Phones */}
                 <div className="rounded-[16px] bg-[var(--c-soft)]/60 border border-[var(--c-border)] p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
-                      One-Time Setup on Your Infinix Phone + Huawei Health
+                      Using an Infinix or Non-Huawei Android Phone?
                     </span>
                     <button
                       type="button"
@@ -1377,18 +1545,24 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       <span>Copy Callback URI</span>
                     </button>
                   </div>
+                  <p className="text-[11px] font-semibold text-[var(--c-tertiary)] leading-relaxed">
+                    If your Huawei Health app only shows <strong>adidas Running</strong> and{' '}
+                    <strong>Strava</strong> under <em>Data sharing and authorization</em>, that’s normal on non-Huawei phones — Huawei hides Health Kit unless Huawei AppGallery + HMS Core and a verified developer app are installed.
+                  </p>
                   <ol className="list-decimal list-inside text-[11px] font-semibold text-[var(--c-muted)] space-y-1 leading-relaxed">
                     <li>
-                      Open <strong className="text-[var(--c-tertiary)]">Huawei Health</strong> on your phone →{' '}
-                      <strong className="text-[var(--c-tertiary)]">Me → Privacy management → Data sharing and authorization → Huawei Health Kit</strong> and toggle on sharing.
+                      <strong className="text-[var(--c-tertiary)]">Easiest Daily Option:</strong> Use{' '}
+                      <strong className="text-[var(--c-tertiary)]">Huawei Screenshot</strong> at the top of this page (2 taps, reads sleep duration, bedtime, wake-up &amp; stages).
                     </li>
                     <li>
-                      In Huawei AppGallery Connect (Developer Sandbox), paste the Callback Redirect URI above and add{' '}
+                      <strong className="text-[var(--c-tertiary)]">Best Full History Option (Works on Infinix):</strong> In Huawei Health, tap{' '}
+                      <strong className="text-[var(--c-tertiary)]">Me → your profile picture → Privacy center → Request your data → Health</strong>, download the ZIP Huawei emails you, and upload the JSON file with{' '}
+                      <strong className="text-[var(--c-tertiary)]">Huawei JSON</strong> above!
+                    </li>
+                    <li>
+                      <strong className="text-[var(--c-tertiary)]">Advanced Cloud OAuth:</strong> If you later install Huawei AppGallery + HMS Core and register an AppGallery Connect app, add{' '}
                       <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_ID</code> &amp;{' '}
-                      <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_SECRET</code> to your server <code className="font-bold text-[var(--c-tertiary)]">.env</code>.
-                    </li>
-                    <li>
-                      Tap <strong className="text-[var(--c-tertiary)]">Connect Huawei Health</strong> above — Chestlist only requests sleep, steps, resting HR &amp; stress, and you can disconnect anytime.
+                      <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_SECRET</code> in <code className="font-bold text-[var(--c-tertiary)]">.env</code> with the Callback URI below.
                     </li>
                   </ol>
                   <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5 pt-1">

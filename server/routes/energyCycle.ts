@@ -22,11 +22,23 @@ import {
   formatSleepDuration,
   type DayPlanProposal,
 } from '../../src/domain/energy.ts';
-import type { AiPatternReport, HuaweiSleepProposal } from '../../src/types.ts';
+import { parseHuaweiHealthExportJson } from '../../src/domain/huawei.ts';
+import type { AiPatternReport, CycleSettings, HuaweiSleepProposal } from '../../src/types.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_SCREENSHOT_BYTES = 3 * 1024 * 1024; // 3 MB strict cap (SECURITY.md §8)
+
+function getOptionalThinkingConfig(model: string) {
+  return /^gemini-[34]/i.test(model) ? { thinkingLevel: ThinkingLevel.MINIMAL } : undefined;
+}
+
+const DEFAULT_CYCLE_SETTINGS: CycleSettings = {
+  trackingEnabled: false,
+  avgCycleLength: 28,
+  avgPeriodLength: 5,
+  consentAcceptedAt: null,
+};
 
 export type HuaweiScreenshotExtractor = (
   imageBuffer: Buffer,
@@ -155,93 +167,122 @@ function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExt
       throw err;
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-    try {
-      const response = await ai.models.generateContent({
-        model: config.geminiPrimaryModel,
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: 'Extract sleep metrics from this Huawei Health sleep screenshot. Return JSON only. If this image is not a sleep summary or sleep hours cannot be read, set readable to false.',
-              },
-              {
-                inlineData: {
-                  mimeType,
-                  data: imageBuffer.toString('base64'),
+    const modelsToTry = Array.from(
+      new Set([config.geminiPrimaryModel, config.geminiSecondaryModel])
+    );
+
+    let lastError: unknown = null;
+    for (const model of modelsToTry) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const thinkingConfig = getOptionalThinkingConfig(model);
+        const response = await ai.models.generateContent({
+          model,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: 'Extract sleep metrics from this Huawei Health sleep screenshot. Return JSON only. If this image is not a sleep summary or sleep hours cannot be read, set readable to false.',
                 },
-              },
-            ],
-          },
-        ],
-        config: {
-          abortSignal: controller.signal,
-          systemInstruction:
-            'You read a Huawei Health mobile sleep screen screenshot for a personal wellness planner. Extract total sleep in minutes, bedtime (HH:MM 24h or null), wakeTime (HH:MM 24h or null), sleepScore (0-100 or null), sleep stage minutes if visible (deepMin, lightMin, remMin, awakeMin), confidence (0..1), and a short 1-sentence friendly summary. Never provide medical advice.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              readable: { type: Type.BOOLEAN },
-              sleepMinutes: { type: Type.INTEGER },
-              bedtime: { type: Type.STRING, nullable: true },
-              wakeTime: { type: Type.STRING, nullable: true },
-              sleepScore: { type: Type.INTEGER, nullable: true },
-              deepMin: { type: Type.INTEGER, nullable: true },
-              lightMin: { type: Type.INTEGER, nullable: true },
-              remMin: { type: Type.INTEGER, nullable: true },
-              awakeMin: { type: Type.INTEGER, nullable: true },
-              confidence: { type: Type.NUMBER },
-              summary: { type: Type.STRING },
+                {
+                  inlineData: {
+                    mimeType,
+                    data: imageBuffer.toString('base64'),
+                  },
+                },
+              ],
             },
-            required: ['readable', 'sleepMinutes', 'confidence', 'summary'],
+          ],
+          config: {
+            abortSignal: controller.signal,
+            systemInstruction:
+              'You read a Huawei Health mobile sleep screen screenshot for a personal wellness planner. Extract total sleep in minutes, bedtime (HH:MM 24h or null), wakeTime (HH:MM 24h or null), sleepScore (0-100 or null), sleep stage minutes if visible (deepMin, lightMin, remMin, awakeMin), confidence (0..1), and a short 1-sentence friendly summary. Never provide medical advice.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                readable: { type: Type.BOOLEAN },
+                sleepMinutes: { type: Type.INTEGER },
+                bedtime: { type: Type.STRING, nullable: true },
+                wakeTime: { type: Type.STRING, nullable: true },
+                sleepScore: { type: Type.INTEGER, nullable: true },
+                deepMin: { type: Type.INTEGER, nullable: true },
+                lightMin: { type: Type.INTEGER, nullable: true },
+                remMin: { type: Type.INTEGER, nullable: true },
+                awakeMin: { type: Type.INTEGER, nullable: true },
+                confidence: { type: Type.NUMBER },
+                summary: { type: Type.STRING },
+              },
+              required: ['readable', 'sleepMinutes', 'confidence', 'summary'],
+            },
+            ...(thinkingConfig ? { thinkingConfig } : {}),
           },
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-        },
-      });
+        });
 
-      const parsed = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
-      if (!parsed.readable || typeof parsed.sleepMinutes !== 'number' || parsed.sleepMinutes <= 0) {
-        return null;
+        const parsed = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
+        if (!parsed.readable || typeof parsed.sleepMinutes !== 'number' || parsed.sleepMinutes <= 0) {
+          return null;
+        }
+
+        const sleepMinutes = Math.max(15, Math.min(1440, Math.round(parsed.sleepMinutes)));
+        const bedtime =
+          typeof parsed.bedtime === 'string' && TIME_RE.test(parsed.bedtime.trim())
+            ? parsed.bedtime.trim()
+            : null;
+        const wakeTime =
+          typeof parsed.wakeTime === 'string' && TIME_RE.test(parsed.wakeTime.trim())
+            ? parsed.wakeTime.trim()
+            : null;
+        const sleepScore =
+          typeof parsed.sleepScore === 'number' && Number.isFinite(parsed.sleepScore)
+            ? Math.max(0, Math.min(100, Math.round(parsed.sleepScore)))
+            : null;
+
+        const stages = {
+          deepMin:
+            typeof parsed.deepMin === 'number' && parsed.deepMin >= 0
+              ? Math.round(parsed.deepMin)
+              : undefined,
+          lightMin:
+            typeof parsed.lightMin === 'number' && parsed.lightMin >= 0
+              ? Math.round(parsed.lightMin)
+              : undefined,
+          remMin:
+            typeof parsed.remMin === 'number' && parsed.remMin >= 0
+              ? Math.round(parsed.remMin)
+              : undefined,
+          awakeMin:
+            typeof parsed.awakeMin === 'number' && parsed.awakeMin >= 0
+              ? Math.round(parsed.awakeMin)
+              : undefined,
+        };
+        const hasStages = Object.values(stages).some((v) => typeof v === 'number');
+
+        return {
+          sleepMinutes,
+          bedtime,
+          wakeTime,
+          sleepScore,
+          sleepStages: hasStages ? stages : null,
+          confidence:
+            typeof parsed.confidence === 'number'
+              ? Math.max(0, Math.min(1, parsed.confidence))
+              : 0.85,
+          summary:
+            typeof parsed.summary === 'string' && parsed.summary.trim()
+              ? parsed.summary.trim().slice(0, 180)
+              : `Detected ${formatSleepDuration(sleepMinutes)} of sleep from your Huawei Health screenshot.`,
+        };
+      } catch (err) {
+        lastError = err;
+      } finally {
+        clearTimeout(timeout);
       }
-
-      const sleepMinutes = Math.max(15, Math.min(1440, Math.round(parsed.sleepMinutes)));
-      const bedtime =
-        typeof parsed.bedtime === 'string' && TIME_RE.test(parsed.bedtime.trim())
-          ? parsed.bedtime.trim()
-          : null;
-      const wakeTime =
-        typeof parsed.wakeTime === 'string' && TIME_RE.test(parsed.wakeTime.trim())
-          ? parsed.wakeTime.trim()
-          : null;
-      const sleepScore =
-        typeof parsed.sleepScore === 'number' && parsed.sleepScore >= 0 && parsed.sleepScore <= 100
-          ? Math.round(parsed.sleepScore)
-          : null;
-
-      const stages: NonNullable<HuaweiSleepProposal['sleepStages']> = {};
-      if (typeof parsed.deepMin === 'number' && parsed.deepMin >= 0) stages.deepMin = Math.round(parsed.deepMin);
-      if (typeof parsed.lightMin === 'number' && parsed.lightMin >= 0) stages.lightMin = Math.round(parsed.lightMin);
-      if (typeof parsed.remMin === 'number' && parsed.remMin >= 0) stages.remMin = Math.round(parsed.remMin);
-      if (typeof parsed.awakeMin === 'number' && parsed.awakeMin >= 0) stages.awakeMin = Math.round(parsed.awakeMin);
-
-      return {
-        sleepMinutes,
-        bedtime,
-        wakeTime,
-        sleepScore,
-        sleepStages: Object.keys(stages).length > 0 ? stages : null,
-        confidence: Math.max(0, Math.min(1, Number(parsed.confidence) || 0.7)),
-        summary:
-          typeof parsed.summary === 'string' && parsed.summary.trim()
-            ? parsed.summary.trim().slice(0, 180)
-            : `Detected ${formatSleepDuration(sleepMinutes)} of sleep from your Huawei Health screenshot.`,
-      };
-    } finally {
-      clearTimeout(timeout);
     }
+
+    throw lastError instanceof Error ? lastError : new Error('Could not read Huawei screenshot.');
   };
 }
 
@@ -665,6 +706,84 @@ export function createEnergyCycleRouter(options: {
     }
   );
 
+  // 5b. Bulk Import Official Huawei Health Export JSON (Works on ALL Android phones incl. Infinix!)
+  const huaweiJsonParser = express.json({ limit: '5mb' });
+  router.post(
+    '/import-huawei-json',
+    authJwt,
+    huaweiJsonParser,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const rawExport =
+        req.body && typeof req.body === 'object' && 'exportData' in (req.body as Record<string, unknown>)
+          ? (req.body as Record<string, unknown>).exportData
+          : req.body;
+
+      const parsedDays = parseHuaweiHealthExportJson(rawExport);
+      if (parsedDays.length === 0) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'NO_HUAWEI_RECORDS_FOUND',
+            message:
+              'We could not find sleep, step, heart rate, or stress records in that JSON file. Upload a Health detail JSON file from your Huawei Privacy Center ZIP export.',
+          },
+        });
+        return;
+      }
+
+      try {
+        const userId = req.authUser!.id;
+        const [cycleSettings, cycleLogs] = await Promise.all([
+          store.getCycleSettings(userId).catch(() => DEFAULT_CYCLE_SETTINGS),
+          store.listCycleLogs(userId).catch(() => []),
+        ]);
+
+        const importedDates: string[] = [];
+        for (const day of parsedDays) {
+          const existing = await store.getDailyEnergyLog(userId, day.logDate).catch(() => null);
+          const mergedSleep = day.sleepMinutes ?? existing?.sleepMinutes ?? null;
+          const cycleStatus = computeCycleStatus(day.logDate, cycleSettings, cycleLogs);
+          const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+            energyLevel: existing?.energyLevel ?? null,
+            sleepMinutes: mergedSleep,
+            cyclePhase: cycleStatus.phase,
+          });
+
+          await store.upsertDailyEnergyLog(userId, day.logDate, {
+            sleepMinutes: day.sleepMinutes ?? undefined,
+            bedtime: day.bedtime ?? undefined,
+            wakeTime: day.wakeTime ?? undefined,
+            sleepScore: day.sleepScore ?? undefined,
+            sleepStages: day.sleepStages ?? undefined,
+            restingHr: day.restingHr ?? undefined,
+            stressScore: day.stressScore ?? undefined,
+            steps: day.steps ?? undefined,
+            recommendedCapacityMinutes,
+            source: 'huawei_api',
+          });
+          importedDates.push(day.logDate);
+        }
+
+        res.json({
+          data: {
+            importedCount: importedDates.length,
+            latestDate: importedDates[0] ?? null,
+            dates: importedDates,
+          },
+          error: null,
+        });
+      } catch {
+        res.status(500).json({
+          data: null,
+          error: {
+            code: 'HUAWEI_JSON_IMPORT_ERROR',
+            message: 'Could not save imported Huawei Health JSON records right now.',
+          },
+        });
+      }
+    }
+  );
+
   // 6. Gemini Energy Day Coach ("Plan my day") — deterministic math + optional Gemini refinement
   router.post(
     '/day-plan',
@@ -684,11 +803,12 @@ export function createEnergyCycleRouter(options: {
         const userId = req.authUser!.id;
         const date = parsed.data.date || getManilaDateString();
 
+        // Resilient reads so Day Coach still works even if a user hasn't run newer optional migrations yet
         const [dailyLog, cycleSettings, cycleLogs, tasks] = await Promise.all([
-          store.getDailyEnergyLog(userId, date),
-          store.getCycleSettings(userId),
-          store.listCycleLogs(userId),
-          store.listTasks(userId),
+          store.getDailyEnergyLog(userId, date).catch(() => null),
+          store.getCycleSettings(userId).catch(() => DEFAULT_CYCLE_SETTINGS),
+          store.listCycleLogs(userId).catch(() => []),
+          store.listTasks(userId).catch(() => []),
         ]);
 
         const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
@@ -715,23 +835,27 @@ export function createEnergyCycleRouter(options: {
 
         // Enrich warm summary & gentle habit focus via Gemini when API key is configured
         if (config.geminiApiKey) {
-          try {
-            const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+          const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+          const modelsToTry = Array.from(
+            new Set([config.geminiPrimaryModel, config.geminiSecondaryModel])
+          );
+          const prompt = JSON.stringify({
+            date,
+            energyContext: proposal.energyContext,
+            recommendedCapacityMinutes: proposal.recommendedCapacityMinutes,
+            suggestedTopTasks: proposal.suggestedTop3TaskIds.map(
+              (id) => openTasks.find((t) => t.id === id)?.title || ''
+            ),
+            deferredCount: proposal.suggestedDeferrals.length,
+          });
+
+          for (const model of modelsToTry) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 8000);
             try {
-              const prompt = JSON.stringify({
-                date,
-                energyContext: proposal.energyContext,
-                recommendedCapacityMinutes: proposal.recommendedCapacityMinutes,
-                suggestedTopTasks: proposal.suggestedTop3TaskIds.map(
-                  (id) => openTasks.find((t) => t.id === id)?.title || ''
-                ),
-                deferredCount: proposal.suggestedDeferrals.length,
-              });
-
+              const thinkingConfig = getOptionalThinkingConfig(model);
               const response = await ai.models.generateContent({
-                model: config.geminiPrimaryModel,
+                model,
                 contents: `Personal pacing context:\n${prompt}`,
                 config: {
                   abortSignal: controller.signal,
@@ -746,7 +870,7 @@ export function createEnergyCycleRouter(options: {
                     },
                     required: ['summary', 'gentleHabitFocus'],
                   },
-                  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+                  ...(thinkingConfig ? { thinkingConfig } : {}),
                 },
               });
 
@@ -761,21 +885,24 @@ export function createEnergyCycleRouter(options: {
                       : proposal.gentleHabitFocus,
                   source: 'gemini',
                 };
+                break;
               }
+            } catch {
+              // Try fallback model or keep deterministic plan gracefully
             } finally {
               clearTimeout(timer);
             }
-          } catch {
-            // Gracefully fall back to the deterministic plan without breaking the user's flow
           }
         }
 
-        await store.saveAiEnergyInsight(userId, {
-          kind: 'day_plan',
-          windowStart: date,
-          windowEnd: date,
-          payload: proposal as unknown as Record<string, unknown>,
-        });
+        await store
+          .saveAiEnergyInsight(userId, {
+            kind: 'day_plan',
+            windowStart: date,
+            windowEnd: date,
+            payload: proposal as unknown as Record<string, unknown>,
+          })
+          .catch(() => {});
 
         res.json({ data: { plan: proposal }, error: null });
       } catch {
@@ -814,9 +941,9 @@ export function createEnergyCycleRouter(options: {
         const windowStart = addCalendarDays(windowEnd, -(parsed.data.days - 1));
 
         const [logs, cycleSettings, cycleLogs] = await Promise.all([
-          store.listDailyEnergyLogs(userId, windowStart, windowEnd),
-          store.getCycleSettings(userId),
-          store.listCycleLogs(userId),
+          store.listDailyEnergyLogs(userId, windowStart, windowEnd).catch(() => []),
+          store.getCycleSettings(userId).catch(() => DEFAULT_CYCLE_SETTINGS),
+          store.listCycleLogs(userId).catch(() => []),
         ]);
 
         const stats = computePersonalPatternStats(logs);
@@ -842,27 +969,31 @@ export function createEnergyCycleRouter(options: {
           disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
         };
 
-        if (config.geminiApiKey && logs.length >= 3) {
-          try {
-            const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+        if (config.geminiApiKey && logs.length >= 2) {
+          const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
+          const modelsToTry = Array.from(
+            new Set([config.geminiPrimaryModel, config.geminiSecondaryModel])
+          );
+          const summaryInput = {
+            windowDays: parsed.data.days,
+            daysTracked: stats.daysTracked,
+            avgSleepMinutes: stats.avgSleepMinutes,
+            sweetSpotSleepDays: stats.sweetSpotSleepDays,
+            topMood: stats.topMood,
+            topWeather: stats.topWeather,
+            highEnergyDaysCount: stats.highEnergyDaysCount,
+            restDaysCount: stats.restDaysCount,
+            cycleTrackingEnabled: cycleSettings.trackingEnabled,
+            loggedPeriodsCount: cycleSettings.trackingEnabled ? cycleLogs.length : 0,
+          };
+
+          for (const model of modelsToTry) {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 9000);
             try {
-              const summaryInput = {
-                windowDays: parsed.data.days,
-                daysTracked: stats.daysTracked,
-                avgSleepMinutes: stats.avgSleepMinutes,
-                sweetSpotSleepDays: stats.sweetSpotSleepDays,
-                topMood: stats.topMood,
-                topWeather: stats.topWeather,
-                highEnergyDaysCount: stats.highEnergyDaysCount,
-                restDaysCount: stats.restDaysCount,
-                cycleTrackingEnabled: cycleSettings.trackingEnabled,
-                loggedPeriodsCount: cycleSettings.trackingEnabled ? cycleLogs.length : 0,
-              };
-
+              const thinkingConfig = getOptionalThinkingConfig(model);
               const response = await ai.models.generateContent({
-                model: config.geminiPrimaryModel,
+                model,
                 contents: `Aggregated wellness rhythm summary:\n${JSON.stringify(summaryInput)}`,
                 config: {
                   abortSignal: controller.signal,
@@ -878,7 +1009,7 @@ export function createEnergyCycleRouter(options: {
                     },
                     required: ['summary', 'observations', 'gentleSuggestions'],
                   },
-                  thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+                  ...(thinkingConfig ? { thinkingConfig } : {}),
                 },
               });
 
@@ -889,31 +1020,38 @@ export function createEnergyCycleRouter(options: {
                   summary: aiJson.summary.trim().slice(0, 260),
                   observations: Array.isArray(aiJson.observations)
                     ? aiJson.observations
-                        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                        .filter(
+                          (item): item is string => typeof item === 'string' && item.trim().length > 0
+                        )
                         .slice(0, 4)
                     : report.observations,
                   gentleSuggestions: Array.isArray(aiJson.gentleSuggestions)
                     ? aiJson.gentleSuggestions
-                        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                        .filter(
+                          (item): item is string => typeof item === 'string' && item.trim().length > 0
+                        )
                         .slice(0, 3)
                     : report.gentleSuggestions,
                   source: 'gemini',
                 };
+                break;
               }
+            } catch {
+              // Try fallback model or keep deterministic report
             } finally {
               clearTimeout(timer);
             }
-          } catch {
-            // Keep deterministic report
           }
         }
 
-        await store.saveAiEnergyInsight(userId, {
-          kind: 'pattern_report',
-          windowStart,
-          windowEnd,
-          payload: report as unknown as Record<string, unknown>,
-        });
+        await store
+          .saveAiEnergyInsight(userId, {
+            kind: 'pattern_report',
+            windowStart,
+            windowEnd,
+            payload: report as unknown as Record<string, unknown>,
+          })
+          .catch(() => {});
 
         res.json({ data: { report }, error: null });
       } catch {

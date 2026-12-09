@@ -18,6 +18,7 @@ import {
   setServerNotesPin,
   unlockServerNotesWithPin,
 } from './services/notes';
+import { classifyExpenseLocally } from './domain/categorizer';
 
 async function getBearerAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -3218,6 +3219,53 @@ export async function categorizeExpense(params: {
     }
 
     if (attempt.ok === false && 'status' in attempt) {
+      const localMatch = classifyExpenseLocally({
+        description: params.description.trim(),
+        merchant: params.merchant?.trim() || null,
+        useSubcategories,
+        categories: activeCategories.map((c) => ({
+          key: c.key,
+          label: c.label,
+          subcategories: useSubcategories
+            ? c.subcategories
+                .filter((s) => !s.isArchived)
+                .map((s) => ({ key: s.key, label: s.label }))
+            : [],
+        })),
+      });
+
+      if (localMatch) {
+        const matchedCat = activeCategories.find(
+          (c) => c.key.toLowerCase() === localMatch.categoryKey.toLowerCase()
+        );
+        if (matchedCat) {
+          const matchedSub =
+            useSubcategories && localMatch.subcategoryKey
+              ? matchedCat.subcategories.find(
+                  (s) =>
+                    !s.isArchived &&
+                    s.key.toLowerCase() === localMatch.subcategoryKey?.toLowerCase()
+                ) || null
+              : null;
+          const fallbackResult: ExpenseCategorizationResult = {
+            categoryId: matchedCat.id,
+            categoryKey: matchedCat.key,
+            categoryLabel: matchedCat.label,
+            subcategoryId: matchedSub?.id || null,
+            subcategoryKey: matchedSub?.key || null,
+            subcategoryLabel: matchedSub?.label || null,
+            categoryConfidence: localMatch.categoryConfidence,
+            subcategoryConfidence: matchedSub ? localMatch.subcategoryConfidence : 0,
+            newSubcategorySuggestion: null,
+            source: 'ai',
+            needsManualPicker: false,
+          };
+          aiCategorizationCache.set(cacheKey, fallbackResult);
+          aiTextCategorizationCache.set(textKey, fallbackResult);
+          return fallbackResult;
+        }
+      }
+
       console.error('[Chestlist][categorizeExpense] AI request failed:', {
         status: attempt.status,
         code: attempt.code,

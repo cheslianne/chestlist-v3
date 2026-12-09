@@ -2,6 +2,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
 import type { ServerConfig } from '../config.ts';
+import { classifyExpenseLocally } from '../../src/domain/categorizer.ts';
 
 const PRIMARY_HEDGE_DELAY_MS = 1900;
 const DEFAULT_TOTAL_TIMEOUT_MS = 7800;
@@ -72,7 +73,11 @@ type ServerAiErrorCode =
   | 'server_error';
 
 function getThinkingConfigForModel(model: string) {
-  if (model === 'gemini-3.1-flash-lite') {
+  const lower = model.toLowerCase();
+  if (!/^gemini-[34]/.test(lower)) {
+    return undefined;
+  }
+  if (lower.includes('flash-lite')) {
     return { thinkingLevel: ThinkingLevel.MINIMAL };
   }
   return { thinkingLevel: ThinkingLevel.LOW };
@@ -323,8 +328,31 @@ export function createAiRouter(options: {
       return;
     }
 
+    const { description, merchant, amountCentavos, useSubcategories, isRetry, categories } =
+      parsedBody.data;
+
+    const tryLocalFallback = () =>
+      classifyExpenseLocally({
+        description,
+        merchant,
+        useSubcategories,
+        categories,
+      });
+
     const ai = getAiClient();
     if (!ai) {
+      const localMatch = tryLocalFallback();
+      if (localMatch) {
+        res.status(200).json({
+          category: localMatch.categoryKey,
+          category_confidence: localMatch.categoryConfidence,
+          subcategory: localMatch.subcategoryKey,
+          subcategory_confidence: localMatch.subcategoryConfidence,
+          new_subcategory_suggestion: null,
+          source: 'smart_local',
+        });
+        return;
+      }
       res.status(503).json({
         error: 'missing_api_key',
         message: 'GEMINI_API_KEY is not configured on the server.',
@@ -332,8 +360,6 @@ export function createAiRouter(options: {
       return;
     }
 
-    const { description, merchant, amountCentavos, useSubcategories, isRetry, categories } =
-      parsedBody.data;
     const categoryKeys = categories.map((c) => c.key);
     const categoryListText = categories
       .map((c) => {
@@ -365,17 +391,20 @@ export function createAiRouter(options: {
     try {
       const { response, model: usedModel } = await generateWithTimeoutAndFallback(
         ai,
-        (model, abortSignal) => ({
-          model,
-          contents: promptParts.join('\n'),
-          config: {
-            abortSignal,
-            systemInstruction: CATEGORIZE_SYSTEM_PROMPT,
-            responseMimeType: 'application/json',
-            responseSchema,
-            thinkingConfig: getThinkingConfigForModel(model),
-          },
-        }),
+        (model, abortSignal) => {
+          const thinkingConfig = getThinkingConfigForModel(model);
+          return {
+            model,
+            contents: promptParts.join('\n'),
+            config: {
+              abortSignal,
+              systemInstruction: CATEGORIZE_SYSTEM_PROMPT,
+              responseMimeType: 'application/json',
+              responseSchema,
+              ...(thinkingConfig ? { thinkingConfig } : {}),
+            },
+          };
+        },
         res,
         {
           totalTimeoutMs: isRetry ? RETRY_TOTAL_TIMEOUT_MS : DEFAULT_TOTAL_TIMEOUT_MS,
@@ -391,6 +420,18 @@ export function createAiRouter(options: {
       }
 
       if (!parsed || typeof parsed !== 'object') {
+        const localMatch = tryLocalFallback();
+        if (localMatch) {
+          res.status(200).json({
+            category: localMatch.categoryKey,
+            category_confidence: localMatch.categoryConfidence,
+            subcategory: localMatch.subcategoryKey,
+            subcategory_confidence: localMatch.subcategoryConfidence,
+            new_subcategory_suggestion: null,
+            source: 'smart_local',
+          });
+          return;
+        }
         res.status(502).json({
           error: 'bad_response',
           message: 'Invalid JSON returned from AI model.',
@@ -404,6 +445,18 @@ export function createAiRouter(options: {
         categories.find((c) => c.label.toLowerCase() === rawCat.toLowerCase());
 
       if (!matchedCat) {
+        const localMatch = tryLocalFallback();
+        if (localMatch) {
+          res.status(200).json({
+            category: localMatch.categoryKey,
+            category_confidence: localMatch.categoryConfidence,
+            subcategory: localMatch.subcategoryKey,
+            subcategory_confidence: localMatch.subcategoryConfidence,
+            new_subcategory_suggestion: null,
+            source: 'smart_local',
+          });
+          return;
+        }
         res.status(200).json({
           category: null,
           category_confidence: 0,
@@ -443,9 +496,27 @@ export function createAiRouter(options: {
         subcategory: validatedSubcategoryKey,
         subcategory_confidence: subcategoryConfidence,
         new_subcategory_suggestion: null,
+        source: 'gemini',
       });
     } catch (err) {
       const classified = classifyGeminiError(err);
+      console.warn('[Chestlist][AI] Gemini categorize fallback triggered:', {
+        code: classified.code,
+        status: classified.status,
+        primaryModel: config.geminiPrimaryModel,
+      });
+      const localMatch = tryLocalFallback();
+      if (localMatch) {
+        res.status(200).json({
+          category: localMatch.categoryKey,
+          category_confidence: localMatch.categoryConfidence,
+          subcategory: localMatch.subcategoryKey,
+          subcategory_confidence: localMatch.subcategoryConfidence,
+          new_subcategory_suggestion: null,
+          source: 'smart_local',
+        });
+        return;
+      }
       res.status(classified.status).json({
         error: classified.code,
         message: classified.message,
@@ -488,18 +559,21 @@ export function createAiRouter(options: {
     try {
       const { response, model: usedModel } = await generateWithTimeoutAndFallback(
         ai,
-        (model, abortSignal) => ({
-          model,
-          contents: `Diary entry:\n"${parsedBody.data.content}"`,
-          config: {
-            abortSignal,
-            systemInstruction:
-              'You read a personal diary entry from a Filipino student or young adult (English, Tagalog, or Taglish). Identify the primary mood from the allowed enum, detect the language, estimate energy (low/medium/high), extract 1-3 short themes, and write one warm, concise reflection sentence. Return JSON only.',
-            responseMimeType: 'application/json',
-            responseSchema: analyzeSchema,
-            thinkingConfig: getThinkingConfigForModel(model),
-          },
-        }),
+        (model, abortSignal) => {
+          const thinkingConfig = getThinkingConfigForModel(model);
+          return {
+            model,
+            contents: `Diary entry:\n"${parsedBody.data.content}"`,
+            config: {
+              abortSignal,
+              systemInstruction:
+                'You read a personal diary entry from a Filipino student or young adult (English, Tagalog, or Taglish). Identify the primary mood from the allowed enum, detect the language, estimate energy (low/medium/high), extract 1-3 short themes, and write one warm, concise reflection sentence. Return JSON only.',
+              responseMimeType: 'application/json',
+              responseSchema: analyzeSchema,
+              ...(thinkingConfig ? { thinkingConfig } : {}),
+            },
+          };
+        },
         res,
         {
           totalTimeoutMs: NOTE_ATTEMPT_TIMEOUT_MS,
@@ -544,6 +618,11 @@ export function createAiRouter(options: {
       });
     } catch (err) {
       const classified = classifyGeminiError(err);
+      console.warn('[Chestlist][AI] Gemini analyze-note failed:', {
+        code: classified.code,
+        status: classified.status,
+        primaryModel: config.geminiPrimaryModel,
+      });
       res.status(classified.status).json({
         error: classified.code,
         message: classified.message,

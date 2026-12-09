@@ -4,6 +4,7 @@ import {
   HUAWEI_MIN_SCOPES,
   HUAWEI_OAUTH_AUTHORIZE_URL,
   normalizeHuaweiDayMetrics,
+  parseHuaweiHealthExportJson,
 } from '../../../src/domain/huawei';
 
 describe('Domain: Huawei Health Kit Cloud OAuth & Metrics Normalization', () => {
@@ -73,6 +74,52 @@ describe('Domain: Huawei Health Kit Cloud OAuth & Metrics Normalization', () => 
       restingHr: null,
       stressScore: null,
       steps: null,
+    });
+  });
+
+  it('parses official Huawei Privacy Center JSON export files into normalized daily records', () => {
+    const sampleExport = [
+      {
+        recordDay: 20261209,
+        value: JSON.stringify({
+          allSleepTime: 455,
+          sleepScore: 84,
+          deepSleepTime: 115,
+          shallowSleepTime: 240,
+          dreamTime: 100,
+          awakeTime: 12,
+        }),
+        bedtime: '23:10',
+        wakeTime: '06:45',
+      },
+      {
+        date: '2026-12-09',
+        steps: 7420,
+        restHeartRate: 61,
+        avgStress: 30,
+      },
+      {
+        date: '2026-12-08',
+        sleepHours: 7.5,
+        steps: 6100,
+      },
+    ];
+
+    const parsed = parseHuaweiHealthExportJson(sampleExport);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toMatchObject({
+      logDate: '2026-12-09',
+      sleepMinutes: 455,
+      sleepScore: 84,
+      steps: 7420,
+      restingHr: 61,
+      stressScore: 30,
+      sleepStages: { deepMin: 115, lightMin: 240, remMin: 100, awakeMin: 12 },
+    });
+    expect(parsed[1]).toMatchObject({
+      logDate: '2026-12-08',
+      sleepMinutes: 450,
+      steps: 6100,
     });
   });
 });

@@ -1,8 +1,12 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createApp } from './server/app.ts';
+
+// Load .env and .env.local (matching Vite so GEMINI_API_KEY in .env.local works seamlessly)
+dotenv.config({ path: '.env' });
+dotenv.config({ path: '.env.local', override: true });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,7 +30,11 @@ async function startServer() {
   }
 
   app.listen(config.port, '0.0.0.0', () => {
-    console.info(`[Chestlist] Server listening on port ${config.port}`);
+    console.info(
+      `[Chestlist] Server listening on port ${config.port} | Gemini AI: ${
+        config.geminiApiKey ? `ready (${config.geminiPrimaryModel})` : 'not configured (using smart local fallback)'
+      }`
+    );
     if (config.geminiApiKey) {
       void fetch('https://generativelanguage.googleapis.com/', {
         method: 'HEAD',
