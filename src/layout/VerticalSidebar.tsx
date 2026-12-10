@@ -38,6 +38,7 @@ import * as api from '../api';
 import { formatPHP } from '../domain/money';
 import { CATEGORY_WARNING_THRESHOLD_PERCENT } from '../domain/budget';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { SpotifyConnectBox } from '../components/SpotifyConnectBox';
 import { ChestIcon } from '../components/Navbar';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { PRIMARY_SPACES } from './navigation';
@@ -571,6 +572,10 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="px-2 py-1">
+                <SpotifyConnectBox compact />
               </div>
 
               <div className="pt-1 border-t border-[var(--c-border)] space-y-1">

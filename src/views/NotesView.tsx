@@ -1600,11 +1600,17 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   prev
                     ? {
                         ...prev,
+                        provider:
+                          selection.clipSource === 'spotify' ? 'spotify' : prev.provider,
                         relatableLyric: selection.relatableLyric,
                         lyricTimestampSec: selection.lyricTimestampSec,
                         clipStartSec: selection.clipStartSec,
                         clipEndSec: selection.clipEndSec,
                         clipStyle: selection.clipStyle,
+                        spotifyUri: selection.spotifyUri ?? prev.spotifyUri ?? null,
+                        clipSource: selection.clipSource ?? prev.clipSource ?? 'preview',
+                        durationMs: selection.durationMs ?? prev.durationMs,
+                        externalUrl: selection.externalUrl ?? prev.externalUrl,
                         previewUrl: selection.previewUrl ?? prev.previewUrl,
                         artworkUrl: selection.artworkUrl ?? prev.artworkUrl,
                       }

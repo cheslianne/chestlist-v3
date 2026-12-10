@@ -13,15 +13,21 @@ export function applySecurityMiddleware(app: Express, config: ServerConfig): voi
         ? {
             directives: {
               defaultSrc: ["'self'"],
-              scriptSrc: ["'self'"],
+              scriptSrc: ["'self'", 'https://sdk.scdn.co'],
               styleSrc: ["'self'", "'unsafe-inline'"],
               imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
               mediaSrc: ["'self'", 'blob:', 'https:'],
               fontSrc: ["'self'", 'data:'],
+              frameSrc: ["'self'", 'https://sdk.scdn.co'],
               connectSrc: [
                 "'self'",
                 ...(config.supabaseUrl ? [config.supabaseUrl] : []),
                 'https://*.supabase.co',
+                'https://accounts.spotify.com',
+                'https://api.spotify.com',
+                'https://*.scdn.co',
+                'https://*.spotify.com',
+                'wss://*.spotify.com',
               ],
               frameAncestors: ["'none'"],
               objectSrc: ["'none'"],

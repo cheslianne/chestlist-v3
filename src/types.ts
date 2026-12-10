@@ -322,7 +322,7 @@ export interface SongLyricsResult {
 }
 
 export interface AttachedSong {
-  provider: 'itunes' | 'deezer' | 'curated' | 'mock';
+  provider: 'spotify' | 'itunes' | 'deezer' | 'curated' | 'mock';
   trackId: string;
   title: string;
   artist: string;
@@ -332,13 +332,17 @@ export interface AttachedSong {
   previewUrl?: string | null;
   artworkUrl?: string | null;
   coverColor?: string;
+  /** Official Spotify URI (e.g., spotify:track:...) when matched for full-song Premium playback */
+  spotifyUri?: string | null;
+  /** Whether clipStartSec/clipEndSec refers to the full Spotify track or the 30s preview */
+  clipSource?: 'spotify' | 'preview';
   /** User-selected relatable lyric line(s) from the song */
   relatableLyric?: string | null;
   /** Timestamp (in seconds) of the relatable lyric inside the full track, if synced */
   lyricTimestampSec?: number | null;
-  /** Chosen start second inside the 30s audio preview (Instagram Music-style clip start) */
+  /** Chosen start second inside the full song (Spotify) or 30s preview */
   clipStartSec?: number | null;
-  /** Chosen end second inside the 30s audio preview */
+  /** Chosen end second inside the full song (Spotify) or 30s preview */
   clipEndSec?: number | null;
   /** Visual card mode picked in the Instagram-style music clip scrubber */
   clipStyle?: 'card' | 'lyric' | 'minimal';

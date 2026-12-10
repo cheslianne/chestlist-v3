@@ -4,7 +4,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   APP_URL: z.string().trim().optional().default('http://localhost:3000'),
-  ALLOWED_ORIGINS: z.string().optional().default('http://localhost:3000,http://localhost:5173'),
+  ALLOWED_ORIGINS: z
+    .string()
+    .optional()
+    .default('http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
   GEMINI_MODEL: z.string().trim().optional().default('gemini-3.5-flash-lite'),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import {
   Play,
   Pause,
@@ -13,6 +13,14 @@ import * as api from '../api';
 import { AttachedSong } from '../types';
 import { buildSpotifySearchUrl } from '../domain/songs';
 import { formatLyricTimestamp } from '../domain/lyrics';
+import {
+  getSpotifySession,
+  pauseSpotifyPlayback,
+  playSpotifyClip,
+  resolveSpotifyTrack,
+  subscribeSpotifySession,
+  type SpotifySession,
+} from '../services/spotify';
 
 interface AttachedSongPlayerProps {
   song: AttachedSong;
@@ -30,7 +38,7 @@ function formatSeconds(sec: number): string {
 
 export const AttachedSongPlayer: React.FC<AttachedSongPlayerProps> = (props) => (
   <AttachedSongPlayerInner
-    key={`${props.song.trackId}:${props.song.previewUrl ?? ''}:${props.song.clipStartSec ?? 0}:${props.song.clipEndSec ?? ''}`}
+    key={`${props.song.trackId}:${props.song.spotifyUri ?? ''}:${props.song.previewUrl ?? ''}:${props.song.clipStartSec ?? 0}:${props.song.clipEndSec ?? ''}`}
     {...props}
   />
 );
@@ -41,13 +49,38 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   onRemoveSong,
   onEditLyric,
 }) => {
+  const ownerId = useId();
+  const [spotifySession, setSpotifySession] = useState<SpotifySession | null>(() =>
+    getSpotifySession()
+  );
+  const [resolvedSpotifyUri, setResolvedSpotifyUri] = useState<string | null>(
+    song.spotifyUri ?? null
+  );
+  const [spotifyError, setSpotifyError] = useState<string | null>(null);
+
+  const isSpotifyClip = Boolean(spotifySession?.isPremium && resolvedSpotifyUri);
+  const fullSongDurationSec = Math.max(30, Math.round((song.durationMs || 210000) / 1000));
+
   const initialClipStart =
-    typeof song.clipStartSec === 'number' && Number.isFinite(song.clipStartSec) && song.clipStartSec > 0
-      ? Math.min(25, Math.floor(song.clipStartSec))
+    typeof song.clipStartSec === 'number' &&
+    Number.isFinite(song.clipStartSec) &&
+    song.clipStartSec > 0
+      ? isSpotifyClip
+        ? Math.min(fullSongDurationSec - 5, Math.floor(song.clipStartSec))
+        : song.clipSource === 'spotify'
+          ? 0
+          : Math.min(25, Math.floor(song.clipStartSec))
       : 0;
+
   const clipEndLimit =
-    typeof song.clipEndSec === 'number' && Number.isFinite(song.clipEndSec) && song.clipEndSec > initialClipStart
-      ? song.clipEndSec
+    typeof song.clipEndSec === 'number' &&
+    Number.isFinite(song.clipEndSec) &&
+    song.clipEndSec > initialClipStart
+      ? isSpotifyClip
+        ? Math.min(fullSongDurationSec, song.clipEndSec)
+        : song.clipSource === 'spotify'
+          ? null
+          : song.clipEndSec
       : null;
 
   const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState<string | null>(
@@ -56,22 +89,61 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   const [resolvedArtworkUrl, setResolvedArtworkUrl] = useState<string | null>(
     song.artworkUrl ?? null
   );
-  const [resolvingPreview, setResolvingPreview] = useState<boolean>(!song.previewUrl);
+  const [resolvingPreview, setResolvingPreview] = useState<boolean>(
+    !song.previewUrl && !isSpotifyClip
+  );
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [previewSeconds, setPreviewSeconds] = useState(initialClipStart);
-  const [durationSeconds, setDurationSeconds] = useState(30);
+  const [durationSeconds, setDurationSeconds] = useState(
+    isSpotifyClip ? fullSongDurationSec : 30
+  );
   const [audioFailed, setAudioFailed] = useState(false);
   const [artworkBroken, setArtworkBroken] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const intervalRef = useRef<number | null>(null);
 
-  const hasRealAudio = Boolean(resolvedPreviewUrl) && !audioFailed;
+  const effectiveDuration = isSpotifyClip ? fullSongDurationSec : durationSeconds;
+  const hasRealAudio = isSpotifyClip || (Boolean(resolvedPreviewUrl) && !audioFailed);
   const fullSongUrl = song.externalUrl || buildSpotifySearchUrl(song.title, song.artist);
-  const hasCustomClip = initialClipStart > 0 || clipEndLimit !== null;
+  const hasCustomClip =
+    typeof song.clipStartSec === 'number' &&
+    typeof song.clipEndSec === 'number' &&
+    song.clipEndSec > song.clipStartSec;
 
-  // Auto-resolve missing preview/artwork for older attached tracks so audio preview works immediately
+  // Keep synced with Spotify connect/disconnect
+  useEffect(() => {
+    return subscribeSpotifySession((next) => {
+      setSpotifySession(next);
+      if (!next) {
+        setIsPlaying(false);
+      }
+    });
+  }, []);
+
+  // Resolve Spotify URI quietly if Premium is connected and saved song predates Spotify URI
+  useEffect(() => {
+    if (!spotifySession?.isPremium || song.spotifyUri) {
+      return;
+    }
+    let active = true;
+    void resolveSpotifyTrack(song.title, song.artist)
+      .then((track) => {
+        if (!active || !track) return;
+        setResolvedSpotifyUri(track.uri);
+        if (track.artworkUrl) {
+          setResolvedArtworkUrl((prev) => prev || track.artworkUrl);
+          setArtworkBroken(false);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [spotifySession?.isPremium, song.spotifyUri, song.title, song.artist]);
+
+  // Auto-resolve missing preview/artwork for fallback playback
   useEffect(() => {
     if (song.previewUrl && song.artworkUrl) {
       return;
@@ -99,7 +171,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
     };
   }, [song.title, song.artist, song.previewUrl, song.artworkUrl]);
 
-  // Silent fallback timer ONLY if no previewUrl could be resolved
+  // Silent fallback timer ONLY if no Spotify or previewUrl could be resolved
   useEffect(() => {
     if (hasRealAudio) {
       if (intervalRef.current) {
@@ -132,17 +204,58 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
     };
   }, [isPlaying, hasRealAudio, initialClipStart]);
 
-  // Pause audio on unmount
+  // Pause both HTML5 and Spotify playback on unmount
   useEffect(() => {
     const audio = audioRef.current;
     return () => {
-      if (audio) {
-        audio.pause();
-      }
+      if (audio) audio.pause();
+      void pauseSpotifyPlayback(ownerId);
     };
-  }, []);
+  }, [ownerId]);
+
+  const startSpotifyFrom = (sec: number) => {
+    if (!resolvedSpotifyUri) return;
+    setSpotifyError(null);
+    const endAt = clipEndLimit ?? fullSongDurationSec;
+    setIsPlaying(true);
+    void playSpotifyClip({
+      ownerId,
+      uri: resolvedSpotifyUri,
+      startSec: sec,
+      endSec: endAt,
+      loop: false,
+      onProgress: (s) => setPreviewSeconds(s),
+      onEnded: () => {
+        setIsPlaying(false);
+        setPreviewSeconds(initialClipStart);
+      },
+      onError: (msg) => {
+        setSpotifyError(msg);
+        setIsPlaying(false);
+      },
+    }).catch((err) => {
+      setSpotifyError(err instanceof Error ? err.message : 'Spotify playback error.');
+      setIsPlaying(false);
+    });
+  };
 
   const togglePlay = () => {
+    if (isSpotifyClip && resolvedSpotifyUri) {
+      if (isPlaying) {
+        void pauseSpotifyPlayback(ownerId);
+        setIsPlaying(false);
+      } else {
+        const startAt =
+          hasCustomClip &&
+          (previewSeconds < initialClipStart ||
+            (clipEndLimit !== null && previewSeconds >= clipEndLimit - 0.3))
+            ? initialClipStart
+            : previewSeconds;
+        startSpotifyFrom(startAt);
+      }
+      return;
+    }
+
     if (!hasRealAudio) {
       setIsPlaying((prev) => !prev);
       return;
@@ -157,8 +270,8 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
     } else {
       if (
         hasCustomClip &&
-        (audio.currentTime < initialClipStart ||
-          (clipEndLimit !== null && audio.currentTime >= clipEndLimit - 0.3))
+        clipEndLimit !== null &&
+        (audio.currentTime < initialClipStart || audio.currentTime >= clipEndLimit - 0.3)
       ) {
         audio.currentTime = initialClipStart;
         setPreviewSeconds(initialClipStart);
@@ -176,28 +289,42 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   };
 
   const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!hasRealAudio || !audioRef.current || durationSeconds <= 0) return;
+    if (!hasRealAudio || effectiveDuration <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0) return;
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const nextSec = ratio * durationSeconds;
-    audioRef.current.currentTime = nextSec;
+    const nextSec = ratio * effectiveDuration;
     setPreviewSeconds(nextSec);
+
+    if (isSpotifyClip && resolvedSpotifyUri) {
+      if (isPlaying) {
+        startSpotifyFrom(nextSec);
+      }
+      return;
+    }
+
+    if (audioRef.current) {
+      audioRef.current.currentTime = nextSec;
+    }
   };
 
   const progressPercent =
-    durationSeconds > 0 ? Math.min(100, Math.round((previewSeconds / durationSeconds) * 100)) : 0;
+    effectiveDuration > 0
+      ? Math.min(100, Math.round((previewSeconds / effectiveDuration) * 100))
+      : 0;
   const clipStartPct =
-    durationSeconds > 0 ? Math.min(100, Math.round((initialClipStart / durationSeconds) * 100)) : 0;
+    effectiveDuration > 0
+      ? Math.min(100, Math.round((initialClipStart / effectiveDuration) * 100))
+      : 0;
   const clipEndPct =
-    durationSeconds > 0 && clipEndLimit !== null
-      ? Math.min(100, Math.round((clipEndLimit / durationSeconds) * 100))
+    effectiveDuration > 0 && clipEndLimit !== null
+      ? Math.min(100, Math.round((clipEndLimit / effectiveDuration) * 100))
       : 100;
 
   return (
     <div className="w-full max-w-full overflow-hidden chest-card p-4 sm:p-5 bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xs rounded-[20px] transition-all">
-      {/* Real HTML5 Audio element when track has a 30s preview URL */}
-      {resolvedPreviewUrl && (
+      {/* Real HTML5 Audio element when falling back to 30s preview */}
+      {resolvedPreviewUrl && !isSpotifyClip && (
         <audio
           ref={audioRef}
           src={resolvedPreviewUrl}
@@ -236,7 +363,6 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
       <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full min-w-0">
         {/* Spinning Vinyl Record Visual with Tonearm */}
         <div className="relative shrink-0 flex items-center justify-center w-[112px] h-[112px] sm:w-[116px] sm:h-[116px]">
-          {/* Black Vinyl Disc */}
           <div
             className={`w-[104px] h-[104px] sm:w-[108px] sm:h-[108px] rounded-full bg-[#1A1A1A] relative shadow-md flex items-center justify-center select-none overflow-hidden ${
               isPlaying ? 'spin-vinyl' : 'spin-vinyl-paused'
@@ -246,12 +372,10 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                 '0 4px 12px rgba(0,0,0,0.18), inset 0 0 0 2px #2A2A2A, inset 0 0 0 10px #1E1E1E, inset 0 0 0 18px #262626, inset 0 0 0 26px #1A1A1A',
             }}
           >
-            {/* Concentric subtle grooving circles */}
             <div className="absolute inset-2 rounded-full border border-white/5 pointer-events-none" />
             <div className="absolute inset-4 rounded-full border border-white/5 pointer-events-none" />
             <div className="absolute inset-6 rounded-full border border-white/5 pointer-events-none" />
 
-            {/* Center Label: Real Album Artwork or Pastel Fallback */}
             <div
               style={{ backgroundColor: song.coverColor || 'var(--color-container)' }}
               className="w-11 h-11 rounded-full border-2 border-white/80 shadow-xs flex items-center justify-center relative z-10 overflow-hidden"
@@ -264,12 +388,10 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                   className="absolute inset-0 w-full h-full object-cover"
                 />
               )}
-              {/* Spindle hole */}
               <div className="w-2.5 h-2.5 rounded-full bg-[#1A1A1A] border border-white/40 relative z-10" />
             </div>
           </div>
 
-          {/* Tiny Tonearm with Needle */}
           <div
             className="absolute top-1 right-1.5 w-8 h-12 origin-top-right transition-transform duration-500 ease-out pointer-events-none z-20"
             style={{
@@ -365,7 +487,13 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               type="button"
               onClick={togglePlay}
               aria-pressed={isPlaying}
-              aria-label={isPlaying ? `Pause ${song.title}` : `Play 30-second preview of ${song.title}`}
+              aria-label={
+                isPlaying
+                  ? `Pause ${song.title}`
+                  : isSpotifyClip
+                    ? `Play full-song Spotify clip of ${song.title}`
+                    : `Play 30-second preview of ${song.title}`
+              }
               className="w-10 h-10 rounded-full bg-[var(--c-primary-btn)] text-white hover:opacity-95 active:scale-95 transition-all flex items-center justify-center shadow-xs shrink-0 cursor-pointer"
             >
               {isPlaying ? (
@@ -383,9 +511,9 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                   hasRealAudio ? 'cursor-pointer' : ''
                 }`}
                 role="progressbar"
-                aria-label="Song preview progress"
+                aria-label="Song playback progress"
                 aria-valuemin={0}
-                aria-valuemax={durationSeconds}
+                aria-valuemax={effectiveDuration}
                 aria-valuenow={Math.floor(previewSeconds)}
               >
                 {hasCustomClip && (
@@ -405,36 +533,51 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--c-muted)] tabular-numbers min-w-0">
                 <span className="shrink-0">{formatSeconds(previewSeconds)}</span>
                 <span className="font-bold text-[10px] uppercase tracking-wider text-[var(--c-primary)] truncate">
-                  {hasRealAudio
+                  {isSpotifyClip
                     ? hasCustomClip
                       ? isPlaying
-                        ? `Playing Clip (${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? durationSeconds)})`
-                        : `Selected Clip · ${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? durationSeconds)}`
+                        ? `Spotify Clip (${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? effectiveDuration)})`
+                        : `Spotify Full Song · ${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? effectiveDuration)}`
                       : isPlaying
-                        ? 'Playing 30s Preview'
-                        : '30s Audio Preview'
-                    : resolvingPreview
-                      ? 'Finding Preview...'
-                      : isPlaying
-                        ? 'Visual Spin Only'
-                        : 'No Audio Preview'}
+                        ? 'Playing Full Track (Spotify)'
+                        : 'Spotify Full Song'
+                    : hasRealAudio
+                      ? hasCustomClip && clipEndLimit !== null
+                        ? isPlaying
+                          ? `Playing Clip (${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit)})`
+                          : `Selected Clip · ${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit)}`
+                        : isPlaying
+                          ? 'Playing 30s Preview'
+                          : '30s Audio Preview'
+                      : resolvingPreview
+                        ? 'Finding Preview...'
+                        : isPlaying
+                          ? 'Visual Spin Only'
+                          : 'No Audio Preview'}
                 </span>
-                <span className="shrink-0">{formatSeconds(durationSeconds)}</span>
+                <span className="shrink-0">{formatSeconds(effectiveDuration)}</span>
               </div>
             </div>
           </div>
 
+          {spotifyError && (
+            <p className="text-[11px] font-bold text-[var(--c-alert)] leading-snug">
+              {spotifyError}
+            </p>
+          )}
+
           {/* Informational Muted Note */}
           <p className="text-[11px] text-[var(--c-muted)] leading-relaxed text-center sm:text-left">
-            {hasRealAudio
-              ? '30-second audio preview plays right here · Tap "Pick part" to slide your favorite clip or "Open full" to listen.'
-              : resolvingPreview
-                ? 'Finding a 30-second studio audio preview for this song…'
-                : 'Audio preview unavailable for this track right now · Tap "Pick part" or "Open full" to listen.'}
+            {isSpotifyClip
+              ? 'Spotify Premium connected · Plays your exact chosen part of the full song right here.'
+              : hasRealAudio
+                ? '30-second audio preview plays right here · Tap "Pick part" to slide your clip or connect Spotify Premium for the full song.'
+                : resolvingPreview
+                  ? 'Finding a 30-second studio audio preview for this song…'
+                  : 'Audio preview unavailable right now · Tap "Pick part" to connect Spotify Premium or "Open full" to listen.'}
           </p>
         </div>
       </div>
     </div>
   );
 };
-

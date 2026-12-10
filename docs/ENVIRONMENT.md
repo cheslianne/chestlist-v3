@@ -17,6 +17,7 @@ Every environment variable MUST be documented here and mirrored (with safe place
 | `VITE_SUPABASE_ANON_KEY` | Staging/Prod | — | Supabase publishable anon key (strict RLS enforced on all tables & buckets) |
 | `VITE_APP_URL` | Optional | `window.location.origin` | Canonical frontend URL for OAuth & password-reset redirects |
 | `VITE_ENABLE_DEMO_MODE` | Dev ONLY | `false` | Enables `localStorage` demo fallback when `NODE_ENV !== 'production'` (`ADR-011`) |
+| `VITE_SPOTIFY_CLIENT_ID` | Optional | — | Public Spotify Developer App Client ID for PKCE OAuth & full-song Web Playback SDK (`http://127.0.0.1:3000/spotify-callback` locally) |
 
 ---
 

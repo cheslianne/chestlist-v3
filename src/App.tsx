@@ -80,6 +80,8 @@ import {
 } from './components/QuickActionModals';
 import { ManageCategoriesModal } from './components/ManageCategoriesModal';
 import { AiTasteModal } from './components/AiTasteModal';
+import { SpotifyCallbackView } from './components/SpotifyCallbackView';
+import { SPOTIFY_CALLBACK_PATH } from './domain/spotify';
 import { RefreshCw, CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 interface CategoryWithUsage extends CategoryConfig {
@@ -88,6 +90,13 @@ interface CategoryWithUsage extends CategoryConfig {
 }
 
 export default function App() {
+  if (typeof window !== 'undefined' && window.location.pathname === SPOTIFY_CALLBACK_PATH) {
+    return <SpotifyCallbackView />;
+  }
+  return <ChestlistApp />;
+}
+
+function ChestlistApp() {
   const [currentTheme, setCurrentTheme] = useState<ThemeName>(DEFAULT_THEME);
 
   // 5-UI Stitch Navigation State (ADR-025)

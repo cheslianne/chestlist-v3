@@ -317,16 +317,19 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
       artist: song.artist,
     });
     onSelectSong({
-      provider: song.provider || 'curated',
+      provider: selection?.clipSource === 'spotify' ? 'spotify' : song.provider || 'curated',
       trackId: song.id,
       title: song.title,
       artist: song.artist,
       album: song.album,
-      durationMs: song.durationMs,
+      durationMs: selection?.durationMs ?? song.durationMs,
       previewUrl: selection?.previewUrl ?? song.previewUrl ?? null,
       artworkUrl: selection?.artworkUrl ?? song.artworkUrl ?? null,
-      externalUrl: song.externalUrl ?? buildSpotifySearchUrl(song.title, song.artist),
+      externalUrl:
+        selection?.externalUrl ?? song.externalUrl ?? buildSpotifySearchUrl(song.title, song.artist),
       coverColor: song.coverColor,
+      spotifyUri: selection?.spotifyUri ?? null,
+      clipSource: selection?.clipSource ?? 'preview',
       relatableLyric: selection?.relatableLyric ?? null,
       lyricTimestampSec: selection?.lyricTimestampSec ?? null,
       clipStartSec: selection?.clipStartSec ?? null,
