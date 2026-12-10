@@ -1006,6 +1006,8 @@ export const CURATED_REAL_SONGS: readonly CatalogSong[] = [
 export function pickCuratedRealSongs(input: {
   mood: DiaryMood;
   energy?: SongEnergy;
+  content?: string;
+  themes?: readonly string[];
   languagePreference?: 'All' | 'Mixed' | 'OPM' | 'Western' | 'Korean' | 'Chinese' | 'Japanese';
   detectedLanguage?: string;
   limit?: number;
@@ -1035,6 +1037,16 @@ export function pickCuratedRealSongs(input: {
     (input.excludeTitles ?? []).map((t) => normalizeTrackText(t)).filter(Boolean)
   );
 
+  // Extract diary entry story/feeling tokens so the diary entry itself is the #1 driver
+  const diaryTextLower = `${input.content || ''} ${(input.themes ?? []).join(' ')}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const diaryKeywords = diaryTextLower
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4);
+
   const matchesSpecificLang = (songLang: CatalogSong['language']): boolean => {
     if (isWideMix) return true;
     if (pref === 'Western') return songLang === 'Western' || songLang === 'English';
@@ -1054,43 +1066,55 @@ export function pickCuratedRealSongs(input: {
 
   const scored = pool.map((song) => {
     let score = 0;
-    if (song.moods.includes(input.mood)) score += 20;
-    if (song.moods[0] === input.mood) score += 6;
-    if (input.energy && song.energy === input.energy) score += 5;
+
+    // 1. PRIMARY: Diary Entry Mood, Energy & Lyrical/Story Overlap
+    if (song.moods.includes(input.mood)) score += 35;
+    if (song.moods[0] === input.mood) score += 10;
+    if (input.energy && song.energy === input.energy) score += 8;
+
+    if (diaryKeywords.length > 0) {
+      const songStoryMeta = `${song.title} ${song.whyItFits}`.toLowerCase();
+      let keywordHits = 0;
+      for (const kw of diaryKeywords) {
+        if (songStoryMeta.includes(kw)) keywordHits += 1;
+      }
+      score += Math.min(28, keywordHits * 7);
+    }
 
     if (wantsOpmBoost && song.language === 'OPM') {
       score += 4;
     }
 
+    // 2. SECONDARY TIE-BREAKER ONLY: User's Music Taste (never overrides the diary entry)
     const normArtist = normalizeTrackText(song.artist);
     if (favArtistsLower.some((fa) => normArtist.includes(fa) || fa.includes(normArtist))) {
-      score += 18;
+      score += 6;
     }
     if (likedArtistsLower.some((la) => normArtist.includes(la) || la.includes(normArtist))) {
-      score += 8;
+      score += 3;
     }
     if (favGenresLower.length > 0) {
       const meta = `${song.whyItFits} ${song.language}`.toLowerCase();
       if (favGenresLower.some((g) => meta.includes(g.split('/')[0].trim()))) {
-        score += 5;
+        score += 3;
       }
       if (
         song.language === 'Korean' &&
         favGenresLower.some((g) => g.includes('k-pop') || g.includes('k-r&b') || g.includes('k-drama'))
       ) {
-        score += 10;
+        score += 3;
       }
       if (
         song.language === 'Chinese' &&
         favGenresLower.some((g) => g.includes('mando') || g.includes('c-pop') || g.includes('c-indie'))
       ) {
-        score += 10;
+        score += 3;
       }
       if (
         song.language === 'Japanese' &&
         favGenresLower.some((g) => g.includes('j-pop') || g.includes('city pop'))
       ) {
-        score += 10;
+        score += 3;
       }
     }
 

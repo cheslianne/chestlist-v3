@@ -197,6 +197,20 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     const languages = new Set(globalRes.body.songs.map((s: { language: string }) => s.language));
     expect(languages.size).toBeGreaterThanOrEqual(4);
   });
+
+  it('validates and serves GET /api/song-lyrics cleanly', async () => {
+    const badRes = await request(app)
+      .get('/api/song-lyrics?title=Multo')
+      .set('Authorization', 'Bearer valid-jwt');
+    expect(badRes.status).toBe(400);
+
+    const okRes = await request(app)
+      .get('/api/song-lyrics?title=Multo&artist=Cup+of+Joe')
+      .set('Authorization', 'Bearer valid-jwt');
+    expect(okRes.status).toBe(200);
+    expect(Array.isArray(okRes.body.lines)).toBe(true);
+    expect(['lrclib', 'none']).toContain(okRes.body.source);
+  });
 });
 
 

@@ -174,6 +174,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
   // Daily Plan form state (Affirmation, Hydration, Notes, End-of-Day)
   const [affirmation, setAffirmation] = useState('');
+  const [savedAffirmation, setSavedAffirmation] = useState('');
+  const [savingAffirmation, setSavingAffirmation] = useState(false);
   const [hydrationTarget, setHydrationTarget] = useState(8);
   const [hydrationCups, setHydrationCups] = useState(0);
   const [dailyNotes, setDailyNotes] = useState('');
@@ -276,16 +278,25 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     ? `${data.dailyPlan.planDate}:${data.dailyPlan.updatedAt}`
     : '';
   const [lastPlanSyncKey, setLastPlanSyncKey] = useState<string>('');
+  const [lastPlanDate, setLastPlanDate] = useState<string>('');
   if (data?.dailyPlan && dailyPlanSyncKey !== lastPlanSyncKey) {
     setLastPlanSyncKey(dailyPlanSyncKey);
     const dp = data.dailyPlan;
-    setAffirmation(dp.affirmation || '');
+    const switchedDate = dp.planDate !== lastPlanDate;
+    if (switchedDate) {
+      setLastPlanDate(dp.planDate);
+      setAffirmation(dp.affirmation || '');
+      setSavedAffirmation(dp.affirmation || '');
+      setDailyNotes(dp.dailyNotes || '');
+      setEodWin(dp.eodWin || '');
+      setEodGratitude(dp.eodGratitude || '');
+      setEodTomorrowPlan(dp.eodTomorrowPlan || '');
+    } else if (affirmation === savedAffirmation) {
+      setAffirmation(dp.affirmation || '');
+      setSavedAffirmation(dp.affirmation || '');
+    }
     setHydrationTarget(dp.hydrationTarget || 8);
     setHydrationCups(dp.hydrationCups || 0);
-    setDailyNotes(dp.dailyNotes || '');
-    setEodWin(dp.eodWin || '');
-    setEodGratitude(dp.eodGratitude || '');
-    setEodTomorrowPlan(dp.eodTomorrowPlan || '');
   }
 
   // Quiet Cross-Space Finance Markers (ADR-022)
@@ -481,11 +492,39 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     }
   };
 
+  const handleSaveAffirmation = async (options?: { silent?: boolean }) => {
+    const trimmed = affirmation.trim();
+    if (savingAffirmation) return;
+    if (trimmed === savedAffirmation && options?.silent) return;
+    setSavingAffirmation(true);
+    try {
+      await saveDailyPlan(selectedDate, { affirmation: trimmed });
+      setAffirmation(trimmed);
+      setSavedAffirmation(trimmed);
+      await onRefreshPlanner();
+      if (!options?.silent) {
+        showToast?.('Daily affirmation saved.');
+      }
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : 'Could not save affirmation.');
+    } finally {
+      setSavingAffirmation(false);
+    }
+  };
+
   const handleToggleHydration = async (cupIndex: number) => {
     const nextCups = cupIndex + 1 === hydrationCups ? cupIndex : cupIndex + 1;
     setHydrationCups(nextCups);
     try {
-      await saveDailyPlan(selectedDate, { hydrationCups: nextCups, hydrationTarget });
+      const trimmedAff = affirmation.trim();
+      await saveDailyPlan(selectedDate, {
+        hydrationCups: nextCups,
+        hydrationTarget,
+        ...(trimmedAff !== savedAffirmation ? { affirmation: trimmedAff } : {}),
+      });
+      if (trimmedAff !== savedAffirmation) {
+        setSavedAffirmation(trimmedAff);
+      }
       await onRefreshPlanner();
     } catch {
       // keep optimistic UI
@@ -495,8 +534,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const handleSaveReflection = async () => {
     setSavingDailyPlan(true);
     try {
+      const trimmedAff = affirmation.trim();
       await saveDailyPlan(selectedDate, {
-        affirmation,
+        affirmation: trimmedAff,
         hydrationTarget,
         hydrationCups,
         dailyNotes,
@@ -504,6 +544,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         eodGratitude,
         eodTomorrowPlan,
       });
+      setAffirmation(trimmedAff);
+      setSavedAffirmation(trimmedAff);
       await onRefreshPlanner();
       showToast?.('Daily affirmation & reflection saved.');
     } catch (err) {
@@ -1065,22 +1107,57 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               {/* Affirmation & Hydration Cups */}
               <StitchCard className="space-y-4">
                 <div className="space-y-2">
-                  <label
-                    htmlFor="daily-affirmation"
-                    className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5"
-                  >
-                    <Sun className="w-4 h-4 text-[var(--c-primary)]" />
-                    <span>Daily Affirmation</span>
-                  </label>
-                  <input
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="daily-affirmation"
+                      className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5"
+                    >
+                      <Sun className="w-4 h-4 text-[var(--c-primary)]" />
+                      <span>Daily Affirmation</span>
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {affirmation.trim() === savedAffirmation && savedAffirmation.length > 0 ? (
+                        <span className="text-[10px] font-extrabold text-[var(--c-secondary)] px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)]">
+                          Saved ✓
+                        </span>
+                      ) : (
+                        <StitchButton
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={savingAffirmation || affirmation.trim() === savedAffirmation}
+                          onClick={() => void handleSaveAffirmation()}
+                          className="h-7 px-2.5 text-[11px]"
+                        >
+                          {savingAffirmation ? 'Saving...' : 'Save'}
+                        </StitchButton>
+                      )}
+                    </div>
+                  </div>
+                  <textarea
                     id="daily-affirmation"
-                    type="text"
+                    rows={2}
                     value={affirmation}
                     onChange={(e) => setAffirmation(e.target.value)}
+                    onBlur={() => {
+                      if (affirmation.trim() !== savedAffirmation) {
+                        void handleSaveAffirmation({ silent: true });
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleSaveAffirmation();
+                      }
+                    }}
                     placeholder="e.g., One calm focus block at a time."
                     maxLength={280}
-                    className="w-full chest-input px-3.5 py-2.5 text-xs"
+                    className="w-full chest-input px-3.5 py-2.5 text-xs leading-relaxed resize-y min-h-[64px]"
                   />
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--c-muted)]">
+                    <span>Auto-saves when you click away or press Save</span>
+                    <span className="tabular-numbers">{affirmation.length}/280</span>
+                  </div>
                 </div>
 
                 <div className="space-y-2.5 pt-2 border-t border-[var(--c-border)]">
@@ -1106,7 +1183,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           className={cn(
                             'w-9 h-9 rounded-[11px] border flex items-center justify-center transition-all cursor-pointer',
                             filled
-                              ? 'bg-[var(--c-secondary)] text-white border-transparent scale-105'
+                              ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] border-transparent scale-105'
                               : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)] hover:bg-[var(--c-secondary-soft)]'
                           )}
                         >

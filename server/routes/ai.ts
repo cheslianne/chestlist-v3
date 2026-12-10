@@ -11,7 +11,8 @@ import {
   pickCuratedRealSongs,
   type LiveTrackHit,
 } from '../../src/domain/songs.ts';
-import type { CatalogSong, DiaryMood, SongEnergy } from '../../src/types.ts';
+import { parseLrcLyrics, parsePlainLyrics } from '../../src/domain/lyrics.ts';
+import type { CatalogSong, DiaryMood, SongEnergy, SongLyricsResult } from '../../src/types.ts';
 
 const PRIMARY_HEDGE_DELAY_MS = 1900;
 const DEFAULT_TOTAL_TIMEOUT_MS = 7800;
@@ -984,28 +985,33 @@ export function createAiRouter(options: {
                   : '100% Japanese artists (J-Pop, City Pop, Indie, Anime OST — e.g., Fujii Kaze, YOASOBI, Lamp, Kenshi Yonezu, Aimyon, Utada Hikaru, Official HIGE DANdism, RADWIMPS, Ichiko Aoba).';
 
         const promptLines = [
-          `Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
-          themes.length > 0 ? `Themes: ${themes.join(', ')}` : '',
-          `Music scope: ${langInstruction}`,
-          content.trim() ? `Diary entry:\n"${content.trim().slice(0, 1200)}"` : '',
-          favoriteArtists.length > 0 ? `Favorite artists (prioritize): ${favoriteArtists.join(', ')}` : '',
-          favoriteGenres.length > 0 ? `Favorite vibes: ${favoriteGenres.join(', ')}` : '',
-          favoriteSongs.length > 0 ? `Loved songs: ${favoriteSongs.slice(0, 15).join('; ')}` : '',
-          likedSongs.length > 0
-            ? `Previously picked/loved: ${likedSongs
-                .slice(-10)
-                .map((s) => `${s.title} - ${s.artist}`)
-                .join('; ')}`
+          content.trim()
+            ? `PRIMARY — Diary entry (match songs specifically to what happened and how the writer feels here):\n"${content.trim().slice(0, 1400)}"`
             : '',
+          `Detected Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
+          themes.length > 0 ? `Detected Themes: ${themes.join(', ')}` : '',
+          `Music scope: ${langInstruction}`,
+          excludeTitles.length > 0 ? `Exclude already shown: ${excludeTitles.join(', ')}` : '',
           dislikedSongs.length > 0
             ? `NEVER suggest (disliked): ${dislikedSongs
                 .slice(-12)
                 .map((s) => `${s.title} - ${s.artist}`)
                 .join('; ')}`
             : '',
-          avoidVibes.length > 0 ? `Avoid: ${avoidVibes.join(', ')}` : '',
-          excludeTitles.length > 0 ? `Exclude already shown: ${excludeTitles.join(', ')}` : '',
-          personalContext ? `User context: ${personalContext}` : '',
+          avoidVibes.length > 0 ? `Avoid vibes: ${avoidVibes.join(', ')}` : '',
+          // Secondary taste hints — tie-breaker ONLY
+          favoriteArtists.length > 0
+            ? `Secondary taste hint (tie-breaker only — DO NOT force these artists if another song fits the diary entry better): ${favoriteArtists.join(', ')}`
+            : '',
+          favoriteGenres.length > 0 ? `Secondary genre hint: ${favoriteGenres.join(', ')}` : '',
+          favoriteSongs.length > 0 ? `Secondary vibe reference: ${favoriteSongs.slice(0, 10).join('; ')}` : '',
+          likedSongs.length > 0
+            ? `Secondary past picks: ${likedSongs
+                .slice(-6)
+                .map((s) => `${s.title} - ${s.artist}`)
+                .join('; ')}`
+            : '',
+          personalContext ? `Optional background context: ${personalContext}` : '',
         ]
           .filter(Boolean)
           .join('\n');
@@ -1021,13 +1027,13 @@ export function createAiRouter(options: {
                 abortSignal,
                 maxOutputTokens: 680,
                 temperature: 0.7,
-                systemInstruction: `You are a Spotify & Instagram Notes global music curator. Recommend 6 REAL, widely-streamed studio songs matching BOTH the exact emotional subtext of the diary entry AND the user's taste.
+                systemInstruction: `You are a Spotify & Instagram Notes global music curator. Recommend 6 REAL, widely-streamed studio songs chosen FIRST AND FOREMOST for the exact story, emotions, and lyrical meaning of the diary entry.
 Rules:
-1. Read emotional subtext accurately: sweet mutual longing/kilig (e.g., "namimiss na ako") -> warm affectionate missing-you tracks, NOT breakup heartbreak songs! Sadness/burnout -> genuinely comforting or cathartic tracks.
-2. Follow the requested Music scope strictly (for Global Wide Mix, mix across OPM, English, Korean, Chinese/Mandopop, Japanese/Global so it feels wide like Spotify & Instagram).
-3. If user listed favorite artists/vibes/loved songs, anchor 3+ picks in their sonic lane.
+1. DIARY ENTRY FIRST (Primary Driver): Every song's actual lyrics and emotional arc MUST directly match what the diary entry is about (e.g., sweet mutual missing/kilig -> warm affectionate tracks, NOT breakup songs; burnout/overthinking -> gentle grounding/comforting tracks; manifestation/self-trust -> hopeful calm confidence; celebration -> genuinely joyful tracks).
+2. TASTE IS SECONDARY ONLY: User's favorite artists, genres, or loved songs are ONLY a subtle tie-breaker when multiple songs fit the diary entry equally well. NEVER sacrifice diary-entry relevance just to squeeze in a favorite artist! At most 1–2 songs should come from their favorite artists, and ONLY if the song's lyrics truly match this specific entry.
+3. Follow the requested Music scope strictly (for Global Wide Mix, mix across OPM, English, Korean, Chinese/Mandopop, Japanese/Global so it feels wide like Spotify & Instagram).
 4. Give exact official song title (searchable on Apple Music/Deezer — include English or Pinyin title for Chinese/Japanese/Korean tracks!) and primary artist. Never invent songs or karaoke/covers.
-5. Keep each whyItFits punchy (under 110 chars), connecting song lyrics/vibe to the entry. Return JSON only.`,
+5. Keep each whyItFits punchy (under 115 chars), specifically referencing WHICH feeling/moment in the diary entry the song's lyrics match. Return JSON only.`,
                 responseMimeType: 'application/json',
                 responseSchema: songRecSchema,
                 ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -1086,15 +1092,17 @@ Rules:
           }
         }
       } catch {
-        // Gracefully fall back to taste-personalized multilingual curated songs below
+        // Gracefully fall back to diary-matched multilingual curated songs below
       }
     }
 
-    // 2. Supplement up to 6 candidates with taste-aware multilingual REAL songs
+    // 2. Supplement up to 6 candidates with diary-first multilingual REAL songs (taste as secondary tie-breaker)
     if (candidates.length < 6) {
       const curated = pickCuratedRealSongs({
         mood: mood as DiaryMood,
         energy: effectiveEnergy,
+        content,
+        themes,
         languagePreference: songLanguagePreference,
         detectedLanguage: language,
         limit: 8,
@@ -1253,6 +1261,149 @@ Rules:
         s.album.toLowerCase().includes(lower)
     );
     res.status(200).json({ songs: localMatches });
+  });
+
+  // 24-hour LRU cache for song lyrics (LRCLIB — free public synced & plain lyrics)
+  const lyricsCache = new Map<string, { result: SongLyricsResult; expiresAt: number }>();
+  const LYRICS_CACHE_MAX = 400;
+
+  interface LrcLibRecord {
+    trackName?: string;
+    artistName?: string;
+    duration?: number;
+    syncedLyrics?: string | null;
+    plainLyrics?: string | null;
+  }
+
+  function parseLrcLibRecord(rec: LrcLibRecord): SongLyricsResult | null {
+    const syncedRaw = typeof rec.syncedLyrics === 'string' ? rec.syncedLyrics.trim() : '';
+    const plainRaw = typeof rec.plainLyrics === 'string' ? rec.plainLyrics.trim() : '';
+    const durationSec =
+      typeof rec.duration === 'number' && Number.isFinite(rec.duration) && rec.duration > 0
+        ? Math.round(rec.duration)
+        : null;
+
+    if (syncedRaw) {
+      const lines = parseLrcLyrics(syncedRaw);
+      if (lines.length > 0) {
+        return { synced: true, lines, durationSec, source: 'lrclib' };
+      }
+    }
+    if (plainRaw) {
+      const lines = parsePlainLyrics(plainRaw);
+      if (lines.length > 0) {
+        return { synced: false, lines, durationSec, source: 'lrclib' };
+      }
+    }
+    return null;
+  }
+
+  async function fetchLyricsFromLrcLib(
+    title: string,
+    artist: string,
+    album?: string
+  ): Promise<SongLyricsResult> {
+    const empty: SongLyricsResult = { synced: false, lines: [], durationSec: null, source: 'none' };
+    if (config.nodeEnv === 'test') return empty;
+
+    const cacheKey = `${normalizeTrackText(title)}::${normalizeTrackText(artist)}`;
+    const cached = lyricsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.result;
+    }
+
+    const headers = { 'User-Agent': 'Chestlist/4.0 (Personal Diary Music Companion)' };
+
+    const saveCache = (result: SongLyricsResult) => {
+      if (lyricsCache.size >= LYRICS_CACHE_MAX) {
+        const oldest = lyricsCache.keys().next().value;
+        if (oldest) lyricsCache.delete(oldest);
+      }
+      lyricsCache.set(cacheKey, { result, expiresAt: Date.now() + TRACK_CACHE_TTL_MS });
+    };
+
+    try {
+      // 1. Exact lookup first (fastest & cleanest)
+      const params = new URLSearchParams({ track_name: title, artist_name: artist });
+      if (album && album.toLowerCase() !== 'single') params.set('album_name', album);
+      const exactRes = await fetch(`https://lrclib.net/api/get?${params.toString()}`, {
+        headers,
+        signal: AbortSignal.timeout(2400),
+      });
+      if (exactRes.ok) {
+        const rec = (await exactRes.json()) as LrcLibRecord;
+        const parsed = parseLrcLibRecord(rec);
+        if (parsed) {
+          saveCache(parsed);
+          return parsed;
+        }
+      }
+    } catch {
+      // fall through to search endpoint
+    }
+
+    try {
+      // 2. Fuzzy search fallback (handles feat./remastered/translated titles across OPM/K-Pop/C-Pop/J-Pop)
+      const cleanTitle = normalizeTrackText(title) || title;
+      const cleanArtist = normalizeTrackText(artist) || artist;
+      const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTitle} ${cleanArtist}`.trim())}`;
+      const searchRes = await fetch(searchUrl, {
+        headers,
+        signal: AbortSignal.timeout(2600),
+      });
+      if (searchRes.ok) {
+        const hits = (await searchRes.json()) as LrcLibRecord[];
+        if (Array.isArray(hits) && hits.length > 0) {
+          // Prefer entries with synced lyrics whose title & artist match closely
+          const ranked = hits
+            .map((h) => {
+              const normHTitle = normalizeTrackText(h.trackName || '');
+              const normHArtist = normalizeTrackText(h.artistName || '');
+              let score = 0;
+              if (normHTitle === cleanTitle) score += 40;
+              else if (normHTitle.includes(cleanTitle) || cleanTitle.includes(normHTitle)) score += 20;
+              if (normHArtist === cleanArtist || normHArtist.includes(cleanArtist) || cleanArtist.includes(normHArtist)) {
+                score += 35;
+              }
+              if (h.syncedLyrics) score += 15;
+              else if (h.plainLyrics) score += 5;
+              return { h, score };
+            })
+            .filter((item) => item.score >= 25)
+            .sort((a, b) => b.score - a.score);
+
+          for (const item of ranked) {
+            const parsed = parseLrcLibRecord(item.h);
+            if (parsed) {
+              saveCache(parsed);
+              return parsed;
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore network / timeout gracefully
+    }
+
+    saveCache(empty);
+    return empty;
+  }
+
+  router.get('/song-lyrics', ...guards, async (req: Request, res: Response) => {
+    const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
+    const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 140) : '';
+    const album = typeof req.query.album === 'string' ? req.query.album.trim().slice(0, 140) : undefined;
+
+    if (!title || !artist) {
+      res.status(400).json({
+        error: 'bad_request',
+        message: 'Song title and artist are required.',
+      });
+      return;
+    }
+
+    const result = await fetchLyricsFromLrcLib(title, artist, album);
+    res.status(200).json(result);
   });
 
   return router;

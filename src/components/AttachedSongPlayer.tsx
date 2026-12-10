@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RefreshCw, Trash2, Music2, ExternalLink } from 'lucide-react';
+import { Play, Pause, RefreshCw, Trash2, Music2, ExternalLink, Quote } from 'lucide-react';
 import { AttachedSong } from '../types';
 import { buildSpotifySearchUrl } from '../domain/songs';
+import { formatLyricTimestamp } from '../domain/lyrics';
 
 interface AttachedSongPlayerProps {
   song: AttachedSong;
   onChangeSong: () => void;
   onRemoveSong: () => void;
+  onEditLyric?: () => void;
 }
 
 function formatSeconds(sec: number): string {
@@ -18,7 +20,7 @@ function formatSeconds(sec: number): string {
 
 export const AttachedSongPlayer: React.FC<AttachedSongPlayerProps> = (props) => (
   <AttachedSongPlayerInner
-    key={`${props.song.trackId}:${props.song.previewUrl ?? ''}`}
+    key={`${props.song.trackId}:${props.song.previewUrl ?? ''}:${props.song.clipStartSec ?? 0}`}
     {...props}
   />
 );
@@ -27,9 +29,19 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   song,
   onChangeSong,
   onRemoveSong,
+  onEditLyric,
 }) => {
+  const initialClipStart =
+    typeof song.clipStartSec === 'number' && Number.isFinite(song.clipStartSec) && song.clipStartSec > 0
+      ? Math.min(25, Math.floor(song.clipStartSec))
+      : 0;
+  const clipEndLimit =
+    typeof song.clipEndSec === 'number' && Number.isFinite(song.clipEndSec) && song.clipEndSec > initialClipStart
+      ? song.clipEndSec
+      : null;
+
   const [isPlaying, setIsPlaying] = useState(false);
-  const [previewSeconds, setPreviewSeconds] = useState(0);
+  const [previewSeconds, setPreviewSeconds] = useState(initialClipStart);
   const [durationSeconds, setDurationSeconds] = useState(30);
   const [audioFailed, setAudioFailed] = useState(false);
   const [artworkBroken, setArtworkBroken] = useState(false);
@@ -39,6 +51,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
 
   const hasRealAudio = Boolean(song.previewUrl) && !audioFailed;
   const fullSongUrl = song.externalUrl || buildSpotifySearchUrl(song.title, song.artist);
+  const hasCustomClip = initialClipStart > 0 || clipEndLimit !== null;
 
   // Silent fallback timer ONLY if an older saved entry has no previewUrl
   useEffect(() => {
@@ -55,7 +68,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
         setPreviewSeconds((prev) => {
           if (prev >= 30) {
             setIsPlaying(false);
-            return 0;
+            return initialClipStart;
           }
           return prev + 1;
         });
@@ -71,7 +84,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
         intervalRef.current = null;
       }
     };
-  }, [isPlaying, hasRealAudio]);
+  }, [isPlaying, hasRealAudio, initialClipStart]);
 
   // Pause audio on unmount
   useEffect(() => {
@@ -96,6 +109,14 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
       audio.pause();
       setIsPlaying(false);
     } else {
+      if (
+        hasCustomClip &&
+        (audio.currentTime < initialClipStart ||
+          (clipEndLimit !== null && audio.currentTime >= clipEndLimit - 0.3))
+      ) {
+        audio.currentTime = initialClipStart;
+        setPreviewSeconds(initialClipStart);
+      }
       audio
         .play()
         .then(() => {
@@ -120,9 +141,15 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
 
   const progressPercent =
     durationSeconds > 0 ? Math.min(100, Math.round((previewSeconds / durationSeconds) * 100)) : 0;
+  const clipStartPct =
+    durationSeconds > 0 ? Math.min(100, Math.round((initialClipStart / durationSeconds) * 100)) : 0;
+  const clipEndPct =
+    durationSeconds > 0 && clipEndLimit !== null
+      ? Math.min(100, Math.round((clipEndLimit / durationSeconds) * 100))
+      : 100;
 
   return (
-    <div className="w-full max-w-full overflow-hidden chest-card p-4 sm:p-5 bg-white/95 border border-[var(--color-border)] shadow-xs rounded-[20px] transition-all">
+    <div className="w-full max-w-full overflow-hidden chest-card p-4 sm:p-5 bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xs rounded-[20px] transition-all">
       {/* Real HTML5 Audio element when track has a 30s preview URL */}
       {song.previewUrl && (
         <audio
@@ -133,14 +160,25 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
             const d = e.currentTarget.duration;
             if (Number.isFinite(d) && d > 0) {
               setDurationSeconds(Math.round(d));
+              if (initialClipStart > 0 && initialClipStart < d) {
+                e.currentTarget.currentTime = initialClipStart;
+                setPreviewSeconds(initialClipStart);
+              }
             }
           }}
           onTimeUpdate={(e) => {
-            setPreviewSeconds(e.currentTarget.currentTime);
+            const t = e.currentTarget.currentTime;
+            setPreviewSeconds(t);
+            if (clipEndLimit !== null && t >= clipEndLimit && isPlaying) {
+              e.currentTarget.pause();
+              e.currentTarget.currentTime = initialClipStart;
+              setPreviewSeconds(initialClipStart);
+              setIsPlaying(false);
+            }
           }}
           onEnded={() => {
             setIsPlaying(false);
-            setPreviewSeconds(0);
+            setPreviewSeconds(initialClipStart);
           }}
           onError={() => {
             setAudioFailed(true);
@@ -201,26 +239,37 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
 
         {/* Song Info, Controls & Progress */}
         <div className="flex-1 min-w-0 w-full sm:w-auto space-y-2.5 text-center sm:text-left">
-          <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-2 min-w-0">
-            <div className="min-w-0 flex-1">
+          <div className="space-y-2 min-w-0">
+            <div className="min-w-0">
               <div className="flex items-center justify-center sm:justify-start gap-1.5 min-w-0">
-                <Music2 className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
-                <h4 className="text-sm sm:text-base font-bold text-[var(--color-text)] truncate">
+                <Music2 className="w-3.5 h-3.5 text-[var(--c-primary)] shrink-0" />
+                <h4 className="text-sm sm:text-base font-extrabold text-[var(--c-tertiary)] truncate">
                   {song.title}
                 </h4>
               </div>
-              <p className="text-xs text-[var(--color-muted)] font-medium truncate mt-0.5">
+              <p className="text-xs text-[var(--c-muted)] font-semibold truncate mt-0.5">
                 {song.artist} <span className="opacity-60">·</span> {song.album}
               </p>
             </div>
 
-            {/* Action buttons: Open Full Song, Change & Remove */}
-            <div className="flex items-center justify-center sm:justify-start xl:justify-end gap-1.5 shrink-0 flex-wrap">
+            {/* Action buttons: Pick/Edit Lyric, Open Full Song, Change & Remove */}
+            <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
+              {onEditLyric && (
+                <button
+                  type="button"
+                  onClick={onEditLyric}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-secondary)] bg-[var(--c-secondary-soft)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  title="Navigate lyrics & choose the part you relate to"
+                >
+                  <Quote className="w-3 h-3 shrink-0" />
+                  <span>{song.relatableLyric ? 'Edit lyric' : 'Pick lyric'}</span>
+                </button>
+              )}
               <a
                 href={fullSongUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[var(--color-primary)] bg-[var(--color-container)]/70 hover:bg-[var(--color-primary)] hover:text-white transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-primary-btn)] bg-[var(--c-primary-soft)] hover:bg-[var(--c-primary-btn)] hover:text-white transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                 title="Open full song in music app"
               >
                 <ExternalLink className="w-3 h-3 shrink-0" />
@@ -229,7 +278,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               <button
                 type="button"
                 onClick={onChangeSong}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title="Choose another song"
               >
                 <RefreshCw className="w-3 h-3 shrink-0" />
@@ -238,7 +287,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               <button
                 type="button"
                 onClick={onRemoveSong}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-[var(--color-muted)] hover:text-rose-600 hover:bg-rose-50 transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title="Remove attached song"
               >
                 <Trash2 className="w-3 h-3 shrink-0" />
@@ -247,6 +296,23 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
             </div>
           </div>
 
+          {/* Highlighted Relatable Lyric Quote */}
+          {song.relatableLyric && (
+            <div className="rounded-[12px] bg-[var(--c-primary-soft)]/70 border border-[var(--c-border)] px-3 py-2 text-left flex items-start gap-2">
+              <Quote className="w-3.5 h-3.5 text-[var(--c-primary)] shrink-0 mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold italic text-[var(--c-tertiary)] leading-snug">
+                  “{song.relatableLyric}”
+                </p>
+                {song.lyricTimestampSec !== null && song.lyricTimestampSec !== undefined && (
+                  <span className="inline-block text-[10px] font-extrabold text-[var(--c-muted)] tabular-numbers mt-0.5">
+                    at {formatLyricTimestamp(song.lyricTimestampSec)} in full song
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Player Progress Bar & Play/Pause Button */}
           <div className="flex items-center gap-3 pt-0.5 min-w-0 w-full">
             <button
@@ -254,7 +320,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               onClick={togglePlay}
               aria-pressed={isPlaying}
               aria-label={isPlaying ? `Pause ${song.title}` : `Play 30-second preview of ${song.title}`}
-              className="w-10 h-10 rounded-full bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-95 transition-all flex items-center justify-center shadow-xs shrink-0 cursor-pointer"
+              className="w-10 h-10 rounded-full bg-[var(--c-primary-btn)] text-white hover:opacity-95 active:scale-95 transition-all flex items-center justify-center shadow-xs shrink-0 cursor-pointer"
             >
               {isPlaying ? (
                 <Pause className="w-4 h-4 fill-current" />
@@ -267,7 +333,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
             <div className="flex-1 min-w-0 space-y-1">
               <div
                 onClick={handleSeek}
-                className={`w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-[var(--color-border)]/50 ${
+                className={`relative w-full bg-[var(--c-soft)] rounded-full h-2 overflow-hidden border border-[var(--c-border)] ${
                   hasRealAudio ? 'cursor-pointer' : ''
                 }`}
                 role="progressbar"
@@ -276,18 +342,31 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                 aria-valuemax={durationSeconds}
                 aria-valuenow={Math.floor(previewSeconds)}
               >
+                {hasCustomClip && (
+                  <div
+                    className="absolute top-0 bottom-0 bg-[var(--c-secondary)]/30 pointer-events-none"
+                    style={{
+                      left: `${clipStartPct}%`,
+                      width: `${Math.max(5, clipEndPct - clipStartPct)}%`,
+                    }}
+                  />
+                )}
                 <div
-                  className="h-full bg-[var(--color-primary)] rounded-full transition-all duration-150"
+                  className="relative h-full bg-[var(--c-primary-btn)] rounded-full transition-all duration-150"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-muted)] tabular-numbers min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--c-muted)] tabular-numbers min-w-0">
                 <span className="shrink-0">{formatSeconds(previewSeconds)}</span>
-                <span className="font-medium text-[10px] uppercase tracking-wider text-[var(--color-primary)] truncate">
+                <span className="font-bold text-[10px] uppercase tracking-wider text-[var(--c-primary)] truncate">
                   {hasRealAudio
-                    ? isPlaying
-                      ? 'Playing 30s Preview'
-                      : '30s Audio Preview'
+                    ? hasCustomClip
+                      ? isPlaying
+                        ? `Playing Clip (${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? durationSeconds)})`
+                        : `Selected Clip · ${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? durationSeconds)}`
+                      : isPlaying
+                        ? 'Playing 30s Preview'
+                        : '30s Audio Preview'
                     : isPlaying
                       ? 'Visual Spin Only'
                       : 'No Audio Preview'}
@@ -298,10 +377,10 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
           </div>
 
           {/* Informational Muted Note */}
-          <p className="text-[11px] text-[var(--color-muted)] leading-relaxed text-center sm:text-left">
+          <p className="text-[11px] text-[var(--c-muted)] leading-relaxed text-center sm:text-left">
             {hasRealAudio
-              ? '30-second preview plays right here · Tap "Open full" to listen to the full track.'
-              : 'No 30s audio preview was returned for this track · Tap "Open full" to listen.'}
+              ? '30-second preview plays right here · Tap "Pick lyric" to highlight your favorite line or "Open full" to listen.'
+              : 'No 30s audio preview was returned for this track · Tap "Pick lyric" to save your favorite line or "Open full" to listen.'}
           </p>
         </div>
       </div>

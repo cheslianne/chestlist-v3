@@ -32,6 +32,7 @@ import {
 import * as api from '../api';
 import { AttachedSongPlayer } from '../components/AttachedSongPlayer';
 import { SongSuggestionsPanel } from '../components/SongSuggestionsPanel';
+import { SongLyricPicker } from '../components/SongLyricPicker';
 import { ChecklistTab } from '../components/ChecklistTab';
 import { NotesPinGate } from '../components/NotesPinGate';
 
@@ -159,6 +160,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isStickerPickerOpen, setIsStickerPickerOpen] = useState(false);
   const [isSongPanelOpen, setIsSongPanelOpen] = useState(false);
+  const [isLyricPickerOpen, setIsLyricPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -1302,6 +1304,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         song={editorAttachedSong}
                         onChangeSong={handleOpenSongSuggestions}
                         onRemoveSong={() => setEditorAttachedSong(null)}
+                        onEditLyric={() => setIsLyricPickerOpen(true)}
                       />
                       <div className="flex items-center gap-2">
                         <button
@@ -1571,6 +1574,45 @@ export const NotesView: React.FC<NotesViewProps> = ({
           noteSummary={aiSummary}
           onSelectSong={(song) => setEditorAttachedSong(song)}
         />
+      )}
+
+      {/* Relatable Lyric & Clip Picker Drawer for already-attached song */}
+      {isDiaryUnlocked && isLyricPickerOpen && editorAttachedSong && (
+        <div
+          className="fixed inset-0 z-50 overflow-hidden bg-black/35 backdrop-blur-xs flex justify-end transition-opacity duration-250"
+          onClick={() => setIsLyricPickerOpen(false)}
+        >
+          <div
+            className="w-full sm:max-w-md h-auto max-h-[88vh] sm:max-h-full sm:h-full bg-[var(--c-card-pure)] rounded-t-[24px] sm:rounded-t-none sm:rounded-l-[24px] shadow-2xl border-t sm:border-t-0 sm:border-l border-[var(--c-border-strong)] flex flex-col self-end sm:self-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pick relatable lyric and song clip"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <SongLyricPicker
+              song={editorAttachedSong}
+              diaryContent={editorContent}
+              diaryThemes={aiThemes}
+              mode="edit"
+              onCancel={() => setIsLyricPickerOpen(false)}
+              onConfirm={(selection) => {
+                setEditorAttachedSong((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        relatableLyric: selection.relatableLyric,
+                        lyricTimestampSec: selection.lyricTimestampSec,
+                        clipStartSec: selection.clipStartSec,
+                        clipEndSec: selection.clipEndSec,
+                      }
+                    : prev
+                );
+                setIsLyricPickerOpen(false);
+                showToast?.('Relatable lyric & clip updated — save your entry to keep it.');
+              }}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

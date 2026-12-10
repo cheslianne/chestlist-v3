@@ -6878,28 +6878,21 @@ export async function suggestSongs(
 
   const applyFeedbackOrder = (songs: CatalogSong[]): CatalogSong[] => {
     if (feedbackList.length === 0) return songs;
+    // Keep diary-entry relevance order primary — only demote explicitly disliked songs
     return songs
       .map((song, idx) => {
-        const pickedCount = feedbackList.filter(
-          (f) =>
-            (f.trackId === song.id || f.title?.toLowerCase() === song.title.toLowerCase()) &&
-            (f.action === 'picked' || f.action === 'liked')
-        ).length;
         const dislikedCount = feedbackList.filter(
           (f) =>
             (f.trackId === song.id || f.title?.toLowerCase() === song.title.toLowerCase()) &&
             f.action === 'disliked'
         ).length;
-        const skippedCount = feedbackList.filter(
-          (f) => f.trackId === song.id && f.action === 'skipped'
-        ).length;
-        return { song, idx, boost: pickedCount * 6 - dislikedCount * 30 - skippedCount * 2 };
+        return { song, idx, penalty: dislikedCount > 0 ? 1 : 0 };
       })
-      .sort((a, b) => (b.boost !== a.boost ? b.boost - a.boost : a.idx - b.idx))
+      .sort((a, b) => (a.penalty !== b.penalty ? a.penalty - b.penalty : a.idx - b.idx))
       .map((item) => item.song);
   };
 
-  // Primary: call backend Gemini + live iTunes/Deezer song recommender with full taste profile
+  // Primary: call backend Gemini + live iTunes/Deezer song recommender (diary entry first, taste secondary)
   try {
     const authHeaders = await getBearerAuthHeaders();
     const res = await fetch('/api/recommend-songs', {
@@ -6946,10 +6939,12 @@ export async function suggestSongs(
     console.warn('[Chestlist][Songs] Live song recommender fallback to curated real songs:', err);
   }
 
-  // Fallback: real curated OPM + Western songs personalized with taste profile
+  // Fallback: real curated multilingual songs matched to diary entry first (taste secondary)
   const fallbackSongs = pickCuratedRealSongs({
     mood,
     energy: estimatedEnergy,
+    content,
+    themes: inputThemes,
     languagePreference: langSetting,
     detectedLanguage: inputLanguage,
     limit: 6,
@@ -6965,6 +6960,44 @@ export async function suggestSongs(
     summary,
     personalized: hasPersonalization,
   };
+}
+
+export async function fetchSongLyrics(input: {
+  title: string;
+  artist: string;
+  album?: string;
+}): Promise<import('./types').SongLyricsResult> {
+  const empty: import('./types').SongLyricsResult = {
+    synced: false,
+    lines: [],
+    durationSec: null,
+    source: 'none',
+  };
+  const title = input.title.trim();
+  const artist = input.artist.trim();
+  if (!title || !artist) return empty;
+
+  try {
+    const authHeaders = await getBearerAuthHeaders();
+    const params = new URLSearchParams({ title, artist });
+    if (input.album) params.set('album', input.album);
+    const res = await fetch(`/api/song-lyrics?${params.toString()}`, {
+      method: 'GET',
+      headers: authHeaders,
+      credentials: 'include',
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return empty;
+    const data = (await res.json()) as Partial<import('./types').SongLyricsResult>;
+    return {
+      synced: Boolean(data.synced),
+      lines: Array.isArray(data.lines) ? data.lines : [],
+      durationSec: typeof data.durationSec === 'number' ? data.durationSec : null,
+      source: data.source === 'lrclib' ? 'lrclib' : 'none',
+    };
+  } catch {
+    return empty;
+  }
 }
 
 export async function getLifeNotes(): Promise<LifeNote[]> {

@@ -15,6 +15,7 @@ import {
   Heart,
   ThumbsDown,
   SlidersHorizontal,
+  Quote,
 } from 'lucide-react';
 import {
   CatalogSong,
@@ -27,6 +28,7 @@ import {
 import * as api from '../api';
 import { buildSpotifySearchUrl } from '../domain/songs';
 import { AiTasteModal } from './AiTasteModal';
+import { SongLyricPicker, type LyricClipSelection } from './SongLyricPicker';
 
 const DRAWER_LANGUAGE_FILTERS: ReadonlyArray<{ value: SongLanguage; label: string }> = [
   { value: 'All', label: 'Global Mix' },
@@ -80,6 +82,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
   const [lovedSongIds, setLovedSongIds] = useState<Record<string, boolean>>({});
   const [hiddenSongIds, setHiddenSongIds] = useState<Record<string, boolean>>({});
   const [isTasteModalOpen, setIsTasteModalOpen] = useState(false);
+  const [lyricPickerSong, setLyricPickerSong] = useState<CatalogSong | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchDebounceRef = useRef<number | null>(null);
@@ -307,8 +310,8 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     onClose();
   };
 
-  // Select song: records "picked" with title+artist and notifies parent with full metadata
-  const handlePick = (song: CatalogSong) => {
+  // Select song: records "picked" with title+artist and notifies parent with full metadata + optional lyric/clip
+  const handlePick = (song: CatalogSong, selection?: LyricClipSelection) => {
     stopPreview();
     void api.recordSongFeedback(song.id, 'picked', noteMood, {
       title: song.title,
@@ -325,8 +328,18 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
       artworkUrl: song.artworkUrl ?? null,
       externalUrl: song.externalUrl ?? buildSpotifySearchUrl(song.title, song.artist),
       coverColor: song.coverColor,
+      relatableLyric: selection?.relatableLyric ?? null,
+      lyricTimestampSec: selection?.lyricTimestampSec ?? null,
+      clipStartSec: selection?.clipStartSec ?? null,
+      clipEndSec: selection?.clipEndSec ?? null,
     });
+    setLyricPickerSong(null);
     onClose();
+  };
+
+  const handleOpenLyricPicker = (song: CatalogSong) => {
+    stopPreview();
+    setLyricPickerSong(song);
   };
 
   const handleSelectLanguagePill = (lang: SongLanguage) => {
@@ -362,6 +375,17 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         aria-labelledby="song-panel-title"
         onClick={(e) => e.stopPropagation()}
       >
+        {lyricPickerSong ? (
+          <SongLyricPicker
+            song={lyricPickerSong}
+            diaryContent={noteContent}
+            diaryThemes={noteThemes}
+            mode="attach"
+            onCancel={() => setLyricPickerSong(null)}
+            onConfirm={(selection) => handlePick(lyricPickerSong, selection)}
+          />
+        ) : (
+        <>
         {/* Panel Header */}
         <div className="p-5 pb-3 border-b border-[var(--c-border)] shrink-0">
           <div className="flex items-start justify-between gap-3">
@@ -369,7 +393,9 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               <div className="flex items-center gap-1.5 text-[var(--c-primary)]">
                 <Sparkles className="w-4 h-4" />
                 <span className="text-xs font-extrabold uppercase tracking-wider">
-                  {isPersonalized ? 'Personalized For Your Taste' : 'Global Music Recommender'}
+                  {isPersonalized
+                    ? 'Matched To Your Diary · Taste Secondary'
+                    : 'Matched To Your Diary Entry'}
                 </span>
               </div>
               <h3
@@ -404,7 +430,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               className="flex-1 px-3 py-1.5 rounded-[11px] bg-[var(--c-primary-soft)] text-[var(--c-primary-btn)] border border-[var(--c-border-strong)] text-xs font-extrabold hover:bg-[var(--c-primary-btn)] hover:text-white transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Teach AI my taste</span>
+              <span>Taste hint (secondary)</span>
             </button>
 
             <button
@@ -629,9 +655,19 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                       </div>
                     </div>
 
-                    {/* Mini Learning & External Open Bar */}
-                    <div className="flex items-center justify-between pt-1.5 border-t border-[var(--c-border)]/70">
-                      <div className="flex items-center gap-1.5">
+                    {/* Mini Learning, Pick Lyric & External Open Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--c-border)]/70">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenLyricPicker(song)}
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Choose the exact lyric line and clip part you relate to"
+                        >
+                          <Quote className="w-2.5 h-2.5" />
+                          <span>Pick lyric</span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => handleLoveSong(song)}
@@ -680,9 +716,11 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         {/* Panel Footer */}
         <div className="p-4 border-t border-[var(--c-border)] bg-[var(--c-card)] rounded-b-[24px] sm:rounded-b-none text-center shrink-0">
           <p className="text-[11px] font-medium text-[var(--c-muted)]">
-            Every ❤️, 👎, or + teaches Chestlist your music taste for next time.
+            Songs match your diary entry first · Tap <strong>Pick lyric</strong> to choose the exact line &amp; part you relate to.
           </p>
         </div>
+        </>
+        )}
       </div>
 
       {/* Inline Teach Chestlist AI Modal */}

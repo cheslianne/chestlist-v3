@@ -309,6 +309,18 @@ export interface CatalogSong {
   provider?: 'itunes' | 'deezer' | 'curated' | 'mock';
 }
 
+export interface SongLyricLine {
+  timeSec: number | null;
+  text: string;
+}
+
+export interface SongLyricsResult {
+  synced: boolean;
+  lines: SongLyricLine[];
+  durationSec: number | null;
+  source: 'lrclib' | 'none';
+}
+
 export interface AttachedSong {
   provider: 'itunes' | 'deezer' | 'curated' | 'mock';
   trackId: string;
@@ -320,6 +332,14 @@ export interface AttachedSong {
   previewUrl?: string | null;
   artworkUrl?: string | null;
   coverColor?: string;
+  /** User-selected relatable lyric line(s) from the song */
+  relatableLyric?: string | null;
+  /** Timestamp (in seconds) of the relatable lyric inside the full track, if synced */
+  lyricTimestampSec?: number | null;
+  /** Chosen start second inside the 30s audio preview (Instagram Music-style clip start) */
+  clipStartSec?: number | null;
+  /** Chosen end second inside the 30s audio preview */
+  clipEndSec?: number | null;
 }
 
 export interface SongFeedbackRecord {

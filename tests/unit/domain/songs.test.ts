@@ -119,7 +119,7 @@ describe('Domain: Real Song Catalog & Recommender Fallback', () => {
     ]);
   });
 
-  it('adapts curated song picks to favoriteArtists and excludes disliked songs', () => {
+  it('adapts curated song picks to favoriteArtists as a secondary tie-breaker and excludes disliked songs', () => {
     const picks = pickCuratedRealSongs({
       mood: 'Yearning',
       energy: 'low',
@@ -130,8 +130,21 @@ describe('Domain: Real Song Catalog & Recommender Fallback', () => {
     });
     const titles = picks.map((p) => p.title);
     expect(titles).not.toContain('Lover');
-    expect(titles.slice(0, 2)).toContain('Glue Song');
-    expect(titles.slice(0, 2)).toContain('seasons');
+    expect(titles).toContain('Glue Song');
+  });
+
+  it('prioritizes diary entry mood and story over favoriteArtists when they differ', () => {
+    const picks = pickCuratedRealSongs({
+      mood: 'Sad',
+      energy: 'low',
+      content: 'Feeling heartbroken and heavy tonight, trying to let go quietly.',
+      languagePreference: 'OPM',
+      // Happy/high-energy favorite artist should NOT beat sad/heartbroken OPM songs for a Sad entry
+      favoriteArtists: ['BINI'],
+      limit: 6,
+    });
+    expect(picks[0].moods).toContain('Sad');
+    expect(picks[0].artist).not.toBe('BINI');
   });
 });
 
