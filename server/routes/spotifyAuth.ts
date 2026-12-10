@@ -292,7 +292,13 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
         ok: params.ok,
         session: params.session ?? null,
         error: params.error ?? null,
-        expiresAt: Date.now() + 2 * 60_000,
+        expiresAt: Date.now() + 5 * 60_000,
+      });
+
+      console.info('[Chestlist][Spotify]', {
+        ok: params.ok,
+        isPremium: params.session?.isPremium ?? false,
+        error: params.error ?? null,
       });
 
       const { html, nonce } = renderPopupResultPage(params);

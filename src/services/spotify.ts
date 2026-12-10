@@ -180,11 +180,121 @@ async function generatePkcePair(): Promise<{ verifier: string; challenge: string
   return { verifier, challenge, state };
 }
 
+const STORAGE_HANDOFF_KEY = 'chestlist_spotify_handoff_v1';
+
+let activeHandoffTimer: number | null = null;
+let activeHandoffResolve: ((session: SpotifySession) => void) | null = null;
+let activeHandoffReject: ((err: Error) => void) | null = null;
+let activeHandoffPollInFlight = false;
+let activeHandoffCleanupFns: Array<() => void> = [];
+
+function clearActiveHandoff(): void {
+  if (activeHandoffTimer !== null) {
+    window.clearInterval(activeHandoffTimer);
+    activeHandoffTimer = null;
+  }
+  activeHandoffCleanupFns.forEach((fn) => fn());
+  activeHandoffCleanupFns = [];
+  activeHandoffResolve = null;
+  activeHandoffReject = null;
+  activeHandoffPollInFlight = false;
+  try {
+    window.localStorage.removeItem(STORAGE_HANDOFF_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isSpotifyConnectPending(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (activeHandoffTimer !== null) return true;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_HANDOFF_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { handoffId?: string; expiresAt?: number };
+    return Boolean(parsed.handoffId && parsed.expiresAt && parsed.expiresAt > Date.now());
+  } catch {
+    return false;
+  }
+}
+
+export function cancelSpotifyConnect(): void {
+  const reject = activeHandoffReject;
+  clearActiveHandoff();
+  reject?.(new Error('Spotify sign-in cancelled.'));
+}
+
+/**
+ * Checks our same-origin Express handoff endpoint for a completed Spotify sign-in.
+ * Works reliably even if Spotify's own COOP header severs `window.opener` or makes
+ * `popup.closed` report true prematurely while the user is still logging in.
+ */
+export async function checkPendingSpotifyHandoff(): Promise<SpotifySession | null> {
+  if (typeof window === 'undefined' || activeHandoffPollInFlight) return null;
+  let handoffId: string;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_HANDOFF_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { handoffId?: string; expiresAt?: number };
+    if (!parsed.handoffId || !parsed.expiresAt || parsed.expiresAt <= Date.now()) {
+      clearActiveHandoff();
+      return null;
+    }
+    handoffId = parsed.handoffId;
+  } catch {
+    return null;
+  }
+
+  activeHandoffPollInFlight = true;
+  try {
+    const res = await fetch(
+      `${window.location.origin}/api/spotify/result?handoffId=${encodeURIComponent(handoffId)}`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      ready?: boolean;
+      ok?: boolean;
+      session?: SpotifySession | null;
+      error?: string | null;
+    };
+    if (!data.ready) return null;
+
+    const resolve = activeHandoffResolve;
+    const reject = activeHandoffReject;
+    clearActiveHandoff();
+
+    if (data.ok && data.session?.accessToken) {
+      writeSpotifySession(data.session);
+      resolve?.(data.session);
+      return data.session;
+    }
+
+    reject?.(new Error(data.error || 'Spotify sign-in did not complete.'));
+    return null;
+  } catch {
+    return null;
+  } finally {
+    activeHandoffPollInFlight = false;
+  }
+}
+
+// Recover completed Spotify sign-ins automatically whenever the browser tab regains focus
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => {
+    void checkPendingSpotifyHandoff();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      void checkPendingSpotifyHandoff();
+    }
+  });
+}
+
 /**
  * Initiates Spotify OAuth 2.0 PKCE inside a popup routed through our local Express
- * loopback bridge (`/api/spotify/start` -> `127.0.0.1/spotify-callback` -> `postMessage`).
- * This works seamlessly on BOTH `http://localhost:3000` and `http://127.0.0.1:3000`
- * without ever leaving Chestlist, losing unsaved diary drafts, or re-logging in!
+ * loopback bridge (`/api/spotify/start` -> `127.0.0.1/spotify-callback` -> `/api/spotify/result`).
+ * Survives Chrome's cross-origin `popup.closed` quirk and popover unmounts!
  */
 export async function startSpotifyConnect(overrideClientId?: string): Promise<SpotifySession> {
   if (typeof window === 'undefined') {
@@ -199,6 +309,9 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
     saveManualSpotifyClientId(clientId);
   }
 
+  // Clear any stale previous attempt before opening a fresh popup
+  clearActiveHandoff();
+
   const returnOrigin = window.location.origin;
   const loopbackOrigin = isLocalhostAlias(window.location.hostname)
     ? returnOrigin.replace('://localhost', '://127.0.0.1')
@@ -207,6 +320,13 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
   const handoffBytes = new Uint8Array(18);
   crypto.getRandomValues(handoffBytes);
   const handoffId = base64UrlEncode(handoffBytes);
+  const expiresAt = Date.now() + 5 * 60_000;
+
+  try {
+    window.localStorage.setItem(STORAGE_HANDOFF_KEY, JSON.stringify({ handoffId, expiresAt }));
+  } catch {
+    // ignore storage errors
+  }
 
   const startUrl = `${loopbackOrigin}/api/spotify/start?clientId=${encodeURIComponent(
     clientId
@@ -223,7 +343,7 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
   );
 
   if (!popup) {
-    // Popup blocked: fall back to direct PKCE same-window redirect when already on valid origin
+    clearActiveHandoff();
     if (isLocalhostAlias(window.location.hostname)) {
       throw new Error(
         'Please allow the Spotify sign-in popup in Chrome (click the blocked popup icon in the address bar) and try again.'
@@ -248,68 +368,19 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
   const allowedOrigins = new Set([returnOrigin, loopbackOrigin]);
 
   return new Promise<SpotifySession>((resolve, reject) => {
-    let settled = false;
-    let pollInFlight = false;
-    const startedAt = Date.now();
-
     const tryClosePopup = () => {
       try {
-        if (!popup.closed) popup.close();
+        popup.close();
       } catch {
         // ignore cross-origin close restrictions
       }
     };
 
-    const cleanup = () => {
-      window.removeEventListener('message', onMessage);
-      window.removeEventListener('storage', onStorage);
-      window.clearInterval(pollTimer);
-    };
-
-    const finishOk = (session: SpotifySession) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
+    activeHandoffResolve = (session) => {
       tryClosePopup();
       resolve(session);
     };
-
-    const finishErr = (message: string) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      reject(new Error(message));
-    };
-
-    const pollServerResult = async (): Promise<boolean> => {
-      if (settled || pollInFlight) return false;
-      pollInFlight = true;
-      try {
-        const res = await fetch(
-          `${returnOrigin}/api/spotify/result?handoffId=${encodeURIComponent(handoffId)}`,
-          { cache: 'no-store' }
-        );
-        if (!res.ok) return false;
-        const data = (await res.json()) as {
-          ready?: boolean;
-          ok?: boolean;
-          session?: SpotifySession | null;
-          error?: string | null;
-        };
-        if (!data.ready) return false;
-        if (data.ok && data.session?.accessToken) {
-          writeSpotifySession(data.session);
-          finishOk(data.session);
-          return true;
-        }
-        finishErr(data.error || 'Spotify sign-in did not complete.');
-        return true;
-      } catch {
-        return false;
-      } finally {
-        pollInFlight = false;
-      }
-    };
+    activeHandoffReject = reject;
 
     const onMessage = (event: MessageEvent) => {
       if (!allowedOrigins.has(event.origin)) return;
@@ -320,59 +391,49 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
         error?: string | null;
       } | null;
       if (!payload || payload.type !== AUTH_MESSAGE_TYPE) return;
-      if (payload.ok) {
-        if (payload.session && payload.session.accessToken) {
-          writeSpotifySession(payload.session);
-          finishOk(payload.session);
-          return;
-        }
-        const session = getSpotifySession();
-        if (session) {
-          finishOk(session);
-        } else {
-          void pollServerResult();
-        }
+
+      if (payload.ok && payload.session?.accessToken) {
+        const resFn = activeHandoffResolve;
+        clearActiveHandoff();
+        writeSpotifySession(payload.session);
+        resFn?.(payload.session);
+      } else if (payload.ok) {
+        void checkPendingSpotifyHandoff();
       } else {
-        finishErr(payload.error || 'Spotify sign-in was cancelled.');
+        const rejFn = activeHandoffReject;
+        clearActiveHandoff();
+        rejFn?.(new Error(payload.error || 'Spotify sign-in was cancelled.'));
       }
     };
 
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_SESSION_KEY && e.newValue) {
         const session = getSpotifySession();
-        if (session) finishOk(session);
+        if (session) {
+          const resFn = activeHandoffResolve;
+          clearActiveHandoff();
+          resFn?.(session);
+        }
       }
     };
 
-    const pollTimer = window.setInterval(() => {
-      if (settled) return;
-
-      // Always check our same-origin server handoff endpoint (immune to browser COOP / window.opener severing!)
-      void pollServerResult().then((handled) => {
-        if (handled || settled) return;
-
-        if (Date.now() - startedAt > 5 * 60_000) {
-          finishErr('Spotify sign-in timed out. Please try again.');
-          return;
-        }
-
-        if (popup.closed) {
-          // Give one final server handoff check right after popup closes
-          void pollServerResult().then((finalHandled) => {
-            if (finalHandled || settled) return;
-            const session = getSpotifySession();
-            if (session) {
-              finishOk(session);
-            } else {
-              finishErr('Spotify sign-in window was closed.');
-            }
-          });
-        }
-      });
-    }, 550);
-
     window.addEventListener('message', onMessage);
     window.addEventListener('storage', onStorage);
+    activeHandoffCleanupFns.push(
+      () => window.removeEventListener('message', onMessage),
+      () => window.removeEventListener('storage', onStorage)
+    );
+
+    // Poll our same-origin Express handoff endpoint calmly without ever falsely aborting on Spotify COOP's `popup.closed`
+    activeHandoffTimer = window.setInterval(() => {
+      if (Date.now() > expiresAt) {
+        const rejFn = activeHandoffReject;
+        clearActiveHandoff();
+        rejFn?.(new Error('Spotify sign-in timed out. Please try again.'));
+        return;
+      }
+      void checkPendingSpotifyHandoff();
+    }, 750);
   });
 }
 
