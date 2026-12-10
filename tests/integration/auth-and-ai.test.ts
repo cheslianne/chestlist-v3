@@ -226,7 +226,26 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     expect('artworkUrl' in okRes.body).toBe(true);
     expect('externalUrl' in okRes.body).toBe(true);
   });
+
+  it('bridges localhost Spotify PKCE sign-in to 127.0.0.1 redirect URI and blocks untrusted origins', async () => {
+    const evilRes = await request(app).get(
+      '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=https://evil.example.com'
+    );
+    expect(evilRes.status).toBe(400);
+
+    const okRes = await request(app).get(
+      '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=http://localhost:3000'
+    );
+    expect(okRes.status).toBe(302);
+    const location = okRes.headers.location || '';
+    expect(location).toContain('https://accounts.spotify.com/authorize');
+    expect(location).toContain(
+      encodeURIComponent('http://127.0.0.1:3000/spotify-callback')
+    );
+    expect(location).toContain('code_challenge_method=S256');
+  });
 });
+
 
 
 

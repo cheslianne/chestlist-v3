@@ -181,17 +181,14 @@ async function generatePkcePair(): Promise<{ verifier: string; challenge: string
 }
 
 /**
- * Initiates Spotify OAuth 2.0 PKCE inside a same-origin popup so unsaved diary entries
- * and Private Diary unlock state are never lost. Falls back to full-page redirect if popups are blocked.
+ * Initiates Spotify OAuth 2.0 PKCE inside a popup routed through our local Express
+ * loopback bridge (`/api/spotify/start` -> `127.0.0.1/spotify-callback` -> `postMessage`).
+ * This works seamlessly on BOTH `http://localhost:3000` and `http://127.0.0.1:3000`
+ * without ever leaving Chestlist, losing unsaved diary drafts, or re-logging in!
  */
 export async function startSpotifyConnect(overrideClientId?: string): Promise<SpotifySession> {
   if (typeof window === 'undefined') {
     throw new Error('Spotify connect is only available in the browser.');
-  }
-  if (isLocalhostAlias(window.location.hostname)) {
-    throw new Error(
-      'Spotify requires 127.0.0.1 instead of localhost. Open Chestlist on 127.0.0.1 first.'
-    );
   }
 
   const clientId = (overrideClientId ?? getConfiguredSpotifyClientId()).trim();
@@ -202,40 +199,49 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
     saveManualSpotifyClientId(clientId);
   }
 
-  const { verifier, challenge, state } = await generatePkcePair();
-  const redirectUri = getSpotifyRedirectUri(window.location.origin);
+  const returnOrigin = window.location.origin;
+  const loopbackOrigin = isLocalhostAlias(window.location.hostname)
+    ? returnOrigin.replace('://localhost', '://127.0.0.1')
+    : returnOrigin;
 
-  const pending: PendingPkce = {
-    verifier,
-    state,
-    clientId,
-    redirectUri,
-    createdAt: Date.now(),
-  };
-  window.localStorage.setItem(STORAGE_PKCE_KEY, JSON.stringify(pending));
-
-  const authUrl = buildSpotifyAuthorizeUrl({
-    clientId,
-    redirectUri,
-    codeChallenge: challenge,
-    state,
-  });
+  const startUrl = `${loopbackOrigin}/api/spotify/start?clientId=${encodeURIComponent(
+    clientId
+  )}&returnOrigin=${encodeURIComponent(returnOrigin)}`;
 
   const width = 500;
   const height = 680;
   const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
   const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
   const popup = window.open(
-    authUrl,
+    startUrl,
     'chestlist-spotify-auth',
     `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
   );
 
   if (!popup) {
-    // Popup blocked: fall back to standard same-window redirect
-    window.location.assign(authUrl);
+    // Popup blocked: fall back to direct PKCE same-window redirect when already on valid origin
+    if (isLocalhostAlias(window.location.hostname)) {
+      throw new Error(
+        'Please allow the Spotify sign-in popup in Chrome (click the blocked popup icon in the address bar) and try again.'
+      );
+    }
+    const { verifier, challenge, state } = await generatePkcePair();
+    const redirectUri = getSpotifyRedirectUri(returnOrigin);
+    const pending: PendingPkce = {
+      verifier,
+      state,
+      clientId,
+      redirectUri,
+      createdAt: Date.now(),
+    };
+    window.localStorage.setItem(STORAGE_PKCE_KEY, JSON.stringify(pending));
+    window.location.assign(
+      buildSpotifyAuthorizeUrl({ clientId, redirectUri, codeChallenge: challenge, state })
+    );
     return new Promise<SpotifySession>(() => {});
   }
+
+  const allowedOrigins = new Set([returnOrigin, loopbackOrigin]);
 
   return new Promise<SpotifySession>((resolve, reject) => {
     let settled = false;
@@ -261,10 +267,20 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
     };
 
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const payload = event.data as { type?: string; ok?: boolean; error?: string } | null;
+      if (!allowedOrigins.has(event.origin)) return;
+      const payload = event.data as {
+        type?: string;
+        ok?: boolean;
+        session?: SpotifySession | null;
+        error?: string | null;
+      } | null;
       if (!payload || payload.type !== AUTH_MESSAGE_TYPE) return;
       if (payload.ok) {
+        if (payload.session && payload.session.accessToken) {
+          writeSpotifySession(payload.session);
+          finishOk(payload.session);
+          return;
+        }
         const session = getSpotifySession();
         if (session) {
           finishOk(session);

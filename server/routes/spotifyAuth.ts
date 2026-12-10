@@ -1,0 +1,365 @@
+import crypto from 'node:crypto';
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import type { ServerConfig } from '../config.ts';
+
+interface PendingSpotifyAuth {
+  verifier: string;
+  clientId: string;
+  redirectUri: string;
+  returnOrigin: string;
+  expiresAt: number;
+}
+
+const SPOTIFY_SCOPES = [
+  'streaming',
+  'user-read-email',
+  'user-read-private',
+  'user-read-playback-state',
+  'user-modify-playback-state',
+].join(' ');
+
+function base64Url(buf: Buffer): string {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeInlineJson(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+function isAllowedReturnOrigin(origin: string, config: ServerConfig): boolean {
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const normalized = parsed.origin;
+    if (!config.isProd) {
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        return true;
+      }
+    }
+    if (config.appUrl && new URL(config.appUrl).origin === normalized) return true;
+    return config.allowedOrigins.some((allowed) => {
+      try {
+        return new URL(allowed).origin === normalized;
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+
+function computeSpotifyRedirectUri(returnOrigin: string): string {
+  const parsed = new URL(returnOrigin);
+  // Spotify forbids `localhost` aliases as redirect URIs — always use 127.0.0.1 loopback for local dev
+  if (parsed.hostname.toLowerCase() === 'localhost') {
+    parsed.hostname = '127.0.0.1';
+  }
+  return `${parsed.origin}/spotify-callback`;
+}
+
+function renderPopupResultPage(params: {
+  ok: boolean;
+  title: string;
+  message: string;
+  returnOrigin: string;
+  session?: {
+    accessToken: string;
+    refreshToken: string | null;
+    expiresAt: number;
+    clientId: string;
+    displayName: string;
+    isPremium: boolean;
+  };
+  error?: string;
+}): { html: string; nonce: string } {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  const payload = {
+    type: 'CHESTLIST_SPOTIFY_AUTH_RESULT',
+    ok: params.ok,
+    session: params.session ?? null,
+    error: params.error ?? null,
+  };
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chestlist · Spotify</title>
+  <style>
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      font-family: system-ui, -apple-system, sans-serif; background:#F5EFEA; color:#3E332C; padding:24px; }
+    .card { max-width:360px; width:100%; background:#FFFDFB; border:1px solid #E3D6CC;
+      border-radius:20px; padding:24px; text-align:center; box-shadow:0 12px 30px rgba(62,51,44,0.08); }
+    h1 { font-size:18px; margin:0 0 8px; }
+    p { font-size:13px; color:#746458; line-height:1.5; margin:0 0 16px; }
+    button { background:#A54E35; color:#fff; border:none; border-radius:999px; padding:10px 20px;
+      font-weight:700; font-size:13px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>${escapeHtml(params.title)}</h1>
+    <p>${escapeHtml(params.message)}</p>
+    <button type="button" id="close-btn">Close window</button>
+  </div>
+  <script nonce="${nonce}">
+    (function () {
+      var payload = ${safeInlineJson(payload)};
+      var targetOrigin = ${safeInlineJson(params.returnOrigin)};
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(payload, targetOrigin);
+          if (payload.ok) {
+            setTimeout(function () { window.close(); }, 350);
+          }
+        }
+      } catch (e) {}
+      var btn = document.getElementById('close-btn');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          if (window.opener && !window.opener.closed) {
+            window.close();
+          } else {
+            window.location.replace(targetOrigin + '/');
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>`;
+
+  return { html, nonce };
+}
+
+/**
+ * Local/production Spotify PKCE OAuth bridge.
+ * Lets the user stay logged into Chestlist on `http://localhost:3000` while Spotify
+ * redirects cleanly to `http://127.0.0.1:3000/spotify-callback`, then hands the
+ * session securely back to the opener window via origin-restricted `postMessage`.
+ */
+export function createSpotifyAuthRouter(config: ServerConfig): Router {
+  const router = Router();
+  const pendingStates = new Map<string, PendingSpotifyAuth>();
+
+  function pruneExpired(): void {
+    const now = Date.now();
+    for (const [key, val] of pendingStates.entries()) {
+      if (val.expiresAt <= now) {
+        pendingStates.delete(key);
+      }
+    }
+    if (pendingStates.size > 50) {
+      const oldest = pendingStates.keys().next().value;
+      if (oldest) pendingStates.delete(oldest);
+    }
+  }
+
+  router.get('/api/spotify/start', (req: Request, res: Response) => {
+    pruneExpired();
+    const rawClientId =
+      typeof req.query.clientId === 'string' && req.query.clientId.trim()
+        ? req.query.clientId.trim()
+        : (process.env.VITE_SPOTIFY_CLIENT_ID || '').trim();
+
+    const fallbackOrigin = `http://localhost:${config.port}`;
+    const rawReturnOrigin =
+      typeof req.query.returnOrigin === 'string' && req.query.returnOrigin.trim()
+        ? req.query.returnOrigin.trim()
+        : fallbackOrigin;
+
+    if (!rawClientId || !/^[a-zA-Z0-9]{16,64}$/.test(rawClientId)) {
+      res.status(400).json({
+        error: 'bad_request',
+        message: 'A valid Spotify Client ID is required.',
+      });
+      return;
+    }
+
+    if (!isAllowedReturnOrigin(rawReturnOrigin, config)) {
+      res.status(400).json({
+        error: 'bad_request',
+        message: 'Return origin is not allowed.',
+      });
+      return;
+    }
+
+    const returnOrigin = new URL(rawReturnOrigin).origin;
+    const redirectUri = computeSpotifyRedirectUri(returnOrigin);
+    const verifier = base64Url(crypto.randomBytes(48));
+    const challenge = base64Url(crypto.createHash('sha256').update(verifier).digest());
+    const state = base64Url(crypto.randomBytes(18));
+
+    pendingStates.set(state, {
+      verifier,
+      clientId: rawClientId,
+      redirectUri,
+      returnOrigin,
+      expiresAt: Date.now() + 10 * 60_000,
+    });
+
+    const authParams = new URLSearchParams({
+      response_type: 'code',
+      client_id: rawClientId,
+      scope: SPOTIFY_SCOPES,
+      redirect_uri: redirectUri,
+      state,
+      code_challenge_method: 'S256',
+      code_challenge: challenge,
+    });
+
+    res.redirect(302, `https://accounts.spotify.com/authorize?${authParams.toString()}`);
+  });
+
+  router.get('/spotify-callback', async (req: Request, res: Response, next: NextFunction) => {
+    pruneExpired();
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const errorParam = typeof req.query.error === 'string' ? req.query.error : '';
+
+    // If this callback wasn't initiated by our server bridge, let the SPA fallback handle it
+    if (!state || !pendingStates.has(state)) {
+      next();
+      return;
+    }
+
+    const pending = pendingStates.get(state)!;
+    pendingStates.delete(state);
+
+    const sendResult = (params: Parameters<typeof renderPopupResultPage>[0]) => {
+      const { html, nonce } = renderPopupResultPage(params);
+      res.setHeader(
+        'Content-Security-Policy',
+        `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'`
+      );
+      res.status(200).type('html').send(html);
+    };
+
+    if (errorParam) {
+      const msg =
+        errorParam === 'access_denied'
+          ? 'Spotify sign-in was cancelled.'
+          : `Spotify returned an error: ${errorParam}`;
+      sendResult({
+        ok: false,
+        title: 'Spotify not connected',
+        message: msg,
+        returnOrigin: pending.returnOrigin,
+        error: msg,
+      });
+      return;
+    }
+
+    if (!code) {
+      sendResult({
+        ok: false,
+        title: 'Missing authorization code',
+        message: 'Spotify did not return an authorization code. Please try again.',
+        returnOrigin: pending.returnOrigin,
+        error: 'Missing authorization code from Spotify.',
+      });
+      return;
+    }
+
+    try {
+      const tokenBody = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: pending.redirectUri,
+        client_id: pending.clientId,
+        code_verifier: pending.verifier,
+      });
+
+      const tokenRes = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: tokenBody.toString(),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!tokenRes.ok) {
+        const errJson = (await tokenRes.json().catch(() => ({}))) as {
+          error_description?: string;
+          error?: string;
+        };
+        const msg =
+          errJson.error_description ||
+          errJson.error ||
+          `Spotify rejected token exchange (${tokenRes.status}). Make sure Redirect URI is set to ${pending.redirectUri}.`;
+        sendResult({
+          ok: false,
+          title: 'Could not finish Spotify login',
+          message: msg,
+          returnOrigin: pending.returnOrigin,
+          error: msg,
+        });
+        return;
+      }
+
+      const tokenData = (await tokenRes.json()) as {
+        access_token: string;
+        refresh_token?: string;
+        expires_in?: number;
+      };
+
+      let displayName = 'Spotify Member';
+      let isPremium = true;
+      try {
+        const meRes = await fetch('https://api.spotify.com/v1/me', {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (meRes.ok) {
+          const me = (await meRes.json()) as { display_name?: string; product?: string };
+          if (me.display_name) displayName = me.display_name;
+          if (typeof me.product === 'string') {
+            isPremium = me.product.toLowerCase() === 'premium';
+          }
+        }
+      } catch {
+        // default safely if /me temporarily fails
+      }
+
+      const session = {
+        accessToken: tokenData.access_token,
+        refreshToken: tokenData.refresh_token ?? null,
+        expiresAt: Date.now() + Math.max(300, Number(tokenData.expires_in) || 3600) * 1000,
+        clientId: pending.clientId,
+        displayName,
+        isPremium,
+      };
+
+      sendResult({
+        ok: true,
+        title: 'Spotify Premium Connected!',
+        message: isPremium
+          ? `Signed in as ${displayName}. Returning to Chestlist…`
+          : `Signed in as ${displayName}. Note: full-song streaming needs Spotify Premium.`,
+        returnOrigin: pending.returnOrigin,
+        session,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error connecting to Spotify.';
+      sendResult({
+        ok: false,
+        title: 'Connection error',
+        message: msg,
+        returnOrigin: pending.returnOrigin,
+        error: msg,
+      });
+    }
+  });
+
+  return router;
+}

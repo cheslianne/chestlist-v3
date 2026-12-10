@@ -46,6 +46,7 @@ import { createCompassRouter } from './routes/compass.ts';
 import { createBookshelfRouter } from './routes/bookshelf.ts';
 import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
 import { createCompanionRouter } from './routes/companion.ts';
+import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
 
 export interface CreateAppOptions {
   config?: ServerConfig;
@@ -157,6 +158,7 @@ export function createApp(options: CreateAppOptions = {}): {
 
   app.use('/api', aiRouter);
   app.use('/api/v1/ai', aiRouter);
+  app.use(createSpotifyAuthRouter(config));
 
   app.use(
     '/api/v1/notes',
