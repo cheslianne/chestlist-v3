@@ -306,23 +306,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpace('planner', 'today')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Open Planner</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
 
-            <form onSubmit={handleAddInlineTask} className="flex items-center gap-2">
+            <form onSubmit={handleAddInlineTask} className="flex items-center gap-2 min-w-0">
               <input
                 type="text"
                 value={quickTaskTitle}
                 onChange={(e) => setQuickTaskTitle(e.target.value)}
                 placeholder="Add a priority for today..."
                 aria-label="Add a priority for today"
-                className="flex-1 chest-input px-3.5 py-2.5 text-xs"
+                className="flex-1 min-w-0 chest-input px-3.5 py-2.5 text-xs"
               />
-              <StitchButton type="submit" size="sm" disabled={addingTask || !quickTaskTitle.trim()}>
+              <StitchButton
+                type="submit"
+                size="sm"
+                disabled={addingTask || !quickTaskTitle.trim()}
+                className="shrink-0"
+              >
                 <Plus className="w-4 h-4" />
                 <span>Add</span>
               </StitchButton>
@@ -712,7 +717,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 onClick={onOpenQuickDeposit}
                 className="flex-1"
               >
-                <PiggyBank className="w-4 h-4 text-[var(--c-secondary)]" />
+                <PiggyBank className="w-4 h-4 shrink-0" />
                 <span>Deposit to Alkansya</span>
               </StitchButton>
               <StitchButton
@@ -720,7 +725,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 size="sm"
                 onClick={() => onOpenSpace('finances', 'debt-wallet')}
               >
-                <Wallet className="w-4 h-4 text-[var(--c-primary)]" />
+                <Wallet className="w-4 h-4 shrink-0" />
                 <span>Wallet</span>
               </StitchButton>
             </div>
@@ -827,7 +832,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   variant="secondary"
                   onClick={() => setIsClosetOpen(true)}
                 >
-                  <Shirt className="w-3.5 h-3.5 text-[var(--c-primary)]" />
+                  <Shirt className="w-3.5 h-3.5 shrink-0" />
                   <span>Closet</span>
                 </StitchButton>
               </div>

@@ -249,6 +249,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
   const [confirmDeleteDay, setConfirmDeleteDay] = useState<boolean>(false);
   const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const activeBookSpineRef = useRef<HTMLButtonElement | null>(null);
 
   // Full-size Lightbox viewer
   const [lightboxState, setLightboxState] = useState<{
@@ -303,6 +304,14 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
       cancelled = true;
     };
   }, [shelfYear, openMonth, showToast]);
+
+  useEffect(() => {
+    activeBookSpineRef.current?.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: 'smooth',
+    });
+  }, [openMonth, shelfData?.year]);
 
   // Sync book customizer drafts using render-time revision key (React 19 ESLint clean)
   const bookSyncKey = bookDetail
@@ -597,6 +606,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                 return (
                   <motion.button
                     key={book.month}
+                    ref={isSelected ? activeBookSpineRef : undefined}
                     type="button"
                     whileHover={{ y: -6 }}
                     whileTap={{ scale: 0.98 }}
@@ -916,17 +926,17 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
 
             {/* Right 5 Cols: Selected Day Memory Editor (Up to 5 Photos/Day) */}
             <div className="lg:col-span-5 rounded-[20px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
                     Day Memory
                   </span>
-                  <h3 className="text-base font-extrabold text-[var(--c-tertiary)] tabular-numbers">
+                  <h3 className="text-base font-extrabold text-[var(--c-tertiary)] tabular-numbers whitespace-nowrap">
                     {effectiveSelectedDate}
                   </h3>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => void handleToggleDayFavoriteQuick()}
@@ -941,18 +951,6 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   >
                     <Star className={cn('w-4 h-4', dayIsFavorite ? 'fill-current' : '')} />
                   </button>
-
-                  {selectedDayRecord && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteDay((prev) => !prev)}
-                      aria-label={`Delete memory for ${effectiveSelectedDate}`}
-                      title="Delete day memory"
-                      className="w-9 h-9 rounded-[11px] border border-[var(--c-border)] bg-[var(--c-card)] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] hover:border-[var(--c-alert)]/30 flex items-center justify-center cursor-pointer transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
 
                   <input
                     ref={photoInputRef}
@@ -1066,7 +1064,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   <span className="text-[11px] font-extrabold text-[var(--c-muted)]">
                     Calendar Sticker
                   </span>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-5 gap-1.5">
                     {MEMORY_STICKERS.map((sticker) => (
                       <button
                         key={sticker.key || 'none'}
@@ -1074,7 +1072,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                         onClick={() => setDayStickerKey(sticker.key)}
                         title={sticker.label}
                         className={cn(
-                          'px-2 py-1 rounded-[9px] text-xs font-bold border cursor-pointer',
+                          'py-1.5 rounded-[9px] text-xs font-bold border cursor-pointer flex items-center justify-center',
                           dayStickerKey === sticker.key
                             ? 'bg-[var(--c-secondary-soft)] border-[var(--c-secondary)] text-[var(--c-tertiary)]'
                             : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'

@@ -257,26 +257,26 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
               <span className="text-[11px] font-extrabold text-[var(--c-muted)]">
                 Guiding Yearly Focus
               </span>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={yearlyFocus}
                 onChange={(e) => setYearlyFocus(e.target.value)}
                 placeholder="One calm sentence to guide your decisions this year"
                 maxLength={260}
-                className="w-full chest-input px-3 py-2 text-xs"
+                className="w-full chest-input px-3 py-2 text-xs leading-relaxed resize-none"
               />
             </label>
           </div>
 
           {/* Quick Big Vision bullets */}
           <div className="space-y-2">
-            <div className="flex gap-2">
+            <div className="flex gap-2 min-w-0">
               <input
                 type="text"
                 value={newVisionLine}
                 onChange={(e) => setNewVisionLine(e.target.value)}
                 placeholder="Add a big vision intention..."
-                className="flex-1 chest-input px-3 py-1.5 text-xs"
+                className="flex-1 min-w-0 chest-input px-3 py-1.5 text-xs"
               />
               <StitchButton
                 size="sm"
@@ -287,6 +287,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                   setBigVision((prev) => [...prev, t]);
                   setNewVisionLine('');
                 }}
+                className="shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add</span>
@@ -316,7 +317,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
         </StitchCard>
 
         {/* Year-at-a-Glance Goal Donut */}
-        <StitchCard className="lg:col-span-5 flex flex-col justify-between gap-4">
+        <StitchCard className="lg:col-span-5 flex flex-col justify-center gap-5">
           <div className="flex items-center gap-2">
             <Target className="w-4 h-4 text-[var(--c-secondary)]" />
             <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">

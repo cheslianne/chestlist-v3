@@ -153,57 +153,60 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
   return (
     <StitchDialog open={open} onOpenChange={onOpenChange}>
-      <StitchDialogContent className="w-[min(95vw,680px)] max-h-[88vh] overflow-y-auto p-6 sm:p-7">
-        <div className="pr-8">
-          <div className="flex items-center gap-2.5">
-            <span className="w-10 h-10 rounded-[13px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary)] flex items-center justify-center shrink-0">
-              <CalendarCheck2 className="w-5 h-5" />
-            </span>
-            <div>
-              <StitchDialogTitle className="text-xl font-extrabold text-[var(--c-tertiary)]">
-                Sunday Reset &amp; Weekly History
-              </StitchDialogTitle>
-              <StitchDialogDescription className="text-xs font-semibold text-[var(--c-muted)] mt-0.5">
-                Close your week calmly — keep track of unfinished tasks without guilt.
-              </StitchDialogDescription>
+      <StitchDialogContent className="w-[min(95vw,680px)] max-h-[88vh] p-0 flex flex-col overflow-hidden">
+        <div className="shrink-0 px-6 sm:px-7 pt-6 sm:pt-7 pb-4 border-b border-[var(--c-border)]">
+          <div className="pr-8">
+            <div className="flex items-center gap-2.5">
+              <span className="w-10 h-10 rounded-[13px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary)] flex items-center justify-center shrink-0">
+                <CalendarCheck2 className="w-5 h-5" />
+              </span>
+              <div>
+                <StitchDialogTitle className="text-xl font-extrabold text-[var(--c-tertiary)]">
+                  Sunday Reset &amp; Weekly History
+                </StitchDialogTitle>
+                <StitchDialogDescription className="text-xs font-semibold text-[var(--c-muted)] mt-0.5">
+                  Close your week calmly — keep track of unfinished tasks without guilt.
+                </StitchDialogDescription>
+              </div>
             </div>
           </div>
+
+          <div className="mt-4">
+            <StitchAnimatedTabs
+              value={modalTab}
+              onValueChange={(val) => setModalTab(val as 'reset' | 'history')}
+              ariaLabel="Sunday Reset tabs"
+              layoutId="sunday-reset-tabs"
+              items={[
+                { value: 'reset', label: 'This Week Reset' },
+                {
+                  value: 'history',
+                  label: 'Past Resets',
+                  badge:
+                    history.length > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[10px] font-extrabold text-[var(--c-primary)]">
+                        {history.length}
+                      </span>
+                    ) : undefined,
+                },
+              ]}
+            />
+          </div>
         </div>
 
-        <div className="mt-4">
-          <StitchAnimatedTabs
-            value={modalTab}
-            onValueChange={(val) => setModalTab(val as 'reset' | 'history')}
-            ariaLabel="Sunday Reset tabs"
-            layoutId="sunday-reset-tabs"
-            items={[
-              { value: 'reset', label: 'This Week Reset' },
-              {
-                value: 'history',
-                label: 'Past Resets',
-                badge:
-                  history.length > 0 ? (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[10px] font-extrabold text-[var(--c-primary)]">
-                      {history.length}
-                    </span>
-                  ) : undefined,
-              },
-            ]}
-          />
-        </div>
-
-        {loading ? (
-          <div className="py-12 flex flex-col items-center justify-center text-[var(--c-muted)] gap-2">
-            <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary)]" />
-            <p className="text-xs font-bold">Gathering your week...</p>
-          </div>
-        ) : error ? (
-          <div className="mt-4 rounded-[14px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 p-3.5 text-xs font-bold text-[var(--c-alert)]">
-            {error}
-          </div>
-        ) : modalTab === 'reset' && preview ? (
-          <div className="mt-5 space-y-5">
-            {/* Week Summary Strip */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-7 py-5">
+          {loading ? (
+            <div className="py-12 flex flex-col items-center justify-center text-[var(--c-muted)] gap-2">
+              <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary)]" />
+              <p className="text-xs font-bold">Gathering your week...</p>
+            </div>
+          ) : error ? (
+            <div className="rounded-[14px] bg-[var(--c-alert-soft)] border border-[var(--c-alert)]/30 p-3.5 text-xs font-bold text-[var(--c-alert)]">
+              {error}
+            </div>
+          ) : modalTab === 'reset' && preview ? (
+            <div className="space-y-5">
+              {/* Week Summary Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
@@ -290,15 +293,15 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                     return (
                       <div
                         key={task.id}
-                        className="rounded-[14px] bg-[var(--c-card)] border border-[var(--c-border)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        className="rounded-[14px] bg-[var(--c-card)] border border-[var(--c-border)] p-3 space-y-2.5"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-start gap-2">
                             <span
-                              className="w-2 h-2 rounded-full shrink-0"
+                              className="w-2 h-2 rounded-full shrink-0 mt-1.5"
                               style={{ backgroundColor: pMeta.dotColor }}
                             />
-                            <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
+                            <p className="text-xs font-extrabold text-[var(--c-tertiary)] leading-snug">
                               {task.title}
                             </p>
                           </div>
@@ -308,7 +311,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 pl-4">
                           {DISPOSITION_OPTIONS.map((opt) => {
                             const Icon = opt.icon;
                             const active = current === opt.value;
@@ -320,13 +323,13 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                                   setDispositions((prev) => ({ ...prev, [task.id]: opt.value }))
                                 }
                                 className={cn(
-                                  'px-2.5 py-1.5 rounded-[10px] text-[11px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-1',
+                                  'px-2.5 py-1.5 rounded-[10px] text-[11px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap',
                                   active
                                     ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                                     : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)] hover:text-[var(--c-tertiary)]'
                                 )}
                               >
-                                <Icon className="w-3 h-3" />
+                                <Icon className="w-3 h-3 shrink-0" />
                                 <span>{opt.label}</span>
                               </button>
                             );
@@ -369,102 +372,105 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                 />
               </label>
             </div>
-
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-2 border-t border-[var(--c-border)]">
-              <StitchButton variant="secondary" onClick={() => onOpenChange(false)}>
-                Not right now
-              </StitchButton>
-              <StitchButton onClick={() => void handleCompleteReset()} disabled={saving}>
-                {saving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Saving reset...</span>
-                  </>
-                ) : (
-                  <>
-                    <CalendarCheck2 className="w-4 h-4" />
-                    <span>Save Sunday Reset</span>
-                  </>
-                )}
-              </StitchButton>
-            </div>
           </div>
-        ) : (
-          /* Past Weekly Resets & Unaccomplished History */
-          <div className="mt-5 space-y-3">
-            {history.length === 0 ? (
-              <div className="rounded-[18px] bg-[var(--c-card)] border border-[var(--c-border)] p-6 text-center space-y-1.5">
-                <History className="w-6 h-6 text-[var(--c-muted)] mx-auto" />
-                <p className="text-sm font-extrabold text-[var(--c-tertiary)]">
-                  No saved weekly resets yet
-                </p>
-                <p className="text-xs font-semibold text-[var(--c-muted)]">
-                  When you finish a Sunday Reset, your wins and unfinished items are recorded here.
-                </p>
-              </div>
-            ) : (
-              history.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="rounded-[18px] bg-[var(--c-card)] border border-[var(--c-border-strong)] p-4 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-[var(--c-tertiary)]">
-                        Week of {rev.weekStart} → {rev.resetDate}
-                      </p>
-                      {rev.nextWeekFocus && (
-                        <p className="text-xs font-semibold text-[var(--c-primary)] mt-0.5">
-                          Next focus: {rev.nextWeekFocus}
+          ) : (
+            /* Past Weekly Resets & Unaccomplished History */
+            <div className="space-y-3">
+              {history.length === 0 ? (
+                <div className="rounded-[18px] bg-[var(--c-card)] border border-[var(--c-border)] p-6 text-center space-y-1.5">
+                  <History className="w-6 h-6 text-[var(--c-muted)] mx-auto" />
+                  <p className="text-sm font-extrabold text-[var(--c-tertiary)]">
+                    No saved weekly resets yet
+                  </p>
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    When you finish a Sunday Reset, your wins and unfinished items are recorded here.
+                  </p>
+                </div>
+              ) : (
+                history.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-[18px] bg-[var(--c-card)] border border-[var(--c-border-strong)] p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-extrabold text-[var(--c-tertiary)]">
+                          Week of {rev.weekStart} → {rev.resetDate}
                         </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-[11px] font-extrabold">
-                      <span className="px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
-                        {rev.tasksCompletedCount} done
-                      </span>
-                      <span className="px-2.5 py-1 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
-                        {rev.tasksUnaccomplishedCount} carried/archived
-                      </span>
-                    </div>
-                  </div>
-
-                  {rev.reflectionNote && (
-                    <p className="text-xs font-semibold text-[var(--c-muted)] italic">
-                      “{rev.reflectionNote}”
-                    </p>
-                  )}
-
-                  {rev.unaccomplishedItems.length > 0 && (
-                    <div className="space-y-1.5 pt-2 border-t border-[var(--c-border)]">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        <span>Unaccomplished items snapshot</span>
-                      </p>
-                      <div className="space-y-1">
-                        {rev.unaccomplishedItems.map((item) => (
-                          <div
-                            key={`${rev.id}-${item.taskId}`}
-                            className="flex items-center justify-between gap-2 text-xs bg-[var(--c-card-pure)] rounded-[10px] px-3 py-1.5 border border-[var(--c-border)]"
-                          >
-                            <span className="font-bold text-[var(--c-tertiary)] truncate">
-                              {item.title}
-                            </span>
-                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)] shrink-0">
-                              {item.disposition === 'moved_next_week'
-                                ? 'Carried next week'
-                                : item.disposition === 'inbox'
-                                  ? 'Sent to Inbox'
-                                  : 'Archived'}
-                            </span>
-                          </div>
-                        ))}
+                        {rev.nextWeekFocus && (
+                          <p className="text-xs font-semibold text-[var(--c-primary)] mt-0.5">
+                            Next focus: {rev.nextWeekFocus}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px] font-extrabold">
+                        <span className="px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
+                          {rev.tasksCompletedCount} done
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
+                          {rev.tasksUnaccomplishedCount} carried/archived
+                        </span>
                       </div>
                     </div>
-                  )}
-                </div>
-              ))
-            )}
+
+                    {rev.reflectionNote && (
+                      <p className="text-xs font-semibold text-[var(--c-muted)] italic">
+                        “{rev.reflectionNote}”
+                      </p>
+                    )}
+
+                    {rev.unaccomplishedItems.length > 0 && (
+                      <div className="space-y-1.5 pt-2 border-t border-[var(--c-border)]">
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          <span>Unaccomplished items snapshot</span>
+                        </p>
+                        <div className="space-y-1">
+                          {rev.unaccomplishedItems.map((item) => (
+                            <div
+                              key={`${rev.id}-${item.taskId}`}
+                              className="flex items-center justify-between gap-2 text-xs bg-[var(--c-card-pure)] rounded-[10px] px-3 py-1.5 border border-[var(--c-border)]"
+                            >
+                              <span className="font-bold text-[var(--c-tertiary)] truncate">
+                                {item.title}
+                              </span>
+                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)] shrink-0">
+                                {item.disposition === 'moved_next_week'
+                                  ? 'Carried next week'
+                                  : item.disposition === 'inbox'
+                                    ? 'Sent to Inbox'
+                                    : 'Archived'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
+        {!loading && !error && modalTab === 'reset' && preview && (
+          <div className="shrink-0 px-6 sm:px-7 py-4 bg-[var(--c-card-pure)] border-t border-[var(--c-border-strong)] flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
+            <StitchButton variant="outlined" onClick={() => onOpenChange(false)}>
+              Not right now
+            </StitchButton>
+            <StitchButton onClick={() => void handleCompleteReset()} disabled={saving}>
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Saving reset...</span>
+                </>
+              ) : (
+                <>
+                  <CalendarCheck2 className="w-4 h-4" />
+                  <span>Save Sunday Reset</span>
+                </>
+              )}
+            </StitchButton>
           </div>
         )}
       </StitchDialogContent>

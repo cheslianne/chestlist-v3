@@ -179,6 +179,11 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', normalizeThemeName(currentTheme));
   }, [currentTheme]);
 
+  // Reset viewport scroll to top when switching spaces so the new space's header & sub-tabs are always in view
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [activeSpace]);
+
   // Session activity listener for 10-minute Private Diary auto-lock
   useEffect(() => {
     const handleUserActivity = () => {

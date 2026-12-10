@@ -731,7 +731,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
       {/* PRIVATE DIARY HEADER (Separated from unlocked Checklist per ADR-013 / ADR-025) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--c-border-strong)]">
         <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-full bg-[var(--c-tertiary)] flex items-center justify-center text-white shadow-xs">
+          <div className="w-10 h-10 rounded-full bg-[var(--c-tertiary)] flex items-center justify-center text-[var(--c-on-tertiary)] shadow-xs shrink-0">
             <Lock className="w-4 h-4" strokeWidth={2.2} />
           </div>
           <div>
@@ -1066,10 +1066,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
           <div className="lg:col-span-7">
             <div
               ref={paperRef}
-              className="chest-card p-6 sm:p-8 bg-[#FCFAF7] border border-[var(--color-border)] shadow-md relative min-h-[580px] flex flex-col justify-between overflow-hidden"
+              className="chest-card p-6 sm:p-8 bg-[var(--c-diary-paper)] border border-[var(--color-border)] shadow-md relative min-h-[580px] flex flex-col justify-between overflow-hidden"
               style={{
                 backgroundImage:
-                  'radial-gradient(#E8E0D5 0.75px, transparent 0.75px)',
+                  'radial-gradient(var(--c-diary-dot) 0.85px, transparent 0.85px)',
                 backgroundSize: '20px 20px',
               }}
             >
@@ -1123,13 +1123,13 @@ export const NotesView: React.FC<NotesViewProps> = ({
               <div className="space-y-4 relative z-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60">
                   {/* Date line input */}
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[var(--color-primary)]" />
+                  <div className="inline-flex items-center gap-2 shrink-0">
+                    <Calendar className="w-4 h-4 text-[var(--color-primary)] shrink-0" />
                     <input
                       type="date"
                       value={editorDate}
                       onChange={(e) => setEditorDate(e.target.value)}
-                      className="text-sm font-bold text-[var(--color-text)] bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--color-primary)] rounded px-1 font-['Plus_Jakarta_Sans']"
+                      className="w-auto max-w-[148px] text-sm font-bold text-[var(--color-text)] bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--color-primary)] rounded px-1 tabular-numbers"
                     />
                   </div>
 
@@ -1371,7 +1371,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               </div>
 
               {/* Editor Bottom Toolbar: Decoration, Word Count, Actions */}
-              <div className="pt-4 border-t border-[var(--color-border)]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10 bg-[#FCFAF7]/90 backdrop-blur-xs">
+              <div className="pt-4 border-t border-[var(--color-border)]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10 bg-[var(--c-diary-paper)]/90 backdrop-blur-xs">
                 {/* Left: Decoration Toolbar (Emoji & Stickers) */}
                 <div className="flex items-center gap-2">
                   {/* Emoji Button */}

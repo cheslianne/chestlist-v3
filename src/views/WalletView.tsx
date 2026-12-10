@@ -41,7 +41,7 @@ interface WalletViewProps {
   accounts: AccountWallet[];
   savingsGoals: SavingsGoal[];
   categories?: ExpenseCategory[];
-  onBack: () => void;
+  onBack?: () => void;
   onAddAccount: (data: {
     name: string;
     nickname?: string;
@@ -194,19 +194,21 @@ export const WalletView: React.FC<WalletViewProps> = ({
       {/* 1. Top Header with Back Arrow and Title "Wallet" */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-border)]">
         <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className="w-10 h-10 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-white hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer text-[var(--color-text)]"
-            aria-label="Back to previous page"
-          >
-            <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
-          </button>
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="w-10 h-10 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-white hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer text-[var(--color-text)]"
+              aria-label="Back to previous page"
+            >
+              <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
+            </button>
+          )}
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight">
               Wallet
             </h1>
             <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5">
-              Manual balance ledger for all your Philippine bank accounts & e-wallets
+              Manual balance ledger for all your Philippine bank accounts &amp; e-wallets
             </p>
           </div>
         </div>
@@ -369,9 +371,9 @@ export const WalletView: React.FC<WalletViewProps> = ({
                 >
                   {/* Top Row: Account Name & Nickname + Type Chip */}
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-extrabold tracking-tight font-['Plus_Jakarta_Sans']">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-base font-extrabold tracking-tight">
                           {acc.name}
                         </span>
                         {acc.nickname && (
@@ -380,9 +382,6 @@ export const WalletView: React.FC<WalletViewProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="text-[11px] opacity-70 block mt-0.5">
-                        {fromDbAccountType(acc.type)}
-                      </span>
                     </div>
 
                     <div className="flex items-center gap-1.5">

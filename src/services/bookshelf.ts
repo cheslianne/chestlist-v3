@@ -23,11 +23,16 @@ export interface BookshelfYearPayload {
   books: MemoryBookSummary[];
 }
 
-const DEMO_BOOKSHELF_KEY = 'chestlist_dev_demo_bookshelf_v1';
+const DEMO_BOOKSHELF_KEY = 'chestlist_dev_demo_bookshelf_v2';
 
 interface DemoBookshelfState {
   books: MemoryBookRecord[];
   days: MemoryDayRecord[];
+}
+
+function healBrokenDemoSvgUrl(url: string): string {
+  if (!url.startsWith('data:image/svg+xml')) return url;
+  return url.replace(/%20%26%20/g, '%20%26amp%3B%20');
 }
 
 /**
@@ -35,6 +40,10 @@ interface DemoBookshelfState {
  * so the Monthly Photo Calendar and Flip-Through Book look warm & inviting on first preview.
  */
 function makeDemoSampleArt(bg1: string, bg2: string, accent: string, title: string): string {
+  const safeTitle = title
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540" viewBox="0 0 720 540">
     <defs>
       <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -46,7 +55,7 @@ function makeDemoSampleArt(bg1: string, bg2: string, accent: string, title: stri
     <circle cx="540" cy="140" r="88" fill="${accent}" opacity="0.28"/>
     <path d="M0 390 Q180 310 360 365 T720 340 L720 540 L0 540 Z" fill="${accent}" opacity="0.22"/>
     <path d="M0 440 Q220 385 450 435 T720 415 L720 540 L0 540 Z" fill="${accent}" opacity="0.34"/>
-    <text x="48" y="486" font-family="sans-serif" font-size="24" font-weight="700" fill="#2B211E" opacity="0.72">${title}</text>
+    <text x="48" y="486" font-family="sans-serif" font-size="24" font-weight="700" fill="#2B211E" opacity="0.72">${safeTitle}</text>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -66,7 +75,18 @@ async function shouldUseDevDemoStore(): Promise<boolean> {
 function loadDemoBookshelf(): DemoBookshelfState {
   try {
     const raw = window.localStorage.getItem(DEMO_BOOKSHELF_KEY);
-    if (raw) return JSON.parse(raw) as DemoBookshelfState;
+    if (raw) {
+      const parsed = JSON.parse(raw) as DemoBookshelfState;
+      parsed.days = (parsed.days ?? []).map((day) => ({
+        ...day,
+        photos: (day.photos ?? []).map((p) => ({
+          ...p,
+          imageUrl: healBrokenDemoSvgUrl(p.imageUrl),
+          thumbUrl: healBrokenDemoSvgUrl(p.thumbUrl),
+        })),
+      }));
+      return parsed;
+    }
   } catch {
     // ignore storage restrictions
   }

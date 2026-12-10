@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Flame,
@@ -191,6 +191,15 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
     return map;
   }, [monthlyData?.analytics.perHabit]);
 
+  const activeMonthBtnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    activeMonthBtnRef.current?.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: 'smooth',
+    });
+  }, [month, innerView]);
+
   const handleSwitchInnerView = (next: typeof innerView) => {
     setInnerView(next);
     if (next === 'yearly' && (!yearlyData || yearlyData.year !== year)) {
@@ -363,12 +372,13 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
             return (
               <button
                 key={mLabel}
+                ref={active ? activeMonthBtnRef : undefined}
                 type="button"
                 onClick={() => onChangeYearMonth(year, mNum)}
                 className={cn(
                   'px-3 py-1.5 rounded-full text-xs font-extrabold shrink-0 border transition-colors cursor-pointer',
                   active
-                    ? 'bg-[var(--c-secondary)] text-white border-transparent'
+                    ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] border-transparent'
                     : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border)] hover:text-[var(--c-tertiary)]'
                 )}
               >
@@ -394,7 +404,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                 pack={treeIconPack}
               />
               <div className="min-w-0 space-y-1">
-                <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary)]">
+                <span className="inline-block whitespace-nowrap text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary)]">
                   Today’s Bloom · Stage {analytics?.todayTree.stage ?? 1}/5
                 </span>
                 <h2 className="text-xl font-extrabold text-[var(--c-tertiary)]">

@@ -673,8 +673,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 style={{ width: `${barWidthPercent}%` }}
               />
             </div>
-            <p className="text-[11px] text-[var(--color-muted)] md:text-right">
-              Resets every Monday. Leftover allowance does not carry over.
+            <p className="text-[11px] text-[var(--color-muted)] md:text-right text-balance">
+              Resets every Monday · leftover allowance does not carry over.
             </p>
           </div>
         </div>

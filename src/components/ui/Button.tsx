@@ -18,9 +18,9 @@ const stitchButtonVariants = cva(
         primary:
           'bg-[var(--c-primary-btn)] text-white hover:brightness-95 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
         secondary:
-          'bg-[var(--c-secondary)] text-white hover:brightness-95 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
+          'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] hover:brightness-95 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
         inverted:
-          'bg-[var(--c-tertiary)] text-white hover:opacity-92 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
+          'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] hover:opacity-92 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
         outlined:
           'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[1.5px] border-[var(--c-border-strong)] hover:bg-[var(--c-soft)]',
         ghost:

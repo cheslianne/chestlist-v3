@@ -275,7 +275,6 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                 accounts={accounts}
                 savingsGoals={savingsGoals}
                 categories={categories}
-                onBack={() => setDebtWalletPane('debts')}
                 onAddAccount={onAddAccount}
                 onUpdateBalance={onUpdateBalance}
                 onImportMessage={onImportMessage}

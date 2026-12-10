@@ -14,6 +14,8 @@ import {
   Sun,
   Upload,
   X,
+  Pencil,
+  Check,
 } from 'lucide-react';
 import {
   StitchAnimatedTabs,
@@ -103,6 +105,13 @@ function timeStringToMinutes(val: string): number {
   return Math.max(0, Math.min(1439, Number(hStr || 0) * 60 + Number(mStr || 0)));
 }
 
+function minutesToTimeString(min: number): string {
+  const safe = Math.max(0, Math.min(1439, Math.round(min)));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export const PlannerView: React.FC<PlannerViewProps> = ({
   activeSubTab,
   onSubTabChange,
@@ -141,12 +150,27 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [taskProjectId, setTaskProjectId] = useState<string>('');
   const [addingTask, setAddingTask] = useState(false);
 
+  // Inline Edit Task state
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editTaskTitle, setEditTaskTitle] = useState('');
+  const [editTaskPriority, setEditTaskPriority] = useState<TaskPriority>('high');
+  const [editTaskEstimate, setEditTaskEstimate] = useState('30');
+  const [savingTaskEdit, setSavingTaskEdit] = useState(false);
+
   // Add Time Block form state
   const [blockTitle, setBlockTitle] = useState('');
   const [blockStart, setBlockStart] = useState('09:00');
   const [blockEnd, setBlockEnd] = useState('10:00');
   const [blockPriority, setBlockPriority] = useState<TaskPriority>('high');
   const [addingBlock, setAddingBlock] = useState(false);
+
+  // Inline Edit Time Block state
+  const [editingBlockId, setEditingBlockId] = useState<string | null>(null);
+  const [editBlockTitle, setEditBlockTitle] = useState('');
+  const [editBlockStart, setEditBlockStart] = useState('09:00');
+  const [editBlockEnd, setEditBlockEnd] = useState('10:00');
+  const [editBlockPriority, setEditBlockPriority] = useState<TaskPriority>('high');
+  const [savingBlockEdit, setSavingBlockEdit] = useState(false);
 
   // Daily Plan form state (Affirmation, Hydration, Notes, End-of-Day)
   const [affirmation, setAffirmation] = useState('');
@@ -341,10 +365,44 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const handleDeleteTask = async (id: string) => {
     try {
       await deletePlannerTask(id);
+      if (editingTaskId === id) setEditingTaskId(null);
       await onRefreshPlanner();
       showToast?.('Task removed.');
     } catch {
       showToast?.('Could not remove task.');
+    }
+  };
+
+  const startEditTask = (task: {
+    id: string;
+    title: string;
+    priority: TaskPriority;
+    estimatedMinutes?: number | null;
+  }) => {
+    setEditingTaskId(task.id);
+    setEditTaskTitle(task.title);
+    setEditTaskPriority(task.priority);
+    setEditTaskEstimate(String(task.estimatedMinutes ?? 30));
+  };
+
+  const handleSaveTaskEdit = async (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const trimmed = editTaskTitle.trim();
+    if (!trimmed || savingTaskEdit) return;
+    setSavingTaskEdit(true);
+    try {
+      await updatePlannerTask(id, {
+        title: trimmed,
+        priority: editTaskPriority,
+        estimatedMinutes: Math.max(5, Math.min(360, Number(editTaskEstimate) || 30)),
+      });
+      setEditingTaskId(null);
+      await onRefreshPlanner();
+      showToast?.('Task updated.');
+    } catch {
+      showToast?.('Could not update task.');
+    } finally {
+      setSavingTaskEdit(false);
     }
   };
 
@@ -378,6 +436,48 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       showToast?.(err instanceof Error ? err.message : 'Could not add time block.');
     } finally {
       setAddingBlock(false);
+    }
+  };
+
+  const startEditBlock = (block: {
+    id: string;
+    title: string;
+    startMinute: number;
+    endMinute: number;
+    priority: TaskPriority;
+  }) => {
+    setEditingBlockId(block.id);
+    setEditBlockTitle(block.title);
+    setEditBlockStart(minutesToTimeString(block.startMinute));
+    setEditBlockEnd(minutesToTimeString(block.endMinute));
+    setEditBlockPriority(block.priority);
+  };
+
+  const handleSaveBlockEdit = async (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const trimmed = editBlockTitle.trim();
+    const startMinute = timeStringToMinutes(editBlockStart);
+    const endMinute = timeStringToMinutes(editBlockEnd);
+    if (!trimmed || endMinute <= startMinute) {
+      showToast?.('Pick an end time after the start time.');
+      return;
+    }
+    setSavingBlockEdit(true);
+    try {
+      await updateTimeBlock(id, {
+        title: trimmed,
+        startMinute,
+        endMinute,
+        priority: editBlockPriority,
+        color: PRIORITY_META[editBlockPriority].dotColor,
+      });
+      setEditingBlockId(null);
+      await onRefreshPlanner();
+      showToast?.('Time block updated.');
+    } catch {
+      showToast?.('Could not update time block.');
+    } finally {
+      setSavingBlockEdit(false);
     }
   };
 
@@ -587,6 +687,70 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <ul className="space-y-2">
                     {todayTasks.map((task) => {
                       const pMeta = PRIORITY_META[task.priority];
+                      const isEditing = editingTaskId === task.id;
+                      if (isEditing) {
+                        return (
+                          <li
+                            key={task.id}
+                            className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-primary-btn)] p-3"
+                          >
+                            <form
+                              onSubmit={(e) => void handleSaveTaskEdit(e, task.id)}
+                              className="space-y-2"
+                            >
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editTaskTitle}
+                                onChange={(e) => setEditTaskTitle(e.target.value)}
+                                aria-label="Edit task title"
+                                className="w-full chest-input px-3 py-2 text-xs font-bold"
+                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <select
+                                  aria-label="Edit task priority"
+                                  value={editTaskPriority}
+                                  onChange={(e) => setEditTaskPriority(e.target.value as TaskPriority)}
+                                  className="chest-input px-2.5 py-1.5 text-xs"
+                                >
+                                  <option value="very_high">Very High</option>
+                                  <option value="high">High Priority</option>
+                                  <option value="medium">Medium</option>
+                                  <option value="low">Low / Anytime</option>
+                                </select>
+                                <input
+                                  type="number"
+                                  min={5}
+                                  max={360}
+                                  value={editTaskEstimate}
+                                  onChange={(e) => setEditTaskEstimate(e.target.value)}
+                                  aria-label="Edit estimated minutes"
+                                  className="w-20 chest-input px-2.5 py-1.5 text-xs tabular-numbers"
+                                />
+                                <span className="text-[11px] font-bold text-[var(--c-muted)]">min</span>
+                                <div className="flex items-center gap-1.5 ml-auto">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingTaskId(null)}
+                                    className="px-2.5 py-1.5 rounded-[9px] text-xs font-bold text-[var(--c-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <StitchButton
+                                    type="submit"
+                                    size="sm"
+                                    disabled={savingTaskEdit || !editTaskTitle.trim()}
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>{savingTaskEdit ? 'Saving...' : 'Save'}</span>
+                                  </StitchButton>
+                                </div>
+                              </div>
+                            </form>
+                          </li>
+                        );
+                      }
+
                       return (
                         <li
                           key={task.id}
@@ -637,6 +801,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               type="button"
                               onClick={() => void handleToggleTopThree(task.id, task.isTopThree)}
                               aria-label="Toggle Top 3"
+                              title="Toggle Top 3"
                               className={cn(
                                 'p-1.5 rounded-[8px] cursor-pointer transition-colors',
                                 task.isTopThree
@@ -648,8 +813,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                             </button>
                             <button
                               type="button"
+                              onClick={() => startEditTask(task)}
+                              aria-label="Edit task"
+                              title="Edit task"
+                              className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-primary)] hover:bg-[var(--c-primary-soft)]/60 cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => void handleDeleteTask(task.id)}
                               aria-label="Delete task"
+                              title="Delete task"
                               className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -664,7 +839,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
               {/* Custom Color-Coded Time Blocks */}
               <StitchCard className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Clock className="w-4 h-4 text-[var(--c-primary)]" />
                     <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
@@ -676,43 +851,66 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   </span>
                 </div>
 
-                <form onSubmit={handleAddBlock} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <form onSubmit={handleAddBlock} className="space-y-2.5">
                   <input
                     type="text"
                     value={blockTitle}
                     onChange={(e) => setBlockTitle(e.target.value)}
                     placeholder="e.g., Study Accounting Chapter 3"
                     aria-label="Time block title"
-                    className="sm:col-span-5 chest-input px-3 py-2 text-xs"
+                    className="w-full chest-input px-3.5 py-2.5 text-xs"
                   />
-                  <input
-                    type="time"
-                    value={blockStart}
-                    onChange={(e) => setBlockStart(e.target.value)}
-                    aria-label="Start time"
-                    className="sm:col-span-2 chest-input px-2 py-2 text-xs"
-                  />
-                  <input
-                    type="time"
-                    value={blockEnd}
-                    onChange={(e) => setBlockEnd(e.target.value)}
-                    aria-label="End time"
-                    className="sm:col-span-2 chest-input px-2 py-2 text-xs"
-                  />
-                  <select
-                    value={blockPriority}
-                    onChange={(e) => setBlockPriority(e.target.value as TaskPriority)}
-                    aria-label="Block priority"
-                    className="sm:col-span-2 chest-input px-2 py-2 text-xs"
-                  >
-                    <option value="very_high">Urgent</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
-                  <StitchButton type="submit" size="sm" disabled={addingBlock || !blockTitle.trim()} className="sm:col-span-1 px-2">
-                    <Plus className="w-4 h-4" />
-                  </StitchButton>
+                  <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
+                    <label className="sm:col-span-4 space-y-1 min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        Start
+                      </span>
+                      <input
+                        type="time"
+                        value={blockStart}
+                        onChange={(e) => setBlockStart(e.target.value)}
+                        aria-label="Start time"
+                        className="w-full min-w-[116px] chest-input px-2.5 py-2 text-xs tabular-numbers"
+                      />
+                    </label>
+                    <label className="sm:col-span-4 space-y-1 min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        End
+                      </span>
+                      <input
+                        type="time"
+                        value={blockEnd}
+                        onChange={(e) => setBlockEnd(e.target.value)}
+                        aria-label="End time"
+                        className="w-full min-w-[116px] chest-input px-2.5 py-2 text-xs tabular-numbers"
+                      />
+                    </label>
+                    <label className="sm:col-span-2 space-y-1 min-w-0">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        Priority
+                      </span>
+                      <select
+                        value={blockPriority}
+                        onChange={(e) => setBlockPriority(e.target.value as TaskPriority)}
+                        aria-label="Block priority"
+                        className="w-full chest-input px-2 py-2 text-xs"
+                      >
+                        <option value="very_high">Urgent</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                      </select>
+                    </label>
+                    <StitchButton
+                      type="submit"
+                      size="sm"
+                      disabled={addingBlock || !blockTitle.trim()}
+                      className="sm:col-span-2 w-full"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add</span>
+                    </StitchButton>
+                  </div>
                 </form>
 
                 {(data?.todayBlocks ?? []).length === 0 ? (
@@ -721,58 +919,142 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {(data?.todayBlocks ?? []).map((block) => (
-                      <div
-                        key={block.id}
-                        className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3.5 py-2.5 flex items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className="w-2.5 h-9 rounded-full shrink-0"
-                            style={{ backgroundColor: block.color }}
-                          />
-                          <div className="min-w-0">
-                            <p
-                              className={cn(
-                                'text-xs font-extrabold truncate',
-                                block.isCompleted
-                                  ? 'line-through text-[var(--c-muted)]'
-                                  : 'text-[var(--c-tertiary)]'
-                              )}
+                    {(data?.todayBlocks ?? []).map((block) => {
+                      const isEditing = editingBlockId === block.id;
+                      if (isEditing) {
+                        return (
+                          <div
+                            key={block.id}
+                            className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-primary-btn)] p-3"
+                          >
+                            <form
+                              onSubmit={(e) => void handleSaveBlockEdit(e, block.id)}
+                              className="space-y-2.5"
                             >
-                              {block.title}
-                            </p>
-                            <p className="text-[11px] font-bold text-[var(--c-muted)] tabular-numbers">
-                              {formatMinuteOfDay(block.startMinute)} –{' '}
-                              {formatMinuteOfDay(block.endMinute)}
-                              {block.source === 'ai_plan' ? ' · Energy Coach' : ''}
-                            </p>
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editBlockTitle}
+                                onChange={(e) => setEditBlockTitle(e.target.value)}
+                                aria-label="Edit time block title"
+                                className="w-full chest-input px-3 py-2 text-xs font-bold"
+                              />
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                <input
+                                  type="time"
+                                  value={editBlockStart}
+                                  onChange={(e) => setEditBlockStart(e.target.value)}
+                                  aria-label="Edit start time"
+                                  className="w-full min-w-[116px] chest-input px-2.5 py-1.5 text-xs tabular-numbers"
+                                />
+                                <input
+                                  type="time"
+                                  value={editBlockEnd}
+                                  onChange={(e) => setEditBlockEnd(e.target.value)}
+                                  aria-label="Edit end time"
+                                  className="w-full min-w-[116px] chest-input px-2.5 py-1.5 text-xs tabular-numbers"
+                                />
+                                <select
+                                  value={editBlockPriority}
+                                  onChange={(e) => setEditBlockPriority(e.target.value as TaskPriority)}
+                                  aria-label="Edit block priority"
+                                  className="col-span-2 sm:col-span-1 w-full chest-input px-2.5 py-1.5 text-xs"
+                                >
+                                  <option value="very_high">Urgent</option>
+                                  <option value="high">High</option>
+                                  <option value="medium">Medium</option>
+                                  <option value="low">Low</option>
+                                </select>
+                              </div>
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingBlockId(null)}
+                                  className="px-2.5 py-1.5 rounded-[9px] text-xs font-bold text-[var(--c-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <StitchButton
+                                  type="submit"
+                                  size="sm"
+                                  disabled={savingBlockEdit || !editBlockTitle.trim()}
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>{savingBlockEdit ? 'Saving...' : 'Save'}</span>
+                                </StitchButton>
+                              </div>
+                            </form>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={block.id}
+                          className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="w-2.5 h-9 rounded-full shrink-0"
+                              style={{ backgroundColor: block.color }}
+                            />
+                            <div className="min-w-0">
+                              <p
+                                className={cn(
+                                  'text-xs font-extrabold truncate',
+                                  block.isCompleted
+                                    ? 'line-through text-[var(--c-muted)]'
+                                    : 'text-[var(--c-tertiary)]'
+                                )}
+                              >
+                                {block.title}
+                              </p>
+                              <p className="text-[11px] font-bold text-[var(--c-muted)] tabular-numbers">
+                                {formatMinuteOfDay(block.startMinute)} –{' '}
+                                {formatMinuteOfDay(block.endMinute)}
+                                {block.source === 'ai_plan' ? ' · Energy Coach' : ''}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void updateTimeBlock(block.id, {
+                                  isCompleted: !block.isCompleted,
+                                }).then(onRefreshPlanner)
+                              }
+                              aria-label="Toggle time block complete"
+                              title="Toggle complete"
+                              className="p-1.5 rounded-[8px] text-[var(--c-secondary)] hover:bg-[var(--c-secondary-soft)] cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditBlock(block)}
+                              aria-label="Edit time block"
+                              title="Edit time block"
+                              className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-primary)] hover:bg-[var(--c-primary-soft)]/60 cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (editingBlockId === block.id) setEditingBlockId(null);
+                                void deleteTimeBlock(block.id).then(onRefreshPlanner);
+                              }}
+                              aria-label="Delete time block"
+                              title="Delete time block"
+                              className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void updateTimeBlock(block.id, {
-                                isCompleted: !block.isCompleted,
-                              }).then(onRefreshPlanner)
-                            }
-                            aria-label="Toggle time block complete"
-                            className="p-1.5 rounded-[8px] text-[var(--c-secondary)] hover:bg-[var(--c-secondary-soft)] cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void deleteTimeBlock(block.id).then(onRefreshPlanner)}
-                            aria-label="Delete time block"
-                            className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </StitchCard>
@@ -1244,7 +1526,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
                 Smart Task Queues
               </h2>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-2 gap-1.5">
                 {(
                   [
                     ['today', 'Today'],
@@ -1258,10 +1540,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     type="button"
                     onClick={() => setActiveQueue(key)}
                     className={cn(
-                      'px-2 py-1.5 rounded-[10px] text-[11px] font-extrabold border cursor-pointer',
+                      'px-2.5 py-2 rounded-[10px] text-[11px] font-extrabold border cursor-pointer whitespace-nowrap text-center transition-colors',
                       activeQueue === key
                         ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
-                        : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)]'
+                        : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)] hover:text-[var(--c-tertiary)]'
                     )}
                   >
                     {label} ({data?.queues?.[key]?.length ?? 0})

@@ -714,7 +714,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <Upload className="w-4 h-4 text-[var(--c-primary)]" />
+                        <Upload className="w-4 h-4 shrink-0" />
                         <span>Huawei Screenshot</span>
                       </>
                     )}
@@ -732,7 +732,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <FileJson className="w-4 h-4 text-[var(--c-secondary)]" />
+                        <FileJson className="w-4 h-4 shrink-0" />
                         <span>Huawei JSON</span>
                       </>
                     )}
@@ -830,52 +830,56 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               )}
 
               {/* Manual Sleep Form */}
-              <form onSubmit={handleSaveSleep} className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
-                <label className="space-y-1">
-                  <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Hours</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={23}
-                    value={sleepHours}
-                    onChange={(e) => setSleepHours(e.target.value)}
-                    placeholder="7"
-                    className="w-full chest-input px-3 py-2 text-xs tabular-numbers"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Minutes</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={59}
-                    value={sleepMins}
-                    onChange={(e) => setSleepMins(e.target.value)}
-                    placeholder="30"
-                    className="w-full chest-input px-3 py-2 text-xs tabular-numbers"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Bedtime</span>
-                  <input
-                    type="time"
-                    value={bedtime}
-                    onChange={(e) => setBedtime(e.target.value)}
-                    className="w-full chest-input px-2.5 py-2 text-xs"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Wake-up</span>
-                  <input
-                    type="time"
-                    value={wakeTime}
-                    onChange={(e) => setWakeTime(e.target.value)}
-                    className="w-full chest-input px-2.5 py-2 text-xs"
-                  />
-                </label>
-                <StitchButton type="submit" size="sm" disabled={savingSleep} className="col-span-2 sm:col-span-1">
-                  {savingSleep ? 'Saving...' : 'Save Sleep'}
-                </StitchButton>
+              <form onSubmit={handleSaveSleep} className="space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Hours</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={23}
+                      value={sleepHours}
+                      onChange={(e) => setSleepHours(e.target.value)}
+                      placeholder="7"
+                      className="w-full chest-input px-3 py-2 text-xs tabular-numbers"
+                    />
+                  </label>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Minutes</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={59}
+                      value={sleepMins}
+                      onChange={(e) => setSleepMins(e.target.value)}
+                      placeholder="30"
+                      className="w-full chest-input px-3 py-2 text-xs tabular-numbers"
+                    />
+                  </label>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Bedtime</span>
+                    <input
+                      type="time"
+                      value={bedtime}
+                      onChange={(e) => setBedtime(e.target.value)}
+                      className="w-full min-w-[120px] chest-input px-2.5 py-2 text-xs tabular-numbers"
+                    />
+                  </label>
+                  <label className="space-y-1 min-w-0">
+                    <span className="text-[11px] font-extrabold text-[var(--c-muted)]">Wake-up</span>
+                    <input
+                      type="time"
+                      value={wakeTime}
+                      onChange={(e) => setWakeTime(e.target.value)}
+                      className="w-full min-w-[120px] chest-input px-2.5 py-2 text-xs tabular-numbers"
+                    />
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                  <StitchButton type="submit" size="sm" disabled={savingSleep} className="w-full sm:w-auto">
+                    {savingSleep ? 'Saving...' : 'Save Sleep'}
+                  </StitchButton>
+                </div>
               </form>
 
               <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">

@@ -21,7 +21,11 @@
     --c-primary-soft: #F3DFD8;
     --c-secondary: #2C5E5A;
     --c-secondary-soft: #DFECEA;
+    --c-on-secondary: #FFFFFF;
     --c-tertiary: #2B211E;
+    --c-on-tertiary: #FFFFFF;
+    --c-diary-paper: #FCFAF7;
+    --c-diary-dot: rgba(43, 33, 30, 0.14);
     --c-muted: #6C5D57;
     --c-border: rgba(43, 33, 30, 0.10);
     --c-border-strong: rgba(43, 33, 30, 0.19);
@@ -153,7 +157,11 @@
     --c-primary-soft: #3F2923;
     --c-secondary: #6EB4AD;
     --c-secondary-soft: #203634;
+    --c-on-secondary: #141110;
     --c-tertiary: #F5ECE8;
+    --c-on-tertiary: #1B1513;
+    --c-diary-paper: #271F1C;
+    --c-diary-dot: rgba(245, 236, 232, 0.09);
     --c-muted: #BFAEA6;
     --c-border: rgba(245, 236, 232, 0.11);
     --c-border-strong: rgba(245, 236, 232, 0.21);
@@ -311,6 +319,7 @@
 }
 
 [data-mode="dark"] .bg-slate-50,
+[data-mode="dark"] .bg-slate-100,
 [data-mode="dark"] .bg-stone-50,
 [data-mode="dark"] .bg-gray-50 {
   background-color: var(--c-soft) !important;

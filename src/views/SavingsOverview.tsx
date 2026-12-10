@@ -103,8 +103,8 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
               >
                 <div>
                   {/* Top: Jar illustration + Title & Target */}
-                  <div className="flex items-center gap-4">
-                    <div className="w-[120px] h-[120px] shrink-0 flex items-center justify-center bg-[var(--color-surface)] rounded-[18px] border border-[var(--color-border)] p-1 group-hover:scale-105 transition-transform">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-[96px] h-[96px] shrink-0 flex items-center justify-center bg-[var(--color-surface)] rounded-[18px] border border-[var(--color-border)] p-1 group-hover:scale-105 transition-transform">
                       <ContainerIllustration
                         skin={goal.containerSkin}
                         percentage={goal.percentage}
@@ -113,9 +113,9 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-lg">{goal.emoji || '✨'}</span>
-                        <h3 className="text-base font-bold text-[var(--color-text)] truncate">
+                      <div className="flex items-start gap-1.5 min-w-0">
+                        <span className="text-base shrink-0 mt-0.5">{goal.emoji || '✨'}</span>
+                        <h3 className="text-base font-bold text-[var(--color-text)] leading-snug line-clamp-2">
                           {goal.title}
                         </h3>
                       </div>
@@ -129,9 +129,9 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                       </p>
 
                       {/* Backing Account */}
-                      <p className="text-[11px] text-[var(--color-muted)] mt-1 flex items-center gap-1">
-                        <Wallet className="w-3 h-3 text-[var(--color-muted)]" />
-                        <span>Backed in: <strong className="text-[var(--color-text)]">{goal.backingAccount}</strong></span>
+                      <p className="text-[11px] text-[var(--color-muted)] mt-1 flex items-center gap-1 min-w-0">
+                        <Wallet className="w-3 h-3 text-[var(--color-muted)] shrink-0" />
+                        <span className="truncate">Backed in: <strong className="text-[var(--color-text)]">{goal.backingAccount}</strong></span>
                       </p>
                     </div>
                   </div>

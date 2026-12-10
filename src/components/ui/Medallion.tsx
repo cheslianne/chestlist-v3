@@ -3,14 +3,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/cn';
 
 const medallionVariants = cva(
-  'inline-flex shrink-0 items-center justify-center rounded-full text-white shadow-[0_4px_12px_-6px_var(--c-shadow)]',
+  'inline-flex shrink-0 items-center justify-center rounded-full shadow-[0_4px_12px_-6px_var(--c-shadow)]',
   {
     variants: {
       tone: {
-        primary: 'bg-[var(--c-primary)]',
-        secondary: 'bg-[var(--c-secondary)]',
-        tertiary: 'bg-[var(--c-tertiary)]',
-        alert: 'bg-[var(--c-alert)]',
+        primary: 'bg-[var(--c-primary)] text-white',
+        secondary: 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)]',
+        tertiary: 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)]',
+        alert: 'bg-[var(--c-alert)] text-white',
       },
       size: {
         sm: 'h-8 w-8',

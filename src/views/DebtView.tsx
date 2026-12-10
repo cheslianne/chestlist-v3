@@ -601,7 +601,21 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           )}
                         </div>
 
-                        {renderStatusChip(item)}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {renderStatusChip(item)}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onArchiveDebt(item.id);
+                            }}
+                            title={`Archive ${item.title}`}
+                            aria-label={`Archive ${item.title}`}
+                            className="p-1.5 rounded-full text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       {/* Amounts Grid */}
@@ -908,12 +922,12 @@ export const DebtView: React.FC<DebtViewProps> = ({
             {/* Progress Donut Card */}
             <div className="chest-card p-6 bg-white space-y-5">
               {/* Scope Switcher Dropdown */}
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] whitespace-nowrap">
                   Progress Donut
                 </span>
 
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full">
                   <select
                     value={donutScopeId}
                     onChange={(e) => {
@@ -922,7 +936,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         setSelectedDebtId(e.target.value);
                       }
                     }}
-                    className="chest-input py-1.5 pl-3 pr-7 text-xs font-semibold cursor-pointer appearance-none bg-white"
+                    className="chest-input py-1.5 pl-3 pr-7 text-xs font-semibold cursor-pointer appearance-none bg-white max-w-full"
                     aria-label="Select donut scope"
                   >
                     <option value="all">
