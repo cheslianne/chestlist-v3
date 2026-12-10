@@ -13,10 +13,15 @@ import {
   Calendar,
   Award,
   Loader2,
+  Pencil,
 } from 'lucide-react';
 import {
   StitchButton,
   StitchCard,
+  StitchDialog,
+  StitchDialogContent,
+  StitchDialogDescription,
+  StitchDialogTitle,
   StitchProgressTrack,
 } from '../../components/ui';
 import { HabitTreeIllustration } from '../../components/HabitTreeIllustration';
@@ -34,7 +39,7 @@ import {
   updateHabit,
   type MonthlyHabitsPayload,
 } from '../../services/habits';
-import type { HabitCadence, LifeArea, TreeIconPack } from '../../types';
+import type { HabitCadence, HabitRecord, LifeArea, TreeIconPack } from '../../types';
 import { cn } from '../../lib/cn';
 
 interface HabitsSubViewProps {
@@ -51,6 +56,12 @@ interface HabitsSubViewProps {
 }
 
 const WEEK_COLORS = ['#B85D43', '#2C5E5A', '#C26D1F', '#6D8C54', '#C45B76'];
+
+const CADENCE_HINT: Record<Exclude<HabitCadence, 'daily'>, string> = {
+  weekly: 'Ticks W1–W5 / month',
+  monthly: '1 tick / month',
+  yearly: 'Ticks Q1–Q4 / year',
+};
 
 const ProgressRing: React.FC<{
   percent: number;
@@ -125,6 +136,14 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   const [newArea, setNewArea] = useState<LifeArea>('growth');
   const [addingHabit, setAddingHabit] = useState(false);
 
+  // Edit Habit Modal
+  const [editingHabit, setEditingHabit] = useState<HabitRecord | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCadence, setEditCadence] = useState<HabitCadence>('daily');
+  const [editWeeklyGoal, setEditWeeklyGoal] = useState(5);
+  const [editArea, setEditArea] = useState<LifeArea>('growth');
+  const [savingEdit, setSavingEdit] = useState(false);
+
   // Optional habit time tracking input (minutes for today)
   const [durationDraft, setDurationDraft] = useState<Record<string, string>>({});
 
@@ -182,6 +201,8 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
     () => (monthlyData?.habits ?? []).filter((h) => h.isArchived),
     [monthlyData?.habits]
   );
+  const nonDailyActiveCount =
+    activeWeeklyHabits.length + activeMonthlyHabits.length + activeYearlyHabits.length;
 
   const statsByHabitId = useMemo(() => {
     const map = new Map<string, MonthlyHabitsPayload['analytics']['perHabit'][number]>();
@@ -192,6 +213,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   }, [monthlyData?.analytics.perHabit]);
 
   const activeMonthBtnRef = useRef<HTMLButtonElement | null>(null);
+  const nonDailySectionRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     activeMonthBtnRef.current?.scrollIntoView({
       inline: 'center',
@@ -207,22 +229,88 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
     }
   };
 
+  const openEditHabit = (habit: HabitRecord) => {
+    setEditingHabit(habit);
+    setEditTitle(habit.title);
+    setEditCadence(habit.cadence);
+    setEditWeeklyGoal(habit.weeklyGoalCount || 5);
+    setEditArea(habit.lifeArea);
+  };
+
+  const handleSaveEditHabit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingHabit || savingEdit) return;
+    const trimmed = editTitle.trim();
+    if (!trimmed) return;
+    setSavingEdit(true);
+    try {
+      await updateHabit(editingHabit.id, {
+        title: trimmed,
+        cadence: editCadence,
+        weeklyGoalCount: editCadence === 'daily' ? editWeeklyGoal : 1,
+        lifeArea: editArea,
+        color: LIFE_AREA_META[editArea].color,
+      });
+      setEditingHabit(null);
+      await onRefresh();
+      showToast?.('Habit updated!');
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : 'Could not update habit.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleArchiveHabit = async (habitId: string) => {
+    try {
+      await updateHabit(habitId, { isArchived: true });
+      await onRefresh();
+      showToast?.('Habit moved to Archive.');
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : 'Could not archive habit.');
+    }
+  };
+
   const handleAddHabit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newTitle.trim();
     if (!trimmed || addingHabit) return;
+    const chosenCadence = newCadence;
     setAddingHabit(true);
     try {
       await createHabit({
         title: trimmed,
-        cadence: newCadence,
-        weeklyGoalCount: newCadence === 'daily' ? newWeeklyGoal : 1,
+        cadence: chosenCadence,
+        weeklyGoalCount: chosenCadence === 'daily' ? newWeeklyGoal : 1,
         lifeArea: newArea,
         color: LIFE_AREA_META[newArea].color,
       });
       setNewTitle('');
       await onRefresh();
-      showToast?.('Habit planted in your tracker!');
+      if (chosenCadence === 'weekly') {
+        showToast?.('Weekly habit added! Tick W1–W5 below.');
+        if (innerView === 'monthly') {
+          window.setTimeout(() => {
+            nonDailySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 80);
+        }
+      } else if (chosenCadence === 'monthly') {
+        showToast?.('Monthly habit added! Check it off below.');
+        if (innerView === 'monthly') {
+          window.setTimeout(() => {
+            nonDailySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 80);
+        }
+      } else if (chosenCadence === 'yearly') {
+        showToast?.('Yearly habit added! Track Q1–Q4 below.');
+        if (innerView === 'monthly') {
+          window.setTimeout(() => {
+            nonDailySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 80);
+        }
+      } else {
+        showToast?.('Daily habit planted in your grid!');
+      }
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not create habit.');
     } finally {
@@ -306,6 +394,358 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
       : Math.round((monthlyDoneCount / activeMonthlyHabits.length) * 100);
 
   const analytics = monthlyData?.analytics;
+  const addInputRef = useRef<HTMLInputElement | null>(null);
+
+  const focusAddWithCadence = (cadence: HabitCadence) => {
+    setNewCadence(cadence);
+    addInputRef.current?.focus();
+    addInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const renderAddHabitBar = () => (
+    <StitchCard className="p-4">
+      <form onSubmit={handleAddHabit} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+        <input
+          ref={addInputRef}
+          type="text"
+          value={newTitle}
+          onChange={(e) => setNewTitle(e.target.value)}
+          placeholder="Plant a new habit (e.g., 20m walk, Study flashcards, Hydrate)"
+          aria-label="New habit title"
+          className="sm:col-span-5 chest-input px-3.5 py-2 text-xs"
+        />
+        <select
+          value={newCadence}
+          onChange={(e) => setNewCadence(e.target.value as HabitCadence)}
+          aria-label="Habit cadence"
+          className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
+        >
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+        {newCadence === 'daily' ? (
+          <select
+            value={newWeeklyGoal}
+            onChange={(e) => setNewWeeklyGoal(Number(e.target.value))}
+            aria-label="Weekly goal days"
+            className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
+          >
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <option key={n} value={n}>
+                Goal: {n}d / week
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div className="sm:col-span-2 text-[11px] font-bold text-[var(--c-muted)] px-2">
+            {CADENCE_HINT[newCadence]}
+          </div>
+        )}
+        <select
+          value={newArea}
+          onChange={(e) => setNewArea(e.target.value as LifeArea)}
+          aria-label="Life area"
+          className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
+        >
+          {Object.entries(LIFE_AREA_META).map(([k, m]) => (
+            <option key={k} value={k}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <StitchButton
+          type="submit"
+          size="sm"
+          disabled={addingHabit || !newTitle.trim()}
+          aria-label="Add habit"
+          className="sm:col-span-1 px-2"
+        >
+          <Plus className="w-4 h-4" />
+        </StitchButton>
+      </form>
+    </StitchCard>
+  );
+
+  const renderWeeklyHabitsCard = () => (
+    <StitchCard className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
+            Weekly Habits ({activeWeeklyHabits.length})
+          </h3>
+          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            Weeks 1–5 of {MONTH_LABELS_SHORT[month - 1]}
+          </p>
+        </div>
+        <ProgressRing percent={weeklyRingPct} label="Weeks" size={62} />
+      </div>
+
+      {activeWeeklyHabits.length === 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-[var(--c-muted)]">
+            No weekly habits yet. Add one above using the Weekly cadence.
+          </p>
+          <StitchButton size="sm" variant="outlined" onClick={() => focusAddWithCadence('weekly')}>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Weekly Habit</span>
+          </StitchButton>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {activeWeeklyHabits.map((h) => (
+            <div
+              key={h.id}
+              className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: h.color }}
+                  />
+                  <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
+                    {h.title}
+                  </p>
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    title="Edit habit"
+                    aria-label={`Edit ${h.title}`}
+                    onClick={() => openEditHabit(h)}
+                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Archive habit"
+                    aria-label={`Archive ${h.title}`}
+                    onClick={() => void handleArchiveHabit(h.id)}
+                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {weeklyDates.map((wd, idx) => {
+                  const done = completedLogMap.has(`${h.id}:${wd}`);
+                  return (
+                    <button
+                      key={wd}
+                      type="button"
+                      onClick={() => void handleToggleTick(h.id, wd)}
+                      aria-label={`${h.title} Week ${idx + 1}: ${done ? 'done' : 'not done'}`}
+                      aria-pressed={done}
+                      className={cn(
+                        'flex-1 py-1.5 rounded-[9px] text-[11px] font-extrabold border transition-colors cursor-pointer',
+                        done
+                          ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] border-transparent'
+                          : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border)] hover:border-[var(--c-border-strong)] hover:text-[var(--c-tertiary)]'
+                      )}
+                    >
+                      W{idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </StitchCard>
+  );
+
+  const renderMonthlyHabitsCard = () => (
+    <StitchCard className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
+            Monthly Habits ({activeMonthlyHabits.length}/16)
+          </h3>
+          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            Once-a-month anchors for {MONTH_LABELS_SHORT[month - 1]}
+          </p>
+        </div>
+        <ProgressRing
+          percent={monthlyRingPct}
+          label="Monthly"
+          color="var(--c-secondary)"
+          size={62}
+        />
+      </div>
+
+      {activeMonthlyHabits.length === 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-[var(--c-muted)]">
+            No monthly habits yet (up to 16). Add one above using the Monthly cadence.
+          </p>
+          <StitchButton size="sm" variant="outlined" onClick={() => focusAddWithCadence('monthly')}>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Monthly Habit</span>
+          </StitchButton>
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {activeMonthlyHabits.map((h) => {
+            const done = completedLogMap.has(`${h.id}:${monthAnchor}`);
+            return (
+              <li
+                key={h.id}
+                className="rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3 py-2.5 flex items-center justify-between gap-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => void handleToggleTick(h.id, monthAnchor)}
+                  aria-pressed={done}
+                  className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+                >
+                  <span
+                    className={cn(
+                      'w-5 h-5 rounded-[7px] border flex items-center justify-center shrink-0',
+                      done
+                        ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
+                        : 'border-[var(--c-border-strong)] bg-[var(--c-card)]'
+                    )}
+                  >
+                    {done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                  </span>
+                  <span
+                    className={cn(
+                      'text-xs font-extrabold truncate',
+                      done
+                        ? 'line-through text-[var(--c-muted)]'
+                        : 'text-[var(--c-tertiary)]'
+                    )}
+                  >
+                    {h.title}
+                  </span>
+                </button>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    title="Edit habit"
+                    aria-label={`Edit ${h.title}`}
+                    onClick={() => openEditHabit(h)}
+                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Archive habit"
+                    aria-label={`Archive ${h.title}`}
+                    onClick={() => void handleArchiveHabit(h.id)}
+                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </StitchCard>
+  );
+
+  const renderYearlyHabitsCard = () => (
+    <StitchCard className="space-y-4">
+      <div>
+        <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
+          Yearly Habits ({activeYearlyHabits.length}/15)
+        </h3>
+        <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          Big-picture rhythms tracked across {year} quarters
+        </p>
+      </div>
+
+      {activeYearlyHabits.length === 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-[var(--c-muted)]">
+            No yearly habits yet (up to 15). Add one above using the Yearly cadence.
+          </p>
+          <StitchButton size="sm" variant="outlined" onClick={() => focusAddWithCadence('yearly')}>
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Yearly Habit</span>
+          </StitchButton>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {activeYearlyHabits.map((h) => {
+            const quarterDates = [`${year}-01-01`, `${year}-04-01`, `${year}-07-01`, `${year}-10-01`];
+            const qDone = quarterDates.filter((qd) =>
+              completedLogMap.has(`${h.id}:${qd}`)
+            ).length;
+            const pct = Math.round((qDone / 4) * 100);
+            return (
+              <div
+                key={h.id}
+                className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: h.color }}
+                    />
+                    <span className="text-[var(--c-tertiary)] truncate">{h.title}</span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="tabular-numbers text-[var(--c-primary)] mr-1">{pct}%</span>
+                    <button
+                      type="button"
+                      title="Edit habit"
+                      aria-label={`Edit ${h.title}`}
+                      onClick={() => openEditHabit(h)}
+                      className="p-1 rounded-[7px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Archive habit"
+                      aria-label={`Archive ${h.title}`}
+                      onClick={() => void handleArchiveHabit(h.id)}
+                      className="p-1 rounded-[7px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <StitchProgressTrack value={pct} tone="primary" label={`${h.title} yearly progress`} />
+                <div className="grid grid-cols-4 gap-1.5">
+                  {quarterDates.map((qd, idx) => {
+                    const done = completedLogMap.has(`${h.id}:${qd}`);
+                    return (
+                      <button
+                        key={qd}
+                        type="button"
+                        onClick={() => void handleToggleTick(h.id, qd)}
+                        aria-label={`${h.title} Q${idx + 1}: ${done ? 'done' : 'not done'}`}
+                        aria-pressed={done}
+                        className={cn(
+                          'py-1 rounded-[8px] text-[10px] font-extrabold border transition-colors cursor-pointer',
+                          done
+                            ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
+                            : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border)] hover:border-[var(--c-border-strong)] hover:text-[var(--c-tertiary)]'
+                        )}
+                      >
+                        Q{idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </StitchCard>
+  );
 
   return (
     <div className="space-y-6">
@@ -315,7 +755,12 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           {(
             [
               ['monthly', 'Monthly Grid'],
-              ['cadences', 'Weekly · Monthly · Yearly'],
+              [
+                'cadences',
+                nonDailyActiveCount > 0
+                  ? `Weekly · Monthly · Yearly (${nonDailyActiveCount})`
+                  : 'Weekly · Monthly · Yearly',
+              ],
               ['yearly', 'Yearly Overview'],
               ['archive', `Archive (${archivedHabits.length})`],
             ] as const
@@ -452,67 +897,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           </div>
 
           {/* Add New Habit Bar */}
-          <StitchCard className="p-4">
-            <form onSubmit={handleAddHabit} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-              <input
-                type="text"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Plant a new habit (e.g., 20m walk, Study flashcards, Hydrate)"
-                aria-label="New habit title"
-                className="sm:col-span-5 chest-input px-3.5 py-2 text-xs"
-              />
-              <select
-                value={newCadence}
-                onChange={(e) => setNewCadence(e.target.value as HabitCadence)}
-                aria-label="Habit cadence"
-                className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
-              >
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-              </select>
-              {newCadence === 'daily' ? (
-                <select
-                  value={newWeeklyGoal}
-                  onChange={(e) => setNewWeeklyGoal(Number(e.target.value))}
-                  aria-label="Weekly goal days"
-                  className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                    <option key={n} value={n}>
-                      Goal: {n}d / week
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="sm:col-span-2 text-[11px] font-bold text-[var(--c-muted)] px-2">
-                  Tracked by {newCadence}
-                </div>
-              )}
-              <select
-                value={newArea}
-                onChange={(e) => setNewArea(e.target.value as LifeArea)}
-                aria-label="Life area"
-                className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
-              >
-                {Object.entries(LIFE_AREA_META).map(([k, m]) => (
-                  <option key={k} value={k}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-              <StitchButton
-                type="submit"
-                size="sm"
-                disabled={addingHabit || !newTitle.trim()}
-                className="sm:col-span-1 px-2"
-              >
-                <Plus className="w-4 h-4" />
-              </StitchButton>
-            </form>
-          </StitchCard>
+          {renderAddHabitBar()}
 
           {/* 1-Click Monthly Daily Habit Grid */}
           <StitchCard className="space-y-3 overflow-hidden">
@@ -662,19 +1047,26 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           })}
 
                           <td className="px-2 py-2 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              title="Archive habit"
-                              onClick={() =>
-                                void updateHabit(habit.id, { isArchived: true }).then(() => {
-                                  void onRefresh();
-                                  showToast?.('Habit moved to Archive.');
-                                })
-                              }
-                              className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                            >
-                              <Archive className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="inline-flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                title="Edit habit"
+                                aria-label={`Edit ${habit.title}`}
+                                onClick={() => openEditHabit(habit)}
+                                className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Archive habit"
+                                aria-label={`Archive ${habit.title}`}
+                                onClick={() => void handleArchiveHabit(habit.id)}
+                                className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                              >
+                                <Archive className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -684,6 +1076,43 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               </div>
             )}
           </StitchCard>
+
+          {/* Immediate Weekly · Monthly · Yearly Habits (visible right away without switching tabs) */}
+          {nonDailyActiveCount > 0 && (
+            <div ref={nonDailySectionRef} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[var(--c-tertiary)]">
+                    Weekly · Monthly · Yearly Habits
+                  </h3>
+                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                    Habits you planted with a weekly, monthly, or yearly rhythm appear right here too.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchInnerView('cadences')}
+                  className="text-xs font-extrabold text-[var(--c-primary)] hover:underline cursor-pointer"
+                >
+                  Open full view →
+                </button>
+              </div>
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-5',
+                  [activeWeeklyHabits.length > 0, activeMonthlyHabits.length > 0, activeYearlyHabits.length > 0].filter(Boolean).length === 2
+                    ? 'lg:grid-cols-2'
+                    : [activeWeeklyHabits.length > 0, activeMonthlyHabits.length > 0, activeYearlyHabits.length > 0].filter(Boolean).length >= 3
+                      ? 'lg:grid-cols-3'
+                      : ''
+                )}
+              >
+                {activeWeeklyHabits.length > 0 && renderWeeklyHabitsCard()}
+                {activeMonthlyHabits.length > 0 && renderMonthlyHabitsCard()}
+                {activeYearlyHabits.length > 0 && renderYearlyHabitsCard()}
+              </div>
+            </div>
+          )}
 
           {/* Daily Progress Chart + Daily Forest */}
           <StitchCard className="space-y-4">
@@ -907,181 +1336,13 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
 
       {/* VIEW 2: WEEKLY, MONTHLY & YEARLY HABITS */}
       {innerView === 'cadences' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Weekly Habits (Weeks 1..5 + Ring) */}
-          <StitchCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">Weekly Habits</h3>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                  Weeks 1–5 of {MONTH_LABELS_SHORT[month - 1]}
-                </p>
-              </div>
-              <ProgressRing percent={weeklyRingPct} label="Weeks" size={62} />
-            </div>
-
-            {activeWeeklyHabits.length === 0 ? (
-              <p className="text-xs font-semibold text-[var(--c-muted)]">
-                Add a Weekly habit from the Monthly Grid bar above.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {activeWeeklyHabits.map((h) => (
-                  <div
-                    key={h.id}
-                    className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3 space-y-2"
-                  >
-                    <p className="text-xs font-extrabold text-[var(--c-tertiary)]">{h.title}</p>
-                    <div className="flex items-center gap-1.5">
-                      {weeklyDates.map((wd, idx) => {
-                        const done = completedLogMap.has(`${h.id}:${wd}`);
-                        return (
-                          <button
-                            key={wd}
-                            type="button"
-                            onClick={() => void handleToggleTick(h.id, wd)}
-                            className={cn(
-                              'flex-1 py-1.5 rounded-[9px] text-[11px] font-extrabold border cursor-pointer',
-                              done
-                                ? 'bg-[var(--c-secondary)] text-white border-transparent'
-                                : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border)]'
-                            )}
-                          >
-                            W{idx + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </StitchCard>
-
-          {/* Monthly Habits (up to 16 + Ring) */}
-          <StitchCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                  Monthly Habits ({activeMonthlyHabits.length}/16)
-                </h3>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                  Once-a-month anchors for {MONTH_LABELS_SHORT[month - 1]}
-                </p>
-              </div>
-              <ProgressRing
-                percent={monthlyRingPct}
-                label="Monthly"
-                color="var(--c-secondary)"
-                size={62}
-              />
-            </div>
-
-            {activeMonthlyHabits.length === 0 ? (
-              <p className="text-xs font-semibold text-[var(--c-muted)]">
-                Add a Monthly habit (up to 16) from the Monthly Grid bar above.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {activeMonthlyHabits.map((h) => {
-                  const done = completedLogMap.has(`${h.id}:${monthAnchor}`);
-                  return (
-                    <li
-                      key={h.id}
-                      className="rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3 py-2.5 flex items-center justify-between gap-2"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleTick(h.id, monthAnchor)}
-                        className="flex items-center gap-2.5 text-left cursor-pointer"
-                      >
-                        <span
-                          className={cn(
-                            'w-5 h-5 rounded-[7px] border flex items-center justify-center',
-                            done
-                              ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
-                              : 'border-[var(--c-border-strong)] bg-[var(--c-card)]'
-                          )}
-                        >
-                          {done && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
-                        </span>
-                        <span
-                          className={cn(
-                            'text-xs font-extrabold',
-                            done
-                              ? 'line-through text-[var(--c-muted)]'
-                              : 'text-[var(--c-tertiary)]'
-                          )}
-                        >
-                          {h.title}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </StitchCard>
-
-          {/* Yearly Habits (up to 15 + Yearly %) */}
-          <StitchCard className="space-y-4">
-            <div>
-              <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                Yearly Habits ({activeYearlyHabits.length}/15)
-              </h3>
-              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                Big-picture rhythms tracked across {year} quarters
-              </p>
-            </div>
-
-            {activeYearlyHabits.length === 0 ? (
-              <p className="text-xs font-semibold text-[var(--c-muted)]">
-                Add a Yearly habit (up to 15) from the Monthly Grid bar above.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {activeYearlyHabits.map((h) => {
-                  const quarterDates = [`${year}-01-01`, `${year}-04-01`, `${year}-07-01`, `${year}-10-01`];
-                  const qDone = quarterDates.filter((qd) =>
-                    completedLogMap.has(`${h.id}:${qd}`)
-                  ).length;
-                  const pct = Math.round((qDone / 4) * 100);
-                  return (
-                    <div
-                      key={h.id}
-                      className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3 space-y-2"
-                    >
-                      <div className="flex items-center justify-between text-xs font-extrabold">
-                        <span className="text-[var(--c-tertiary)]">{h.title}</span>
-                        <span className="tabular-numbers text-[var(--c-primary)]">{pct}%</span>
-                      </div>
-                      <StitchProgressTrack value={pct} tone="primary" label={`${h.title} yearly progress`} />
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {quarterDates.map((qd, idx) => {
-                          const done = completedLogMap.has(`${h.id}:${qd}`);
-                          return (
-                            <button
-                              key={qd}
-                              type="button"
-                              onClick={() => void handleToggleTick(h.id, qd)}
-                              className={cn(
-                                'py-1 rounded-[8px] text-[10px] font-extrabold border cursor-pointer',
-                                done
-                                  ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
-                                  : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border)]'
-                              )}
-                            >
-                              Q{idx + 1}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </StitchCard>
+        <div className="space-y-6">
+          {renderAddHabitBar()}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {renderWeeklyHabitsCard()}
+            {renderMonthlyHabitsCard()}
+            {renderYearlyHabitsCard()}
+          </div>
         </div>
       )}
 
@@ -1246,6 +1507,105 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           )}
         </StitchCard>
       )}
+
+      {/* Edit Habit Dialog */}
+      <StitchDialog
+        open={Boolean(editingHabit)}
+        onOpenChange={(open) => {
+          if (!open) setEditingHabit(null);
+        }}
+      >
+        <StitchDialogContent className="w-[min(92vw,440px)]">
+          <StitchDialogTitle className="text-lg font-extrabold text-[var(--c-tertiary)]">
+            Edit Habit
+          </StitchDialogTitle>
+          <StitchDialogDescription className="text-xs font-semibold text-[var(--c-muted)] mt-1">
+            Rename your habit, switch its rhythm, or adjust your weekly target.
+          </StitchDialogDescription>
+
+          <form onSubmit={handleSaveEditHabit} className="mt-4 space-y-3.5">
+            <label className="block space-y-1">
+              <span className="text-xs font-extrabold text-[var(--c-tertiary)]">Habit Name</span>
+              <input
+                type="text"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                maxLength={140}
+                required
+                className="w-full chest-input px-3.5 py-2 text-xs"
+              />
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-extrabold text-[var(--c-tertiary)]">Rhythm</span>
+                <select
+                  value={editCadence}
+                  onChange={(e) => setEditCadence(e.target.value as HabitCadence)}
+                  className="w-full chest-input px-3 py-2 text-xs"
+                >
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-extrabold text-[var(--c-tertiary)]">Life Area</span>
+                <select
+                  value={editArea}
+                  onChange={(e) => setEditArea(e.target.value as LifeArea)}
+                  className="w-full chest-input px-3 py-2 text-xs"
+                >
+                  {Object.entries(LIFE_AREA_META).map(([k, m]) => (
+                    <option key={k} value={k}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {editCadence === 'daily' && (
+              <label className="block space-y-1">
+                <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                  Weekly Goal
+                </span>
+                <select
+                  value={editWeeklyGoal}
+                  onChange={(e) => setEditWeeklyGoal(Number(e.target.value))}
+                  className="w-full chest-input px-3 py-2 text-xs"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <option key={n} value={n}>
+                      Goal: {n} days / week
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--c-border)]">
+              <StitchButton
+                type="button"
+                variant="outlined"
+                size="sm"
+                onClick={() => setEditingHabit(null)}
+              >
+                Cancel
+              </StitchButton>
+              <StitchButton
+                type="submit"
+                size="sm"
+                disabled={savingEdit || !editTitle.trim()}
+              >
+                {savingEdit ? 'Saving...' : 'Save Changes'}
+              </StitchButton>
+            </div>
+          </form>
+        </StitchDialogContent>
+      </StitchDialog>
     </div>
   );
 };

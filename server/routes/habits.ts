@@ -148,13 +148,17 @@ export function createHabitsRouter(options: {
       const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
       const daysInMonth = getDaysInMonth(year, month);
       const monthEnd = `${year}-${String(month).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
-      // Fetch extra history for accurate streak calculations across month boundaries
+      // Fetch extra history for cross-month streaks plus the full selected year so Yearly Q1–Q4 ticks always display
       const lookbackStart = addCalendarDays(monthStart, -60);
-      const queryEnd = monthEnd > todayStr ? monthEnd : todayStr;
+      const yearStart = `${year}-01-01`;
+      const yearEnd = `${year}-12-31`;
+      const queryStart = lookbackStart < yearStart ? lookbackStart : yearStart;
+      let queryEnd = monthEnd > todayStr ? monthEnd : todayStr;
+      if (yearEnd > queryEnd) queryEnd = yearEnd;
 
       const [habits, logs, monthlyLearning] = await Promise.all([
         growthStore.listHabits(userId, true),
-        growthStore.listHabitLogs(userId, lookbackStart, queryEnd),
+        growthStore.listHabitLogs(userId, queryStart, queryEnd),
         growthStore.getMonthlyLearning(userId, year, month),
       ]);
 

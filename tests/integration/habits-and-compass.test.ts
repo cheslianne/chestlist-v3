@@ -173,4 +173,58 @@ describe('Integration: Phase C Habits, Growing Tree, Life Compass & Goals', () =
       .set('Authorization', 'Bearer token-user-b');
     expect(userBDelete.status).toBe(404);
   });
+
+  it('persists weekly and yearly habits, keeps Q1 ticks visible in December monthly payload, and supports cadence edits', async () => {
+    const { app } = setupGrowthServer();
+
+    const weeklyRes = await request(app)
+      .post('/api/v1/habits')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ title: 'Sunday room reset', cadence: 'weekly', lifeArea: 'home' });
+    expect(weeklyRes.status).toBe(201);
+    const weeklyId = weeklyRes.body.data.habit.id as string;
+
+    const yearlyRes = await request(app)
+      .post('/api/v1/habits')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ title: 'Read 12 books', cadence: 'yearly', lifeArea: 'growth' });
+    expect(yearlyRes.status).toBe(201);
+    const yearlyId = yearlyRes.body.data.habit.id as string;
+
+    // Tick Week 2 in December and Q1 (Jan 1) for the yearly habit
+    await request(app)
+      .put(`/api/v1/habits/${weeklyId}/tick`)
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ logDate: '2026-12-08', completed: true });
+    await request(app)
+      .put(`/api/v1/habits/${yearlyId}/tick`)
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ logDate: '2026-01-01', completed: true });
+
+    const decPayload = await request(app)
+      .get('/api/v1/habits/monthly?year=2026&month=12')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(decPayload.status).toBe(200);
+
+    const habitIds = (decPayload.body.data.habits as Array<{ id: string }>).map((h) => h.id);
+    expect(habitIds).toContain(weeklyId);
+    expect(habitIds).toContain(yearlyId);
+
+    const logPairs = (
+      decPayload.body.data.logs as Array<{ habitId: string; logDate: string; completed: boolean }>
+    )
+      .filter((l) => l.completed)
+      .map((l) => `${l.habitId}:${l.logDate}`);
+    expect(logPairs).toContain(`${weeklyId}:2026-12-08`);
+    expect(logPairs).toContain(`${yearlyId}:2026-01-01`);
+
+    // Allow switching a habit's cadence via PATCH
+    const patchRes = await request(app)
+      .patch(`/api/v1/habits/${weeklyId}`)
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ title: 'Monthly deep clean', cadence: 'monthly' });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.habit.cadence).toBe('monthly');
+    expect(patchRes.body.data.habit.title).toBe('Monthly deep clean');
+  });
 });

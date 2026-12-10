@@ -371,7 +371,7 @@ export async function createHabit(input: {
 
 export async function updateHabit(
   habitId: string,
-  patch: Partial<Pick<HabitRecord, 'title' | 'weeklyGoalCount' | 'lifeArea' | 'color' | 'isArchived'>>
+  patch: Partial<Pick<HabitRecord, 'title' | 'cadence' | 'weeklyGoalCount' | 'lifeArea' | 'color' | 'isArchived'>>
 ): Promise<HabitRecord> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemoHabitsState();
