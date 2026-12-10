@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RefreshCw, Trash2, Music2, ExternalLink, Quote } from 'lucide-react';
+import {
+  Play,
+  Pause,
+  RefreshCw,
+  Trash2,
+  Music2,
+  ExternalLink,
+  Quote,
+  SlidersHorizontal,
+} from 'lucide-react';
+import * as api from '../api';
 import { AttachedSong } from '../types';
 import { buildSpotifySearchUrl } from '../domain/songs';
 import { formatLyricTimestamp } from '../domain/lyrics';
@@ -20,7 +30,7 @@ function formatSeconds(sec: number): string {
 
 export const AttachedSongPlayer: React.FC<AttachedSongPlayerProps> = (props) => (
   <AttachedSongPlayerInner
-    key={`${props.song.trackId}:${props.song.previewUrl ?? ''}:${props.song.clipStartSec ?? 0}`}
+    key={`${props.song.trackId}:${props.song.previewUrl ?? ''}:${props.song.clipStartSec ?? 0}:${props.song.clipEndSec ?? ''}`}
     {...props}
   />
 );
@@ -40,6 +50,14 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
       ? song.clipEndSec
       : null;
 
+  const [resolvedPreviewUrl, setResolvedPreviewUrl] = useState<string | null>(
+    song.previewUrl ?? null
+  );
+  const [resolvedArtworkUrl, setResolvedArtworkUrl] = useState<string | null>(
+    song.artworkUrl ?? null
+  );
+  const [resolvingPreview, setResolvingPreview] = useState<boolean>(!song.previewUrl);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [previewSeconds, setPreviewSeconds] = useState(initialClipStart);
   const [durationSeconds, setDurationSeconds] = useState(30);
@@ -49,11 +67,39 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const intervalRef = useRef<number | null>(null);
 
-  const hasRealAudio = Boolean(song.previewUrl) && !audioFailed;
+  const hasRealAudio = Boolean(resolvedPreviewUrl) && !audioFailed;
   const fullSongUrl = song.externalUrl || buildSpotifySearchUrl(song.title, song.artist);
   const hasCustomClip = initialClipStart > 0 || clipEndLimit !== null;
 
-  // Silent fallback timer ONLY if an older saved entry has no previewUrl
+  // Auto-resolve missing preview/artwork for older attached tracks so audio preview works immediately
+  useEffect(() => {
+    if (song.previewUrl && song.artworkUrl) {
+      return;
+    }
+    let active = true;
+    void api
+      .fetchSongPreview({ title: song.title, artist: song.artist })
+      .then((res) => {
+        if (!active) return;
+        if (res.previewUrl) {
+          setResolvedPreviewUrl((prev) => prev || res.previewUrl);
+          setAudioFailed(false);
+        }
+        if (res.artworkUrl) {
+          setResolvedArtworkUrl((prev) => prev || res.artworkUrl);
+          setArtworkBroken(false);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setResolvingPreview(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [song.title, song.artist, song.previewUrl, song.artworkUrl]);
+
+  // Silent fallback timer ONLY if no previewUrl could be resolved
   useEffect(() => {
     if (hasRealAudio) {
       if (intervalRef.current) {
@@ -151,11 +197,11 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   return (
     <div className="w-full max-w-full overflow-hidden chest-card p-4 sm:p-5 bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xs rounded-[20px] transition-all">
       {/* Real HTML5 Audio element when track has a 30s preview URL */}
-      {song.previewUrl && (
+      {resolvedPreviewUrl && (
         <audio
           ref={audioRef}
-          src={song.previewUrl}
-          preload="none"
+          src={resolvedPreviewUrl}
+          preload="metadata"
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration;
             if (Number.isFinite(d) && d > 0) {
@@ -210,9 +256,9 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               style={{ backgroundColor: song.coverColor || 'var(--color-container)' }}
               className="w-11 h-11 rounded-full border-2 border-white/80 shadow-xs flex items-center justify-center relative z-10 overflow-hidden"
             >
-              {song.artworkUrl && !artworkBroken && (
+              {resolvedArtworkUrl && !artworkBroken && (
                 <img
-                  src={song.artworkUrl}
+                  src={resolvedArtworkUrl}
                   alt=""
                   onError={() => setArtworkBroken(true)}
                   className="absolute inset-0 w-full h-full object-cover"
@@ -252,17 +298,17 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               </p>
             </div>
 
-            {/* Action buttons: Pick/Edit Lyric, Open Full Song, Change & Remove */}
+            {/* Action buttons: Pick/Edit Part, Open Full Song, Change & Remove */}
             <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
               {onEditLyric && (
                 <button
                   type="button"
                   onClick={onEditLyric}
                   className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-secondary)] bg-[var(--c-secondary-soft)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                  title="Navigate lyrics & choose the part you relate to"
+                  title="Slide and choose the exact audio clip part you want"
                 >
-                  <Quote className="w-3 h-3 shrink-0" />
-                  <span>{song.relatableLyric ? 'Edit lyric' : 'Pick lyric'}</span>
+                  <SlidersHorizontal className="w-3 h-3 shrink-0" />
+                  <span>{hasCustomClip || song.relatableLyric ? 'Edit clip' : 'Pick part'}</span>
                 </button>
               )}
               <a
@@ -296,8 +342,8 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
             </div>
           </div>
 
-          {/* Highlighted Relatable Lyric Quote */}
-          {song.relatableLyric && (
+          {/* Highlighted Optional Snippet Quote (hidden in Music-only minimal mode) */}
+          {song.relatableLyric && song.clipStyle !== 'minimal' && (
             <div className="rounded-[12px] bg-[var(--c-primary-soft)]/70 border border-[var(--c-border)] px-3 py-2 text-left flex items-start gap-2">
               <Quote className="w-3.5 h-3.5 text-[var(--c-primary)] shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
@@ -367,9 +413,11 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                       : isPlaying
                         ? 'Playing 30s Preview'
                         : '30s Audio Preview'
-                    : isPlaying
-                      ? 'Visual Spin Only'
-                      : 'No Audio Preview'}
+                    : resolvingPreview
+                      ? 'Finding Preview...'
+                      : isPlaying
+                        ? 'Visual Spin Only'
+                        : 'No Audio Preview'}
                 </span>
                 <span className="shrink-0">{formatSeconds(durationSeconds)}</span>
               </div>
@@ -379,8 +427,10 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
           {/* Informational Muted Note */}
           <p className="text-[11px] text-[var(--c-muted)] leading-relaxed text-center sm:text-left">
             {hasRealAudio
-              ? '30-second preview plays right here · Tap "Pick lyric" to highlight your favorite line or "Open full" to listen.'
-              : 'No 30s audio preview was returned for this track · Tap "Pick lyric" to save your favorite line or "Open full" to listen.'}
+              ? '30-second audio preview plays right here · Tap "Pick part" to slide your favorite clip or "Open full" to listen.'
+              : resolvingPreview
+                ? 'Finding a 30-second studio audio preview for this song…'
+                : 'Audio preview unavailable for this track right now · Tap "Pick part" or "Open full" to listen.'}
           </p>
         </div>
       </div>

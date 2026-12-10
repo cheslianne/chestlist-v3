@@ -340,6 +340,8 @@ export interface AttachedSong {
   clipStartSec?: number | null;
   /** Chosen end second inside the 30s audio preview */
   clipEndSec?: number | null;
+  /** Visual card mode picked in the Instagram-style music clip scrubber */
+  clipStyle?: 'card' | 'lyric' | 'minimal';
 }
 
 export interface SongFeedbackRecord {

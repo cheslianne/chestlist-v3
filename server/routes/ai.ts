@@ -740,10 +740,15 @@ export function createAiRouter(options: {
     liveTrackCache.set(key, { hit, expiresAt: Date.now() + TRACK_CACHE_TTL_MS });
   }
 
-  async function queryItunes(query: string, limit: number, country = 'PH'): Promise<LiveTrackHit[]> {
+  async function queryItunes(
+    query: string,
+    limit: number,
+    country = 'PH',
+    timeoutMs = 1800
+  ): Promise<LiveTrackHit[]> {
     try {
       const url = `https://itunes.apple.com/search?media=music&entity=song&country=${country}&limit=${limit}&term=${encodeURIComponent(query)}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(1800) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!r.ok) return [];
       const json = (await r.json()) as {
         results?: Array<{
@@ -778,10 +783,14 @@ export function createAiRouter(options: {
     }
   }
 
-  async function queryDeezer(query: string, limit: number): Promise<LiveTrackHit[]> {
+  async function queryDeezer(
+    query: string,
+    limit: number,
+    timeoutMs = 1800
+  ): Promise<LiveTrackHit[]> {
     try {
       const url = `https://api.deezer.com/search?limit=${limit}&q=${encodeURIComponent(query)}`;
-      const r = await fetch(url, { signal: AbortSignal.timeout(1800) });
+      const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!r.ok) return [];
       const json = (await r.json()) as {
         data?: Array<{
@@ -816,36 +825,57 @@ export function createAiRouter(options: {
     }
   }
 
+  function getPrimaryArtist(artist: string): string {
+    return artist
+      .replace(/\s*(?:feat\.?|ft\.?|featuring|with|&|,|x)\s+.*/i, '')
+      .trim() || artist.trim();
+  }
+
   async function resolveVerifiedTrack(
     title: string,
     artist: string,
-    langHint?: string
+    langHint?: string,
+    timeoutMs = 1800
   ): Promise<LiveTrackHit | null> {
     if (config.nodeEnv === 'test') return null;
 
-    const cacheKey = `${normalizeTrackText(title)}::${normalizeTrackText(artist)}`;
+    const cleanTitle = normalizeTrackText(title) || title.trim();
+    const primaryArtist = getPrimaryArtist(artist);
+    const cacheKey = `${cleanTitle}::${normalizeTrackText(primaryArtist)}`;
     const cached = liveTrackCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+    if (cached && cached.expiresAt > Date.now() && (cached.hit?.previewUrl || timeoutMs <= 1800)) {
       return cached.hit;
     }
 
-    const searchTerm = `${title} ${artist}`.trim();
-    const itunesCountry =
+    const searchTerm = `${title.replace(/\s*\([^)]*\)/g, '').trim()} ${primaryArtist}`.trim();
+    const primaryCountry =
       langHint === 'Korean' || langHint === 'Chinese' || langHint === 'Japanese' ? 'US' : 'PH';
+    const secondaryCountry = primaryCountry === 'PH' ? 'US' : 'PH';
+    const limit = timeoutMs > 2000 ? 8 : 5;
 
-    // Query iTunes & Deezer IN PARALLEL (~300–600ms total instead of 4–7s sequential!)
-    const [itunesRes, deezerRes] = await Promise.allSettled([
-      queryItunes(searchTerm, 5, itunesCountry),
-      queryDeezer(searchTerm, 5),
+    // Query iTunes (primary + secondary storefront) & Deezer IN PARALLEL for maximum 30s preview hit rate
+    const [itunesPrimary, itunesSecondary, deezerRes] = await Promise.allSettled([
+      queryItunes(searchTerm, limit, primaryCountry, timeoutMs),
+      queryItunes(searchTerm, limit, secondaryCountry, timeoutMs),
+      queryDeezer(searchTerm, limit, timeoutMs),
     ]);
 
     const combinedHits: LiveTrackHit[] = [
-      ...(itunesRes.status === 'fulfilled' ? itunesRes.value : []),
+      ...(itunesPrimary.status === 'fulfilled' ? itunesPrimary.value : []),
+      ...(itunesSecondary.status === 'fulfilled' ? itunesSecondary.value : []),
       ...(deezerRes.status === 'fulfilled' ? deezerRes.value : []),
     ];
 
-    const best = pickBestLiveTrackMatch(title, artist, combinedHits, 32);
-    setCachedTrack(cacheKey, best);
+    // Prefer a verified match WITH a playable 30s preview whenever available
+    const playableHits = combinedHits.filter((h) => Boolean(h.previewUrl));
+    const bestPlayable =
+      playableHits.length > 0
+        ? pickBestLiveTrackMatch(title, primaryArtist, playableHits, 28)
+        : null;
+    const best = bestPlayable ?? pickBestLiveTrackMatch(title, primaryArtist, combinedHits, 28);
+    if (best) {
+      setCachedTrack(cacheKey, best);
+    }
     return best;
   }
 
@@ -1404,6 +1434,28 @@ Rules:
 
     const result = await fetchLyricsFromLrcLib(title, artist, album);
     res.status(200).json(result);
+  });
+
+  router.get('/song-preview', ...guards, async (req: Request, res: Response) => {
+    const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
+    const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 140) : '';
+
+    if (!title || !artist) {
+      res.status(400).json({
+        error: 'bad_request',
+        message: 'Song title and artist are required.',
+      });
+      return;
+    }
+
+    const best = await resolveVerifiedTrack(title, artist, undefined, 3200);
+    res.status(200).json({
+      previewUrl: best?.previewUrl ?? null,
+      artworkUrl: best?.artworkUrl ?? null,
+      externalUrl: best?.externalUrl ?? null,
+      durationMs: best?.durationMs ?? null,
+      provider: best?.provider ?? null,
+    });
   });
 
   return router;

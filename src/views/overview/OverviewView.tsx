@@ -26,6 +26,7 @@ import {
 import { HabitTreeIllustration } from '../../components/HabitTreeIllustration';
 import { ChestyIllustration } from '../../components/ChestyIllustration';
 import { ChestyClosetModal } from '../../components/ChestyClosetModal';
+import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { checkinCompanion } from '../../services/companion';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
@@ -545,8 +546,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </StitchCard>
         </div>
 
-        {/* Right 5 Cols: Energy & Cycle Pulse + Money Pulse */}
+        {/* Right 5 Cols: Daily Affirmation Sticky Note + Energy & Cycle Pulse + Money Pulse */}
         <div className="lg:col-span-5 space-y-5">
+          <AffirmationStickyNote
+            selectedDate={selectedDate}
+            affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
+            onSaved={onRefreshAll}
+            showToast={showToast}
+            compact
+          />
+
           {/* Energy & Cycle Check-in Card (Discrete Mode aware!) */}
           <StitchCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">

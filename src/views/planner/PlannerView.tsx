@@ -11,7 +11,6 @@ import {
   Sparkles,
   FolderKanban,
   Wallet,
-  Sun,
   Upload,
   X,
   Pencil,
@@ -24,6 +23,8 @@ import {
   StitchMedallion,
   StitchProgressTrack,
 } from '../../components/ui';
+import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
+import { BibleVerseCard } from '../../components/BibleVerseCard';
 import { ChecklistTab } from '../../components/ChecklistTab';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
@@ -172,10 +173,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [editBlockPriority, setEditBlockPriority] = useState<TaskPriority>('high');
   const [savingBlockEdit, setSavingBlockEdit] = useState(false);
 
-  // Daily Plan form state (Affirmation, Hydration, Notes, End-of-Day)
-  const [affirmation, setAffirmation] = useState('');
-  const [savedAffirmation, setSavedAffirmation] = useState('');
-  const [savingAffirmation, setSavingAffirmation] = useState(false);
+  // Daily Plan form state (Hydration, Notes, End-of-Day; Daily Affirmation is handled by AffirmationStickyNote)
   const [hydrationTarget, setHydrationTarget] = useState(8);
   const [hydrationCups, setHydrationCups] = useState(0);
   const [dailyNotes, setDailyNotes] = useState('');
@@ -282,18 +280,12 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   if (data?.dailyPlan && dailyPlanSyncKey !== lastPlanSyncKey) {
     setLastPlanSyncKey(dailyPlanSyncKey);
     const dp = data.dailyPlan;
-    const switchedDate = dp.planDate !== lastPlanDate;
-    if (switchedDate) {
+    if (dp.planDate !== lastPlanDate) {
       setLastPlanDate(dp.planDate);
-      setAffirmation(dp.affirmation || '');
-      setSavedAffirmation(dp.affirmation || '');
       setDailyNotes(dp.dailyNotes || '');
       setEodWin(dp.eodWin || '');
       setEodGratitude(dp.eodGratitude || '');
       setEodTomorrowPlan(dp.eodTomorrowPlan || '');
-    } else if (affirmation === savedAffirmation) {
-      setAffirmation(dp.affirmation || '');
-      setSavedAffirmation(dp.affirmation || '');
     }
     setHydrationTarget(dp.hydrationTarget || 8);
     setHydrationCups(dp.hydrationCups || 0);
@@ -492,39 +484,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     }
   };
 
-  const handleSaveAffirmation = async (options?: { silent?: boolean }) => {
-    const trimmed = affirmation.trim();
-    if (savingAffirmation) return;
-    if (trimmed === savedAffirmation && options?.silent) return;
-    setSavingAffirmation(true);
-    try {
-      await saveDailyPlan(selectedDate, { affirmation: trimmed });
-      setAffirmation(trimmed);
-      setSavedAffirmation(trimmed);
-      await onRefreshPlanner();
-      if (!options?.silent) {
-        showToast?.('Daily affirmation saved.');
-      }
-    } catch (err) {
-      showToast?.(err instanceof Error ? err.message : 'Could not save affirmation.');
-    } finally {
-      setSavingAffirmation(false);
-    }
-  };
-
   const handleToggleHydration = async (cupIndex: number) => {
     const nextCups = cupIndex + 1 === hydrationCups ? cupIndex : cupIndex + 1;
     setHydrationCups(nextCups);
     try {
-      const trimmedAff = affirmation.trim();
-      await saveDailyPlan(selectedDate, {
-        hydrationCups: nextCups,
-        hydrationTarget,
-        ...(trimmedAff !== savedAffirmation ? { affirmation: trimmedAff } : {}),
-      });
-      if (trimmedAff !== savedAffirmation) {
-        setSavedAffirmation(trimmedAff);
-      }
+      await saveDailyPlan(selectedDate, { hydrationCups: nextCups, hydrationTarget });
       await onRefreshPlanner();
     } catch {
       // keep optimistic UI
@@ -534,9 +498,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const handleSaveReflection = async () => {
     setSavingDailyPlan(true);
     try {
-      const trimmedAff = affirmation.trim();
       await saveDailyPlan(selectedDate, {
-        affirmation: trimmedAff,
         hydrationTarget,
         hydrationCups,
         dailyNotes,
@@ -544,10 +506,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         eodGratitude,
         eodTomorrowPlan,
       });
-      setAffirmation(trimmedAff);
-      setSavedAffirmation(trimmedAff);
       await onRefreshPlanner();
-      showToast?.('Daily affirmation & reflection saved.');
+      showToast?.('Daily notes & reflection saved.');
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not save daily reflection.');
     } finally {
@@ -642,8 +602,16 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* Left 7 Cols: Top 3 Priorities + Custom Time Blocks */}
+            {/* Left 7 Cols: Pinned Daily Affirmation Sticky Note + Top 3 Priorities + Custom Time Blocks */}
             <div className="lg:col-span-7 space-y-5">
+              <AffirmationStickyNote
+                key={selectedDate}
+                selectedDate={selectedDate}
+                affirmation={data?.dailyPlan?.affirmation ?? ''}
+                onSaved={onRefreshPlanner}
+                showToast={showToast}
+              />
+
               {/* Top 3 Priorities & Daily Tasks */}
               <StitchCard className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -1102,63 +1070,15 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               </StitchCard>
             </div>
 
-            {/* Right 5 Cols: Affirmation + Hydration + End-of-Day Reflection */}
+            {/* Right 5 Cols: Bible Verse of the Day + Hydration + Focus Timer + End-of-Day Reflection */}
             <div className="lg:col-span-5 space-y-5">
-              {/* Affirmation & Hydration Cups */}
+              {/* Bible Verse of the Day & Hydration Cups */}
               <StitchCard className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="daily-affirmation"
-                      className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5"
-                    >
-                      <Sun className="w-4 h-4 text-[var(--c-primary)]" />
-                      <span>Daily Affirmation</span>
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      {affirmation.trim() === savedAffirmation && savedAffirmation.length > 0 ? (
-                        <span className="text-[10px] font-extrabold text-[var(--c-secondary)] px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)]">
-                          Saved ✓
-                        </span>
-                      ) : (
-                        <StitchButton
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={savingAffirmation || affirmation.trim() === savedAffirmation}
-                          onClick={() => void handleSaveAffirmation()}
-                          className="h-7 px-2.5 text-[11px]"
-                        >
-                          {savingAffirmation ? 'Saving...' : 'Save'}
-                        </StitchButton>
-                      )}
-                    </div>
-                  </div>
-                  <textarea
-                    id="daily-affirmation"
-                    rows={2}
-                    value={affirmation}
-                    onChange={(e) => setAffirmation(e.target.value)}
-                    onBlur={() => {
-                      if (affirmation.trim() !== savedAffirmation) {
-                        void handleSaveAffirmation({ silent: true });
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                        e.preventDefault();
-                        void handleSaveAffirmation();
-                      }
-                    }}
-                    placeholder="e.g., One calm focus block at a time."
-                    maxLength={280}
-                    className="w-full chest-input px-3.5 py-2.5 text-xs leading-relaxed resize-y min-h-[64px]"
-                  />
-                  <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--c-muted)]">
-                    <span>Auto-saves when you click away or press Save</span>
-                    <span className="tabular-numbers">{affirmation.length}/280</span>
-                  </div>
-                </div>
+                <BibleVerseCard
+                  key={selectedDate}
+                  selectedDate={selectedDate}
+                  showToast={showToast}
+                />
 
                 <div className="space-y-2.5 pt-2 border-t border-[var(--c-border)]">
                   <div className="flex items-center justify-between">

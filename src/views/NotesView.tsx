@@ -1586,7 +1586,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
             className="w-full sm:max-w-md h-auto max-h-[88vh] sm:max-h-full sm:h-full bg-[var(--c-card-pure)] rounded-t-[24px] sm:rounded-t-none sm:rounded-l-[24px] shadow-2xl border-t sm:border-t-0 sm:border-l border-[var(--c-border-strong)] flex flex-col self-end sm:self-auto"
             role="dialog"
             aria-modal="true"
-            aria-label="Pick relatable lyric and song clip"
+            aria-label="Pick song clip and style"
             onClick={(e) => e.stopPropagation()}
           >
             <SongLyricPicker
@@ -1604,11 +1604,14 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         lyricTimestampSec: selection.lyricTimestampSec,
                         clipStartSec: selection.clipStartSec,
                         clipEndSec: selection.clipEndSec,
+                        clipStyle: selection.clipStyle,
+                        previewUrl: selection.previewUrl ?? prev.previewUrl,
+                        artworkUrl: selection.artworkUrl ?? prev.artworkUrl,
                       }
                     : prev
                 );
                 setIsLyricPickerOpen(false);
-                showToast?.('Relatable lyric & clip updated — save your entry to keep it.');
+                showToast?.('Music clip updated — save your entry to keep it.');
               }}
             />
           </div>

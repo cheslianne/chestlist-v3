@@ -15,7 +15,6 @@ import {
   Heart,
   ThumbsDown,
   SlidersHorizontal,
-  Quote,
 } from 'lucide-react';
 import {
   CatalogSong,
@@ -324,14 +323,15 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
       artist: song.artist,
       album: song.album,
       durationMs: song.durationMs,
-      previewUrl: song.previewUrl ?? null,
-      artworkUrl: song.artworkUrl ?? null,
+      previewUrl: selection?.previewUrl ?? song.previewUrl ?? null,
+      artworkUrl: selection?.artworkUrl ?? song.artworkUrl ?? null,
       externalUrl: song.externalUrl ?? buildSpotifySearchUrl(song.title, song.artist),
       coverColor: song.coverColor,
       relatableLyric: selection?.relatableLyric ?? null,
       lyricTimestampSec: selection?.lyricTimestampSec ?? null,
       clipStartSec: selection?.clipStartSec ?? null,
       clipEndSec: selection?.clipEndSec ?? null,
+      clipStyle: selection?.clipStyle ?? 'card',
     });
     setLyricPickerSong(null);
     onClose();
@@ -655,17 +655,17 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                       </div>
                     </div>
 
-                    {/* Mini Learning, Pick Lyric & External Open Bar */}
+                    {/* Mini Learning, Pick Part & External Open Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--c-border)]/70">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleOpenLyricPicker(song)}
                           className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
-                          title="Choose the exact lyric line and clip part you relate to"
+                          title="Slide and choose the exact audio clip part you want"
                         >
-                          <Quote className="w-2.5 h-2.5" />
-                          <span>Pick lyric</span>
+                          <SlidersHorizontal className="w-2.5 h-2.5" />
+                          <span>Pick part</span>
                         </button>
 
                         <button
@@ -716,7 +716,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         {/* Panel Footer */}
         <div className="p-4 border-t border-[var(--c-border)] bg-[var(--c-card)] rounded-b-[24px] sm:rounded-b-none text-center shrink-0">
           <p className="text-[11px] font-medium text-[var(--c-muted)]">
-            Songs match your diary entry first · Tap <strong>Pick lyric</strong> to choose the exact line &amp; part you relate to.
+            Songs match your diary entry first · Tap <strong>Pick part</strong> to slide &amp; preview your favorite clip.
           </p>
         </div>
         </>

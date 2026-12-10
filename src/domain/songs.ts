@@ -156,9 +156,9 @@ export function scoreLiveTrackMatch(
     score -= 90;
   }
 
-  // Prefer playable 30-second previews
+  // Strongly prefer playable 30-second audio previews
   if (hit.previewUrl) {
-    score += 12;
+    score += 32;
   }
 
   return score;

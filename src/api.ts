@@ -7000,6 +7000,42 @@ export async function fetchSongLyrics(input: {
   }
 }
 
+export async function fetchSongPreview(input: {
+  title: string;
+  artist: string;
+}): Promise<{
+  previewUrl: string | null;
+  artworkUrl: string | null;
+  externalUrl: string | null;
+  durationMs: number | null;
+}> {
+  const empty = { previewUrl: null, artworkUrl: null, externalUrl: null, durationMs: null };
+  const title = input.title.trim();
+  const artist = input.artist.trim();
+  if (!title || !artist) return empty;
+
+  try {
+    const authHeaders = await getBearerAuthHeaders();
+    const params = new URLSearchParams({ title, artist });
+    const res = await fetch(`/api/song-preview?${params.toString()}`, {
+      method: 'GET',
+      headers: authHeaders,
+      credentials: 'include',
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return empty;
+    const data = (await res.json()) as Partial<typeof empty>;
+    return {
+      previewUrl: typeof data.previewUrl === 'string' && data.previewUrl ? data.previewUrl : null,
+      artworkUrl: typeof data.artworkUrl === 'string' && data.artworkUrl ? data.artworkUrl : null,
+      externalUrl: typeof data.externalUrl === 'string' && data.externalUrl ? data.externalUrl : null,
+      durationMs: typeof data.durationMs === 'number' ? data.durationMs : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 export async function getLifeNotes(): Promise<LifeNote[]> {
   return getDiaryEntries();
 }
