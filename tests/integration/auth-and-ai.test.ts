@@ -251,6 +251,24 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     );
     expect(location).toContain('code_challenge_method=S256');
   });
+
+  it('exempts Spotify handoff polling from the general API rate limiter', async () => {
+    const { app: limitedApp } = createApp({
+      config,
+      enableRateLimits: true,
+    });
+    const healthRes = await request(limitedApp).get('/api/health');
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers['ratelimit']).toBeDefined();
+
+    const spotifyRes = await request(limitedApp).get(
+      '/api/spotify/result?handoffId=rate-limit-check'
+    );
+    expect(spotifyRes.status).toBe(200);
+    expect(spotifyRes.body.ready).toBe(false);
+    expect(spotifyRes.headers['ratelimit']).toBeUndefined();
+    expect(spotifyRes.headers['ratelimit-limit']).toBeUndefined();
+  });
 });
 
 

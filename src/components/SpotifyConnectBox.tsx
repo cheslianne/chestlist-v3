@@ -41,7 +41,9 @@ export const SpotifyConnectBox: React.FC<SpotifyConnectBoxProps> = ({
       : 'http://127.0.0.1:3000/spotify-callback';
 
   useEffect(() => {
-    void checkPendingSpotifyHandoff();
+    void checkPendingSpotifyHandoff().then(() => {
+      setConnecting(isSpotifyConnectPending());
+    });
     return subscribeSpotifySession((next) => {
       setSession(next);
       if (next) {

@@ -1,11 +1,11 @@
 import rateLimit from 'express-rate-limit';
 
-export function createRateLimiters(enabled: boolean = true) {
+export function createRateLimiters(enabled: boolean = true, isProd: boolean = true) {
   const skip = () => !enabled;
 
   const apiLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 120,
+    limit: isProd ? 120 : 600,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip,

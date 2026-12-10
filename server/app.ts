@@ -95,7 +95,8 @@ export function createApp(options: CreateAppOptions = {}): {
   app.use(cookieParser());
 
   const { apiLimiter, aiLimiter, pinLimiter } = createRateLimiters(
-    options.enableRateLimits ?? config.nodeEnv !== 'test'
+    options.enableRateLimits ?? config.nodeEnv !== 'test',
+    config.isProd
   );
 
   const notesStore: NotesSecurityStore =
@@ -131,6 +132,9 @@ export function createApp(options: CreateAppOptions = {}): {
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
 
+  // Mount Spotify PKCE OAuth bridge before general API rate limiter so popup handoff polling never exhausts API quota
+  app.use(createSpotifyAuthRouter(config));
+
   app.use('/api', apiLimiter);
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -158,7 +162,6 @@ export function createApp(options: CreateAppOptions = {}): {
 
   app.use('/api', aiRouter);
   app.use('/api/v1/ai', aiRouter);
-  app.use(createSpotifyAuthRouter(config));
 
   app.use(
     '/api/v1/notes',

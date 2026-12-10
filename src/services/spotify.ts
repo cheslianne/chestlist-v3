@@ -433,7 +433,7 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
         return;
       }
       void checkPendingSpotifyHandoff();
-    }, 750);
+    }, 1000);
   });
 }
 

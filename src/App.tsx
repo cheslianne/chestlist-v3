@@ -291,15 +291,15 @@ function ChestlistApp() {
         diaryData,
       ] = await Promise.all([
         api.getFinancialHealth(),
-        api.getExpenses(),
-        api.getCategories(false),
-        api.getUseSubcategoriesSetting(),
-        api.getCategoryLimits(),
-        api.getSavingsGoals(),
-        api.getDebts(true),
-        api.getAccounts(),
-        api.getChecklist(),
-        api.getDiaryEntries(),
+        api.getExpenses().catch(() => []),
+        api.getCategories(false).catch(() => []),
+        api.getUseSubcategoriesSetting().catch(() => true),
+        api.getCategoryLimits().catch(() => []),
+        api.getSavingsGoals().catch(() => []),
+        api.getDebts(true).catch(() => []),
+        api.getAccounts().catch(() => []),
+        api.getChecklist().catch(() => []),
+        api.getDiaryEntries().catch(() => []),
       ]);
 
       setFinancialHealth(healthData);
