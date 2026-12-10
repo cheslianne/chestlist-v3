@@ -2,11 +2,28 @@ import crypto from 'node:crypto';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import type { ServerConfig } from '../config.ts';
 
+export interface SpotifyBridgeSession {
+  accessToken: string;
+  refreshToken: string | null;
+  expiresAt: number;
+  clientId: string;
+  displayName: string;
+  isPremium: boolean;
+}
+
 interface PendingSpotifyAuth {
   verifier: string;
   clientId: string;
   redirectUri: string;
   returnOrigin: string;
+  handoffId: string;
+  expiresAt: number;
+}
+
+interface CompletedSpotifyHandoff {
+  ok: boolean;
+  session: SpotifyBridgeSession | null;
+  error: string | null;
   expiresAt: number;
 }
 
@@ -32,7 +49,10 @@ function escapeHtml(text: string): string {
 }
 
 function safeInlineJson(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
 }
 
 function isAllowedReturnOrigin(origin: string, config: ServerConfig): boolean {
@@ -72,14 +92,7 @@ function renderPopupResultPage(params: {
   title: string;
   message: string;
   returnOrigin: string;
-  session?: {
-    accessToken: string;
-    refreshToken: string | null;
-    expiresAt: number;
-    clientId: string;
-    displayName: string;
-    isPremium: boolean;
-  };
+  session?: SpotifyBridgeSession;
   error?: string;
 }): { html: string; nonce: string } {
   const nonce = crypto.randomBytes(16).toString('base64');
@@ -120,19 +133,22 @@ function renderPopupResultPage(params: {
       try {
         if (window.opener && !window.opener.closed) {
           window.opener.postMessage(payload, targetOrigin);
-          if (payload.ok) {
-            setTimeout(function () { window.close(); }, 350);
-          }
         }
       } catch (e) {}
+      if (payload.ok) {
+        setTimeout(function () {
+          try { window.close(); } catch (e) {}
+        }, 250);
+      }
       var btn = document.getElementById('close-btn');
       if (btn) {
         btn.addEventListener('click', function () {
-          if (window.opener && !window.opener.closed) {
-            window.close();
-          } else {
-            window.location.replace(targetOrigin + '/');
-          }
+          try { window.close(); } catch (e) {}
+          setTimeout(function () {
+            if (!window.closed) {
+              window.location.replace(targetOrigin + '/');
+            }
+          }, 150);
         });
       }
     })();
@@ -145,24 +161,31 @@ function renderPopupResultPage(params: {
 
 /**
  * Local/production Spotify PKCE OAuth bridge.
- * Lets the user stay logged into Chestlist on `http://localhost:3000` while Spotify
- * redirects cleanly to `http://127.0.0.1:3000/spotify-callback`, then hands the
- * session securely back to the opener window via origin-restricted `postMessage`.
+ * Delivers the completed Spotify session back to Chestlist via BOTH:
+ * 1. `window.opener.postMessage` (with COOP allow-popups), AND
+ * 2. Single-use server-side handoff polling (`GET /api/spotify/result?handoffId=...`),
+ *    so connecting works 100% reliably on `localhost:3000` even if the browser severs `window.opener`.
  */
 export function createSpotifyAuthRouter(config: ServerConfig): Router {
   const router = Router();
   const pendingStates = new Map<string, PendingSpotifyAuth>();
+  const completedHandoffs = new Map<string, CompletedSpotifyHandoff>();
 
   function pruneExpired(): void {
     const now = Date.now();
     for (const [key, val] of pendingStates.entries()) {
-      if (val.expiresAt <= now) {
-        pendingStates.delete(key);
-      }
+      if (val.expiresAt <= now) pendingStates.delete(key);
+    }
+    for (const [key, val] of completedHandoffs.entries()) {
+      if (val.expiresAt <= now) completedHandoffs.delete(key);
     }
     if (pendingStates.size > 50) {
       const oldest = pendingStates.keys().next().value;
       if (oldest) pendingStates.delete(oldest);
+    }
+    if (completedHandoffs.size > 50) {
+      const oldest = completedHandoffs.keys().next().value;
+      if (oldest) completedHandoffs.delete(oldest);
     }
   }
 
@@ -178,6 +201,11 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
       typeof req.query.returnOrigin === 'string' && req.query.returnOrigin.trim()
         ? req.query.returnOrigin.trim()
         : fallbackOrigin;
+
+    const rawHandoffId =
+      typeof req.query.handoffId === 'string' && /^[a-zA-Z0-9_-]{12,64}$/.test(req.query.handoffId)
+        ? req.query.handoffId
+        : base64Url(crypto.randomBytes(18));
 
     if (!rawClientId || !/^[a-zA-Z0-9]{16,64}$/.test(rawClientId)) {
       res.status(400).json({
@@ -206,6 +234,7 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
       clientId: rawClientId,
       redirectUri,
       returnOrigin,
+      handoffId: rawHandoffId,
       expiresAt: Date.now() + 10 * 60_000,
     });
 
@@ -220,6 +249,27 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
     });
 
     res.redirect(302, `https://accounts.spotify.com/authorize?${authParams.toString()}`);
+  });
+
+  // Single-use polling endpoint called by the Chestlist parent tab (same-origin, zero COOP/CORS issues)
+  router.get('/api/spotify/result', (req: Request, res: Response) => {
+    pruneExpired();
+    const handoffId = typeof req.query.handoffId === 'string' ? req.query.handoffId.trim() : '';
+    if (!handoffId || !completedHandoffs.has(handoffId)) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ ready: false });
+      return;
+    }
+
+    const result = completedHandoffs.get(handoffId)!;
+    completedHandoffs.delete(handoffId); // single-use delivery
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ready: true,
+      ok: result.ok,
+      session: result.session,
+      error: result.error,
+    });
   });
 
   router.get('/spotify-callback', async (req: Request, res: Response, next: NextFunction) => {
@@ -237,8 +287,17 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
     const pending = pendingStates.get(state)!;
     pendingStates.delete(state);
 
-    const sendResult = (params: Parameters<typeof renderPopupResultPage>[0]) => {
+    const recordAndSend = (params: Parameters<typeof renderPopupResultPage>[0]) => {
+      completedHandoffs.set(pending.handoffId, {
+        ok: params.ok,
+        session: params.session ?? null,
+        error: params.error ?? null,
+        expiresAt: Date.now() + 2 * 60_000,
+      });
+
       const { html, nonce } = renderPopupResultPage(params);
+      res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
+      res.setHeader('Cache-Control', 'no-store');
       res.setHeader(
         'Content-Security-Policy',
         `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'`
@@ -251,7 +310,7 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
         errorParam === 'access_denied'
           ? 'Spotify sign-in was cancelled.'
           : `Spotify returned an error: ${errorParam}`;
-      sendResult({
+      recordAndSend({
         ok: false,
         title: 'Spotify not connected',
         message: msg,
@@ -262,7 +321,7 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
     }
 
     if (!code) {
-      sendResult({
+      recordAndSend({
         ok: false,
         title: 'Missing authorization code',
         message: 'Spotify did not return an authorization code. Please try again.',
@@ -297,7 +356,7 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
           errJson.error_description ||
           errJson.error ||
           `Spotify rejected token exchange (${tokenRes.status}). Make sure Redirect URI is set to ${pending.redirectUri}.`;
-        sendResult({
+        recordAndSend({
           ok: false,
           title: 'Could not finish Spotify login',
           message: msg,
@@ -331,7 +390,7 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
         // default safely if /me temporarily fails
       }
 
-      const session = {
+      const session: SpotifyBridgeSession = {
         accessToken: tokenData.access_token,
         refreshToken: tokenData.refresh_token ?? null,
         expiresAt: Date.now() + Math.max(300, Number(tokenData.expires_in) || 3600) * 1000,
@@ -340,18 +399,18 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
         isPremium,
       };
 
-      sendResult({
+      recordAndSend({
         ok: true,
         title: 'Spotify Premium Connected!',
         message: isPremium
-          ? `Signed in as ${displayName}. Returning to Chestlist…`
+          ? `Signed in as ${displayName}. You can close this window if it doesn't close automatically.`
           : `Signed in as ${displayName}. Note: full-song streaming needs Spotify Premium.`,
         returnOrigin: pending.returnOrigin,
         session,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Network error connecting to Spotify.';
-      sendResult({
+      recordAndSend({
         ok: false,
         title: 'Connection error',
         message: msg,

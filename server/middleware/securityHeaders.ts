@@ -36,6 +36,7 @@ export function applySecurityMiddleware(app: Express, config: ServerConfig): voi
           }
         : false,
       crossOriginEmbedderPolicy: false,
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     })
   );
 

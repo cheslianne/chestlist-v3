@@ -227,14 +227,21 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
     expect('externalUrl' in okRes.body).toBe(true);
   });
 
-  it('bridges localhost Spotify PKCE sign-in to 127.0.0.1 redirect URI and blocks untrusted origins', async () => {
+  it('bridges localhost Spotify PKCE sign-in to 127.0.0.1 redirect URI, exposes handoff polling, and blocks untrusted origins', async () => {
+    const healthRes = await request(app).get('/api/health');
+    expect(healthRes.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+
+    const pendingRes = await request(app).get('/api/spotify/result?handoffId=unknown-ticket-123');
+    expect(pendingRes.status).toBe(200);
+    expect(pendingRes.body.ready).toBe(false);
+
     const evilRes = await request(app).get(
       '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=https://evil.example.com'
     );
     expect(evilRes.status).toBe(400);
 
     const okRes = await request(app).get(
-      '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=http://localhost:3000'
+      '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=http://localhost:3000&handoffId=handoff-test-12345'
     );
     expect(okRes.status).toBe(302);
     const location = okRes.headers.location || '';

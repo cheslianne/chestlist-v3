@@ -204,9 +204,13 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
     ? returnOrigin.replace('://localhost', '://127.0.0.1')
     : returnOrigin;
 
+  const handoffBytes = new Uint8Array(18);
+  crypto.getRandomValues(handoffBytes);
+  const handoffId = base64UrlEncode(handoffBytes);
+
   const startUrl = `${loopbackOrigin}/api/spotify/start?clientId=${encodeURIComponent(
     clientId
-  )}&returnOrigin=${encodeURIComponent(returnOrigin)}`;
+  )}&returnOrigin=${encodeURIComponent(returnOrigin)}&handoffId=${encodeURIComponent(handoffId)}`;
 
   const width = 500;
   const height = 680;
@@ -245,17 +249,28 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
 
   return new Promise<SpotifySession>((resolve, reject) => {
     let settled = false;
+    let pollInFlight = false;
+    const startedAt = Date.now();
+
+    const tryClosePopup = () => {
+      try {
+        if (!popup.closed) popup.close();
+      } catch {
+        // ignore cross-origin close restrictions
+      }
+    };
 
     const cleanup = () => {
       window.removeEventListener('message', onMessage);
       window.removeEventListener('storage', onStorage);
-      window.clearInterval(pollClosed);
+      window.clearInterval(pollTimer);
     };
 
     const finishOk = (session: SpotifySession) => {
       if (settled) return;
       settled = true;
       cleanup();
+      tryClosePopup();
       resolve(session);
     };
 
@@ -264,6 +279,36 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
       settled = true;
       cleanup();
       reject(new Error(message));
+    };
+
+    const pollServerResult = async (): Promise<boolean> => {
+      if (settled || pollInFlight) return false;
+      pollInFlight = true;
+      try {
+        const res = await fetch(
+          `${returnOrigin}/api/spotify/result?handoffId=${encodeURIComponent(handoffId)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return false;
+        const data = (await res.json()) as {
+          ready?: boolean;
+          ok?: boolean;
+          session?: SpotifySession | null;
+          error?: string | null;
+        };
+        if (!data.ready) return false;
+        if (data.ok && data.session?.accessToken) {
+          writeSpotifySession(data.session);
+          finishOk(data.session);
+          return true;
+        }
+        finishErr(data.error || 'Spotify sign-in did not complete.');
+        return true;
+      } catch {
+        return false;
+      } finally {
+        pollInFlight = false;
+      }
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -285,7 +330,7 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
         if (session) {
           finishOk(session);
         } else {
-          finishErr('Spotify login finished, but no session was saved.');
+          void pollServerResult();
         }
       } else {
         finishErr(payload.error || 'Spotify sign-in was cancelled.');
@@ -299,16 +344,32 @@ export async function startSpotifyConnect(overrideClientId?: string): Promise<Sp
       }
     };
 
-    const pollClosed = window.setInterval(() => {
-      if (popup.closed) {
-        const session = getSpotifySession();
-        if (session) {
-          finishOk(session);
-        } else {
-          finishErr('Spotify sign-in window was closed.');
+    const pollTimer = window.setInterval(() => {
+      if (settled) return;
+
+      // Always check our same-origin server handoff endpoint (immune to browser COOP / window.opener severing!)
+      void pollServerResult().then((handled) => {
+        if (handled || settled) return;
+
+        if (Date.now() - startedAt > 5 * 60_000) {
+          finishErr('Spotify sign-in timed out. Please try again.');
+          return;
         }
-      }
-    }, 450);
+
+        if (popup.closed) {
+          // Give one final server handoff check right after popup closes
+          void pollServerResult().then((finalHandled) => {
+            if (finalHandled || settled) return;
+            const session = getSpotifySession();
+            if (session) {
+              finishOk(session);
+            } else {
+              finishErr('Spotify sign-in window was closed.');
+            }
+          });
+        }
+      });
+    }, 550);
 
     window.addEventListener('message', onMessage);
     window.addEventListener('storage', onStorage);
