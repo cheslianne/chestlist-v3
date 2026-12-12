@@ -2578,75 +2578,13 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       nextState.checklist = fb.checklist;
     }
 
-    // 6. Diary Entries
-    const diaryRes = await supabase
-      .from('diary_entries')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (diaryRes.error && !isMissingTableError(diaryRes.error)) {
-      throwUserSafeError('loadUserData.diaryEntries', diaryRes.error);
-    }
-
-    if (!diaryRes.error && Array.isArray(diaryRes.data)) {
-      nextState.diaryEntries = diaryRes.data.map((e: any) => {
-        const normalizedMoodSource: DiaryMoodSource =
-          e.mood_source === 'user' ||
-          e.mood_source === 'ai' ||
-          e.mood_source === 'estimate'
-            ? e.mood_source
-            : 'auto';
-        const detectedLanguage: DiaryDetectedLanguage | undefined =
-          e.detected_language === 'English' ||
-          e.detected_language === 'Tagalog' ||
-          e.detected_language === 'Taglish'
-            ? e.detected_language
-            : undefined;
-        const aiSummary: string | undefined =
-          typeof e.ai_summary === 'string' && e.ai_summary.trim()
-            ? e.ai_summary
-            : undefined;
-        const aiEnergy: SongEnergy | undefined =
-          e.ai_energy === 'low' ||
-          e.ai_energy === 'medium' ||
-          e.ai_energy === 'high'
-            ? e.ai_energy
-            : undefined;
-        const aiThemes: string[] | undefined = Array.isArray(e.ai_themes)
-          ? e.ai_themes.filter((t: unknown): t is string => typeof t === 'string')
-          : undefined;
-        const analyzedHash: string | undefined =
-          typeof e.analyzed_hash === 'string' && e.analyzed_hash.trim()
-            ? e.analyzed_hash
-            : undefined;
-        return {
-          id: e.id,
-          title: e.title || undefined,
-          date: e.date,
-          formattedDate: e.formatted_date || undefined,
-          content: e.content,
-          wordCount: Number(e.word_count || 0),
-          mood: (e.mood || 'Calm') as DiaryMood,
-          moodSource: normalizedMoodSource,
-          detectedLanguage,
-          aiSummary,
-          aiEnergy,
-          aiThemes,
-          analyzedHash,
-          location: e.location || undefined,
-          stickers: Array.isArray(e.stickers) ? e.stickers : [],
-          attachedSong: e.attached_song || undefined,
-          createdAt: parseTimestampMs(e.created_at),
-          updatedAt: parseTimestampMs(e.updated_at),
-          body: e.content,
-        };
-      });
-      nextState.notes = nextState.diaryEntries;
-    } else if (isMissingTableError(diaryRes.error) && Array.isArray(fb.diaryEntries)) {
-      nextState.diaryEntries = fb.diaryEntries;
-      nextState.notes = fb.diaryEntries;
-    }
+    // 6. Diary Entries: intentionally NOT loaded here.
+    //    The diary is server-only (ADR-006): bodies are AES-256-GCM encrypted and Postgres
+    //    denies the browser direct access to diary_entries. Entries arrive through
+    //    getDiaryEntries() -> /api/v1/notes/entries after the PIN unlock. Querying the table
+    //    here failed with 42501 and bounced every sign-in back to the landing page.
+    nextState.diaryEntries = [];
+    nextState.notes = [];
     }
 
     state = nextState;
