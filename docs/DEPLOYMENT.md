@@ -41,9 +41,11 @@ Earlier drafts planned four `X-Jobs-Secret` cron jobs. None exist in the code, a
 Add a job only when a feature needs background work (e.g. push reminders or self-service account deletion).
 
 ### 3.4 Live Environment (2026-12-12)
-- Railway project `chestlist`, service `chestlist-web`, deploys `main` automatically (`railway.json`: `npm run build`, `npm start`, health check `GET /api/health`).
-- URL: `https://chestlist-web-production.up.railway.app`
-- Supabase project `chestlist` (`cguarejtamdaeceyvfoh`), all migrations in `supabase/migrations/` applied.
+- **Host:** Render free web service `chestlist` (Singapore), deploys `main` automatically. Build `npm ci --include=dev && npm run build`, start `npm start`, health check `GET /api/health`. Settings mirror `render.yaml`.
+- **URL:** `https://chestlist.onrender.com`
+- **Keep-awake:** `.github/workflows/keep-render-awake.yml` pings `/api/health` every 10 minutes so the free service does not sleep (one service fits Render's 750 free instance hours per month).
+- **Database:** Supabase Free project `chestlist` (`cguarejtamdaeceyvfoh`), all migrations in `supabase/migrations/` applied.
+- **Why Render:** Railway's Free plan allows one project after the trial, which is kept for eSaka. `railway.json` remains for reference only.
 - Social sign-in buttons are hidden unless listed in `VITE_ENABLED_OAUTH_PROVIDERS` (e.g. `google`) **and** enabled in Supabase -> Authentication -> Sign In / Providers.
 
 ## 4. Deploy & Rollback Runbook
