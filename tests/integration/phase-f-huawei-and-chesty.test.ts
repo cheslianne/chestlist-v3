@@ -98,10 +98,22 @@ describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => 
     const parsedUrl = new URL(authUrlRes.body.data.authUrl);
     const signedState = parsedUrl.searchParams.get('state') || '';
     expect(signedState.includes('.')).toBe(true);
+    const setCookie = ([] as string[]).concat(authUrlRes.headers['set-cookie'] ?? []);
+    const oauthCookie = setCookie.find((c) => c.startsWith('chestlist_huawei_oauth='))?.split(';')[0] ?? '';
+    expect(oauthCookie).not.toBe('');
+
+    // 2b. A valid state completed in a different browser (no nonce cookie) is rejected,
+    //     so an attacker cannot attach a victim's Huawei account to their own Chestlist account
+    const foreignBrowserCb = await request(app)
+      .get(`/api/v1/integrations/huawei/callback?code=auth-code-1&state=${encodeURIComponent(signedState)}`)
+      .set('Accept', 'application/json');
+    expect(foreignBrowserCb.status).toBe(400);
+    expect(foreignBrowserCb.body.error.code).toBe('INVALID_HUAWEI_STATE');
 
     // 3. Rejects tampered CSRF state
     const badCb = await request(app)
       .get(`/api/v1/integrations/huawei/callback?code=auth-code-1&state=${signedState}tampered`)
+      .set('Cookie', oauthCookie)
       .set('Accept', 'application/json');
     expect(badCb.status).toBe(400);
     expect(badCb.body.error.code).toBe('INVALID_HUAWEI_STATE');
@@ -109,6 +121,7 @@ describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => 
     // 4. Valid callback exchanges code and stores ONLY AES-256-GCM ciphertexts (never plaintext!)
     const okCb = await request(app)
       .get(`/api/v1/integrations/huawei/callback?code=auth-code-1&state=${encodeURIComponent(signedState)}`)
+      .set('Cookie', oauthCookie)
       .set('Accept', 'application/json');
     expect(okCb.status).toBe(200);
     expect(okCb.body.data.connected).toBe(true);

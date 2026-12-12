@@ -601,8 +601,8 @@ export function createEnergyCycleRouter(options: {
   // 5. Huawei Health Sleep Screenshot Import (RAM-only, magic-byte verified, never stored)
   router.post(
     '/import-huawei-screenshot',
+    authJwt, // verify the session before buffering a large body
     largeScreenshotJson,
-    authJwt,
     aiLimiter,
     async (req: AuthenticatedRequest, res: Response) => {
       const parsed = screenshotBodySchema.safeParse(req.body);

@@ -20,6 +20,7 @@ const envSchema = z.object({
   HUAWEI_CLIENT_ID: z.string().trim().optional().default(''),
   HUAWEI_CLIENT_SECRET: z.string().trim().optional().default(''),
   HUAWEI_REDIRECT_URI: z.string().trim().optional().default(''),
+  TRUST_PROXY: z.string().trim().optional().default(''),
 });
 
 export interface ServerConfig {
@@ -39,6 +40,8 @@ export interface ServerConfig {
   huaweiClientId: string;
   huaweiClientSecret: string;
   huaweiRedirectUri: string;
+  /** Express `trust proxy` setting: number of proxy hops in front of the app, or false. */
+  trustProxy: number | boolean;
 }
 
 // Development/test-only fallback keys (strictly rejected in NODE_ENV=production)
@@ -57,6 +60,11 @@ function normalizeHexKey(raw: string): string {
     }
   }
   return '';
+}
+
+/** Placeholder keys such as 64 zeros (from .env.example) are valid hex but provide no secrecy. */
+function isPlaceholderKey(hexKey: string): boolean {
+  return /^(.)\1*$/.test(hexKey);
 }
 
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -80,6 +88,11 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
         '[Chestlist] DIARY_ENCRYPTION_KEY must be a 64-character hex (or 32-byte base64) key in production.'
       );
     }
+    if (isPlaceholderKey(diaryEncryptionKey)) {
+      throw new Error(
+        '[Chestlist] DIARY_ENCRYPTION_KEY is a placeholder. Generate a random key before running in production.'
+      );
+    }
     if (!supabaseUrl || !parsed.SUPABASE_SERVICE_ROLE_KEY) {
       throw new Error(
         '[Chestlist] SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in production.'
@@ -90,6 +103,11 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   }
 
   let healthTokenEncryptionKey = normalizeHexKey(parsed.HEALTH_TOKEN_ENCRYPTION_KEY);
+  if (isProd && healthTokenEncryptionKey && isPlaceholderKey(healthTokenEncryptionKey)) {
+    throw new Error(
+      '[Chestlist] HEALTH_TOKEN_ENCRYPTION_KEY is a placeholder. Generate a random key before running in production.'
+    );
+  }
   if (!healthTokenEncryptionKey) {
     if (isProd && parsed.HUAWEI_CLIENT_ID && parsed.HUAWEI_CLIENT_SECRET) {
       throw new Error(
@@ -102,6 +120,15 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   const huaweiRedirectUri =
     parsed.HUAWEI_REDIRECT_URI ||
     `${parsed.APP_URL.replace(/\/+$/, '')}/api/v1/integrations/huawei/callback`;
+
+  // Default to one proxy hop in production (Railway / Cloud Run); override with TRUST_PROXY
+  let trustProxy: number | boolean = isProd ? 1 : false;
+  if (parsed.TRUST_PROXY) {
+    const raw = parsed.TRUST_PROXY.toLowerCase();
+    if (raw === 'true') trustProxy = true;
+    else if (raw === 'false') trustProxy = false;
+    else if (/^\d+$/.test(raw)) trustProxy = Number(raw);
+  }
 
   return {
     nodeEnv: parsed.NODE_ENV,
@@ -120,5 +147,6 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     huaweiClientId: parsed.HUAWEI_CLIENT_ID,
     huaweiClientSecret: parsed.HUAWEI_CLIENT_SECRET,
     huaweiRedirectUri,
+    trustProxy,
   };
 }

@@ -1,5 +1,11 @@
 import crypto from 'node:crypto';
-import { Router, type NextFunction, type Request, type Response } from 'express';
+import {
+  Router,
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express';
 import type { ServerConfig } from '../config.ts';
 
 export interface SpotifyBridgeSession {
@@ -76,6 +82,26 @@ function isAllowedReturnOrigin(origin: string, config: ServerConfig): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Only the Chestlist tab itself may open a Spotify handoff. Otherwise an attacker could send a
+ * victim a /start link carrying an attacker-chosen handoffId, then poll /result for the victim's tokens.
+ */
+export function isTrustedSpotifyStartRequest(req: Request, config: ServerConfig): boolean {
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (fetchSite === 'same-origin') return true;
+
+  const referer = typeof req.headers.referer === 'string' ? req.headers.referer : '';
+  if (referer) {
+    try {
+      return isAllowedReturnOrigin(new URL(referer).origin, config);
+    } catch {
+      return false;
+    }
+  }
+  // No Referer: only trust a direct user navigation, never a cross-site link
+  return fetchSite === 'none';
 }
 
 function computeSpotifyRedirectUri(returnOrigin: string): string {
@@ -166,7 +192,10 @@ function renderPopupResultPage(params: {
  * 2. Single-use server-side handoff polling (`GET /api/spotify/result?handoffId=...`),
  *    so connecting works 100% reliably on `localhost:3000` even if the browser severs `window.opener`.
  */
-export function createSpotifyAuthRouter(config: ServerConfig): Router {
+export function createSpotifyAuthRouter(
+  config: ServerConfig,
+  startLimiter: RequestHandler = (_req, _res, next) => next()
+): Router {
   const router = Router();
   const pendingStates = new Map<string, PendingSpotifyAuth>();
   const completedHandoffs = new Map<string, CompletedSpotifyHandoff>();
@@ -189,8 +218,15 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
     }
   }
 
-  router.get('/api/spotify/start', (req: Request, res: Response) => {
+  router.get('/api/spotify/start', startLimiter, (req: Request, res: Response) => {
     pruneExpired();
+    if (!isTrustedSpotifyStartRequest(req, config)) {
+      res.status(403).json({
+        error: 'forbidden',
+        message: 'Start Spotify sign-in from inside Chestlist.',
+      });
+      return;
+    }
     const rawClientId =
       typeof req.query.clientId === 'string' && req.query.clientId.trim()
         ? req.query.clientId.trim()

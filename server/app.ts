@@ -76,6 +76,10 @@ export function createApp(options: CreateAppOptions = {}): {
   const config = options.config ?? loadServerConfig();
   const app = express();
 
+  // Behind Railway / Cloud Run the client IP arrives in X-Forwarded-For; without this every
+  // visitor shares one rate-limit bucket (and one PIN lockout budget).
+  app.set('trust proxy', config.trustProxy);
+
   applySecurityMiddleware(app, config);
 
   // Enforce strict 64kb JSON limit everywhere except dedicated upload routes (Huawei screenshot/JSON 5mb, .ics 1.5mb, bookshelf photo 1.5mb)
@@ -94,7 +98,7 @@ export function createApp(options: CreateAppOptions = {}): {
   });
   app.use(cookieParser());
 
-  const { apiLimiter, aiLimiter, pinLimiter } = createRateLimiters(
+  const { apiLimiter, aiLimiter, pinLimiter, spotifyStartLimiter } = createRateLimiters(
     options.enableRateLimits ?? config.nodeEnv !== 'test',
     config.isProd
   );
@@ -133,7 +137,7 @@ export function createApp(options: CreateAppOptions = {}): {
   const authJwt = createAuthJwtMiddleware(verifyToken);
 
   // Mount Spotify PKCE OAuth bridge before general API rate limiter so popup handoff polling never exhausts API quota
-  app.use(createSpotifyAuthRouter(config));
+  app.use(createSpotifyAuthRouter(config, spotifyStartLimiter));
 
   app.use('/api', apiLimiter);
 

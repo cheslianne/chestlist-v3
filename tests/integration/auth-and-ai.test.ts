@@ -237,12 +237,15 @@ describe('Integration: Security Headers, Health, JWT & AI Input Validation', () 
 
     const evilRes = await request(app).get(
       '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=https://evil.example.com'
-    );
+    ).set('Sec-Fetch-Site', 'same-origin');
     expect(evilRes.status).toBe(400);
 
     const okRes = await request(app).get(
       '/api/spotify/start?clientId=testclientid1234567890abcdef1234&returnOrigin=http://localhost:3000&handoffId=handoff-test-12345'
-    );
+    )
+      // What Chrome sends when the localhost tab opens the 127.0.0.1 popup
+      .set('Sec-Fetch-Site', 'cross-site')
+      .set('Referer', 'http://localhost:3000/');
     expect(okRes.status).toBe(302);
     const location = okRes.headers.location || '';
     expect(location).toContain('https://accounts.spotify.com/authorize');

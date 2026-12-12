@@ -213,4 +213,74 @@ describe('Integration: /api/v1/notes/* PIN Security, Encryption & Isolation (ADR
     expect(listB.body.data.entries).toHaveLength(1);
     expect(listB.body.data.entries[0].content).toBe('Spoof attempt');
   });
+
+  it('refuses to overwrite another user\'s diary entry by reusing its id', async () => {
+    const { app } = setupTestServer();
+    const agentA = request.agent(app);
+    const agentB = request.agent(app);
+
+    await agentA
+      .post('/api/v1/notes/pin/set')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ pin: '1111' });
+    const created = await agentA
+      .post('/api/v1/notes/entries')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ date: '2026-12-13', content: 'User A original', mood: 'Calm' });
+    const entryId = created.body.data.entry.id as string;
+
+    await agentB
+      .post('/api/v1/notes/pin/set')
+      .set('Authorization', 'Bearer token-user-b')
+      .send({ pin: '2222' });
+    const hijack = await agentB
+      .post('/api/v1/notes/entries')
+      .set('Authorization', 'Bearer token-user-b')
+      .send({ id: entryId, date: '2026-12-13', content: 'Overwritten by B', mood: 'Sad' });
+    expect(hijack.status).toBe(404);
+    expect(hijack.body.error.code).toBe('DIARY_ENTRY_NOT_FOUND');
+
+    const listA = await agentA
+      .get('/api/v1/notes/entries')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(listA.body.data.entries[0].content).toBe('User A original');
+
+    // The owner can still edit their own entry by id
+    const ownEdit = await agentA
+      .post('/api/v1/notes/entries')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ id: entryId, date: '2026-12-13', content: 'User A edited', mood: 'Calm' });
+    expect(ownEdit.status).toBe(200);
+  });
+
+  it('counts parallel wrong PIN guesses so they cannot bypass the lockout', async () => {
+    const { app } = setupTestServer();
+    const agent = request.agent(app);
+
+    await agent
+      .post('/api/v1/notes/pin/set')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ pin: '1234' });
+    await agent.post('/api/v1/notes/lock').set('Authorization', 'Bearer token-user-a');
+
+    const guesses = await Promise.all(
+      ['0000', '0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009'].map((pin) =>
+        request(app)
+          .post('/api/v1/notes/unlock')
+          .set('Authorization', 'Bearer token-user-a')
+          .send({ pin })
+      )
+    );
+
+    // Only 4 plain failures are allowed before the 5th triggers lockout; the rest are refused
+    expect(guesses.filter((r) => r.status === 401)).toHaveLength(4);
+    expect(guesses.filter((r) => r.status === 429)).toHaveLength(6);
+
+    // Even the correct PIN is refused while locked out
+    const correctWhileLocked = await agent
+      .post('/api/v1/notes/unlock')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ pin: '1234' });
+    expect(correctWhileLocked.status).toBe(429);
+  });
 });

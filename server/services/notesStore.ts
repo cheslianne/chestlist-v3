@@ -42,6 +42,14 @@ export interface StoredDiaryEntry {
   updatedAt: number;
 }
 
+/** Thrown when a client-supplied diary entry id already belongs to a different user. */
+export class DiaryEntryOwnershipError extends Error {
+  constructor() {
+    super('Diary entry not found.');
+    this.name = 'DiaryEntryOwnershipError';
+  }
+}
+
 export interface NotesSecurityStore {
   getSecurity(userId: string): Promise<NotesSecurityRecord | null>;
   upsertSecurity(record: NotesSecurityRecord): Promise<void>;
@@ -214,6 +222,18 @@ export class SupabaseNotesStore implements NotesSecurityStore {
   }
 
   async upsertDiaryEntry(userId: string, entry: StoredDiaryEntry): Promise<StoredDiaryEntry> {
+    // The id comes from the client and this client bypasses RLS, so a blind upsert on `id`
+    // would let one user overwrite (and take over) another user's entry.
+    const { data: existing, error: lookupError } = await this.admin
+      .from('diary_entries')
+      .select('user_id')
+      .eq('id', entry.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (existing && existing.user_id !== userId) {
+      throw new DiaryEntryOwnershipError();
+    }
+
     const ciphertext = encryptText(entry.content, this.encryptionKey);
     const { error } = await this.admin.from('diary_entries').upsert(
       {
@@ -264,6 +284,7 @@ export class InMemoryNotesStore implements NotesSecurityStore {
   private readonly security = new Map<string, NotesSecurityRecord>();
   private readonly sessions = new Map<string, NotesUnlockSessionRecord>();
   private readonly entries = new Map<string, Map<string, StoredDiaryEntry & { ciphertext: string }>>();
+  private readonly entryOwners = new Map<string, string>();
   private readonly encryptionKey: string;
 
   constructor(encryptionKey: string) {
@@ -334,6 +355,11 @@ export class InMemoryNotesStore implements NotesSecurityStore {
   }
 
   async upsertDiaryEntry(userId: string, entry: StoredDiaryEntry): Promise<StoredDiaryEntry> {
+    const owner = this.entryOwners.get(entry.id);
+    if (owner && owner !== userId) {
+      throw new DiaryEntryOwnershipError();
+    }
+    this.entryOwners.set(entry.id, userId);
     let userMap = this.entries.get(userId);
     if (!userMap) {
       userMap = new Map();

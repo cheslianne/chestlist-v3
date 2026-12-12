@@ -280,8 +280,8 @@ export function createBookshelfRouter(options: {
   // 6. Commit Uploaded Photo Metadata (and validate magic bytes if sent directly in dev/test mode)
   router.post(
     '/photos',
+    authJwt, // verify the session before buffering a large body
     express.json({ limit: '1.5mb' }),
-    authJwt,
     async (req: AuthenticatedRequest, res: Response) => {
       const parsed = commitPhotoSchema.safeParse(req.body ?? {});
       if (!parsed.success) {

@@ -8,7 +8,11 @@ import {
   NOTES_UNLOCK_COOKIE_NAME,
   createNotesUnlockMiddleware,
 } from '../middleware/notesUnlock.ts';
-import type { NotesSecurityStore, StoredDiaryEntry } from '../services/notesStore.ts';
+import {
+  DiaryEntryOwnershipError,
+  type NotesSecurityStore,
+  type StoredDiaryEntry,
+} from '../services/notesStore.ts';
 import {
   NOTES_UNLOCK_TTL_MS,
   computeFailedPinTransition,
@@ -84,6 +88,24 @@ function setUnlockCookie(res: Response, rawToken: string, isProd: boolean): void
   });
 }
 
+/**
+ * Runs PIN checks for the same user one at a time. Without this, parallel guesses all read the
+ * same failed-attempt count before any of them writes, so the 5-attempt lockout never triggers.
+ */
+function createPerUserQueue() {
+  const tails = new Map<string, Promise<unknown>>();
+  return async function runExclusive<T>(userId: string, task: () => Promise<T>): Promise<T> {
+    const previous = tails.get(userId) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(task);
+    tails.set(userId, run);
+    try {
+      return await run;
+    } finally {
+      if (tails.get(userId) === run) tails.delete(userId);
+    }
+  };
+}
+
 export function createNotesRouter(options: {
   config: ServerConfig;
   store: NotesSecurityStore;
@@ -103,6 +125,7 @@ export function createNotesRouter(options: {
 
   const router = Router();
   const requireNotesUnlock = createNotesUnlockMiddleware(store, nowFn);
+  const runExclusiveForUser = createPerUserQueue();
 
   router.use(authJwt);
 
@@ -199,97 +222,99 @@ export function createNotesRouter(options: {
 
   router.post('/unlock', pinLimiter, async (req: AuthenticatedRequest, res: Response, next) => {
     try {
-      const parsed = pinSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          data: null,
-          error: { code: 'INVALID_PIN', message: 'PIN must be exactly 4 digits.' },
-        });
-        return;
-      }
+      await runExclusiveForUser(req.authUser!.id, async () => {
+        const parsed = pinSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({
+            data: null,
+            error: { code: 'INVALID_PIN', message: 'PIN must be exactly 4 digits.' },
+          });
+          return;
+        }
 
-      const userId = req.authUser!.id;
-      const now = nowFn();
-      const security = await store.getSecurity(userId);
+        const userId = req.authUser!.id;
+        const now = nowFn();
+        const security = await store.getSecurity(userId);
 
-      if (!security || !security.isConfigured || !security.pinHash) {
-        res.status(409).json({
-          data: null,
-          error: {
-            code: 'PIN_NOT_CONFIGURED',
-            message: 'Set a 4-digit Diary PIN first.',
-          },
-        });
-        return;
-      }
+        if (!security || !security.isConfigured || !security.pinHash) {
+          res.status(409).json({
+            data: null,
+            error: {
+              code: 'PIN_NOT_CONFIGURED',
+              message: 'Set a 4-digit Diary PIN first.',
+            },
+          });
+          return;
+        }
 
-      if (security.lockedUntilMs && security.lockedUntilMs > now) {
-        const remainingLockoutSeconds = Math.ceil((security.lockedUntilMs - now) / 1000);
-        res.status(429).json({
-          data: {
-            success: false,
-            isLocked: true,
-            remainingLockoutSeconds,
-          },
-          error: {
-            code: 'PIN_LOCKED_OUT',
-            message: `Too many failed attempts. Locked for ${remainingLockoutSeconds}s.`,
-          },
-        });
-        return;
-      }
+        if (security.lockedUntilMs && security.lockedUntilMs > now) {
+          const remainingLockoutSeconds = Math.ceil((security.lockedUntilMs - now) / 1000);
+          res.status(429).json({
+            data: {
+              success: false,
+              isLocked: true,
+              remainingLockoutSeconds,
+            },
+            error: {
+              code: 'PIN_LOCKED_OUT',
+              message: `Too many failed attempts. Locked for ${remainingLockoutSeconds}s.`,
+            },
+          });
+          return;
+        }
 
-      const matched = await verifyPinScrypt(parsed.data.pin, security.pinHash);
-      if (!matched) {
-        const transition = computeFailedPinTransition(
-          security.failedAttempts,
-          security.lockoutLevel,
-          now
-        );
+        const matched = await verifyPinScrypt(parsed.data.pin, security.pinHash);
+        if (!matched) {
+          const transition = computeFailedPinTransition(
+            security.failedAttempts,
+            security.lockoutLevel,
+            now
+          );
+          await store.upsertSecurity({
+            ...security,
+            failedAttempts: transition.failedAttempts,
+            lockoutLevel: transition.lockoutLevel,
+            lockedUntilMs: transition.lockedUntilMs,
+          });
+
+          const isLocked = transition.lockedUntilMs !== null;
+          res.status(isLocked ? 429 : 401).json({
+            data: {
+              success: false,
+              isLocked,
+              remainingLockoutSeconds: transition.lockoutDurationSec,
+              failedAttempts: transition.failedAttempts,
+            },
+            error: {
+              code: isLocked ? 'PIN_LOCKED_OUT' : 'INCORRECT_PIN',
+              message: isLocked
+                ? `Too many failed attempts. Locked for ${transition.lockoutDurationSec}s.`
+                : 'Incorrect PIN. Try again.',
+            },
+          });
+          return;
+        }
+
+        // Reset lockout counters on successful unlock
         await store.upsertSecurity({
           ...security,
-          failedAttempts: transition.failedAttempts,
-          lockoutLevel: transition.lockoutLevel,
-          lockedUntilMs: transition.lockedUntilMs,
+          failedAttempts: 0,
+          lockoutLevel: 0,
+          lockedUntilMs: null,
         });
 
-        const isLocked = transition.lockedUntilMs !== null;
-        res.status(isLocked ? 429 : 401).json({
+        const rawToken = generateUnlockToken();
+        await store.createUnlockSession(userId, hashUnlockToken(rawToken), now);
+        setUnlockCookie(res, rawToken, config.isProd);
+
+        res.status(200).json({
           data: {
-            success: false,
-            isLocked,
-            remainingLockoutSeconds: transition.lockoutDurationSec,
-            failedAttempts: transition.failedAttempts,
+            success: true,
+            isLocked: false,
+            remainingLockoutSeconds: 0,
           },
-          error: {
-            code: isLocked ? 'PIN_LOCKED_OUT' : 'INCORRECT_PIN',
-            message: isLocked
-              ? `Too many failed attempts. Locked for ${transition.lockoutDurationSec}s.`
-              : 'Incorrect PIN. Try again.',
-          },
+          error: null,
         });
-        return;
-      }
-
-      // Reset lockout counters on successful unlock
-      await store.upsertSecurity({
-        ...security,
-        failedAttempts: 0,
-        lockoutLevel: 0,
-        lockedUntilMs: null,
-      });
-
-      const rawToken = generateUnlockToken();
-      await store.createUnlockSession(userId, hashUnlockToken(rawToken), now);
-      setUnlockCookie(res, rawToken, config.isProd);
-
-      res.status(200).json({
-        data: {
-          success: true,
-          isLocked: false,
-          remainingLockoutSeconds: 0,
-        },
-        error: null,
       });
     } catch (err) {
       next(err);
@@ -421,6 +446,13 @@ export function createNotesRouter(options: {
       const saved = await store.upsertDiaryEntry(req.authUser!.id, entry);
       res.status(200).json({ data: { entry: saved }, error: null });
     } catch (err) {
+      if (err instanceof DiaryEntryOwnershipError) {
+        res.status(404).json({
+          data: null,
+          error: { code: 'DIARY_ENTRY_NOT_FOUND', message: 'That diary entry was not found.' },
+        });
+        return;
+      }
       next(err);
     }
   });

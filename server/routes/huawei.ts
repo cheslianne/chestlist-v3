@@ -45,12 +45,19 @@ export interface HuaweiCloudClient {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATE_TTL_MS = 10 * 60 * 1000;
 
-function signOAuthState(userId: string, secretHex: string): string {
+export const HUAWEI_OAUTH_COOKIE_NAME = 'chestlist_huawei_oauth';
+
+/**
+ * Signs the OAuth state with the user id AND a per-browser nonce. The nonce is also kept in an
+ * HttpOnly cookie, so a state minted for one account cannot be completed in someone else's browser
+ * (which would attach the victim's Huawei Health tokens to the attacker's Chestlist account).
+ */
+function signOAuthState(userId: string, browserNonce: string, secretHex: string): string {
   const payload = Buffer.from(
     JSON.stringify({
       uid: userId,
       exp: Date.now() + STATE_TTL_MS,
-      nonce: crypto.randomBytes(8).toString('hex'),
+      bn: crypto.createHash('sha256').update(browserNonce).digest('base64url'),
     })
   ).toString('base64url');
   const sig = crypto
@@ -60,9 +67,9 @@ function signOAuthState(userId: string, secretHex: string): string {
   return `${payload}.${sig}`;
 }
 
-function verifyOAuthState(state: string, secretHex: string): string | null {
+function verifyOAuthState(state: string, browserNonce: string, secretHex: string): string | null {
   const parts = state.split('.');
-  if (parts.length !== 2) return null;
+  if (parts.length !== 2 || !browserNonce) return null;
   const [payloadB64, sig] = parts;
   const expected = crypto
     .createHmac('sha256', secretHex)
@@ -76,10 +83,15 @@ function verifyOAuthState(state: string, secretHex: string): string | null {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
       uid?: string;
       exp?: number;
+      bn?: string;
     };
     if (!parsed.uid || typeof parsed.exp !== 'number' || Date.now() > parsed.exp) {
       return null;
     }
+    const nonceHash = crypto.createHash('sha256').update(browserNonce).digest('base64url');
+    const x = Buffer.from(parsed.bn || '', 'utf8');
+    const y = Buffer.from(nonceHash, 'utf8');
+    if (x.length !== y.length || !crypto.timingSafeEqual(x, y)) return null;
     return parsed.uid;
   } catch {
     return null;
@@ -293,7 +305,16 @@ export function createHuaweiRouter(options: {
       return;
     }
 
-    const state = signOAuthState(req.authUser!.id, config.healthTokenEncryptionKey);
+    const browserNonce = crypto.randomBytes(24).toString('base64url');
+    res.cookie(HUAWEI_OAUTH_COOKIE_NAME, browserNonce, {
+      httpOnly: true,
+      secure: config.isProd,
+      // Lax so the cookie survives Huawei's top-level redirect back to /callback
+      sameSite: 'lax',
+      path: '/api/v1/integrations/huawei',
+      maxAge: STATE_TTL_MS,
+    });
+    const state = signOAuthState(req.authUser!.id, browserNonce, config.healthTokenEncryptionKey);
     const authUrl = buildHuaweiAuthorizeUrl({
       clientId: config.huaweiClientId,
       redirectUri: config.huaweiRedirectUri,
@@ -327,7 +348,11 @@ export function createHuaweiRouter(options: {
       return;
     }
 
-    const userId = verifyOAuthState(state, config.healthTokenEncryptionKey);
+    const browserNonce =
+      typeof req.cookies?.[HUAWEI_OAUTH_COOKIE_NAME] === 'string'
+        ? req.cookies[HUAWEI_OAUTH_COOKIE_NAME]
+        : '';
+    const userId = verifyOAuthState(state, browserNonce, config.healthTokenEncryptionKey);
     if (!userId) {
       res.status(400).json({
         data: null,
@@ -338,6 +363,9 @@ export function createHuaweiRouter(options: {
       });
       return;
     }
+
+    // The nonce has done its job; drop it so it is not reused for a later login
+    res.clearCookie(HUAWEI_OAUTH_COOKIE_NAME, { path: '/api/v1/integrations/huawei' });
 
     try {
       const exchanged = await huaweiClient.exchangeAuthCode({

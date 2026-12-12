@@ -847,8 +847,8 @@ export function createPlannerRouter(options: {
   // 8. Lightweight .ics Calendar Import (ADR-022, SECURITY.md §5 — strict 1 MB cap)
   router.post(
     '/planner/import-ics',
+    authJwt, // verify the session before buffering a large body
     express.json({ limit: '1.5mb' }),
-    authJwt,
     async (req: AuthenticatedRequest, res: Response) => {
       const parsed = importIcsSchema.safeParse(req.body ?? {});
       if (!parsed.success) {

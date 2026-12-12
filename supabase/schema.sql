@@ -210,6 +210,7 @@ create table if not exists public.diary_entries (
 
 alter table public.diary_entries enable row level security;
 
+-- Server-only: the encrypted, PIN-gated Diary is accessed exclusively through the
+-- Express server (service role). No browser policies on purpose.
 drop policy if exists "Users can manage own diary entries" on public.diary_entries;
-create policy "Users can manage own diary entries" on public.diary_entries
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+revoke all on table public.diary_entries from anon, authenticated;

@@ -48,5 +48,18 @@ export function createRateLimiters(enabled: boolean = true, isProd: boolean = tr
     },
   });
 
-  return { apiLimiter, aiLimiter, pinLimiter };
+  // Spotify sign-in starts are rare; capping them stops floods from evicting real pending logins
+  const spotifyStartLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip,
+    message: {
+      error: 'rate_limited',
+      message: 'Too many Spotify sign-in attempts. Please wait a few minutes and try again.',
+    },
+  });
+
+  return { apiLimiter, aiLimiter, pinLimiter, spotifyStartLimiter };
 }

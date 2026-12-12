@@ -2570,75 +2570,8 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       nextState.checklist = fb.checklist;
     }
 
-    // 6. Diary Entries
-    const diaryRes = await supabase
-      .from('diary_entries')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (diaryRes.error && !isMissingTableError(diaryRes.error)) {
-      throwUserSafeError('loadUserData.diaryEntries', diaryRes.error);
-    }
-
-    if (!diaryRes.error && Array.isArray(diaryRes.data)) {
-      nextState.diaryEntries = diaryRes.data.map((e: any) => {
-        const normalizedMoodSource: DiaryMoodSource =
-          e.mood_source === 'user' ||
-          e.mood_source === 'ai' ||
-          e.mood_source === 'estimate'
-            ? e.mood_source
-            : 'auto';
-        const detectedLanguage: DiaryDetectedLanguage | undefined =
-          e.detected_language === 'English' ||
-          e.detected_language === 'Tagalog' ||
-          e.detected_language === 'Taglish'
-            ? e.detected_language
-            : undefined;
-        const aiSummary: string | undefined =
-          typeof e.ai_summary === 'string' && e.ai_summary.trim()
-            ? e.ai_summary
-            : undefined;
-        const aiEnergy: SongEnergy | undefined =
-          e.ai_energy === 'low' ||
-          e.ai_energy === 'medium' ||
-          e.ai_energy === 'high'
-            ? e.ai_energy
-            : undefined;
-        const aiThemes: string[] | undefined = Array.isArray(e.ai_themes)
-          ? e.ai_themes.filter((t: unknown): t is string => typeof t === 'string')
-          : undefined;
-        const analyzedHash: string | undefined =
-          typeof e.analyzed_hash === 'string' && e.analyzed_hash.trim()
-            ? e.analyzed_hash
-            : undefined;
-        return {
-          id: e.id,
-          title: e.title || undefined,
-          date: e.date,
-          formattedDate: e.formatted_date || undefined,
-          content: e.content,
-          wordCount: Number(e.word_count || 0),
-          mood: (e.mood || 'Calm') as DiaryMood,
-          moodSource: normalizedMoodSource,
-          detectedLanguage,
-          aiSummary,
-          aiEnergy,
-          aiThemes,
-          analyzedHash,
-          location: e.location || undefined,
-          stickers: Array.isArray(e.stickers) ? e.stickers : [],
-          attachedSong: e.attached_song || undefined,
-          createdAt: parseTimestampMs(e.created_at),
-          updatedAt: parseTimestampMs(e.updated_at),
-          body: e.content,
-        };
-      });
-      nextState.notes = nextState.diaryEntries;
-    } else if (isMissingTableError(diaryRes.error) && Array.isArray(fb.diaryEntries)) {
-      nextState.diaryEntries = fb.diaryEntries;
-      nextState.notes = fb.diaryEntries;
-    }
+    // 6. Diary Entries are NOT read here. They are encrypted and only served by the
+    //    PIN-gated server API (getDiaryEntries -> /api/v1/notes/entries) once the Diary is unlocked.
     }
 
     state = nextState;
@@ -7688,8 +7621,9 @@ export async function resetToSampleData(): Promise<void> {
       'debt_payments',
       'debts',
       'checklist_items',
-      'diary_entries',
     ];
+    // The PIN-protected Diary is intentionally left untouched: it can only be changed
+    // through the server after unlocking, never wiped by a sample-data reset.
     for (const tbl of tablesToClear) {
       const { error } = await supabase.from(tbl).delete().eq('user_id', userId);
       if (error && !isMissingTableError(error)) {
@@ -7812,32 +7746,13 @@ export async function resetToSampleData(): Promise<void> {
         console.error('[Chestlist][resetToSampleData.checklist]', chkErr);
       }
     }
-
-    if (sample.diaryEntries.length > 0) {
-      const { error: diaryErr } = await supabase.from('diary_entries').insert(
-        sample.diaryEntries.map((e) => ({
-          id: e.id,
-          user_id: userId,
-          title: e.title || null,
-          date: e.date,
-          formatted_date: e.formattedDate || null,
-          content: e.content,
-          word_count: e.wordCount,
-          mood: e.mood,
-          mood_source: e.moodSource,
-          location: e.location || null,
-          stickers: e.stickers,
-          attached_song: e.attachedSong || null,
-          created_at: e.createdAt,
-          updated_at: e.updatedAt,
-        }))
-      );
-      if (diaryErr && !isMissingTableError(diaryErr)) {
-        console.error('[Chestlist][resetToSampleData.diaryEntries]', diaryErr);
-      }
-    }
   }
 
+  if (isSupabaseConfigured) {
+    // Keep the real (server-stored) Diary in memory instead of sample entries that were never saved
+    sample.diaryEntries = state.diaryEntries;
+    sample.notes = state.notes;
+  }
   state = sample;
   await updateProfileFields(userId, {
     weekly_budget_centavos: sample.weeklyBudgetCentavos,

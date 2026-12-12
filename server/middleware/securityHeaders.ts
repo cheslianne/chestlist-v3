@@ -37,6 +37,8 @@ export function applySecurityMiddleware(app: Express, config: ServerConfig): voi
         : false,
       crossOriginEmbedderPolicy: false,
       crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+      // Send only our origin cross-site so the Spotify bridge can verify where sign-in started
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     })
   );
 
