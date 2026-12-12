@@ -43,7 +43,7 @@ Add a job only when a feature needs background work (e.g. push reminders or self
 ### 3.4 Live Environment (2026-12-12)
 - **Host:** Render free web service `chestlist` (Singapore), deploys `main` automatically. Build `npm ci --include=dev && npm run build`, start `npm start`, health check `GET /api/health`. Settings mirror `render.yaml`.
 - **URL:** `https://chestlist.onrender.com`
-- **Keep-awake:** `.github/workflows/keep-render-awake.yml` pings `/api/health` every 10 minutes so the free service does not sleep (one service fits Render's 750 free instance hours per month).
+- **Keep-awake:** a Supabase `pg_cron` job (`keep-render-awake`, migration `20261213000100`) calls `/api/health` via `pg_net` every 10 minutes, so the free Render service does not sleep and the Free-plan Supabase project stays active. (A GitHub Actions schedule was tried first but never ran.) Check it with `select * from net._http_response order by id desc limit 5;`.
 - **Database:** Supabase Free project `chestlist` (`cguarejtamdaeceyvfoh`), all migrations in `supabase/migrations/` applied.
 - **Why Render:** Railway's Free plan allows one project after the trial, which is kept for eSaka. `railway.json` remains for reference only.
 - Social sign-in buttons are hidden unless listed in `VITE_ENABLED_OAUTH_PROVIDERS` (e.g. `google`) **and** enabled in Supabase -> Authentication -> Sign In / Providers.
