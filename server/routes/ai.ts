@@ -14,6 +14,7 @@ import {
 import { parseLrcLyrics, parsePlainLyrics } from '../../src/domain/lyrics.ts';
 import { generateJsonWithFallbackProvider } from '../services/llmFallback.ts';
 import { fetchSimilarTracks, fetchTagTopTracks } from '../services/lastfm.ts';
+import { getTrendingPh, type TrendingTrack } from '../services/charts.ts';
 import {
   buildListeningPool,
   buildTasteSignals,
@@ -748,6 +749,16 @@ export function createAiRouter(options: {
       .max(30)
       .optional()
       .default([]),
+    listeningTaste: z
+      .object({
+        topArtists: z.array(z.string().max(120)).max(30).optional().default([]),
+        topTracks: z
+          .array(z.object({ title: z.string().max(120), artist: z.string().max(120) }))
+          .max(30)
+          .optional()
+          .default([]),
+      })
+      .optional(),
     excludeTitles: z.array(z.string().max(120)).max(24).optional().default([]),
   });
 
@@ -964,6 +975,7 @@ export function createAiRouter(options: {
       likedSongs,
       dislikedSongs,
       skippedSongs,
+      listeningTaste,
       excludeTitles,
     } = parsedBody.data;
     const effectiveEnergy: SongEnergy = energy ?? 'medium';
@@ -981,6 +993,7 @@ export function createAiRouter(options: {
             s: (tasteProfile?.favoriteSongs ?? []).slice(0, 8),
             d: dislikedSongs.length,
             k: skippedSongs.length,
+            sp: (listeningTaste?.topArtists ?? []).slice(0, 5),
             l: likedSongs.length,
           })
         : '';
@@ -1008,6 +1021,7 @@ export function createAiRouter(options: {
       origin: CandidateOrigin;
       aiRank?: number;
       fromListeningPool?: boolean;
+      isTrending?: boolean;
       album?: string;
       durationMs?: number;
       coverColor?: string;
@@ -1022,31 +1036,49 @@ export function createAiRouter(options: {
       dislikedSongs,
       skippedSongs,
       favoriteArtists: tasteProfile?.favoriteArtists,
+      listening: listeningTaste,
     });
 
     let candidates: SongCandidate[] = [];
     let resolvedSummary = summary?.trim() || '';
     let source: 'gemini' | 'fallback_ai' | 'curated' = 'curated';
 
-    // 1. Real listening-data pool from Last.fm (mood/language tags + songs similar to ones you loved)
-    let listeningPool: PoolTrack[] = [];
-    if (config.lastfmApiKey && config.nodeEnv !== 'test') {
-      const tags = listeningPoolTags({
-        mood: mood as DiaryMood,
-        energy: effectiveEnergy,
-        languagePreference: songLanguagePreference,
-      });
-      const sameMoodSeeds = likedSongs
-        .filter((s) => s.mood && s.mood.toLowerCase() === mood.toLowerCase())
-        .slice(-2)
-        .map((s) => ({ title: s.title, artist: s.artist }));
-      const pools = await Promise.all([
-        ...tags.map((tag) => fetchTagTopTracks(config.lastfmApiKey, tag, 30)),
-        ...sameMoodSeeds.map((seed) => fetchSimilarTracks(config.lastfmApiKey, seed, 15)),
-      ]);
-      const blockedSongKeys = new Set(dislikedSongs.map((d) => songKey(d.title, d.artist)));
-      listeningPool = buildListeningPool(pools, blockedSongKeys, blockedTitles);
-    }
+    // 1. Real-world candidates, fetched in parallel (each returns [] fast on failure):
+    //    - Last.fm: mood/language tags + songs similar to ones you loved (or play most on Spotify)
+    //    - Philippines Top Songs this week (Instagram-style popularity signal)
+    const fetchExternal = config.nodeEnv !== 'test';
+    const sameMoodSeeds = likedSongs
+      .filter((s) => s.mood && s.mood.toLowerCase() === mood.toLowerCase())
+      .slice(-2)
+      .map((s) => ({ title: s.title, artist: s.artist }));
+    const seeds =
+      sameMoodSeeds.length > 0 ? sameMoodSeeds : (listeningTaste?.topTracks ?? []).slice(0, 2);
+    const tags =
+      fetchExternal && config.lastfmApiKey
+        ? listeningPoolTags({
+            mood: mood as DiaryMood,
+            energy: effectiveEnergy,
+            languagePreference: songLanguagePreference,
+          })
+        : [];
+    const [trendingAll, ...lastfmPools] = await Promise.all([
+      fetchExternal ? getTrendingPh() : Promise.resolve([] as TrendingTrack[]),
+      ...tags.map((tag) => fetchTagTopTracks(config.lastfmApiKey, tag, 30)),
+      ...(fetchExternal && config.lastfmApiKey
+        ? seeds.map((seed) => fetchSimilarTracks(config.lastfmApiKey, seed, 15))
+        : []),
+    ]);
+    const blockedSongKeys = new Set(dislikedSongs.map((d) => songKey(d.title, d.artist)));
+    const listeningPool: PoolTrack[] = buildListeningPool(lastfmPools, blockedSongKeys, blockedTitles);
+    const trending = trendingAll
+      .filter((t) => isWideMix || t.language === 'Global' || t.language === songLanguagePreference)
+      .filter(
+        (t) =>
+          !blockedSongKeys.has(songKey(t.title, t.artist)) &&
+          !blockedTitles.has(normalizeTrackText(t.title))
+      )
+      .slice(0, 30);
+    const trendingKeys = new Set(trending.map((t) => songKey(t.title, t.artist)));
     const poolKeys = new Set(listeningPool.map((t) => songKey(t.title, t.artist)));
 
     // 2. AI ranks AI_CANDIDATE_COUNT real songs for this entry (Gemini first, backup provider second)
@@ -1072,6 +1104,19 @@ export function createAiRouter(options: {
       `Detected Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
       themes.length > 0 ? `Detected Themes: ${themes.join(', ')}` : '',
       `Music scope: ${langInstruction}`,
+      trending.length > 0
+        ? `Trending in the Philippines this week (popular songs; include ones that genuinely fit, never force them):\n${trending
+            .map((t) => `${t.title} - ${t.artist}`)
+            .join('\n')}`
+        : '',
+      listeningTaste && (listeningTaste.topArtists.length > 0 || listeningTaste.topTracks.length > 0)
+        ? `What this user actually plays on Spotify lately (taste hint, secondary to the entry): artists ${listeningTaste.topArtists
+            .slice(0, 10)
+            .join(', ')}; songs ${listeningTaste.topTracks
+            .slice(0, 8)
+            .map((t) => `${t.title} - ${t.artist}`)
+            .join('; ')}`
+        : '',
       listeningPool.length > 0
         ? `Candidate pool from real listener data (prefer songs from this pool whenever they truly fit; you may add others you are certain exist):\n${listeningPool
             .map((t) => `${t.title} - ${t.artist}`)
@@ -1136,6 +1181,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
           origin: 'ai',
           aiRank: out.length,
           fromListeningPool: poolKeys.has(songKey(title, artist)),
+          isTrending: trendingKeys.has(songKey(title, artist)),
         });
         if (out.length >= AI_CANDIDATE_COUNT) break;
       }
@@ -1316,6 +1362,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
           origin: cand.origin,
           aiRank: cand.aiRank,
           fromListeningPool: cand.fromListeningPool,
+          isTrending: cand.isTrending,
           hasPreview: Boolean(best?.previewUrl),
           title: song.title,
           artist: song.artist,
@@ -1342,6 +1389,8 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       source,
       aiCandidates: candidates.filter((c) => c.origin === 'ai').length,
       fromListeningPool: candidates.filter((c) => c.fromListeningPool).length,
+      trending: candidates.filter((c) => c.isTrending).length,
+      spotifyTaste: Boolean(listeningTaste?.topArtists.length),
       droppedUnverified: resolved.length - trustworthy.length,
     });
 
@@ -1367,6 +1416,27 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
     }
 
     res.status(200).json(payload);
+  });
+
+  router.get('/trending-songs', ...guards, async (_req: Request, res: Response) => {
+    const tracks = config.nodeEnv === 'test' ? [] : await getTrendingPh();
+    const songs: CatalogSong[] = tracks.map((t, idx) => ({
+      id: `itunes-${t.appleId}`,
+      title: t.title,
+      artist: t.artist,
+      album: t.album || 'Single',
+      durationMs: t.durationMs || 210000,
+      energy: 'medium',
+      moods: [],
+      language: t.language,
+      whyItFits: `#${t.rank} in the Philippines this week`,
+      coverColor: SONG_SWATCHES[idx % SONG_SWATCHES.length],
+      previewUrl: t.previewUrl,
+      artworkUrl: t.artworkUrl,
+      externalUrl: t.url || buildSpotifySearchUrl(t.title, t.artist),
+      provider: 'itunes',
+    }));
+    res.status(200).json({ songs, updatedAt: Date.now() });
   });
 
   router.get('/search-songs', ...guards, async (req: Request, res: Response) => {

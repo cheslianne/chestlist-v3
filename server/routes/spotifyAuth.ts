@@ -33,6 +33,9 @@ const SPOTIFY_SCOPES = [
   'user-read-private',
   'user-read-playback-state',
   'user-modify-playback-state',
+  // Read-only listening history, used only to personalize diary song suggestions
+  'user-top-read',
+  'user-read-recently-played',
 ].join(' ');
 
 function base64Url(buf: Buffer): string {

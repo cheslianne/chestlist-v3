@@ -3,7 +3,11 @@ import {
   getPrimarySpotifyArtist,
   getSpotifyRedirectUri,
   isLocalhostAlias,
+  mergeListeningTaste,
+  parseSpotifyTopArtists,
+  parseSpotifyTracks,
   pickBestSpotifyTrack,
+  type ListeningTaste,
   type ResolvedSpotifyTrack,
   type SpotifyTrackCandidate,
 } from '../domain/spotify';
@@ -138,6 +142,11 @@ export function getSpotifySession(): SpotifySession | null {
 function writeSpotifySession(session: SpotifySession | null): void {
   if (typeof window === 'undefined') return;
   try {
+    const previous = getSpotifySession();
+    // A new login (or logout) may change granted permissions: refetch listening taste.
+    if (!session || !previous || previous.refreshToken !== session.refreshToken) {
+      window.localStorage.removeItem('chestlist_spotify_taste_v1');
+    }
     if (session) {
       window.localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
     } else {
@@ -612,6 +621,87 @@ export async function getValidSpotifyAccessToken(): Promise<string | null> {
     };
     writeSpotifySession(refreshed);
     return refreshed.accessToken;
+  } catch {
+    return null;
+  }
+}
+
+// ============================================================================
+// Listening Taste (top + recent plays) for personalized diary song suggestions
+// ============================================================================
+
+const STORAGE_TASTE_KEY = 'chestlist_spotify_taste_v1';
+const TASTE_TTL_MS = 12 * 60 * 60 * 1000;
+
+interface CachedTaste {
+  taste: ListeningTaste | null;
+  needsReconnect: boolean;
+  fetchedAt: number;
+}
+
+function readCachedTaste(): CachedTaste | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_TASTE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedTaste;
+    return Date.now() - parsed.fetchedAt < TASTE_TTL_MS ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedTaste(value: CachedTaste | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value) window.localStorage.setItem(STORAGE_TASTE_KEY, JSON.stringify(value));
+    else window.localStorage.removeItem(STORAGE_TASTE_KEY);
+  } catch {
+    // storage unavailable: just refetch next time
+  }
+}
+
+/** True when Spotify is connected but was approved before listening access was added. */
+export function spotifyTasteNeedsReconnect(): boolean {
+  return Boolean(getSpotifySession() && readCachedTaste()?.needsReconnect);
+}
+
+/**
+ * Your top artists, top tracks and recent plays (names only), refreshed at most every 12h.
+ * Returns null when Spotify isn't connected or access wasn't granted. Never throws.
+ */
+export async function getSpotifyListeningTaste(): Promise<ListeningTaste | null> {
+  if (!getSpotifySession()) return null;
+  const cached = readCachedTaste();
+  if (cached) return cached.taste;
+
+  const token = await getValidSpotifyAccessToken();
+  if (!token) return null;
+  const get = (path: string) =>
+    fetch(`https://api.spotify.com/v1${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(4000),
+    });
+
+  try {
+    const [artistsRes, tracksRes, recentRes] = await Promise.all([
+      get('/me/top/artists?time_range=medium_term&limit=20'),
+      get('/me/top/tracks?time_range=short_term&limit=20'),
+      get('/me/player/recently-played?limit=20'),
+    ]);
+    if ([artistsRes, tracksRes, recentRes].some((r) => r.status === 401 || r.status === 403)) {
+      // Connected before listening access existed: ask to reconnect, don't retry for 12h.
+      writeCachedTaste({ taste: null, needsReconnect: true, fetchedAt: Date.now() });
+      return null;
+    }
+    const taste = mergeListeningTaste(
+      artistsRes.ok ? parseSpotifyTopArtists(await artistsRes.json()) : [],
+      tracksRes.ok ? parseSpotifyTracks(await tracksRes.json()) : [],
+      recentRes.ok ? parseSpotifyTracks(await recentRes.json()) : []
+    );
+    const usable = taste.topArtists.length > 0 || taste.topTracks.length > 0 ? taste : null;
+    writeCachedTaste({ taste: usable, needsReconnect: false, fetchedAt: Date.now() });
+    return usable;
   } catch {
     return null;
   }

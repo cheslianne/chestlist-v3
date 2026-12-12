@@ -93,7 +93,7 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 - On-device SMS inbox scanning permissions.
 - Wallet transit/ticket/loyalty passes or camera receipt OCR.
 - Background audio, lofi radio, vinyl static, or ambient chimes.
-- Spotify user-library OAuth linking.
+- ~~Spotify user-library OAuth linking.~~ Superseded by `ADR-026` (2026-12-12): read-only Spotify listening taste (top items + recent plays) for song suggestions. Spotify playlist/library writes remain not planned.
 - Global Quick Capture (`Cmd+K`) modal/bar or Mobile "More" overflow drawer (`ADR-025`).
 - Separate Vision Board tab or Overview Focus Timer (`ADR-025`).
 - Medical/clinical diagnosis or contraception claims.

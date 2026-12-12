@@ -177,3 +177,14 @@ This log is the permanent record of every product and technical decision. Do not
   5. **UI & Motion Library Stack:** Use **`shadcn/ui`** (Radix UI accessible primitives) + **`Animate UI`** (open-source copy-paste animated components & icons powered by our existing `motion` `^12.23.24` dependency) + `lucide-react` inside Stitch circular medallions. Skip GSAP (redundant) and UI Lora (freemium/React Native).
   6. **Compact Optional Focus Timer:** Retain a minimal, unobtrusive Focus Timer (`Start / Pause / Reset`) tucked inside `Planner → Today` (Phase D).
 
+
+### ADR-026 — Instagram-Style Song Suggestions, Spotify Listening Taste & Backup AI Provider
+- **Date:** 2026-12-12
+- **Status:** Accepted (Supersedes the "Spotify user-library OAuth linking" item on the `ROADMAP.md` anti-roadmap)
+- **Context:** The user wants diary song suggestions as accurate and quick as Instagram Stories' music sticker, without being tied to one AI provider. Spotify still lets Development Mode apps read a user's top items and recent plays (Premium account required, up to 5 authorized users, which fits `ADR-024`), but no longer gives small apps its own recommendations or related-artists endpoints.
+- **Decision:**
+  1. **Instagram-style panel:** `For you` (matched to the diary entry) and `Trending in PH` (Apple Music Top Songs, Philippines) tabs; an instant list on open (last verified picks for that mood + curated real songs), replaced by the AI's picks when ready; full-song Spotify clips start at the chorus detected from synced lyrics.
+  2. **Ranking, not training:** AI proposes 12 songs; anything iTunes/Deezer cannot find is dropped; the rest are ranked by AI fit + optional Last.fm listening data + a small trending boost + the user's likes, attached songs, skips, dislikes and Spotify top artists. Max 2 songs per artist. Skips are recorded only when the user picks a different song, not on closing the panel.
+  3. **Spotify listening taste (read-only):** add `user-top-read` and `user-read-recently-played` scopes. The browser fetches top artists, top tracks and recent plays at most every 12 hours and stores names only. They are sent per request as a taste hint, never stored server-side, and never outrank a clearly better match for the entry.
+  4. **Backup AI provider:** any OpenAI-compatible API (`FALLBACK_LLM_*`) takes over when Gemini is missing or out of quota. Raw diary text is only ever sent to Gemini; the backup receives mood, themes and the short summary.
+- **Consequences:** Existing Spotify connections must reconnect once to grant the new read scopes (the song panel explains how). Public launch beyond 5 Spotify users would require Spotify extended quota; without it, Spotify taste simply stays off for those users.

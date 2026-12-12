@@ -13,7 +13,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import * as api from '../api';
-import { formatLyricTimestamp } from '../domain/lyrics';
+import { findChorusStartSec, formatLyricTimestamp } from '../domain/lyrics';
 import { buildSpotifySearchUrl } from '../domain/songs';
 import {
   getSpotifySession,
@@ -241,6 +241,24 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
       active = false;
     };
   }, [song.title, song.artist, song.album]);
+
+  // Like Instagram, start a newly picked full song at its chorus (once, before you touch the scrubber).
+  // 30s previews are skipped: stores already cut previews around the hook.
+  const chorusSec = useMemo(() => findChorusStartSec(syncedLines), [syncedLines]);
+  const [chorusApplied, setChorusApplied] = useState<boolean>(false);
+  if (
+    !chorusApplied &&
+    chorusSec !== null &&
+    isSpotifyFullSong &&
+    !isPlaying &&
+    typeof song.clipStartSec !== 'number' &&
+    clipStartSec === 0
+  ) {
+    const start = Math.max(0, Math.min(maxStartSec, chorusSec));
+    setChorusApplied(true);
+    setClipStartSec(start);
+    setCurrentSec(start);
+  }
 
   // Clean up both HTML5 audio and Spotify playback on unmount
   useEffect(() => {

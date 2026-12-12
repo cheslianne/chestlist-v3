@@ -141,4 +141,35 @@ describe('Integration: backup AI provider, personal examples and diary privacy',
     expect(sent).not.toContain('Katipunan');
     expect(sent).toContain('Missing someone dear.');
   });
+
+  it('uses Spotify listening history as a taste hint for the AI', async () => {
+    const calls = stubProvider(() => ({ summary: 'ok', songs: [] }));
+    const res = await request(app)
+      .post('/api/recommend-songs')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({
+        summary: 'Calm evening.',
+        mood: 'Calm',
+        songLanguagePreference: 'OPM',
+        listeningTaste: {
+          topArtists: ['Adie', 'Arthur Nery'],
+          topTracks: [{ title: 'Tahanan', artist: 'Adie' }],
+        },
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.songs).toHaveLength(6);
+    const prompt = calls[calls.length - 1].messages.find((m) => m.role === 'user')?.content ?? '';
+    expect(prompt).toContain('What this user actually plays on Spotify lately');
+    expect(prompt).toContain('Tahanan - Adie');
+  });
+
+  it('serves the trending endpoint (empty in tests, no network)', async () => {
+    const res = await request(app)
+      .get('/api/trending-songs')
+      .set('Authorization', 'Bearer valid-jwt');
+    expect(res.status).toBe(200);
+    expect(res.body.songs).toEqual([]);
+    const unauth = await request(app).get('/api/trending-songs');
+    expect(unauth.status).toBe(401);
+  });
 });

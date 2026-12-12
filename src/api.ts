@@ -18,6 +18,7 @@ import {
   setServerNotesPin,
   unlockServerNotesWithPin,
 } from './services/notes';
+import { getSpotifyListeningTaste } from './services/spotify';
 import { classifyExpenseLocally } from './domain/categorizer';
 import {
   matchLearnedRule,
@@ -6741,6 +6742,112 @@ export async function recordSongFeedback(
   await updateProfileFields(userId, { song_feedback: state.songFeedback });
 }
 
+// ----------------------------------------------------------------------------
+// Instant song list (Instagram-style: something to tap immediately, refined by AI after)
+// ----------------------------------------------------------------------------
+
+const INSTANT_SONGS_KEY = 'chestlist_instant_songs_v1';
+const INSTANT_SONGS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+type InstantSongCache = Record<string, { songs: CatalogSong[]; savedAt: number }>;
+
+function readInstantSongCache(): InstantSongCache {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(INSTANT_SONGS_KEY);
+    return raw ? (JSON.parse(raw) as InstantSongCache) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Remembers the last verified AI picks per mood + language so next time they show instantly. */
+function rememberInstantSongs(mood: DiaryMood, lang: SongLanguage, songs: CatalogSong[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    const cache = readInstantSongCache();
+    cache[`${mood}|${lang}`] = {
+      songs: songs.filter((s) => s.provider !== 'curated').slice(0, 6),
+      savedAt: Date.now(),
+    };
+    window.localStorage.setItem(INSTANT_SONGS_KEY, JSON.stringify(cache));
+  } catch {
+    // storage full or unavailable: instant list just falls back to curated songs
+  }
+}
+
+/**
+ * Songs to show the moment the panel opens: your last AI picks for this mood,
+ * then hand-picked real songs for it. No network, no AI call.
+ */
+export async function getInstantSongSuggestions(input: {
+  mood: DiaryMood;
+  content?: string;
+  themes?: string[];
+  language?: DiaryDetectedLanguage;
+  songLanguageOverride?: SongLanguage;
+}): Promise<CatalogSong[]> {
+  await ensureStateLoaded();
+  const lang = input.songLanguageOverride || state.songLanguageSetting || 'All';
+  const disliked = new Set(
+    (state.songFeedback || [])
+      .filter((f) => f.action === 'disliked' && f.title)
+      .map((f) => (f.title as string).toLowerCase())
+  );
+  const cachedEntry = readInstantSongCache()[`${input.mood}|${lang}`];
+  const cached =
+    cachedEntry && Date.now() - cachedEntry.savedAt < INSTANT_SONGS_TTL_MS
+      ? cachedEntry.songs.map((s) => ({
+          ...s,
+          // The saved reason described an older entry, so use a neutral one.
+          whyItFits: `A ${input.mood.toLowerCase()} pick you got before.`,
+        }))
+      : [];
+  const curated = pickCuratedRealSongs({
+    mood: input.mood,
+    content: input.content,
+    themes: input.themes,
+    languagePreference: lang,
+    detectedLanguage: input.language,
+    limit: 6,
+  });
+
+  const out: CatalogSong[] = [];
+  const seen = new Set<string>();
+  for (const song of [...cached.slice(0, 3), ...curated, ...cached.slice(3)]) {
+    const key = song.title.toLowerCase();
+    if (seen.has(key) || disliked.has(key)) continue;
+    seen.add(key);
+    out.push(song);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+let trendingSongsCache: { songs: CatalogSong[]; fetchedAt: number } | null = null;
+
+/** This week's Philippines Top Songs (Apple Music chart), cached for 30 minutes. */
+export async function getTrendingSongs(): Promise<CatalogSong[]> {
+  if (trendingSongsCache && Date.now() - trendingSongsCache.fetchedAt < 30 * 60 * 1000) {
+    return trendingSongsCache.songs;
+  }
+  const authHeaders = await getBearerAuthHeaders();
+  const res = await fetch('/api/trending-songs', {
+    method: 'GET',
+    headers: authHeaders,
+    credentials: 'include',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { songs?: CatalogSong[] };
+  const songs = Array.isArray(data.songs) ? data.songs : [];
+  if (songs.length > 0) trendingSongsCache = { songs, fetchedAt: Date.now() };
+  return songs;
+}
+
+/** Spotify is connected but needs a quick reconnect to share listening history. */
+export { spotifyTasteNeedsReconnect } from './services/spotify';
+
 export async function searchSongCatalog(query: string): Promise<CatalogSong[]> {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -6943,6 +7050,12 @@ export async function suggestSongs(
       .map((item) => item.song);
   };
 
+  // Your Spotify top artists/tracks + recent plays (cached 12h; skipped if slow or not connected)
+  const listeningTaste = await Promise.race([
+    getSpotifyListeningTaste().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+  ]);
+
   // Primary: call backend Gemini + live iTunes/Deezer song recommender (diary entry first, taste secondary)
   try {
     const authHeaders = await getBearerAuthHeaders();
@@ -6968,6 +7081,7 @@ export async function suggestSongs(
         likedSongs,
         dislikedSongs,
         skippedSongs,
+        ...(listeningTaste ? { listeningTaste } : {}),
         excludeTitles,
       }),
       signal: AbortSignal.timeout(16000),
@@ -6980,6 +7094,7 @@ export async function suggestSongs(
         personalized?: boolean;
       };
       if (Array.isArray(data.songs) && data.songs.length > 0) {
+        rememberInstantSongs(mood, langSetting, data.songs);
         return {
           songs: applyFeedbackOrder(data.songs).slice(0, 6),
           summary: (data.summary && data.summary.trim()) || summary,

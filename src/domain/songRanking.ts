@@ -32,6 +32,8 @@ export interface RankableSong {
   aiRank?: number;
   /** The AI picked it from the real listening-data pool. */
   fromListeningPool?: boolean;
+  /** On this week's Philippines Top Songs chart (Instagram also favours popular audio). */
+  isTrending?: boolean;
   hasPreview?: boolean;
 }
 
@@ -44,7 +46,11 @@ const LIKE_WEIGHT = 1;
 const SAME_MOOD_LIKE_BONUS = 0.75;
 const FAVORITE_ARTIST_WEIGHT = 0.6;
 const DISLIKE_WEIGHT = 1;
-const SKIP_WEIGHT = 0.35;
+const SKIP_WEIGHT = 0.25;
+const TOP_LISTENED_ARTIST_WEIGHT = 1.2;
+const OTHER_LISTENED_ARTIST_WEIGHT = 0.45;
+const TOP_TRACK_ARTIST_WEIGHT = 0.3;
+const TRENDING_BONUS = 0.8;
 
 /** Lowercase primary artist without "feat." guests, so "IV of Spades ft. X" == "IV of Spades". */
 export function artistKey(artist: string): string {
@@ -70,6 +76,8 @@ export function buildTasteSignals(input: {
   dislikedSongs?: readonly SongSignalInput[];
   skippedSongs?: readonly SongSignalInput[];
   favoriteArtists?: readonly string[];
+  /** From your Spotify: top artists (most-played first) and top/recent tracks. */
+  listening?: { topArtists?: readonly string[]; topTracks?: readonly SongSignalInput[] };
 }): TasteSignals {
   const likedArtists = new Map<string, number>();
   const dislikedArtists = new Map<string, number>();
@@ -81,6 +89,16 @@ export function buildTasteSignals(input: {
   }
   for (const a of input.favoriteArtists ?? []) {
     bump(likedArtists, artistKey(a), FAVORITE_ARTIST_WEIGHT);
+  }
+  (input.listening?.topArtists ?? []).forEach((a, idx) => {
+    bump(
+      likedArtists,
+      artistKey(a),
+      idx < 10 ? TOP_LISTENED_ARTIST_WEIGHT : OTHER_LISTENED_ARTIST_WEIGHT
+    );
+  });
+  for (const t of input.listening?.topTracks ?? []) {
+    bump(likedArtists, artistKey(t.artist), TOP_TRACK_ARTIST_WEIGHT);
   }
   for (const s of input.dislikedSongs ?? []) {
     bump(dislikedArtists, artistKey(s.artist), DISLIKE_WEIGHT);
@@ -109,6 +127,7 @@ export function scoreSong(song: RankableSong, signals: TasteSignals): number {
   // Taste nudges a song up about one place at most; it never outranks a clearly better diary match.
   score += Math.min(1, liked * 0.5);
   score -= Math.min(6, disliked * 2.5);
+  if (song.isTrending) score += TRENDING_BONUS;
   if (song.hasPreview) score += 0.4;
   return score;
 }

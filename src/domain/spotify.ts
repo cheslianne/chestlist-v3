@@ -6,6 +6,9 @@ export const SPOTIFY_SCOPES = [
   'user-read-private',
   'user-read-playback-state',
   'user-modify-playback-state',
+  // Read-only listening history, used only to personalize diary song suggestions
+  'user-top-read',
+  'user-read-recently-played',
 ] as const;
 
 export const SPOTIFY_CALLBACK_PATH = '/spotify-callback';
@@ -192,4 +195,61 @@ export function clampFullSongClip(
     endSec: Math.min(safeTotal, clampedStart + effectiveLengthSec),
     effectiveLengthSec,
   };
+}
+
+export interface ListeningTaste {
+  topArtists: string[];
+  topTracks: { title: string; artist: string }[];
+}
+
+/** Parses `GET /me/top/artists` into artist names, most-played first. */
+export function parseSpotifyTopArtists(json: unknown): string[] {
+  const items = (json as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  return items
+    .map((a) => (a as { name?: unknown })?.name)
+    .filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+    .map((n) => n.trim());
+}
+
+/** Parses `GET /me/top/tracks` and `GET /me/player/recently-played` into title/artist pairs. */
+export function parseSpotifyTracks(json: unknown): { title: string; artist: string }[] {
+  const items = (json as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  const out: { title: string; artist: string }[] = [];
+  for (const raw of items) {
+    // recently-played wraps each track as { track: {...} }
+    const wrapped = raw as { track?: unknown };
+    const track = (wrapped?.track ?? raw) as {
+      name?: unknown;
+      artists?: Array<{ name?: unknown }>;
+    };
+    const title = typeof track?.name === 'string' ? track.name.trim() : '';
+    const artist =
+      Array.isArray(track?.artists) && typeof track.artists[0]?.name === 'string'
+        ? (track.artists[0].name as string).trim()
+        : '';
+    if (title && artist) out.push({ title, artist });
+  }
+  return out;
+}
+
+/** Top tracks first, then recent plays, without duplicates, capped for the request payload. */
+export function mergeListeningTaste(
+  topArtists: readonly string[],
+  topTracks: readonly { title: string; artist: string }[],
+  recentTracks: readonly { title: string; artist: string }[],
+  max = 30
+): ListeningTaste {
+  const seen = new Set<string>();
+  const tracks: { title: string; artist: string }[] = [];
+  for (const t of [...topTracks, ...recentTracks]) {
+    const key = `${t.title.toLowerCase()}::${t.artist.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tracks.push(t);
+    if (tracks.length >= max) break;
+  }
+  const artists = Array.from(new Set(topArtists)).slice(0, max);
+  return { topArtists: artists, topTracks: tracks };
 }

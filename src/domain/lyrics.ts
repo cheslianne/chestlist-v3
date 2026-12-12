@@ -161,3 +161,56 @@ export function clampClipStart(startSec: number, previewDurationSec = 30): numbe
   const maxStart = Math.max(0, safeDur - 5);
   return Math.max(0, Math.min(maxStart, Math.round(Number.isFinite(startSec) ? startSec : 0)));
 }
+
+function normalizeLyricForRepeat(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Finds where the chorus starts, the way Instagram pre-selects a song's hook.
+ * The chorus is the block of synced lines that repeats most often; we return the
+ * timestamp of the first line of its first full occurrence. Returns null when the
+ * lyrics are unsynced or nothing repeats.
+ */
+export function findChorusStartSec(lines: readonly SongLyricLine[]): number | null {
+  const timed = lines.filter(
+    (l): l is SongLyricLine & { timeSec: number } =>
+      typeof l.timeSec === 'number' && Number.isFinite(l.timeSec)
+  );
+  if (timed.length < 4) return null;
+
+  const keys = timed.map((l) => normalizeLyricForRepeat(l.text));
+  const counts = new Map<string, number>();
+  for (const key of keys) {
+    if (key.length >= 8) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  // Score each line by how often it repeats; the chorus block is a run of repeated lines.
+  let bestStart = -1;
+  let bestScore = 0;
+  for (let i = 0; i < timed.length; i++) {
+    if ((counts.get(keys[i]) ?? 0) < 2) continue;
+    // Only consider the start of a run of repeated lines.
+    if (i > 0 && (counts.get(keys[i - 1]) ?? 0) >= 2) continue;
+    let score = 0;
+    const inRun = new Set<string>();
+    // A run ends at a non-repeating line, or when it loops into the next chorus.
+    for (let j = i; j < timed.length && (counts.get(keys[j]) ?? 0) >= 2; j++) {
+      if (inRun.has(keys[j])) break;
+      inRun.add(keys[j]);
+      score += counts.get(keys[j]) ?? 0;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestStart = i;
+    }
+  }
+  if (bestStart === -1) return null;
+  return Math.max(0, Math.floor(timed[bestStart].timeSec));
+}

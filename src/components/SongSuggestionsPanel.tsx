@@ -15,6 +15,7 @@ import {
   Heart,
   ThumbsDown,
   SlidersHorizontal,
+  TrendingUp,
 } from 'lucide-react';
 import {
   CatalogSong,
@@ -82,6 +83,15 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
   const [hiddenSongIds, setHiddenSongIds] = useState<Record<string, boolean>>({});
   const [isTasteModalOpen, setIsTasteModalOpen] = useState(false);
   const [lyricPickerSong, setLyricPickerSong] = useState<CatalogSong | null>(null);
+  // Instagram-style: "For you" (matched to this entry) and "Trending" (PH chart this week)
+  const [activeTab, setActiveTab] = useState<'forYou' | 'trending'>('forYou');
+  const [trendingSongs, setTrendingSongs] = useState<CatalogSong[] | null>(null);
+  const [isTrendingLoading, setIsTrendingLoading] = useState(false);
+  const [trendingError, setTrendingError] = useState(false);
+  // True while an instant list is shown and the AI is still finding picks for this entry
+  const [isRefining, setIsRefining] = useState(false);
+  const [needsSpotifyReconnect] = useState(() => api.spotifyTasteNeedsReconnect());
+  const suggestSeqRef = useRef(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const searchDebounceRef = useRef<number | null>(null);
@@ -97,11 +107,47 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     setPlayingSongId(null);
   }, []);
 
+  const suggestedSongsRef = useRef<CatalogSong[]>([]);
+  useEffect(() => {
+    suggestedSongsRef.current = suggestedSongs;
+  }, [suggestedSongs]);
+
+  /** Swaps in the AI's picks; stops a preview whose song is no longer in the list. */
+  const replaceSuggestions = useCallback(
+    (songs: CatalogSong[]) => {
+      setSuggestedSongs(songs);
+      setPlayingSongId((current) => {
+        if (current && !songs.some((s) => s.id === current)) {
+          audioRef.current?.pause();
+          return null;
+        }
+        return current;
+      });
+    },
+    []
+  );
+
   const loadSuggestions = useCallback(
     async (options?: { excludeCurrent?: boolean; langOverride?: SongLanguage }) => {
       try {
+        const seq = ++suggestSeqRef.current;
         const chosenLang = options?.langOverride ?? activeLangFilter;
         const excludeTitles = options?.excludeCurrent ? seenTitlesRef.current.slice(-18) : [];
+        if (!options?.excludeCurrent) {
+          const instant = await api.getInstantSongSuggestions({
+            mood: noteMood,
+            content: noteContent,
+            themes: noteThemes,
+            language: noteLanguage,
+            songLanguageOverride: chosenLang,
+          });
+          if (seq !== suggestSeqRef.current) return;
+          if (instant.length > 0) {
+            setSuggestedSongs(instant);
+            setIsLoading(false);
+            setIsRefining(true);
+          }
+        }
         const res = await api.suggestSongs({
           noteId,
           content: noteContent,
@@ -113,7 +159,8 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
           excludeTitles,
           songLanguageOverride: chosenLang,
         });
-        setSuggestedSongs(res.songs);
+        if (seq !== suggestSeqRef.current) return;
+        replaceSuggestions(res.songs);
         setSummary(res.summary);
         setIsPersonalized(Boolean(res.personalized));
         setHiddenSongIds({});
@@ -123,12 +170,15 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         setHasError(false);
       } catch (err) {
         console.error('SongSuggestionsPanel.fetchSuggestions failed:', err);
-        setHasError(true);
+        // Keep the instant list if one is showing; only show an error when there is nothing.
+        setHasError((prev) => prev || suggestedSongsRef.current.length === 0);
       } finally {
         setIsLoading(false);
+        setIsRefining(false);
       }
     },
     [
+      replaceSuggestions,
       activeLangFilter,
       noteId,
       noteContent,
@@ -157,37 +207,43 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
       .then((savedLang) => {
         const initialLang: SongLanguage = savedLang === 'Mixed' ? 'All' : savedLang;
         if (active) setActiveLangFilter(initialLang);
-        return api.suggestSongs({
-          noteId,
-          content: noteContent,
-          mood: noteMood,
-          energy: noteEnergy,
-          themes: noteThemes,
-          language: noteLanguage,
-          summary: noteSummary,
-          songLanguageOverride: initialLang,
-        });
-      })
-      .then((res) => {
-        if (!active) return;
-        setSuggestedSongs(res.songs);
-        setSummary(res.summary);
-        setIsPersonalized(Boolean(res.personalized));
-        seenTitlesRef.current = res.songs.map((s) => s.title);
-        setHasError(false);
+        return loadSuggestions({ langOverride: initialLang });
       })
       .catch((err) => {
         if (!active) return;
-        console.error('SongSuggestionsPanel.fetchSuggestions failed:', err);
+        console.error('SongSuggestionsPanel.initialLoad failed:', err);
         setHasError(true);
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
+        setIsLoading(false);
       });
     return () => {
       active = false;
+      // Ignore results that arrive after this entry's inputs changed or the panel closed
+      suggestSeqRef.current += 1;
     };
+    // loadSuggestions is intentionally not a dependency: it changes with the language filter,
+    // which the pills reload explicitly. This effect reloads when the entry itself changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId, noteContent, noteMood, noteEnergy, noteThemes, noteLanguage, noteSummary]);
+
+  const openTab = useCallback(
+    (tab: 'forYou' | 'trending') => {
+      setActiveTab(tab);
+      setSearchQuery('');
+      setSearchResults(null);
+      if (tab !== 'trending' || trendingSongs !== null || isTrendingLoading) return;
+      setIsTrendingLoading(true);
+      setTrendingError(false);
+      api
+        .getTrendingSongs()
+        .then((songs) => setTrendingSongs(songs))
+        .catch((err) => {
+          console.error('SongSuggestionsPanel.getTrendingSongs failed:', err);
+          setTrendingError(true);
+        })
+        .finally(() => setIsTrendingLoading(false));
+    },
+    [trendingSongs, isTrendingLoading]
+  );
 
   // Clean up audio & timers on unmount
   useEffect(() => {
@@ -293,19 +349,9 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     });
   };
 
-  // Close without selecting: records soft "skipped" for unpicked suggestions
+  // Closing is not feedback: you may just be done browsing. Skips are recorded on pick instead.
   const handleDismiss = () => {
     stopPreview();
-    if (suggestedSongs.length > 0 && !searchResults) {
-      suggestedSongs.forEach((song) => {
-        if (!lovedSongIds[song.id] && !hiddenSongIds[song.id]) {
-          void api.recordSongFeedback(song.id, 'skipped', noteMood, {
-            title: song.title,
-            artist: song.artist,
-          });
-        }
-      });
-    }
     onClose();
   };
 
@@ -316,6 +362,16 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
       title: song.title,
       artist: song.artist,
     });
+    // You chose a different song over the "For you" picks you were looking at: a soft "not this time".
+    if (activeTab === 'forYou' && searchResults === null && !isRefining) {
+      suggestedSongs.forEach((other) => {
+        if (other.id === song.id || lovedSongIds[other.id] || hiddenSongIds[other.id]) return;
+        void api.recordSongFeedback(other.id, 'skipped', noteMood, {
+          title: other.title,
+          artist: other.artist,
+        });
+      });
+    }
     onSelectSong({
       provider: selection?.clipSource === 'spotify' ? 'spotify' : song.provider || 'curated',
       trackId: song.id,
@@ -353,9 +409,14 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
     fetchSuggestions(false, lang);
   };
 
-  const displayedSongs = (searchResults !== null ? searchResults : suggestedSongs).filter(
+  const tabSongs = activeTab === 'trending' ? trendingSongs ?? [] : suggestedSongs;
+  const displayedSongs = (searchResults !== null ? searchResults : tabSongs).filter(
     (s) => !hiddenSongIds[s.id]
   );
+  const bodyLoading =
+    searchResults === null && (activeTab === 'trending' ? isTrendingLoading : isLoading);
+  const bodyError =
+    searchResults === null && activeTab === 'trending' ? trendingError : hasError;
 
   return (
     <div
@@ -396,16 +457,18 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               <div className="flex items-center gap-1.5 text-[var(--c-primary)]">
                 <Sparkles className="w-4 h-4" />
                 <span className="text-xs font-extrabold uppercase tracking-wider">
-                  {isPersonalized
-                    ? 'Matched To Your Diary · Taste Secondary'
-                    : 'Matched To Your Diary Entry'}
+                  {activeTab === 'trending'
+                    ? 'Popular In The Philippines'
+                    : isPersonalized
+                      ? 'Matched To Your Diary · Taste Secondary'
+                      : 'Matched To Your Diary Entry'}
                 </span>
               </div>
               <h3
                 id="song-panel-title"
                 className="text-lg font-extrabold text-[var(--c-tertiary)] mt-0.5"
               >
-                Songs that fit this entry
+                {activeTab === 'trending' ? 'Trending this week' : 'Songs that fit this entry'}
               </h3>
             </div>
             <button
@@ -419,13 +482,64 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
           </div>
 
           {/* One-line summary of what was understood */}
-          {!isLoading && !hasError && summary && (
+          {activeTab === 'forYou' && !isLoading && !isRefining && !hasError && summary && (
             <p className="text-xs text-[var(--c-muted)] mt-1.5 font-medium leading-relaxed">
               &ldquo;{summary}&rdquo;
             </p>
           )}
+          {activeTab === 'forYou' && isRefining && (
+            <p
+              className="text-xs text-[var(--c-muted)] mt-1.5 font-medium inline-flex items-center gap-1.5"
+              role="status"
+            >
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Finding the best fits for this entry…
+            </p>
+          )}
+
+          {needsSpotifyReconnect && activeTab === 'forYou' && (
+            <p className="text-[11px] text-[var(--c-muted)] mt-1.5 leading-snug">
+              To let suggestions learn from what you play on Spotify, open Settings &amp; data, then disconnect and connect Spotify again.
+            </p>
+          )}
+
+          {/* For you / Trending tabs */}
+          <div
+            role="tablist"
+            aria-label="Song lists"
+            className="grid grid-cols-2 gap-1 p-1 mt-3 rounded-[12px] bg-[var(--c-soft)] border border-[var(--c-border)]"
+          >
+            {(
+              [
+                { id: 'forYou', label: 'For you', icon: Sparkles },
+                { id: 'trending', label: 'Trending in PH', icon: TrendingUp },
+              ] as const
+            ).map((tab) => {
+              const selected = activeTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => openTab(tab.id)}
+                  className={`py-1.5 rounded-[9px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] shadow-xs'
+                      : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Action Row: Teach AI Taste + Refresh Fresh Picks */}
+          {activeTab === 'forYou' && (
+          <>
           <div className="flex items-center gap-2 mt-3">
             <button
               type="button"
@@ -471,6 +585,8 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               );
             })}
           </div>
+          </>
+          )}
 
           {/* Live Search field at the top */}
           <div className="relative mt-2.5">
@@ -491,7 +607,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
 
         {/* Panel Body: Loading / Error / Empty / List */}
         <div className="p-5 overflow-y-auto flex-1 space-y-3">
-          {isLoading ? (
+          {bodyLoading ? (
             /* Loading Skeleton */
             <div className="space-y-3 py-2 animate-pulse">
               {[0, 1, 2, 3, 4, 5].map((idx) => (
@@ -509,7 +625,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                 </div>
               ))}
             </div>
-          ) : hasError ? (
+          ) : bodyError ? (
             /* Error State with Retry */
             <div className="py-12 text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-[var(--c-alert-soft)] text-[var(--c-alert)] flex items-center justify-center mx-auto">
@@ -520,7 +636,13 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
               </h4>
               <button
                 type="button"
-                onClick={() => fetchSuggestions(false)}
+                onClick={() => {
+                  if (activeTab === 'trending') {
+                    openTab('trending');
+                  } else {
+                    fetchSuggestions(false);
+                  }
+                }}
                 className="chest-button-primary px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer mt-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -719,7 +841,14 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
         {/* Panel Footer */}
         <div className="p-4 border-t border-[var(--c-border)] bg-[var(--c-card)] rounded-b-[24px] sm:rounded-b-none text-center shrink-0">
           <p className="text-[11px] font-medium text-[var(--c-muted)]">
-            Songs match your diary entry first · Tap <strong>Pick part</strong> to slide &amp; preview your favorite clip.
+            {activeTab === 'trending'
+              ? 'Apple Music Top Songs, Philippines · Updated a few times a day.'
+              : 'Songs match your diary entry first · Tap '}
+            {activeTab === 'forYou' && (
+              <>
+                <strong>Pick part</strong> to slide &amp; preview your favorite clip.
+              </>
+            )}
           </p>
         </div>
         </>
