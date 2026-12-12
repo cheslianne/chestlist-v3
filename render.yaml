@@ -1,0 +1,55 @@
+# Render Blueprint for Chestlist (free web service).
+# Secrets are declared with `sync: false`: Render asks for their values in the dashboard
+# and they are never stored in this file.
+services:
+  - type: web
+    name: chestlist
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # --include=dev: vite and typescript are devDependencies but are needed to build,
+    # and NODE_ENV=production would otherwise make npm skip them.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        value: https://cguarejtamdaeceyvfoh.supabase.co
+      - key: VITE_SUPABASE_URL
+        value: https://cguarejtamdaeceyvfoh.supabase.co
+      - key: SUPABASE_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNndWFyZWp0YW1kYWVjZXl2Zm9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0NzIzNDksImV4cCI6MjExMDA0ODM0OX0.kruM_quw5iXPre5XfZIY9LnfzLd2D6Btr4YpnCPXhoo
+      - key: VITE_SUPABASE_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNndWFyZWp0YW1kYWVjZXl2Zm9oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0NzIzNDksImV4cCI6MjExMDA0ODM0OX0.kruM_quw5iXPre5XfZIY9LnfzLd2D6Btr4YpnCPXhoo
+      - key: VITE_ENABLE_DEMO_MODE
+        value: "false"
+      - key: VITE_SPOTIFY_CLIENT_ID
+        value: 3655e2fcfb704394aefffe5ac7e2ca59
+      - key: GEMINI_MODEL
+        value: gemini-3.6-flash
+      - key: FALLBACK_LLM_BASE_URL
+        value: https://openrouter.ai/api/v1
+      # Set to the service's onrender.com URL once Render assigns it.
+      - key: APP_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Secrets: enter in the Render dashboard. Reuse the SAME DIARY_ENCRYPTION_KEY as before.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DIARY_ENCRYPTION_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FALLBACK_LLM_API_KEY
+        sync: false
+      - key: FALLBACK_LLM_MODELS
+        sync: false
+      - key: LASTFM_API_KEY
+        sync: false
