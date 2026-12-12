@@ -54,7 +54,7 @@ export interface ExpenseCategorizationResult {
   categoryConfidence: number;
   subcategoryConfidence: number;
   newSubcategorySuggestion: string | null;
-  source: 'learned_rule' | 'cache' | 'ai' | 'none';
+  source: 'learned_rule' | 'history' | 'cache' | 'ai' | 'none';
   needsManualPicker: boolean;
   aiFailed?: boolean;
   errorCode?: string;

@@ -12,6 +12,17 @@ import {
   type LiveTrackHit,
 } from '../../src/domain/songs.ts';
 import { parseLrcLyrics, parsePlainLyrics } from '../../src/domain/lyrics.ts';
+import { generateJsonWithFallbackProvider } from '../services/llmFallback.ts';
+import { fetchSimilarTracks, fetchTagTopTracks } from '../services/lastfm.ts';
+import {
+  buildListeningPool,
+  buildTasteSignals,
+  listeningPoolTags,
+  rankSongs,
+  songKey,
+  type CandidateOrigin,
+  type PoolTrack,
+} from '../../src/domain/songRanking.ts';
 import type { CatalogSong, DiaryMood, SongEnergy, SongLyricsResult } from '../../src/types.ts';
 
 const PRIMARY_HEDGE_DELAY_MS = 1900;
@@ -39,6 +50,17 @@ const categorizeBodySchema = z.object({
   amountCentavos: z.number().finite().nonnegative().nullable().optional(),
   useSubcategories: z.boolean().optional().default(true),
   isRetry: z.boolean().optional().default(false),
+  examples: z
+    .array(
+      z.object({
+        description: z.string().trim().min(1).max(120),
+        categoryKey: z.string().trim().min(1).max(64),
+        subcategoryKey: z.string().trim().max(64).nullable().optional(),
+      })
+    )
+    .max(12)
+    .optional()
+    .default([]),
   categories: z
     .array(
       z.object({
@@ -323,7 +345,8 @@ export function createAiRouter(options: {
         }
         primaryError = result.err;
         const classified = classifyGeminiError(primaryError);
-        if (classified.code === 'quota_exceeded' || classified.code === 'invalid_key') {
+        // Each Gemini model has its own quota, so a 429 still tries the second model.
+        if (classified.code === 'invalid_key') {
           finishError(primaryError);
           return;
         }
@@ -350,37 +373,27 @@ export function createAiRouter(options: {
       return;
     }
 
-    const { description, merchant, amountCentavos, useSubcategories, isRetry, categories } =
+    const { description, merchant, amountCentavos, useSubcategories, isRetry, examples, categories } =
       parsedBody.data;
 
-    const tryLocalFallback = () =>
-      classifyExpenseLocally({
+    const respondWithLocalFallback = (): boolean => {
+      const localMatch = classifyExpenseLocally({
         description,
         merchant,
         useSubcategories,
         categories,
       });
-
-    const ai = getAiClient();
-    if (!ai) {
-      const localMatch = tryLocalFallback();
-      if (localMatch) {
-        res.status(200).json({
-          category: localMatch.categoryKey,
-          category_confidence: localMatch.categoryConfidence,
-          subcategory: localMatch.subcategoryKey,
-          subcategory_confidence: localMatch.subcategoryConfidence,
-          new_subcategory_suggestion: null,
-          source: 'smart_local',
-        });
-        return;
-      }
-      res.status(503).json({
-        error: 'missing_api_key',
-        message: 'GEMINI_API_KEY is not configured on the server.',
+      if (!localMatch) return false;
+      res.status(200).json({
+        category: localMatch.categoryKey,
+        category_confidence: localMatch.categoryConfidence,
+        subcategory: localMatch.subcategoryKey,
+        subcategory_confidence: localMatch.subcategoryConfidence,
+        new_subcategory_suggestion: null,
+        source: 'smart_local',
       });
-      return;
-    }
+      return true;
+    };
 
     const categoryKeys = categories.map((c) => c.key);
     const categoryListText = categories
@@ -391,6 +404,9 @@ export function createAiRouter(options: {
       })
       .join('\n');
 
+    // Only keep examples that point at categories that still exist
+    const validExamples = examples.filter((ex) => categoryKeys.includes(ex.categoryKey));
+
     const promptParts: string[] = [`Expense description: "${description}"`];
     if (merchant) promptParts.push(`Merchant: "${merchant}"`);
     if (amountCentavos && amountCentavos > 0) {
@@ -398,6 +414,88 @@ export function createAiRouter(options: {
     }
     promptParts.push(`Subcategories enabled: ${useSubcategories ? 'yes' : 'no'}`);
     promptParts.push(`Available categories and subcategories:\n${categoryListText}`);
+    if (validExamples.length > 0) {
+      const lines = validExamples.map(
+        (ex) =>
+          `- "${ex.description}" -> ${ex.categoryKey}${
+            useSubcategories && ex.subcategoryKey ? ` / ${ex.subcategoryKey}` : ''
+          }`
+      );
+      promptParts.push(
+        `This user's own past categorizations (follow their personal conventions when the new expense is similar, they override general knowledge):\n${lines.join('\n')}`
+      );
+    }
+    const userPrompt = promptParts.join('\n');
+
+    /** Validates any model's JSON against the user's real categories, then responds. */
+    const respondWithModelResult = (
+      parsed: Record<string, unknown>,
+      source: 'gemini' | 'fallback_ai',
+      usedModel: string
+    ): boolean => {
+      const rawCat = typeof parsed.category === 'string' ? parsed.category.trim() : '';
+      const matchedCat =
+        categories.find((c) => c.key.toLowerCase() === rawCat.toLowerCase()) ||
+        categories.find((c) => c.label.toLowerCase() === rawCat.toLowerCase());
+      if (!matchedCat) return false;
+
+      let validatedSubcategoryKey: string | null = null;
+      let subcategoryConfidence = 0;
+      if (useSubcategories) {
+        const rawSub = typeof parsed.subcategory === 'string' ? parsed.subcategory.trim() : '';
+        if (rawSub && rawSub.toLowerCase() !== 'null') {
+          const matchedSub =
+            matchedCat.subcategories.find((s) => s.key.toLowerCase() === rawSub.toLowerCase()) ||
+            matchedCat.subcategories.find((s) => s.label.toLowerCase() === rawSub.toLowerCase());
+          if (matchedSub) {
+            validatedSubcategoryKey = matchedSub.key;
+            subcategoryConfidence = clampConfidence(parsed.subcategory_confidence);
+          }
+        }
+      }
+
+      console.info('[Chestlist][AI]', {
+        feature: 'categorize_expense',
+        model: usedModel,
+        examples: validExamples.length,
+        latencyMs: Date.now() - startedAt,
+        status: 'ok',
+      });
+
+      res.status(200).json({
+        category: matchedCat.key,
+        category_confidence: clampConfidence(parsed.category_confidence),
+        subcategory: validatedSubcategoryKey,
+        subcategory_confidence: subcategoryConfidence,
+        new_subcategory_suggestion: null,
+        source,
+      });
+      return true;
+    };
+
+    /** Expense text is not private diary content, so the backup provider may see it. */
+    const tryFallbackProvider = async (): Promise<boolean> => {
+      const fallback = await generateJsonWithFallbackProvider(config.fallbackLlm, {
+        system: `${CATEGORIZE_SYSTEM_PROMPT}\nReturn JSON with keys: category (one of: ${categoryKeys.join(', ')}), category_confidence (0-1), subcategory (a subcategory key or null), subcategory_confidence (0-1).`,
+        user: userPrompt,
+        temperature: 0.1,
+        maxTokens: 200,
+        timeoutMs: isRetry ? 9000 : 6000,
+      });
+      if (!fallback) return false;
+      return respondWithModelResult(fallback.json, 'fallback_ai', fallback.model);
+    };
+
+    const ai = getAiClient();
+    if (!ai) {
+      if (await tryFallbackProvider()) return;
+      if (respondWithLocalFallback()) return;
+      res.status(503).json({
+        error: 'missing_api_key',
+        message: 'No AI provider is configured on the server.',
+      });
+      return;
+    }
 
     const responseSchema = {
       type: Type.OBJECT,
@@ -417,9 +515,10 @@ export function createAiRouter(options: {
           const thinkingConfig = getThinkingConfigForModel(model);
           return {
             model,
-            contents: promptParts.join('\n'),
+            contents: userPrompt,
             config: {
               abortSignal,
+              temperature: 0.1,
               systemInstruction: CATEGORIZE_SYSTEM_PROMPT,
               responseMimeType: 'application/json',
               responseSchema,
@@ -441,104 +540,28 @@ export function createAiRouter(options: {
         parsed = null;
       }
 
-      if (!parsed || typeof parsed !== 'object') {
-        const localMatch = tryLocalFallback();
-        if (localMatch) {
-          res.status(200).json({
-            category: localMatch.categoryKey,
-            category_confidence: localMatch.categoryConfidence,
-            subcategory: localMatch.subcategoryKey,
-            subcategory_confidence: localMatch.subcategoryConfidence,
-            new_subcategory_suggestion: null,
-            source: 'smart_local',
-          });
-          return;
-        }
-        res.status(502).json({
-          error: 'bad_response',
-          message: 'Invalid JSON returned from AI model.',
-        });
+      if (parsed && typeof parsed === 'object' && respondWithModelResult(parsed, 'gemini', usedModel)) {
         return;
       }
-
-      const rawCat = typeof parsed.category === 'string' ? parsed.category.trim() : '';
-      const matchedCat =
-        categories.find((c) => c.key.toLowerCase() === rawCat.toLowerCase()) ||
-        categories.find((c) => c.label.toLowerCase() === rawCat.toLowerCase());
-
-      if (!matchedCat) {
-        const localMatch = tryLocalFallback();
-        if (localMatch) {
-          res.status(200).json({
-            category: localMatch.categoryKey,
-            category_confidence: localMatch.categoryConfidence,
-            subcategory: localMatch.subcategoryKey,
-            subcategory_confidence: localMatch.subcategoryConfidence,
-            new_subcategory_suggestion: null,
-            source: 'smart_local',
-          });
-          return;
-        }
-        res.status(200).json({
-          category: null,
-          category_confidence: 0,
-          subcategory: null,
-          subcategory_confidence: 0,
-          new_subcategory_suggestion: null,
-        });
-        return;
-      }
-
-      let validatedSubcategoryKey: string | null = null;
-      let subcategoryConfidence = 0;
-
-      if (useSubcategories) {
-        const rawSub = typeof parsed.subcategory === 'string' ? parsed.subcategory.trim() : '';
-        if (rawSub && rawSub.toLowerCase() !== 'null') {
-          const matchedSub =
-            matchedCat.subcategories.find((s) => s.key.toLowerCase() === rawSub.toLowerCase()) ||
-            matchedCat.subcategories.find((s) => s.label.toLowerCase() === rawSub.toLowerCase());
-          if (matchedSub) {
-            validatedSubcategoryKey = matchedSub.key;
-            subcategoryConfidence = clampConfidence(parsed.subcategory_confidence);
-          }
-        }
-      }
-
-      console.info('[Chestlist][AI]', {
-        feature: 'categorize_expense',
-        model: usedModel,
-        latencyMs: Date.now() - startedAt,
-        status: 'ok',
-      });
-
+      if (await tryFallbackProvider()) return;
+      if (respondWithLocalFallback()) return;
       res.status(200).json({
-        category: matchedCat.key,
-        category_confidence: clampConfidence(parsed.category_confidence),
-        subcategory: validatedSubcategoryKey,
-        subcategory_confidence: subcategoryConfidence,
+        category: null,
+        category_confidence: 0,
+        subcategory: null,
+        subcategory_confidence: 0,
         new_subcategory_suggestion: null,
-        source: 'gemini',
       });
     } catch (err) {
       const classified = classifyGeminiError(err);
+      if (res.headersSent || res.writableEnded) return;
       console.warn('[Chestlist][AI] Gemini categorize fallback triggered:', {
         code: classified.code,
         status: classified.status,
         primaryModel: config.geminiPrimaryModel,
       });
-      const localMatch = tryLocalFallback();
-      if (localMatch) {
-        res.status(200).json({
-          category: localMatch.categoryKey,
-          category_confidence: localMatch.categoryConfidence,
-          subcategory: localMatch.subcategoryKey,
-          subcategory_confidence: localMatch.subcategoryConfidence,
-          new_subcategory_suggestion: null,
-          source: 'smart_local',
-        });
-        return;
-      }
+      if (await tryFallbackProvider()) return;
+      if (respondWithLocalFallback()) return;
       res.status(classified.status).json({
         error: classified.code,
         message: classified.message,
@@ -715,6 +738,16 @@ export function createAiRouter(options: {
       .max(30)
       .optional()
       .default([]),
+    skippedSongs: z
+      .array(
+        z.object({
+          title: z.string().max(120),
+          artist: z.string().max(120),
+        })
+      )
+      .max(30)
+      .optional()
+      .default([]),
     excludeTitles: z.array(z.string().max(120)).max(24).optional().default([]),
   });
 
@@ -728,7 +761,15 @@ export function createAiRouter(options: {
   // Fast 2-minute response cache for identical diary note + taste requests (0ms on drawer reopen)
   const songRecCache = new Map<
     string,
-    { payload: { songs: CatalogSong[]; summary: string; source: 'gemini' | 'curated'; personalized: boolean }; expiresAt: number }
+    {
+      payload: {
+        songs: CatalogSong[];
+        summary: string;
+        source: 'gemini' | 'fallback_ai' | 'curated';
+        personalized: boolean;
+      };
+      expiresAt: number;
+    }
   >();
   const REC_CACHE_TTL_MS = 2 * 60 * 1000;
 
@@ -922,6 +963,7 @@ export function createAiRouter(options: {
       tasteProfile,
       likedSongs,
       dislikedSongs,
+      skippedSongs,
       excludeTitles,
     } = parsedBody.data;
     const effectiveEnergy: SongEnergy = energy ?? 'medium';
@@ -938,6 +980,7 @@ export function createAiRouter(options: {
             g: tasteProfile?.favoriteGenres ?? [],
             s: (tasteProfile?.favoriteSongs ?? []).slice(0, 8),
             d: dislikedSongs.length,
+            k: skippedSongs.length,
             l: likedSongs.length,
           })
         : '';
@@ -962,16 +1005,143 @@ export function createAiRouter(options: {
       artist: string;
       language: CatalogSong['language'];
       whyItFits: string;
+      origin: CandidateOrigin;
+      aiRank?: number;
+      fromListeningPool?: boolean;
       album?: string;
       durationMs?: number;
       coverColor?: string;
     }
 
+    const AI_CANDIDATE_COUNT = 12;
+    const FINAL_SONG_COUNT = 6;
+
+    const tasteSignals = buildTasteSignals({
+      mood,
+      likedSongs,
+      dislikedSongs,
+      skippedSongs,
+      favoriteArtists: tasteProfile?.favoriteArtists,
+    });
+
     let candidates: SongCandidate[] = [];
     let resolvedSummary = summary?.trim() || '';
-    let source: 'gemini' | 'curated' = 'curated';
+    let source: 'gemini' | 'fallback_ai' | 'curated' = 'curated';
 
-    // 1. Fast Gemini AI call for 6 wide Spotify/Instagram-grade songs across languages
+    // 1. Real listening-data pool from Last.fm (mood/language tags + songs similar to ones you loved)
+    let listeningPool: PoolTrack[] = [];
+    if (config.lastfmApiKey && config.nodeEnv !== 'test') {
+      const tags = listeningPoolTags({
+        mood: mood as DiaryMood,
+        energy: effectiveEnergy,
+        languagePreference: songLanguagePreference,
+      });
+      const sameMoodSeeds = likedSongs
+        .filter((s) => s.mood && s.mood.toLowerCase() === mood.toLowerCase())
+        .slice(-2)
+        .map((s) => ({ title: s.title, artist: s.artist }));
+      const pools = await Promise.all([
+        ...tags.map((tag) => fetchTagTopTracks(config.lastfmApiKey, tag, 30)),
+        ...sameMoodSeeds.map((seed) => fetchSimilarTracks(config.lastfmApiKey, seed, 15)),
+      ]);
+      const blockedSongKeys = new Set(dislikedSongs.map((d) => songKey(d.title, d.artist)));
+      listeningPool = buildListeningPool(pools, blockedSongKeys, blockedTitles);
+    }
+    const poolKeys = new Set(listeningPool.map((t) => songKey(t.title, t.artist)));
+
+    // 2. AI ranks AI_CANDIDATE_COUNT real songs for this entry (Gemini first, backup provider second)
+    const favoriteArtists = tasteProfile?.favoriteArtists ?? [];
+    const favoriteGenres = tasteProfile?.favoriteGenres ?? [];
+    const favoriteSongs = tasteProfile?.favoriteSongs ?? [];
+    const avoidVibes = tasteProfile?.avoidVibes ?? [];
+    const personalContext = tasteProfile?.personalContext ?? '';
+
+    const langInstruction = isWideMix
+      ? 'GLOBAL WIDE MIX: blend songs across MULTIPLE languages, including OPM, English/Western, Korean (K-Pop/K-R&B/K-Indie/K-Drama OST), and Chinese (Mandopop/C-Indie) or Japanese tracks that truly match the vibe.'
+      : songLanguagePreference === 'OPM'
+        ? '100% OPM (Filipino artists).'
+        : songLanguagePreference === 'Western'
+          ? '100% English / Western artists.'
+          : songLanguagePreference === 'Korean'
+            ? '100% Korean artists (K-Pop, K-R&B, K-Indie, K-Drama OST).'
+            : songLanguagePreference === 'Chinese'
+              ? '100% Chinese / Mandopop / Taiwanese indie artists. Use common English/Pinyin + Chinese titles so iTunes/Deezer finds them easily.'
+              : '100% Japanese artists (J-Pop, City Pop, Indie, Anime OST).';
+
+    const sharedPromptLines = [
+      `Detected Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
+      themes.length > 0 ? `Detected Themes: ${themes.join(', ')}` : '',
+      `Music scope: ${langInstruction}`,
+      listeningPool.length > 0
+        ? `Candidate pool from real listener data (prefer songs from this pool whenever they truly fit; you may add others you are certain exist):\n${listeningPool
+            .map((t) => `${t.title} - ${t.artist}`)
+            .join('\n')}`
+        : '',
+      excludeTitles.length > 0 ? `Exclude already shown: ${excludeTitles.join(', ')}` : '',
+      dislikedSongs.length > 0
+        ? `NEVER suggest (disliked): ${dislikedSongs
+            .slice(-12)
+            .map((s) => `${s.title} - ${s.artist}`)
+            .join('; ')}`
+        : '',
+      avoidVibes.length > 0 ? `Avoid vibes: ${avoidVibes.join(', ')}` : '',
+      favoriteArtists.length > 0
+        ? `Secondary taste hint (tie-breaker only): ${favoriteArtists.join(', ')}`
+        : '',
+      favoriteGenres.length > 0 ? `Secondary genre hint: ${favoriteGenres.join(', ')}` : '',
+      favoriteSongs.length > 0 ? `Secondary vibe reference: ${favoriteSongs.slice(0, 10).join('; ')}` : '',
+      likedSongs.length > 0
+        ? `Songs this user loved before (with the mood they were in): ${likedSongs
+            .slice(-8)
+            .map((s) => `${s.title} - ${s.artist}${s.mood ? ` (${s.mood})` : ''}`)
+            .join('; ')}`
+        : '',
+    ].filter(Boolean);
+
+    const songSystemPrompt = `You are a careful music curator. Recommend exactly ${AI_CANDIDATE_COUNT} REAL, widely-streamed studio songs for a private diary entry, ordered from BEST fit to weakest.
+Rules:
+1. The entry's specific story and feelings come first. A song fits only if its actual lyrics and emotional arc match (sweet missing/kilig -> warm affectionate songs, NOT breakup songs; burnout -> gentle grounding songs; celebration -> genuinely joyful songs).
+2. Only name songs you are certain exist, with the exact official title and primary artist as listed on Apple Music/Deezer. If unsure a song exists, leave it out. No covers, karaoke, remixes or invented titles.
+3. Taste hints are tie-breakers only. At most 2 songs per artist.
+4. Follow the Music scope strictly.
+5. whyItFits: under 100 characters, naming the feeling or moment in the entry that the song's lyrics match.
+Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one of ${ALLOWED_CATALOG_LANGUAGES.join(', ')}), "whyItFits"}]}`;
+
+    const acceptAiSongs = (rawSongs: unknown): SongCandidate[] => {
+      if (!Array.isArray(rawSongs)) return [];
+      const seen = new Set<string>();
+      const out: SongCandidate[] = [];
+      for (const raw of rawSongs) {
+        const s = raw as { title?: unknown; artist?: unknown; language?: unknown; whyItFits?: unknown };
+        if (typeof s?.title !== 'string' || typeof s?.artist !== 'string') continue;
+        const title = s.title.trim();
+        const artist = s.artist.trim();
+        const key = normalizeTrackText(title);
+        if (!title || !artist || !key || seen.has(key) || blockedTitles.has(key)) continue;
+        const rawLang = typeof s.language === 'string' ? s.language : 'Global';
+        const safeLang = (ALLOWED_CATALOG_LANGUAGES as readonly string[]).includes(rawLang)
+          ? (rawLang as CatalogSong['language'])
+          : 'Global';
+        const lang = safeLang === 'English' ? 'Western' : safeLang;
+        if (!isWideMix && lang !== songLanguagePreference) continue;
+        seen.add(key);
+        out.push({
+          title,
+          artist,
+          language: lang,
+          whyItFits:
+            typeof s.whyItFits === 'string' && s.whyItFits.trim()
+              ? s.whyItFits.trim().slice(0, 150)
+              : `Matches your ${mood.toLowerCase()} entry.`,
+          origin: 'ai',
+          aiRank: out.length,
+          fromListeningPool: poolKeys.has(songKey(title, artist)),
+        });
+        if (out.length >= AI_CANDIDATE_COUNT) break;
+      }
+      return out;
+    };
+
     const ai = getAiClient();
     if (ai && (content.trim().length > 0 || mood)) {
       const songRecSchema = {
@@ -995,75 +1165,30 @@ export function createAiRouter(options: {
         required: ['summary', 'songs'],
       };
 
+      // Gemini already receives the diary text today; keep it as the only provider that does.
+      const geminiPrompt = [
+        content.trim()
+          ? `PRIMARY - Diary entry (match songs specifically to what happened and how the writer feels):\n"${content.trim().slice(0, 1400)}"`
+          : '',
+        ...sharedPromptLines,
+        personalContext ? `Optional background context: ${personalContext}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       try {
-        const favoriteArtists = tasteProfile?.favoriteArtists ?? [];
-        const favoriteGenres = tasteProfile?.favoriteGenres ?? [];
-        const favoriteSongs = tasteProfile?.favoriteSongs ?? [];
-        const avoidVibes = tasteProfile?.avoidVibes ?? [];
-        const personalContext = tasteProfile?.personalContext ?? '';
-
-        const langInstruction = isWideMix
-          ? 'GLOBAL WIDE MIX (Spotify/Instagram Music style): blend 6 iconic mood-matching songs across MULTIPLE languages — include OPM, English/Western, Korean (K-Pop/K-R&B/K-Indie/K-Drama OST), and Chinese (Mandopop/C-Indie/C-Drama OST) or Japanese/Global tracks that truly match the vibe!'
-          : songLanguagePreference === 'OPM'
-            ? '100% OPM (Filipino artists).'
-            : songLanguagePreference === 'Western'
-              ? '100% English / Western artists.'
-              : songLanguagePreference === 'Korean'
-                ? '100% Korean artists (K-Pop, K-R&B, K-Indie, K-Drama OST — e.g., IU, NewJeans, wave to earth, 10CM, Colde, DEAN, Crush, DAY6, Paul Kim, SEVENTEEN, BTS, Taeyeon, LeeHi, Jannabi).'
-                : songLanguagePreference === 'Chinese'
-                  ? '100% Chinese / Mandopop / Taiwanese indie artists (e.g., Jay Chou, Eric Chou, Accusefive, Sunset Rollercoaster, JJ Lin, Zhou Shen, G.E.M., Khalil Fong, Joker Xue, Wang Sulong, Faye Wong). Use common English/Pinyin + Chinese titles so iTunes/Deezer finds them easily.'
-                  : '100% Japanese artists (J-Pop, City Pop, Indie, Anime OST — e.g., Fujii Kaze, YOASOBI, Lamp, Kenshi Yonezu, Aimyon, Utada Hikaru, Official HIGE DANdism, RADWIMPS, Ichiko Aoba).';
-
-        const promptLines = [
-          content.trim()
-            ? `PRIMARY — Diary entry (match songs specifically to what happened and how the writer feels here):\n"${content.trim().slice(0, 1400)}"`
-            : '',
-          `Detected Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
-          themes.length > 0 ? `Detected Themes: ${themes.join(', ')}` : '',
-          `Music scope: ${langInstruction}`,
-          excludeTitles.length > 0 ? `Exclude already shown: ${excludeTitles.join(', ')}` : '',
-          dislikedSongs.length > 0
-            ? `NEVER suggest (disliked): ${dislikedSongs
-                .slice(-12)
-                .map((s) => `${s.title} - ${s.artist}`)
-                .join('; ')}`
-            : '',
-          avoidVibes.length > 0 ? `Avoid vibes: ${avoidVibes.join(', ')}` : '',
-          // Secondary taste hints — tie-breaker ONLY
-          favoriteArtists.length > 0
-            ? `Secondary taste hint (tie-breaker only — DO NOT force these artists if another song fits the diary entry better): ${favoriteArtists.join(', ')}`
-            : '',
-          favoriteGenres.length > 0 ? `Secondary genre hint: ${favoriteGenres.join(', ')}` : '',
-          favoriteSongs.length > 0 ? `Secondary vibe reference: ${favoriteSongs.slice(0, 10).join('; ')}` : '',
-          likedSongs.length > 0
-            ? `Secondary past picks: ${likedSongs
-                .slice(-6)
-                .map((s) => `${s.title} - ${s.artist}`)
-                .join('; ')}`
-            : '',
-          personalContext ? `Optional background context: ${personalContext}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n');
-
         const { response } = await generateWithTimeoutAndFallback(
           ai,
           (model, abortSignal) => {
-            const thinkingConfig = getFastThinkingConfig(model);
+            const thinkingConfig = getThinkingConfigForModel(model);
             return {
               model,
-              contents: promptLines,
+              contents: geminiPrompt,
               config: {
                 abortSignal,
-                maxOutputTokens: 680,
-                temperature: 0.7,
-                systemInstruction: `You are a Spotify & Instagram Notes global music curator. Recommend 6 REAL, widely-streamed studio songs chosen FIRST AND FOREMOST for the exact story, emotions, and lyrical meaning of the diary entry.
-Rules:
-1. DIARY ENTRY FIRST (Primary Driver): Every song's actual lyrics and emotional arc MUST directly match what the diary entry is about (e.g., sweet mutual missing/kilig -> warm affectionate tracks, NOT breakup songs; burnout/overthinking -> gentle grounding/comforting tracks; manifestation/self-trust -> hopeful calm confidence; celebration -> genuinely joyful tracks).
-2. TASTE IS SECONDARY ONLY: User's favorite artists, genres, or loved songs are ONLY a subtle tie-breaker when multiple songs fit the diary entry equally well. NEVER sacrifice diary-entry relevance just to squeeze in a favorite artist! At most 1–2 songs should come from their favorite artists, and ONLY if the song's lyrics truly match this specific entry.
-3. Follow the requested Music scope strictly (for Global Wide Mix, mix across OPM, English, Korean, Chinese/Mandopop, Japanese/Global so it feels wide like Spotify & Instagram).
-4. Give exact official song title (searchable on Apple Music/Deezer — include English or Pinyin title for Chinese/Japanese/Korean tracks!) and primary artist. Never invent songs or karaoke/covers.
-5. Keep each whyItFits punchy (under 115 chars), specifically referencing WHICH feeling/moment in the diary entry the song's lyrics match. Return JSON only.`,
+                maxOutputTokens: 2400,
+                temperature: 0.4,
+                systemInstruction: songSystemPrompt,
                 responseMimeType: 'application/json',
                 responseSchema: songRecSchema,
                 ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -1071,108 +1196,89 @@ Rules:
             };
           },
           res,
-          { totalTimeoutMs: 6500, hedgeDelayMs: 2100 }
+          { totalTimeoutMs: 8500, hedgeDelayMs: 4500 }
         );
-
         const aiJson = JSON.parse((response.text || '{}').trim()) as {
           summary?: string;
-          songs?: Array<{
-            title?: string;
-            artist?: string;
-            language?: string;
-            whyItFits?: string;
-          }>;
+          songs?: unknown;
         };
-
-        if (Array.isArray(aiJson.songs) && aiJson.songs.length > 0) {
-          const seen = new Set<string>();
-          candidates = aiJson.songs
-            .filter((s) => s.title && s.artist)
-            .map((s) => {
-              const rawLang = typeof s.language === 'string' ? s.language : 'Global';
-              const safeLang = (ALLOWED_CATALOG_LANGUAGES as readonly string[]).includes(rawLang)
-                ? (rawLang as CatalogSong['language'])
-                : 'Global';
-              return {
-                title: String(s.title).trim(),
-                artist: String(s.artist).trim(),
-                language: safeLang === 'English' ? 'Western' : safeLang,
-                whyItFits:
-                  typeof s.whyItFits === 'string' && s.whyItFits.trim()
-                    ? s.whyItFits.trim().slice(0, 150)
-                    : `Matches your ${mood.toLowerCase()} entry.`,
-              };
-            })
-            .filter((s) => {
-              const key = normalizeTrackText(s.title);
-              if (!key || seen.has(key) || blockedTitles.has(key)) return false;
-              if (!isWideMix && s.language !== songLanguagePreference) {
-                return false;
-              }
-              seen.add(key);
-              return true;
-            })
-            .slice(0, 6);
-
+        candidates = acceptAiSongs(aiJson.songs);
+        if (candidates.length > 0) {
+          source = 'gemini';
           if (!resolvedSummary && typeof aiJson.summary === 'string' && aiJson.summary.trim()) {
             resolvedSummary = aiJson.summary.trim().slice(0, 180);
           }
-          if (candidates.length > 0) {
-            source = 'gemini';
-          }
         }
       } catch {
-        // Gracefully fall back to diary-matched multilingual curated songs below
+        // Fall through to the backup provider, then curated songs
       }
     }
 
-    // 2. Supplement up to 6 candidates with diary-first multilingual REAL songs (taste as secondary tie-breaker)
-    if (candidates.length < 6) {
-      const curated = pickCuratedRealSongs({
-        mood: mood as DiaryMood,
-        energy: effectiveEnergy,
-        content,
-        themes,
-        languagePreference: songLanguagePreference,
-        detectedLanguage: language,
-        limit: 8,
-        favoriteArtists: tasteProfile?.favoriteArtists,
-        favoriteGenres: tasteProfile?.favoriteGenres,
-        likedSongs,
-        dislikedSongs,
-        excludeTitles,
+    if (candidates.length === 0 && !res.writableEnded && (summary?.trim() || themes.length > 0 || mood)) {
+      // Privacy: the backup provider only sees mood, themes and the short summary, never the diary text.
+      const fallbackPrompt = [
+        summary?.trim() ? `Entry summary (no raw text shared): ${summary.trim()}` : '',
+        ...sharedPromptLines,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const fallback = await generateJsonWithFallbackProvider(config.fallbackLlm, {
+        system: songSystemPrompt,
+        user: fallbackPrompt,
+        temperature: 0.4,
+        maxTokens: 1400,
+        timeoutMs: 7000,
       });
-      for (const c of curated) {
-        if (candidates.length >= 6) break;
-        const normTitle = normalizeTrackText(c.title);
-        const already = candidates.some(
-          (existing) => normalizeTrackText(existing.title) === normTitle
-        );
-        if (!already && !blockedTitles.has(normTitle)) {
-          candidates.push({
-            title: c.title,
-            artist: c.artist,
-            language: c.language,
-            whyItFits: c.whyItFits,
-            album: c.album,
-            durationMs: c.durationMs,
-            coverColor: c.coverColor,
-          });
+      if (fallback) {
+        candidates = acceptAiSongs(fallback.json.songs);
+        if (candidates.length > 0) {
+          source = 'fallback_ai';
+          const fbSummary = fallback.json.summary;
+          if (!resolvedSummary && typeof fbSummary === 'string' && fbSummary.trim()) {
+            resolvedSummary = fbSummary.trim().slice(0, 180);
+          }
         }
       }
     }
 
-    // 3. Verify all 6 candidates in parallel against cached/live iTunes + Deezer (~300–600ms!)
+    // 3. Hand-picked real songs as backup candidates (never invented, so never dropped)
+    const curated = pickCuratedRealSongs({
+      mood: mood as DiaryMood,
+      energy: effectiveEnergy,
+      content,
+      themes,
+      languagePreference: songLanguagePreference,
+      detectedLanguage: language,
+      limit: 8,
+      favoriteArtists: tasteProfile?.favoriteArtists,
+      favoriteGenres: tasteProfile?.favoriteGenres,
+      likedSongs,
+      dislikedSongs,
+      excludeTitles,
+    });
+    for (const c of curated) {
+      const normTitle = normalizeTrackText(c.title);
+      if (blockedTitles.has(normTitle)) continue;
+      if (candidates.some((existing) => normalizeTrackText(existing.title) === normTitle)) continue;
+      candidates.push({
+        title: c.title,
+        artist: c.artist,
+        language: c.language,
+        whyItFits: c.whyItFits,
+        origin: 'curated',
+        album: c.album,
+        durationMs: c.durationMs,
+        coverColor: c.coverColor,
+      });
+    }
+
+    // 4. Verify every candidate against iTunes + Deezer in parallel
     const resolved = await Promise.all(
-      candidates.slice(0, 6).map(async (cand, idx): Promise<{ song: CatalogSong; verified: boolean; hasPreview: boolean }> => {
+      candidates.map(async (cand, idx) => {
         const best = await resolveVerifiedTrack(cand.title, cand.artist, cand.language);
         const coverColor = cand.coverColor || SONG_SWATCHES[idx % SONG_SWATCHES.length];
-
-        if (best) {
-          return {
-            verified: true,
-            hasPreview: Boolean(best.previewUrl),
-            song: {
+        const song: CatalogSong = best
+          ? {
               id: best.id,
               title: best.title,
               artist: best.artist,
@@ -1187,48 +1293,57 @@ Rules:
               artworkUrl: best.artworkUrl,
               externalUrl: best.externalUrl,
               provider: best.provider,
-            },
-          };
-        }
-
+            }
+          : {
+              id: `curated-${idx}-${cand.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+              title: cand.title,
+              artist: cand.artist,
+              album: cand.album || 'Single',
+              durationMs: cand.durationMs || 215000,
+              energy: effectiveEnergy,
+              moods: [mood as DiaryMood],
+              language: cand.language,
+              whyItFits: cand.whyItFits,
+              coverColor,
+              previewUrl: null,
+              artworkUrl: null,
+              externalUrl: buildSpotifySearchUrl(cand.title, cand.artist),
+              provider: 'curated',
+            };
         return {
-          verified: false,
-          hasPreview: false,
-          song: {
-            id: `curated-${idx}-${cand.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-            title: cand.title,
-            artist: cand.artist,
-            album: cand.album || 'Single',
-            durationMs: cand.durationMs || 215000,
-            energy: effectiveEnergy,
-            moods: [mood as DiaryMood],
-            language: cand.language,
-            whyItFits: cand.whyItFits,
-            coverColor,
-            previewUrl: null,
-            artworkUrl: null,
-            externalUrl: buildSpotifySearchUrl(cand.title, cand.artist),
-            provider: 'curated',
-          },
+          song,
+          verified: Boolean(best),
+          origin: cand.origin,
+          aiRank: cand.aiRank,
+          fromListeningPool: cand.fromListeningPool,
+          hasPreview: Boolean(best?.previewUrl),
+          title: song.title,
+          artist: song.artist,
         };
       })
     );
 
-    const ordered = [
-      ...resolved.filter((r) => r.verified && r.hasPreview),
-      ...resolved.filter((r) => r.verified && !r.hasPreview),
-      ...resolved.filter((r) => !r.verified),
-    ];
+    // 5. Drop AI songs that no music catalog could find (likely invented). If the catalogs
+    //    themselves are unreachable (nothing verified at all), keep them rather than show nothing.
+    const catalogsReachable = resolved.some((r) => r.verified);
+    const trustworthy = resolved.filter(
+      (r) => r.origin === 'curated' || r.verified || !catalogsReachable
+    );
 
-    const finalSongs: CatalogSong[] = [];
-    const finalSeen = new Set<string>();
-    for (const item of ordered) {
-      const key = normalizeTrackText(item.song.title);
-      if (finalSeen.has(key)) continue;
-      finalSeen.add(key);
-      finalSongs.push(item.song);
-      if (finalSongs.length >= 6) break;
-    }
+    // 6. Rank by AI fit + real listening data + your own likes/skips/dislikes, max 2 per artist
+    const ranked = rankSongs(trustworthy, tasteSignals, {
+      limit: FINAL_SONG_COUNT,
+      maxPerArtist: 2,
+    });
+    const finalSongs: CatalogSong[] = ranked.map((r) => r.song);
+
+    console.info('[Chestlist][AI]', {
+      feature: 'recommend_songs',
+      source,
+      aiCandidates: candidates.filter((c) => c.origin === 'ai').length,
+      fromListeningPool: candidates.filter((c) => c.fromListeningPool).length,
+      droppedUnverified: resolved.length - trustworthy.length,
+    });
 
     const payload = {
       songs: finalSongs,

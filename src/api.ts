@@ -19,6 +19,13 @@ import {
   unlockServerNotesWithPin,
 } from './services/notes';
 import { classifyExpenseLocally } from './domain/categorizer';
+import {
+  matchLearnedRule,
+  predictFromHistory,
+  selectFewShotExamples,
+  type LearnedPrediction,
+  type LearningHistoryItem,
+} from './domain/categoryLearning';
 import { sanitizeWeeklyAllowanceCentavos } from './domain/budget';
 import {
   CURATED_REAL_SONGS,
@@ -3098,37 +3105,68 @@ export async function categorizeExpense(params: {
     return emptyResult;
   }
 
-  // Step 1: User's saved rules (from corrections), exact normalized match
-  for (const rule of state.learnedRules || []) {
-    const ruleKw = normalizeCategorizationText(rule.keyword);
-    if (!ruleKw) continue;
-    const isExactMatch =
-      normalizedDesc === ruleKw || (normalizedMerchant ? normalizedMerchant === ruleKw : false);
+  const buildLearnedResult = (
+    prediction: LearnedPrediction
+  ): ExpenseCategorizationResult | null => {
+    const matchedCat = activeCategories.find((c) => c.id === prediction.categoryId);
+    if (!matchedCat) return null;
+    const matchedSub =
+      useSubcategories && prediction.subcategoryId
+        ? matchedCat.subcategories.find(
+            (s) => !s.isArchived && s.id === prediction.subcategoryId
+          ) || null
+        : null;
+    return {
+      categoryId: matchedCat.id,
+      categoryKey: matchedCat.key,
+      categoryLabel: matchedCat.label,
+      subcategoryId: matchedSub?.id || null,
+      subcategoryKey: matchedSub?.key || null,
+      subcategoryLabel: matchedSub?.label || null,
+      categoryConfidence: prediction.confidence,
+      subcategoryConfidence: matchedSub ? prediction.subcategoryConfidence : 0,
+      newSubcategorySuggestion: null,
+      source: prediction.kind === 'history' ? 'history' : 'learned_rule',
+      needsManualPicker: false,
+    };
+  };
 
-    if (isExactMatch) {
-      const matchedCat = activeCategories.find((c) => c.id === rule.categoryId);
-      if (matchedCat) {
-        const matchedSub =
-          useSubcategories && rule.subcategoryId
-            ? matchedCat.subcategories.find((s) => !s.isArchived && s.id === rule.subcategoryId) ||
-              null
-            : null;
-        return {
-          categoryId: matchedCat.id,
-          categoryKey: matchedCat.key,
-          categoryLabel: matchedCat.label,
-          subcategoryId: matchedSub?.id || null,
-          subcategoryKey: matchedSub?.key || null,
-          subcategoryLabel: matchedSub?.label || null,
-          categoryConfidence: 1.0,
-          subcategoryConfidence: matchedSub ? 1.0 : 0,
-          newSubcategorySuggestion: null,
-          source: 'learned_rule',
-          needsManualPicker: false,
-        };
-      }
+  const learningInput = { description: params.description, merchant: params.merchant };
+  const learningHistory: LearningHistoryItem[] = state.expenses
+    .slice(-600)
+    .map((e) => ({
+      title: e.title,
+      merchant: e.merchant,
+      categoryId: e.categoryId,
+      subcategoryId: e.subcategoryId,
+      confirmed: e.categoryUserConfirmed,
+      createdAt: e.createdAt,
+    }));
+
+  // Step 1: Your saved correction rules (exact title, or the rule phrase inside a longer title)
+  const ruleMatch = matchLearnedRule(learningInput, state.learnedRules || []);
+  const ruleResult = ruleMatch ? buildLearnedResult(ruleMatch) : null;
+  if (ruleResult) return ruleResult;
+
+  // Step 1b: Your past expenses vote, when they clearly agree on one category
+  const historyMatch = predictFromHistory(learningInput, learningHistory);
+  const historyResult = historyMatch ? buildLearnedResult(historyMatch) : null;
+  if (historyResult) return historyResult;
+
+  // Personal examples sent to the AI so it follows your own conventions
+  const personalExamples = selectFewShotExamples(
+    learningInput,
+    learningHistory,
+    (categoryId, subcategoryId) => {
+      const cat = activeCategories.find((c) => c.id === categoryId);
+      if (!cat) return null;
+      const sub =
+        useSubcategories && subcategoryId
+          ? cat.subcategories.find((s) => !s.isArchived && s.id === subcategoryId) || null
+          : null;
+      return { categoryKey: cat.key, subcategoryKey: sub?.key || null };
     }
-  }
+  );
 
   // Step 2: Cache of earlier results for the same normalized text and category-list version
   const amountKey =
@@ -3197,6 +3235,7 @@ export async function categorizeExpense(params: {
           amountCentavos: params.amountCentavos ?? null,
           useSubcategories,
           isRetry: Boolean(params.isRetry),
+          examples: personalExamples,
           categories: activeCategories.map((c) => ({
             key: c.key,
             label: c.label,
@@ -6869,6 +6908,18 @@ export async function suggestSongs(
   }
   const dislikedSongs = Array.from(dislikedSongsMap.values()).slice(-25);
 
+  // Quick skips are a soft "not for me" signal (weaker than a dislike)
+  const skippedSongsMap = new Map<string, { title: string; artist: string }>();
+  for (const f of feedbackList) {
+    if (f.action === 'skipped' && f.title && f.artist) {
+      skippedSongsMap.set(`${f.title.toLowerCase()}::${f.artist.toLowerCase()}`, {
+        title: f.title,
+        artist: f.artist,
+      });
+    }
+  }
+  const skippedSongs = Array.from(skippedSongsMap.values()).slice(-30);
+
   const hasPersonalization = Boolean(
     tasteProfile.favoriteArtists.length > 0 ||
       tasteProfile.favoriteGenres.length > 0 ||
@@ -6916,9 +6967,10 @@ export async function suggestSongs(
         },
         likedSongs,
         dislikedSongs,
+        skippedSongs,
         excludeTitles,
       }),
-      signal: AbortSignal.timeout(13000),
+      signal: AbortSignal.timeout(16000),
     });
 
     if (res.ok) {

@@ -42,7 +42,11 @@ Every environment variable MUST be documented here and mirrored (with safe place
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GEMINI_API_KEY` | Required for AI | — | Server-side `@google/genai` key |
-| `GEMINI_MODEL` | Optional | `gemini-3.1-flash-lite` | Fast structured-JSON model (expense categorization, daily mood, quick day plan) |
+| `GEMINI_MODEL` | Optional | `gemini-3.6-flash` | Main model for expense categorization, mood reading and song picks (`gemini-3.5-flash-lite` is used as the second model) |
+| `FALLBACK_LLM_BASE_URL` | Optional | — | Backup AI provider used when Gemini is missing, out of quota or failing. Any OpenAI-compatible API, e.g. `https://openrouter.ai/api/v1` or `https://api.groq.com/openai/v1` |
+| `FALLBACK_LLM_API_KEY` | Optional | — | API key for the backup provider |
+| `FALLBACK_LLM_MODELS` | Optional | — | Comma-separated model IDs, tried in order. Raw diary text is never sent to this provider, only mood, themes and the short summary |
+| `LASTFM_API_KEY` | Optional | — | Free Last.fm key. Adds real listening data (mood/language tags, tracks similar to songs you loved) as song candidates |
 | `GEMINI_FALLBACK_MODEL` | Optional | `gemini-4-hydrogen` | Hedged fallback model |
 | `GEMINI_INSIGHTS_MODEL` | Optional | `gemini-2.5-flash` | Vision & deep reasoning model (Huawei sleep screenshot Vision extraction + 14–60 day pattern insights) |
 | `AI_DAILY_CALL_CAP` | Optional | `50` | Max AI calls per user per `Asia/Manila` calendar day |

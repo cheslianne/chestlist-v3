@@ -9,7 +9,13 @@ const envSchema = z.object({
     .optional()
     .default('http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
-  GEMINI_MODEL: z.string().trim().optional().default('gemini-3.5-flash-lite'),
+  GEMINI_MODEL: z.string().trim().optional().default('gemini-3.6-flash'),
+  // Backup AI provider (any OpenAI-compatible API: OpenRouter, Groq, Cerebras, ...)
+  FALLBACK_LLM_BASE_URL: z.string().trim().optional().default(''),
+  FALLBACK_LLM_API_KEY: z.string().trim().optional().default(''),
+  FALLBACK_LLM_MODELS: z.string().trim().optional().default(''),
+  // Optional real listening data for song candidates (free key: last.fm/api/account/create)
+  LASTFM_API_KEY: z.string().trim().optional().default(''),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),
   SUPABASE_URL: z.string().trim().optional().default(''),
   VITE_SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
@@ -31,6 +37,8 @@ export interface ServerConfig {
   geminiApiKey: string;
   geminiPrimaryModel: string;
   geminiSecondaryModel: string;
+  fallbackLlm: { baseUrl: string; apiKey: string; models: string[] };
+  lastfmApiKey: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
@@ -65,7 +73,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
 
   const supabaseUrl = parsed.SUPABASE_URL || parsed.VITE_SUPABASE_URL;
   const supabaseAnonKey = parsed.SUPABASE_ANON_KEY || parsed.VITE_SUPABASE_ANON_KEY;
-  const primaryModel = parsed.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const primaryModel = parsed.GEMINI_MODEL || 'gemini-3.6-flash';
   const secondaryModel =
     primaryModel === 'gemini-3.6-flash' ? 'gemini-3.5-flash-lite' : 'gemini-3.6-flash';
 
@@ -112,6 +120,14 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     geminiApiKey: parsed.GEMINI_API_KEY,
     geminiPrimaryModel: primaryModel,
     geminiSecondaryModel: secondaryModel,
+    fallbackLlm: {
+      baseUrl: parsed.FALLBACK_LLM_BASE_URL,
+      apiKey: parsed.FALLBACK_LLM_API_KEY,
+      models: parsed.FALLBACK_LLM_MODELS.split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+    },
+    lastfmApiKey: parsed.LASTFM_API_KEY,
     supabaseUrl,
     supabaseAnonKey,
     supabaseServiceRoleKey: parsed.SUPABASE_SERVICE_ROLE_KEY,
