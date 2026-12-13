@@ -2,6 +2,7 @@
  * Daily check-ins (ADR-030): pure rules shared by the server and the browser.
  * Morning: sleep quality, energy, top 1–3 priorities. Night: 1–3 emotions, crying, a daily
  * positive, song, water, habits, screen time, moments. Zero I/O.
+ * Night: up to 3 moods ticked by colour.
  */
 
 import type { CheckinGridDay, DailyCheckin, EmotionKey } from '../types';
@@ -12,17 +13,19 @@ export interface EmotionInfo {
   color: string;
 }
 
-/** The 9 emotions, in picker order. Colours are Chestlist's own palette. */
+/** The 11 moods, in picker order, each with its own colour. */
 export const EMOTIONS: readonly EmotionInfo[] = [
-  { key: 'joy', label: 'Joy', color: '#F5C542' },
-  { key: 'sadness', label: 'Sadness', color: '#4A7FD4' },
-  { key: 'anger', label: 'Anger', color: '#D9443A' },
-  { key: 'fear', label: 'Fear', color: '#8E6CC9' },
-  { key: 'disgust', label: 'Disgust', color: '#5DAE5B' },
-  { key: 'anxiety', label: 'Anxiety', color: '#EE8A3C' },
-  { key: 'envy', label: 'Envy', color: '#3FB8AF' },
-  { key: 'ennui', label: 'Ennui', color: '#4B4F8C' },
-  { key: 'embarrassment', label: 'Embarrassment', color: '#E77FA8' },
+  { key: 'excited', label: 'Excited', color: '#F28C28' },
+  { key: 'happy', label: 'Happy', color: '#F5C542' },
+  { key: 'productive', label: 'Productive', color: '#5DAE5B' },
+  { key: 'normal', label: 'Normal', color: '#D4C7B8' },
+  { key: 'sad', label: 'Yearning / sad', color: '#4A7FD4' },
+  { key: 'stressed', label: 'Stressed', color: '#D9443A' },
+  { key: 'nervous', label: 'Nervous', color: '#8E6CC9' },
+  { key: 'annoyed', label: 'Annoyed', color: '#E0607E' },
+  { key: 'bored', label: 'Bored', color: '#8F969E' },
+  { key: 'tired', label: 'Tired', color: '#4B4F8C' },
+  { key: 'unwell', label: 'Unwell', color: '#9C8F3A' },
 ];
 
 export const EMOTION_KEYS = EMOTIONS.map((e) => e.key) as readonly EmotionKey[];
@@ -181,7 +184,7 @@ const YES_NO_LEGEND = (label: string, color: string): GridLegendItem[] => [
 export const GRID_TRACKERS: readonly GridTracker[] = [
   {
     key: 'emotions',
-    label: 'Emotions',
+    label: 'Mood',
     group: 'Feelings',
     legend: EMOTIONS.map((e) => ({ label: e.label, color: e.color })),
     colorsFor: (d) => d.emotions.map((k) => emotionInfo(k).color),
@@ -367,7 +370,7 @@ export function summarizeTracker(key: GridTrackerKey, days: readonly CheckinGrid
       const tally = new Map<EmotionKey, number>();
       for (const d of days) for (const e of d.emotions) tally.set(e, (tally.get(e) ?? 0) + 1);
       const top = [...tally.entries()].sort((a, b) => b[1] - a[1])[0];
-      return top ? `Most felt: ${emotionInfo(top[0]).label} (${top[1]} days)` : 'No entries yet';
+      return top ? `Most often: ${emotionInfo(top[0]).label} (${top[1]} days)` : 'No entries yet';
     }
     case 'cried': {
       const total = days.reduce((s, d) => s + (d.criedCount ?? 0), 0);

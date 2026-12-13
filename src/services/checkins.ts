@@ -81,14 +81,15 @@ function seededDemo(): DemoState {
   const today = getManilaDateString();
   const days: Record<string, DailyCheckin> = {};
   const picks: EmotionKey[][] = [
-    ['joy'],
-    ['joy', 'anxiety'],
-    ['ennui'],
-    ['sadness', 'anxiety'],
-    ['joy', 'envy'],
-    ['fear', 'anxiety', 'joy'],
-    ['anger'],
-    ['joy', 'embarrassment'],
+    ['happy'],
+    ['productive', 'stressed'],
+    ['bored'],
+    ['sad', 'tired'],
+    ['excited', 'happy'],
+    ['nervous', 'stressed', 'productive'],
+    ['annoyed'],
+    ['normal'],
+    ['unwell', 'tired'],
   ];
   for (let i = 1; i <= 70; i += 1) {
     const date = addCalendarDays(today, -i);

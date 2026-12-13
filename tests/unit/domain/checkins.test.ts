@@ -17,16 +17,17 @@ const grid = (
 ) => toGridDay({ ...emptyCheckin('2026-12-14'), ...patch }, auto);
 
 describe('daily check-ins domain (ADR-030)', () => {
-  it('has 9 emotions with distinct colours', () => {
-    expect(EMOTIONS).toHaveLength(9);
-    expect(new Set(EMOTIONS.map((e) => e.color)).size).toBe(9);
+  it('has 11 moods with distinct colours', () => {
+    expect(EMOTIONS).toHaveLength(11);
+    expect(new Set(EMOTIONS.map((e) => e.color)).size).toBe(11);
+    expect(EMOTIONS.find((e) => e.key === 'sad')?.label).toBe('Yearning / sad');
   });
 
   it('keeps up to 3 unique known emotions in the order picked', () => {
-    expect(normalizeEmotions(['joy', 'fear', 'joy', 'nope', 'anxiety', 'envy'])).toEqual([
-      'joy',
-      'fear',
-      'anxiety',
+    expect(normalizeEmotions(['happy', 'nervous', 'happy', 'nope', 'stressed', 'tired'])).toEqual([
+      'happy',
+      'nervous',
+      'stressed',
     ]);
   });
 
@@ -62,12 +63,12 @@ describe('daily check-ins domain (ADR-030)', () => {
     );
     const night = mergeCheckin(
       morning,
-      { emotions: ['joy'], habits: { read: true }, markNightDone: true },
+      { emotions: ['happy'], habits: { read: true }, markNightDone: true },
       't2'
     );
     expect(night).toMatchObject({
       sleepQuality: 4,
-      emotions: ['joy'],
+      emotions: ['happy'],
       habits: { studied: null, prayed: null, read: true },
       morningDoneAt: 't1',
       nightDoneAt: 't2',
@@ -78,7 +79,9 @@ describe('daily check-ins domain (ADR-030)', () => {
 
   it('splits an emotion day into stripes and colours other trackers', () => {
     const emotions = GRID_TRACKERS.find((t) => t.key === 'emotions')!;
-    expect(emotions.colorsFor(grid({ emotions: ['joy', 'fear', 'anxiety'] }))).toHaveLength(3);
+    expect(emotions.colorsFor(grid({ emotions: ['happy', 'nervous', 'stressed'] }))).toHaveLength(
+      3
+    );
     const steps = GRID_TRACKERS.find((t) => t.key === 'steps')!;
     expect(steps.colorsFor(grid({}, { sleepMinutes: null, steps: 9000 }))).toHaveLength(1);
     expect(steps.colorsFor(grid({}))).toEqual([]);
@@ -86,11 +89,11 @@ describe('daily check-ins domain (ADR-030)', () => {
 
   it('summarises a year', () => {
     const days = [
-      grid({ emotions: ['joy', 'fear'], criedCount: 0 }),
-      grid({ emotions: ['joy'], criedCount: 2 }),
-      grid({ emotions: ['sadness'], criedCount: 1 }),
+      grid({ emotions: ['happy', 'nervous'], criedCount: 0 }),
+      grid({ emotions: ['happy'], criedCount: 2 }),
+      grid({ emotions: ['sad'], criedCount: 1 }),
     ];
-    expect(summarizeTracker('emotions', days)).toBe('Most felt: Joy (2 days)');
+    expect(summarizeTracker('emotions', days)).toBe('Most often: Happy (2 days)');
     expect(summarizeTracker('cried', days)).toBe('Cried 3 times on 2 days');
   });
 });

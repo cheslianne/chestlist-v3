@@ -1028,15 +1028,17 @@ export interface CompanionDashboardPayload {
 // =============================================================================
 
 export type EmotionKey =
-  | 'joy'
-  | 'sadness'
-  | 'anger'
-  | 'fear'
-  | 'disgust'
-  | 'anxiety'
-  | 'envy'
-  | 'ennui'
-  | 'embarrassment';
+  | 'excited'
+  | 'happy'
+  | 'sad'
+  | 'stressed'
+  | 'nervous'
+  | 'annoyed'
+  | 'bored'
+  | 'tired'
+  | 'productive'
+  | 'unwell'
+  | 'normal';
 
 export interface CheckinPriority {
   text: string;
@@ -1055,7 +1057,7 @@ export interface DailyCheckin {
   energy: number | null; // 1–5
   priorities: CheckinPriority[]; // up to 3
   // Night
-  emotions: EmotionKey[]; // 0–3, first is the main one
+  emotions: EmotionKey[]; // moods ticked (0–3)
   criedCount: number | null; // null = not answered, 0 = didn't cry
   positive: string;
   song: CheckinSong | null;

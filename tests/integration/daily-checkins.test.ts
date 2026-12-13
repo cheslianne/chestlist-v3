@@ -50,7 +50,7 @@ describe('Integration: daily check-ins (ADR-030)', () => {
       .set(as())
       .send({
         part: 'night',
-        emotions: ['joy', 'fear', 'anxiety'],
+        emotions: ['happy', 'nervous', 'stressed'],
         criedCount: 1,
         positive: 'Finished chapter 3!',
         song: { title: 'Some Song', artist: 'Some Artist' },
@@ -62,7 +62,7 @@ describe('Integration: daily check-ins (ADR-030)', () => {
     expect(night.status).toBe(200);
     expect(night.body.data.checkin).toMatchObject({
       sleepQuality: 4,
-      emotions: ['joy', 'fear', 'anxiety'],
+      emotions: ['happy', 'nervous', 'stressed'],
       criedCount: 1,
       positive: 'Finished chapter 3!',
       habits: { studied: true, prayed: null, read: false },
@@ -76,7 +76,7 @@ describe('Integration: daily check-ins (ADR-030)', () => {
       .set(as())
       .send({ part: 'night', waterGlasses: 6 });
     expect(again.body.data.starsAwarded).toBe(0);
-    expect(again.body.data.checkin.emotions).toEqual(['joy', 'fear', 'anxiety']);
+    expect(again.body.data.checkin.emotions).toEqual(['happy', 'nervous', 'stressed']);
   });
 
   it('rejects bad answers and future days', async () => {
@@ -84,12 +84,12 @@ describe('Integration: daily check-ins (ADR-030)', () => {
     const tooMany = await request(app)
       .put('/api/v1/checkins/day')
       .set(as())
-      .send({ part: 'night', emotions: ['joy', 'fear', 'anger', 'envy'] });
+      .send({ part: 'night', emotions: ['happy', 'nervous', 'tired', 'bored'] });
     expect(tooMany.status).toBe(400);
     const unknown = await request(app)
       .put('/api/v1/checkins/day')
       .set(as())
-      .send({ part: 'night', emotions: ['happy'] });
+      .send({ part: 'night', emotions: ['joyful'] });
     expect(unknown.status).toBe(400);
     const future = await request(app)
       .put('/api/v1/checkins/day')
@@ -104,7 +104,7 @@ describe('Integration: daily check-ins (ADR-030)', () => {
     await request(app)
       .put('/api/v1/checkins/day')
       .set(as())
-      .send({ part: 'edit', date: yesterday, emotions: ['sadness'], positive: 'secret line' });
+      .send({ part: 'edit', date: yesterday, emotions: ['sad'], positive: 'secret line' });
     await lifeStore.upsertDailyEnergyLog('user-a', today, { steps: 9000 });
 
     const year =
@@ -116,7 +116,7 @@ describe('Integration: daily check-ins (ADR-030)', () => {
     expect(JSON.stringify(res.body)).not.toContain('secret line');
     expect(
       res.body.data.days.find((d: { logDate: string }) => d.logDate === yesterday).emotions
-    ).toEqual(['sadness']);
+    ).toEqual(['sad']);
 
     const other = await request(app).get(`/api/v1/checkins/year?year=${year}`).set(as('b'));
     expect(other.body.data.days).toEqual([]);

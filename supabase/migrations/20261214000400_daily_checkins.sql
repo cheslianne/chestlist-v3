@@ -3,7 +3,7 @@
 -- One row per user per Manila day. Structured answers are plain columns (for year grids and
 -- Wrapped stats); free text (priorities, daily positive, song, book title) is AES-256-GCM
 -- encrypted in private_ciphertext. Server-only: browser roles get no direct access.
--- Emotions, crying and positives are sensitive personal information (RA 10173).
+-- Moods, crying and positives are sensitive personal information (RA 10173).
 -- =============================================================================
 
 create table if not exists public.daily_checkins (
@@ -17,8 +17,8 @@ create table if not exists public.daily_checkins (
   emotions text[] not null default '{}'
     check (
       cardinality(emotions) <= 3
-      and emotions <@ array['joy', 'sadness', 'anger', 'fear', 'disgust', 'anxiety', 'envy',
-                            'ennui', 'embarrassment']::text[]
+      and emotions <@ array['excited', 'happy', 'sad', 'stressed', 'nervous', 'annoyed', 'bored',
+                            'tired', 'productive', 'unwell', 'normal']::text[]
     ),
   cried_count smallint check (cried_count between 0 and 20),
   water_glasses smallint check (water_glasses between 0 and 30),

@@ -146,6 +146,43 @@ const ToggleChip: React.FC<{
   </button>
 );
 
+/** A colour tile you tick for a mood. */
+const MoodTile: React.FC<{
+  label: string;
+  color: string;
+  ticked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}> = ({ label, color, ticked, disabled, onToggle }) => (
+  <button
+    type="button"
+    aria-pressed={ticked}
+    disabled={disabled}
+    onClick={onToggle}
+    className={cn(
+      'relative flex flex-col items-center gap-1 rounded-[12px] border p-1.5 cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed',
+      ticked
+        ? 'border-[var(--c-tertiary)] bg-[var(--c-soft)]'
+        : 'border-[var(--c-border)] bg-[var(--c-card-pure)] hover:bg-[var(--c-soft)]'
+    )}
+  >
+    <span
+      aria-hidden="true"
+      className="flex h-8 w-full items-center justify-center rounded-[8px] border border-black/10"
+      style={{ backgroundColor: color }}
+    >
+      {ticked && (
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/90">
+          <Check className="h-3.5 w-3.5 text-[var(--c-tertiary)]" />
+        </span>
+      )}
+    </span>
+    <span className="text-[11px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">
+      {label}
+    </span>
+  </button>
+);
+
 const inputClass =
   'h-9 w-full min-w-0 rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-sm font-semibold text-[var(--c-tertiary)]';
 
@@ -547,22 +584,21 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         <form onSubmit={submit} className="space-y-5">
           <fieldset className="space-y-2">
             <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
-              How did today feel? Pick up to 3 (the first is your main one)
+              Today&apos;s mood: tick up to {MAX_EMOTIONS_PER_DAY}
             </legend>
-            <div className="flex flex-wrap gap-1.5">
-              {EMOTIONS.map((e) => {
-                const idx = night.emotions.indexOf(e.key);
-                return (
-                  <ToggleChip
-                    key={e.key}
-                    label={idx === 0 ? `${e.label} · main` : e.label}
-                    color={e.color}
-                    pressed={idx >= 0}
-                    disabled={idx < 0 && night.emotions.length >= MAX_EMOTIONS_PER_DAY}
-                    onToggle={() => toggleEmotion(e.key)}
-                  />
-                );
-              })}
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+              {EMOTIONS.map((e) => (
+                <MoodTile
+                  key={e.key}
+                  label={e.label}
+                  color={e.color}
+                  ticked={night.emotions.includes(e.key)}
+                  disabled={
+                    !night.emotions.includes(e.key) && night.emotions.length >= MAX_EMOTIONS_PER_DAY
+                  }
+                  onToggle={() => toggleEmotion(e.key)}
+                />
+              ))}
             </div>
           </fieldset>
 
