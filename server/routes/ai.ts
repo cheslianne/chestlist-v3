@@ -792,16 +792,30 @@ export function createAiRouter(options: {
     liveTrackCache.set(key, { hit, expiresAt: Date.now() + TRACK_CACHE_TTL_MS });
   }
 
+  // Apple allows ~20 search calls a minute per IP; over that it answers 403 and good songs
+  // looked "not found". Keep a small budget and treat a refused lookup as "unknown".
+  const ITUNES_CALLS_PER_MINUTE = 18;
+  const itunesCallTimes: number[] = [];
+  function takeItunesSlot(): boolean {
+    const now = Date.now();
+    while (itunesCallTimes.length && now - itunesCallTimes[0] > 60_000) itunesCallTimes.shift();
+    if (itunesCallTimes.length >= ITUNES_CALLS_PER_MINUTE) return false;
+    itunesCallTimes.push(now);
+    return true;
+  }
+
+  /** Song hits, [] when the catalog answered with nothing, or null when the lookup failed/was skipped. */
   async function queryItunes(
     query: string,
     limit: number,
     country = 'PH',
     timeoutMs = 1800
-  ): Promise<LiveTrackHit[]> {
+  ): Promise<LiveTrackHit[] | null> {
+    if (!takeItunesSlot()) return null;
     try {
       const url = `https://itunes.apple.com/search?media=music&entity=song&country=${country}&limit=${limit}&term=${encodeURIComponent(query)}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-      if (!r.ok) return [];
+      if (!r.ok) return null;
       const json = (await r.json()) as {
         results?: Array<{
           trackId?: number;
@@ -831,7 +845,7 @@ export function createAiRouter(options: {
               : buildSpotifySearchUrl(String(item.trackName), String(item.artistName)),
         }));
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -839,11 +853,13 @@ export function createAiRouter(options: {
     query: string,
     limit: number,
     timeoutMs = 1800
-  ): Promise<LiveTrackHit[]> {
+  ): Promise<LiveTrackHit[] | null> {
     try {
       const url = `https://api.deezer.com/search?limit=${limit}&q=${encodeURIComponent(query)}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-      if (!r.ok) return [];
+      if (!r.ok) return null;
+      const body = (await r.clone().json().catch(() => null)) as { error?: unknown } | null;
+      if (body && body.error) return null; // Deezer reports quota errors with HTTP 200
       const json = (await r.json()) as {
         data?: Array<{
           id?: number;
@@ -873,7 +889,7 @@ export function createAiRouter(options: {
               : buildSpotifySearchUrl(String(item.title), String(item.artist?.name || '')),
         }));
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -883,52 +899,68 @@ export function createAiRouter(options: {
       .trim() || artist.trim();
   }
 
-  async function resolveVerifiedTrack(
+  /**
+   * Looks a song up: Deezer first (roomy limits), iTunes only when Deezer has no good match.
+   * `checked` is false when no catalog could answer, so callers can tell "not found" from
+   * "couldn't look it up".
+   */
+  async function resolveTrackDetailed(
     title: string,
     artist: string,
     langHint?: string,
     timeoutMs = 1800
-  ): Promise<LiveTrackHit | null> {
-    if (config.nodeEnv === 'test') return null;
+  ): Promise<{ hit: LiveTrackHit | null; checked: boolean }> {
+    if (config.nodeEnv === 'test') return { hit: null, checked: false };
 
     const cleanTitle = normalizeTrackText(title) || title.trim();
     const primaryArtist = getPrimaryArtist(artist);
     const cacheKey = `${cleanTitle}::${normalizeTrackText(primaryArtist)}`;
     const cached = liveTrackCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now() && (cached.hit?.previewUrl || timeoutMs <= 1800)) {
-      return cached.hit;
+      return { hit: cached.hit, checked: true };
     }
 
     const searchTerm = `${title.replace(/\s*\([^)]*\)/g, '').trim()} ${primaryArtist}`.trim();
-    const primaryCountry =
-      langHint === 'Korean' || langHint === 'Chinese' || langHint === 'Japanese' ? 'US' : 'PH';
-    const secondaryCountry = primaryCountry === 'PH' ? 'US' : 'PH';
     const limit = timeoutMs > 2000 ? 8 : 5;
+    const pick = (hits: LiveTrackHit[]) => {
+      const playable = hits.filter((h) => Boolean(h.previewUrl));
+      return (
+        (playable.length > 0 ? pickBestLiveTrackMatch(title, primaryArtist, playable, 28) : null) ??
+        pickBestLiveTrackMatch(title, primaryArtist, hits, 28)
+      );
+    };
 
-    // Query iTunes (primary + secondary storefront) & Deezer IN PARALLEL for maximum 30s preview hit rate
-    const [itunesPrimary, itunesSecondary, deezerRes] = await Promise.allSettled([
-      queryItunes(searchTerm, limit, primaryCountry, timeoutMs),
-      queryItunes(searchTerm, limit, secondaryCountry, timeoutMs),
-      queryDeezer(searchTerm, limit, timeoutMs),
-    ]);
-
-    const combinedHits: LiveTrackHit[] = [
-      ...(itunesPrimary.status === 'fulfilled' ? itunesPrimary.value : []),
-      ...(itunesSecondary.status === 'fulfilled' ? itunesSecondary.value : []),
-      ...(deezerRes.status === 'fulfilled' ? deezerRes.value : []),
-    ];
-
-    // Prefer a verified match WITH a playable 30s preview whenever available
-    const playableHits = combinedHits.filter((h) => Boolean(h.previewUrl));
-    const bestPlayable =
-      playableHits.length > 0
-        ? pickBestLiveTrackMatch(title, primaryArtist, playableHits, 28)
-        : null;
-    const best = bestPlayable ?? pickBestLiveTrackMatch(title, primaryArtist, combinedHits, 28);
-    if (best) {
-      setCachedTrack(cacheKey, best);
+    let checked = false;
+    const hits: LiveTrackHit[] = [];
+    const deezer = await queryDeezer(searchTerm, limit, timeoutMs);
+    if (deezer) {
+      checked = true;
+      hits.push(...deezer);
     }
-    return best;
+    let best = pick(hits);
+
+    if (!best?.previewUrl) {
+      const country =
+        langHint === 'Korean' || langHint === 'Chinese' || langHint === 'Japanese' ? 'US' : 'PH';
+      const itunes = await queryItunes(searchTerm, limit, country, timeoutMs);
+      if (itunes) {
+        checked = true;
+        hits.push(...itunes);
+        best = pick(hits);
+      }
+    }
+
+    if (best) setCachedTrack(cacheKey, best);
+    return { hit: best, checked };
+  }
+
+  async function resolveVerifiedTrack(
+    title: string,
+    artist: string,
+    langHint?: string,
+    timeoutMs = 1800
+  ): Promise<LiveTrackHit | null> {
+    return (await resolveTrackDetailed(title, artist, langHint, timeoutMs)).hit;
   }
 
   async function searchLiveCatalog(query: string, limit = 10): Promise<LiveTrackHit[]> {
@@ -937,8 +969,8 @@ export function createAiRouter(options: {
       queryItunes(query, limit, 'PH'),
       queryDeezer(query, Math.min(limit, 8)),
     ]);
-    const itunesHits = itunesRes.status === 'fulfilled' ? itunesRes.value : [];
-    const deezerHits = deezerRes.status === 'fulfilled' ? deezerRes.value : [];
+    const itunesHits = (itunesRes.status === 'fulfilled' ? itunesRes.value : null) ?? [];
+    const deezerHits = (deezerRes.status === 'fulfilled' ? deezerRes.value : null) ?? [];
 
     // Interleave & dedupe so OPM, Western, Korean, Chinese & Japanese searches return rich results
     const seen = new Set<string>();
@@ -1242,7 +1274,8 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
             };
           },
           res,
-          { totalTimeoutMs: 8500, hedgeDelayMs: 4500 }
+          // Song knowledge is much better on the main model; give it time before the lite one.
+          { totalTimeoutMs: 13000, hedgeDelayMs: 8000 }
         );
         const aiJson = JSON.parse((response.text || '{}').trim()) as {
           summary?: string;
@@ -1321,7 +1354,11 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
     // 4. Verify every candidate against iTunes + Deezer in parallel
     const resolved = await Promise.all(
       candidates.map(async (cand, idx) => {
-        const best = await resolveVerifiedTrack(cand.title, cand.artist, cand.language);
+        const { hit: best, checked } = await resolveTrackDetailed(
+          cand.title,
+          cand.artist,
+          cand.language
+        );
         const coverColor = cand.coverColor || SONG_SWATCHES[idx % SONG_SWATCHES.length];
         const song: CatalogSong = best
           ? {
@@ -1359,6 +1396,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
         return {
           song,
           verified: Boolean(best),
+          checked,
           origin: cand.origin,
           aiRank: cand.aiRank,
           fromListeningPool: cand.fromListeningPool,
@@ -1370,12 +1408,9 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       })
     );
 
-    // 5. Drop AI songs that no music catalog could find (likely invented). If the catalogs
-    //    themselves are unreachable (nothing verified at all), keep them rather than show nothing.
-    const catalogsReachable = resolved.some((r) => r.verified);
-    const trustworthy = resolved.filter(
-      (r) => r.origin === 'curated' || r.verified || !catalogsReachable
-    );
+    // 5. Drop AI songs only when a catalog answered and didn't have them (likely invented).
+    //    A lookup that failed or was rate-limited says nothing about the song, so it stays.
+    const trustworthy = resolved.filter((r) => r.origin === 'curated' || r.verified || !r.checked);
 
     // 6. Rank by AI fit + real listening data + your own likes/skips/dislikes, max 2 per artist
     const ranked = rankSongs(trustworthy, tasteSignals, {
@@ -1391,7 +1426,9 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       fromListeningPool: candidates.filter((c) => c.fromListeningPool).length,
       trending: candidates.filter((c) => c.isTrending).length,
       spotifyTaste: Boolean(listeningTaste?.topArtists.length),
-      droppedUnverified: resolved.length - trustworthy.length,
+      droppedNotFound: resolved.length - trustworthy.length,
+      keptUnchecked: resolved.filter((r) => r.origin === 'ai' && !r.verified && !r.checked).length,
+      aiInFinal: ranked.filter((r) => r.origin === 'ai').length,
     });
 
     const payload = {
