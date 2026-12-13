@@ -1,3 +1,4 @@
+import { FutureLetterCard } from './FutureLetterCard';
 import React, { useMemo, useState } from 'react';
 import {
   Compass,
@@ -191,6 +192,8 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <FutureLetterCard year={year} showToast={showToast} />
+
       {/* Year Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

@@ -243,3 +243,11 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Cravings vs buys** (Finances → Cravings): log a wanted item + price; later mark **resisted** or **bought** (undo allowed). Year totals feed Wrapped. "Bought" does not create an expense automatically; the toast reminds to log it.
   4. **One water count:** the check-in's water is the Planner's Hydration Tracker (`daily_plans.hydration_cups`); saving either updates the same number, and the water grid reads both.
   5. All new tables are server-only (RLS on, no browser grants).
+
+### ADR-032 — Letter to Future Me; Yearly Goals Reuse Planner Goals
+- **Status:** Accepted (2026-12-14)
+- **Decision:**
+  1. **Yearly goals** are the existing Planner → Goals (LifeGoal with sub-goals + Vision board); no second goals list. Wrapped reads goals hit from there.
+  2. **Letter to future me:** one per year (`future_letters`, AES-256-GCM). Written during its year (or from December of the year before), replaced freely while sealed, and **the server never returns the text before December 1** of that year (Asia/Manila). From December 1 it is read-only.
+  3. **New Year card** on Overview from December 26 to January 14 while the letter isn't written: "Set my goals" (opens Planner → Goals at that year) + the letter, with a confirm step before sealing.
+- **Platform (2026-12-14):** after features are done, the phone UI will be rebuilt in **React Native (Expo)**, reusing the Express API, Supabase and `src/domain` rules (option B).

@@ -1160,3 +1160,15 @@ export interface CravingTotals {
   resistedTotal: number;
   waitingCount: number;
 }
+
+// Letter to future me (ADR-032)
+export interface FutureLetterStatus {
+  year: number;
+  written: boolean;
+  writtenOn: string | null;
+  opensOn: string; // YYYY-MM-DD (December 1 of the year)
+  isOpen: boolean;
+  /** Only present once the letter is open (on/after opensOn). */
+  body: string | null;
+  wordCount: number | null;
+}

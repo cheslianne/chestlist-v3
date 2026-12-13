@@ -1044,6 +1044,7 @@ function ChestlistApp() {
                 onQuickAddTask={handleQuickAddTask}
                 onToggleTaskDone={handleToggleTaskDone}
                 onQuickSetEnergy={handleQuickSetEnergy}
+                onOpenGoalsForYear={setGoalsYear}
                 onQuickAddHabit={async (title) => {
                   await createHabit({ title, cadence: 'daily' });
                   await reloadHabits(habitsYear, habitsMonth);

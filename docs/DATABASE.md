@@ -111,3 +111,6 @@ One row per `(user_id, log_date)`. Columns: `sleep_quality`, `energy` (1–5); `
 - `focus_sessions.category` text null, check in (`studies`, `work`, `learning`).
 - `achievements`: `title`, `kind`, `achieved_on`, `proof_url` (https, server-checked), `note_ciphertext` (AES-256-GCM). Server-only.
 - `cravings`: `item`, `price numeric(12,2)`, `wanted_on`, `status` (`waiting`|`bought`|`resisted`), `decided_on` (null only while waiting). Server-only.
+
+### `future_letters` (ADR-032, migration `20261214000700_future_letters.sql`)
+Primary key `(user_id, year)`; `body_ciphertext` (AES-256-GCM), `written_on`, `opens_on` (December 1). Server-only.

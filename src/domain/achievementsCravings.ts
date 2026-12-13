@@ -58,3 +58,41 @@ export function daysWaiting(wantedOn: string, today: string): number {
   const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${wantedOn}T00:00:00Z`);
   return Math.max(0, Math.round(ms / 86_400_000));
 }
+
+// -----------------------------------------------------------------------------
+// Letter to future me (ADR-032)
+// -----------------------------------------------------------------------------
+
+export const MAX_LETTER_LENGTH = 5000;
+
+/** Letters open on December 1 of their year, with Wrapped. */
+export function letterOpensOn(year: number): string {
+  return `${year}-12-01`;
+}
+
+/** A letter can be written for this year, or for next year from December onward. */
+export function canWriteLetterFor(year: number, today: string): boolean {
+  const thisYear = Number(today.slice(0, 4));
+  if (today >= letterOpensOn(year)) return false; // already open: it's a keepsake now
+  return year === thisYear || (year === thisYear + 1 && today.slice(5, 7) === '12');
+}
+
+export function countWords(text: string): number {
+  const t = text.trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+
+/** Days of January when Chestlist nudges you to set goals and write the letter. */
+export function isNewYearWindow(today: string): boolean {
+  return today.slice(5, 7) === '01' && Number(today.slice(8, 10)) <= 14;
+}
+
+/**
+ * Which year's goals and letter to nudge about on Overview: next year from December 26,
+ * this year during January 1–14, otherwise none.
+ */
+export function newYearNudgeYear(today: string): number | null {
+  const year = Number(today.slice(0, 4));
+  if (today.slice(5, 7) === '12' && Number(today.slice(8, 10)) >= 26) return year + 1;
+  return isNewYearWindow(today) ? year : null;
+}

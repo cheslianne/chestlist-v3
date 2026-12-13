@@ -47,6 +47,7 @@ import type {
 } from '../../types';
 import { SundayResetModal } from './SundayResetModal';
 import { DailyCheckinCard } from './DailyCheckinCard';
+import { NewYearCard } from './NewYearCard';
 import { cn } from '../../lib/cn';
 
 interface OverviewViewProps {
@@ -69,6 +70,8 @@ interface OverviewViewProps {
   /** Adds a Planner daily habit from the check-in. */
   onQuickAddHabit?: (title: string) => Promise<void>;
   onOpenSpace: (space: PrimarySpace, subTab?: string) => void;
+  /** Switch Planner → Goals to a given year (New Year card). */
+  onOpenGoalsForYear?: (year: number) => void;
   onOpenQuickDeposit: () => void;
   onRefreshAll: () => Promise<void>;
   showToast?: (message: string) => void;
@@ -95,6 +98,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onQuickTickHabit,
   onQuickAddHabit,
   onOpenSpace,
+  onOpenGoalsForYear,
   onOpenQuickDeposit,
   onRefreshAll,
   showToast,
@@ -230,6 +234,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </StitchButton>
         </div>
       </div>
+
+      {/* New Year nudge: goals + letter to future me (ADR-032), Dec 26 – Jan 14 only */}
+      <NewYearCard
+        onOpenGoals={(year) => {
+          onOpenGoalsForYear?.(year);
+          onOpenSpace('planner', 'goals');
+        }}
+        showToast={showToast}
+      />
 
       {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
       <DailyCheckinCard

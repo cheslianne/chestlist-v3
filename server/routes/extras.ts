@@ -19,7 +19,12 @@ import {
   MAX_CRAVING_PRICE,
   MAX_PROOF_URL,
   normalizeProofUrl,
+  canWriteLetterFor,
+  countWords,
+  letterOpensOn,
+  MAX_LETTER_LENGTH,
 } from '../../src/domain/achievementsCravings.ts';
+import type { FutureLetterStatus } from '../../src/types.ts';
 import type { AchievementKind } from '../../src/types.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -190,6 +195,77 @@ export function createExtrasRouter(options: {
       res.json({ data: { deleted: true }, error: null });
     } catch {
       oops(res, 'CRAVING_DELETE_ERROR', 'Could not remove that craving.');
+    }
+  });
+
+  // ---------------- Letter to future me (sealed until December 1) ----------------
+  const letterYear = (raw: unknown) => {
+    const y = Number(raw);
+    return Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : null;
+  };
+
+  router.get('/letters/:year', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const year = letterYear(req.params.year);
+    if (!year) return bad(res, 'INVALID_YEAR', 'Invalid year.');
+    try {
+      const today = getManilaDateString();
+      const letter = await store.getLetter(req.authUser!.id, year);
+      const opensOn = letter?.opensOn ?? letterOpensOn(year);
+      const isOpen = today >= opensOn;
+      const status: FutureLetterStatus = {
+        year,
+        written: Boolean(letter),
+        writtenOn: letter?.writtenOn ?? null,
+        opensOn,
+        isOpen,
+        // Sealed: the text never leaves the server before it opens.
+        body: letter && isOpen ? letter.body : null,
+        wordCount: letter && isOpen ? countWords(letter.body) : null,
+      };
+      res.json({ data: status, error: null });
+    } catch {
+      oops(res, 'LETTER_LOAD_ERROR', 'Could not load your letter.');
+    }
+  });
+
+  router.put('/letters/:year', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const year = letterYear(req.params.year);
+    const parsed = z
+      .object({ body: z.string().trim().min(1).max(MAX_LETTER_LENGTH) })
+      .safeParse(req.body ?? {});
+    if (!year || !parsed.success) {
+      return bad(res, 'INVALID_LETTER', `Write something (up to ${MAX_LETTER_LENGTH} characters).`);
+    }
+    const today = getManilaDateString();
+    if (!canWriteLetterFor(year, today)) {
+      res.status(409).json({
+        data: null,
+        error: {
+          code: 'LETTER_LOCKED',
+          message: `The ${year} letter can't be written now. Letters are written during their year and open on December 1.`,
+        },
+      });
+      return;
+    }
+    try {
+      await store.saveLetter(req.authUser!.id, {
+        year,
+        body: parsed.data.body,
+        writtenOn: today,
+        opensOn: letterOpensOn(year),
+      });
+      const status: FutureLetterStatus = {
+        year,
+        written: true,
+        writtenOn: today,
+        opensOn: letterOpensOn(year),
+        isOpen: false,
+        body: null,
+        wordCount: null,
+      };
+      res.json({ data: status, error: null });
+    } catch {
+      oops(res, 'LETTER_SAVE_ERROR', 'Could not seal your letter. Please try again.');
     }
   });
 

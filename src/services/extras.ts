@@ -5,8 +5,20 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
 import { getManilaDateString } from '../domain/dates';
-import { computeCravingTotals } from '../domain/achievementsCravings';
-import type { Achievement, AchievementKind, Craving, CravingStatus, CravingTotals } from '../types';
+import {
+  canWriteLetterFor,
+  computeCravingTotals,
+  countWords,
+  letterOpensOn,
+} from '../domain/achievementsCravings';
+import type {
+  Achievement,
+  AchievementKind,
+  Craving,
+  CravingStatus,
+  CravingTotals,
+  FutureLetterStatus,
+} from '../types';
 
 export interface AchievementDraft {
   title: string;
@@ -202,4 +214,50 @@ export async function removeCraving(id: string): Promise<void> {
     return;
   }
   await api(`/cravings/${id}`, { method: 'DELETE' });
+}
+
+// ---------------- Letter to future me (ADR-032) ----------------
+const DEMO_LETTER_KEY = 'chestlist_dev_demo_letters_v1';
+
+export async function fetchLetter(year: number): Promise<FutureLetterStatus> {
+  if (await isDemoMode()) {
+    const today = getManilaDateString();
+    const letters = JSON.parse(localStorage.getItem(DEMO_LETTER_KEY) ?? '{}') as Record<
+      string,
+      { body: string; writtenOn: string }
+    >;
+    const l = letters[String(year)];
+    const opensOn = letterOpensOn(year);
+    const isOpen = today >= opensOn;
+    return {
+      year,
+      written: Boolean(l),
+      writtenOn: l?.writtenOn ?? null,
+      opensOn,
+      isOpen,
+      body: l && isOpen ? l.body : null,
+      wordCount: l && isOpen ? countWords(l.body) : null,
+    };
+  }
+  return api<FutureLetterStatus>(`/letters/${year}`);
+}
+
+export async function sealLetter(year: number, body: string): Promise<FutureLetterStatus> {
+  if (await isDemoMode()) {
+    const today = getManilaDateString();
+    if (!canWriteLetterFor(year, today)) {
+      throw new Error(`The ${year} letter can't be written now.`);
+    }
+    const letters = JSON.parse(localStorage.getItem(DEMO_LETTER_KEY) ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    letters[String(year)] = { body: body.trim(), writtenOn: today };
+    localStorage.setItem(DEMO_LETTER_KEY, JSON.stringify(letters));
+    return fetchLetter(year);
+  }
+  return api<FutureLetterStatus>(`/letters/${year}`, {
+    method: 'PUT',
+    body: JSON.stringify({ body }),
+  });
 }

@@ -141,3 +141,7 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 - `GET /api/v1/checkins/year` days include `focus: { studies, work, learning }` minutes and water from the Hydration Tracker.
 - `GET|POST /api/v1/achievements`, `PUT|DELETE /api/v1/achievements/:id` — body `{ title, kind, achievedOn, proofUrl?, note? }`; `400 INVALID_PROOF_URL` unless https.
 - `GET /api/v1/cravings?year=` → `{ cravings, totals }`; `POST /api/v1/cravings` `{ item, price }`; `PUT /api/v1/cravings/:id/decision` `{ status: 'waiting'|'bought'|'resisted' }`; `DELETE /api/v1/cravings/:id`.
+
+## Letter to future me (ADR-032)
+- `GET /api/v1/letters/:year` → `{ year, written, writtenOn, opensOn, isOpen, body, wordCount }`; `body` is `null` until `opensOn` (December 1).
+- `PUT /api/v1/letters/:year` `{ body }` (1–5000 chars) seals/replaces the letter; `409 LETTER_LOCKED` outside the writing window or once open.

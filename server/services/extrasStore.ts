@@ -35,6 +35,17 @@ export interface ExtrasStore {
     decidedOn: string | null
   ): Promise<Craving | null>;
   deleteCraving(userId: string, id: string): Promise<boolean>;
+
+  getLetter(userId: string, year: number): Promise<StoredLetter | null>;
+  saveLetter(userId: string, letter: StoredLetter): Promise<StoredLetter>;
+}
+
+/** A letter as the server sees it (decrypted). Never sent to the browser before opensOn. */
+export interface StoredLetter {
+  year: number;
+  body: string;
+  writtenOn: string;
+  opensOn: string;
 }
 
 const byDateDesc =
@@ -179,6 +190,39 @@ export class SupabaseExtrasStore implements ExtrasStore {
     if (error) throw error;
     return (count ?? 0) > 0;
   }
+
+  async getLetter(userId: string, year: number): Promise<StoredLetter | null> {
+    const { data, error } = await this.admin
+      .from('future_letters')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('year', year)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return {
+      year,
+      body: decryptText(String(data.body_ciphertext), this.key),
+      writtenOn: String(data.written_on),
+      opensOn: String(data.opens_on),
+    };
+  }
+
+  async saveLetter(userId: string, letter: StoredLetter): Promise<StoredLetter> {
+    const { error } = await this.admin.from('future_letters').upsert(
+      {
+        user_id: userId,
+        year: letter.year,
+        body_ciphertext: encryptText(letter.body, this.key),
+        written_on: letter.writtenOn,
+        opens_on: letter.opensOn,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,year' }
+    );
+    if (error) throw error;
+    return letter;
+  }
 }
 
 export class InMemoryExtrasStore implements ExtrasStore {
@@ -241,5 +285,14 @@ export class InMemoryExtrasStore implements ExtrasStore {
       list.filter((c) => c.id !== id)
     );
     return list.some((c) => c.id === id);
+  }
+
+  private letters = new Map<string, StoredLetter>();
+  async getLetter(userId: string, year: number) {
+    return this.letters.get(`${userId}|${year}`) ?? null;
+  }
+  async saveLetter(userId: string, letter: StoredLetter) {
+    this.letters.set(`${userId}|${letter.year}`, letter);
+    return letter;
   }
 }
