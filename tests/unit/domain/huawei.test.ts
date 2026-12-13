@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildHuaweiAuthorizeUrl,
+  describeHuaweiActivityPayloadShape,
   describeHuaweiCloudPayloadShape,
+  inferActivityKind,
   HUAWEI_MIN_SCOPES,
   HUAWEI_OAUTH_AUTHORIZE_URL,
   normalizeHuaweiDayMetrics,
+  parseHuaweiCloudActivities,
   parseHuaweiCloudSamples,
   parseHuaweiHealthExportJson,
 } from '../../../src/domain/huawei';
@@ -202,5 +205,66 @@ describe('Domain: Health Service Kit cloud responses', () => {
     expect(shape).toBe('com.huawei.instantaneous.resting_heart_rate[resting_heart_rate] x1');
     expect(shape).not.toContain('61');
     expect(describeHuaweiCloudPayloadShape([{}])).toBe('no sample points');
+  });
+});
+
+describe('Domain: Health Service Kit exercise records', () => {
+  it('labels workouts from the name first, then from speed', () => {
+    const base = { durationMinutes: 60, distanceMeters: 5000, steps: 6000 };
+    expect(inferActivityKind({ ...base, name: 'Outdoor Walk' })).toBe('walk');
+    expect(inferActivityKind({ ...base, name: 'Mountain hike' })).toBe('hike');
+    expect(inferActivityKind({ ...base, name: '' })).toBe('walk'); // 5 km/h
+    expect(inferActivityKind({ ...base, name: '', distanceMeters: 10000 })).toBe('run');
+    expect(inferActivityKind({ ...base, name: '', distanceMeters: 18000, steps: null })).toBe(
+      'cycle'
+    );
+    expect(inferActivityKind({ ...base, name: '', distanceMeters: null })).toBe('other');
+  });
+
+  it('reads documented activityRecords fields and keeps only summary stats', () => {
+    const start = Date.parse('2026-12-12T10:00:00Z');
+    const [walk] = parseHuaweiCloudActivities([
+      {
+        activityRecord: [
+          {
+            id: 'abc',
+            name: 'Walk',
+            startTime: start,
+            endTime: start + 90 * 60000,
+            activeTime: 80 * 60000,
+            activityType: 7,
+            activitySummary: {
+              dataSummary: [
+                {
+                  dataTypeName: 'com.huawei.continuous.distance.total',
+                  value: [{ fieldName: 'distance', floatValue: 6400.4 }],
+                },
+                {
+                  dataTypeName: 'com.huawei.continuous.steps.total',
+                  value: [{ fieldName: 'steps', integerValue: 8000 }],
+                },
+              ],
+            },
+          },
+          { id: 'broken', startTime: start, endTime: start - 1 },
+        ],
+      },
+    ]);
+    expect(walk).toEqual({
+      externalId: 'hk:abc',
+      date: '2026-12-12',
+      kind: 'walk',
+      startAt: '2026-12-12T10:00:00.000Z',
+      durationMinutes: 80,
+      distanceMeters: 6400,
+      steps: 8000,
+    });
+    expect(
+      describeHuaweiActivityPayloadShape([
+        {
+          activityRecord: [{ activityType: 7, name: 'Walk', activitySummary: { dataSummary: [] } }],
+        },
+      ])
+    ).toBe('type=7 name="Walk" summary=[] x1');
   });
 });

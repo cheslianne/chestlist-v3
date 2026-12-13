@@ -10,13 +10,16 @@ import { computeCycleStatus } from '../../src/domain/cycle.ts';
 import { computeDailyFocusCapacityMinutes } from '../../src/domain/energy.ts';
 import {
   buildHuaweiAuthorizeUrl,
+  describeHuaweiActivityPayloadShape,
   describeHuaweiCloudPayloadShape,
   HUAWEI_CLOUD_DATA_TYPES,
   HUAWEI_HEALTHKIT_POLYMERIZE_URL,
   HUAWEI_MIN_SCOPES,
   HUAWEI_OAUTH_TOKEN_URL,
+  parseHuaweiCloudActivities,
   parseHuaweiCloudSamples,
 } from '../../src/domain/huawei.ts';
+import { toManilaDate } from '../../src/domain/huaweiExport.ts';
 
 export interface HuaweiOAuthTokenExchangeResult {
   accessToken: string;
@@ -44,7 +47,17 @@ export interface HuaweiCloudClient {
     startMs: number;
     endMs: number;
   }): Promise<unknown>;
+  /** Raw `activityRecords` response (recorded workouts) for a time range of at most 30 days. */
+  fetchActivityRecords(input: {
+    accessToken: string;
+    clientId: string;
+    startMs: number;
+    endMs: number;
+  }): Promise<unknown>;
 }
+
+const HUAWEI_ACTIVITY_RECORDS_URL =
+  'https://health-api.cloud.huawei.com/healthkit/v2/activityRecords';
 
 /** Thrown by the cloud client when Huawei rejects the access token (reconnect needed). */
 export class HuaweiCloudAuthError extends Error {
@@ -60,6 +73,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SLEEP_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_SYNC_DAYS = 3;
 const MAX_SYNC_DAYS = 7;
+/** Catch-up limit when the last sync (or the last imported day) is far back. */
+const MAX_CATCH_UP_DAYS = 30;
+/** A cloud workout starting within 2 minutes of an existing one is the same walk. */
+const SAME_WORKOUT_WINDOW_MS = 2 * 60 * 1000;
 const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
 
 function manilaDayStartMs(date: string): number {
@@ -68,6 +85,7 @@ function manilaDayStartMs(date: string): number {
 }
 
 let loggedCloudShape = false;
+let loggedActivityShape = false;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -195,6 +213,25 @@ function createLiveHuaweiCloudClient(): HuaweiCloudClient {
         // Status only: response bodies may echo health data (SECURITY.md §7).
         console.warn(`[huawei-sync] polymerize returned HTTP ${res.status}`);
         throw new Error('Huawei Health Service Kit cloud sync returned an error.');
+      }
+      return (await res.json()) as unknown;
+    },
+
+    async fetchActivityRecords({ accessToken, clientId, startMs, endMs }) {
+      const url = `${HUAWEI_ACTIVITY_RECORDS_URL}?startTime=${startMs}&endTime=${endMs}`;
+      const res = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json;charset=UTF-8',
+          'x-client-id': clientId,
+          'x-version': '1.0.0',
+          'x-caller-trace-id': crypto.randomUUID(),
+        },
+      });
+      if (res.status === 401) throw new HuaweiCloudAuthError();
+      if (!res.ok) {
+        console.warn(`[huawei-sync] activityRecords returned HTTP ${res.status}`);
+        throw new Error('Huawei exercise records request failed.');
       }
       return (await res.json()) as unknown;
     },
@@ -359,8 +396,6 @@ export function createHuaweiRouter(options: {
     const userId = req.authUser!.id;
     const today = getManilaDateString();
     const endDate = parsed.data.date && parsed.data.date < today ? parsed.data.date : today;
-    const days = parsed.data.days ?? DEFAULT_SYNC_DAYS;
-    const startDate = addCalendarDays(endDate, -(days - 1));
 
     try {
       const stored = await phaseFStore.getHuaweiIntegration(userId);
@@ -385,6 +420,25 @@ export function createHuaweiRouter(options: {
           error: null,
         });
         return;
+      }
+
+      // Explicit `days` syncs exactly that window. Otherwise catch up from the last sync (or, on
+      // the first sync, from the newest day already in Chestlist, e.g. a Huawei export import),
+      // always covering at least the last 3 days and at most 30.
+      let startDate = addCalendarDays(endDate, -((parsed.data.days ?? DEFAULT_SYNC_DAYS) - 1));
+      if (parsed.data.days == null) {
+        const floor = addCalendarDays(endDate, -(MAX_CATCH_UP_DAYS - 1));
+        let anchor: string | null = stored.lastSyncedAt
+          ? toManilaDate(new Date(stored.lastSyncedAt).getTime())
+          : null;
+        if (!anchor) {
+          const history = await lifeStore.listStepHistory(userId, floor, endDate);
+          anchor = history.reduce<string | null>(
+            (latest, d) => (latest == null || d.date > latest ? d.date : latest),
+            null
+          );
+        }
+        if (anchor && anchor < startDate) startDate = anchor < floor ? floor : anchor;
       }
 
       let activeAccessToken = stored.accessToken;
@@ -458,6 +512,53 @@ export function createHuaweiRouter(options: {
         (d) => d.logDate >= startDate && d.logDate <= endDate
       );
 
+      // Recorded workouts. Optional: if this permission was not granted, steps & sleep still sync.
+      let activitiesSynced = 0;
+      try {
+        const activityPayload = await huaweiClient.fetchActivityRecords({
+          accessToken: activeAccessToken,
+          clientId: config.huaweiClientId,
+          startMs: manilaDayStartMs(startDate),
+          endMs: Math.min(manilaDayStartMs(endDate) + DAY_MS - 1, nowMs),
+        });
+        if (!loggedActivityShape) {
+          loggedActivityShape = true;
+          console.info(
+            `[huawei-sync] workouts shape: ${describeHuaweiActivityPayloadShape([activityPayload])}`
+          );
+        }
+        const existing = await lifeStore.listFitnessActivities(
+          userId,
+          addCalendarDays(startDate, -1),
+          addCalendarDays(endDate, 1)
+        );
+        const existingIds = new Set(existing.map((a) => a.externalId));
+        const existingStarts = existing.map((a) => new Date(a.startAt).getTime());
+        const fresh = parseHuaweiCloudActivities([activityPayload]).filter(
+          (a) =>
+            existingIds.has(a.externalId) ||
+            !existingStarts.some(
+              (t) => Math.abs(t - new Date(a.startAt).getTime()) <= SAME_WORKOUT_WINDOW_MS
+            )
+        );
+        activitiesSynced = await lifeStore.upsertFitnessActivities(
+          userId,
+          fresh.map((a) => ({
+            externalId: a.externalId,
+            activityDate: a.date,
+            kind: a.kind,
+            startAt: a.startAt,
+            durationMinutes: a.durationMinutes,
+            distanceMeters: a.distanceMeters,
+            steps: a.steps,
+            source: 'huawei_api' as const,
+          }))
+        );
+      } catch (err) {
+        if (err instanceof HuaweiCloudAuthError) throw err;
+        console.warn('[huawei-sync] workouts skipped this run');
+      }
+
       const [existingLogs, cycleSettings, cycleLogs] = await Promise.all([
         lifeStore.listDailyEnergyLogs(userId, startDate, endDate),
         lifeStore.getCycleSettings(userId),
@@ -500,6 +601,8 @@ export function createHuaweiRouter(options: {
           synced: true,
           skipped: false,
           syncedDates,
+          activitiesSynced,
+          fromDate: startDate,
           logDate: endDate,
           source: 'huawei_api',
         },

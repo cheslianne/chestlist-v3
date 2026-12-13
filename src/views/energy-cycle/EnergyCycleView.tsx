@@ -307,15 +307,18 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setHuaweiCloudSyncing(true);
     setHuaweiCloudError(null);
     try {
-      const res = await triggerHuaweiCloudSync(selectedDate, { days: 3 });
+      const res = await triggerHuaweiCloudSync();
       const updatedStatus = await fetchHuaweiCloudStatus().catch(() => huaweiCloudStatus);
       if (updatedStatus) setHuaweiCloudStatus(updatedStatus);
       await onRefresh();
       const count = res.syncedDates.length;
+      const walks = res.activitiesSynced ?? 0;
       showToast?.(
-        count > 0
-          ? `Synced ${count} day${count === 1 ? '' : 's'} from Huawei Health!`
-          : 'Huawei Health is connected, but it had no new data for these days yet.'
+        count > 0 || walks > 0
+          ? `Synced ${count} day${count === 1 ? '' : 's'}` +
+              (walks > 0 ? ` and ${walks} workout${walks === 1 ? '' : 's'}` : '') +
+              ' from Huawei Health!'
+          : 'Huawei Health is connected, but it had no new data yet.'
       );
     } catch (err) {
       setHuaweiCloudError(
@@ -1555,7 +1558,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </span>
                   </div>
                   <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Once connected, sleep, steps, resting heart rate &amp; stress sync automatically each time you open Chestlist (the last 3 days).
+                    Once connected, steps, sleep, resting heart rate, stress &amp; recorded walks sync automatically each time you open Chestlist, catching up on any days you missed.
                   </p>
                 </div>
               </div>

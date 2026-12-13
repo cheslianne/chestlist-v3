@@ -13,6 +13,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
   - The Huawei import now takes the password-protected `HUAWEI_HEALTH` ZIP directly: it is opened in the browser (`src/lib/huaweiExportReader.ts`, lazy `@zip.js/zip.js`) and only a small daily summary is uploaded. Imports a full year of steps, sleep stages, resting HR, stress, and workouts in a few seconds.
   - `GET /api/v1/energy-cycle/fitness`, `PUT /api/v1/energy-cycle/fitness/settings`, bulk day upserts, and migration `20261213000300_fitness_streak.sql` (`fitness_activities`, `fitness_settings`).
 
+### Added (Huawei cloud sync)
+- **Catch-up sync:** the first sync after connecting fills every day since your last export import; later syncs fill every day since the last sync (max 30 days), so opening Chestlist after a break leaves no gaps.
+- **Workouts from the cloud:** recorded walks, runs, hikes and rides sync automatically (new read scope `activityrecord.read`), without duplicating workouts already imported from the export.
+
 ### Fixed
 - **Huawei cloud sync rewritten against Huawei's documented API and made automatic:** the old sync summed sleep stage codes as minutes, read all-day heart rate instead of resting heart rate, ignored nanosecond sample times, and sent no `x-client-id`. It now reads `steps.delta`, `sleep.fragment` (stages 1–4, naps skipped), `resting_heart_rate` and `stress`, syncs the last 3 days, and runs by itself when Chestlist opens or comes back into view (15-minute cooldown). Logs only data types and field names on the first sync, never values.
 - **Huawei JSON import ignored most real export data:** the parser looked for guessed field names, so real exports imported no steps (`stepUserValue`), no sleep (`PROFESSIONAL_SLEEP_*` segments), and no resting HR (`restBpm`), and the 5 MB limit blocked most files. Rewritten against a real Dec 2026 export (`src/domain/huaweiExport.ts`); the 90-day cap is now 400 days.

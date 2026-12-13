@@ -136,6 +136,7 @@ function setupPhaseFServer(overrides?: { huaweiClient?: HuaweiCloudClient }) {
     exchangeAuthCode: mockExchange,
     refreshAccessToken: mockRefresh,
     fetchSamples: mockFetchSamples,
+    fetchActivityRecords: vi.fn(async () => ({ activityRecord: [] })),
   };
 
   const { app } = createApp({

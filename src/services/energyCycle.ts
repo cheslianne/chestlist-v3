@@ -822,11 +822,16 @@ export interface HuaweiCloudSyncResult {
   /** True when an automatic sync was skipped because one ran in the last 15 minutes. */
   skipped?: boolean;
   syncedDates: string[];
+  activitiesSynced?: number;
+  fromDate?: string;
   logDate: string;
   source?: string;
 }
 
-/** Syncs the last `days` days (default 3) ending at `date` (default today) from Huawei Health. */
+/**
+ * Syncs from Huawei Health up to `date` (default today). Without `days`, the server catches up
+ * from the last sync (or the newest imported day), covering at least 3 and at most 30 days.
+ */
 export async function triggerHuaweiCloudSync(
   date?: string,
   options: { days?: number; auto?: boolean } = {}
@@ -891,7 +896,7 @@ export async function triggerHuaweiCloudSync(
 }
 
 /**
- * Background sync when Chestlist opens: quietly pulls the last 3 days from Huawei Health if the
+ * Background sync when Chestlist opens: quietly catches up from Huawei Health if the
  * account is connected. The server skips it when a sync ran in the last 15 minutes. Never throws;
  * returns how many days were updated so the caller knows whether to refresh.
  */
@@ -901,7 +906,7 @@ export async function autoSyncHuaweiHealth(): Promise<number> {
     const status = await fetchHuaweiCloudStatus();
     if (!status.oauthConfigured || status.status !== 'connected') return 0;
     const res = await triggerHuaweiCloudSync(undefined, { auto: true });
-    return res.skipped ? 0 : res.syncedDates.length;
+    return res.skipped ? 0 : res.syncedDates.length + (res.activitiesSynced ?? 0);
   } catch {
     return 0;
   }

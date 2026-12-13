@@ -8,6 +8,7 @@ import type { SleepStages } from '../types';
 import {
   createHuaweiExportAccumulator,
   HUAWEI_SUMMARY_FORMAT,
+  toManilaDate,
   type HuaweiSleepStage,
   looksLikeRawHuaweiExport,
   MAX_SUMMARY_ACTIVITIES,
@@ -37,6 +38,8 @@ export const HUAWEI_MIN_SCOPES = [
   'https://www.huawei.com/healthkit/step.read',
   'https://www.huawei.com/healthkit/heartrate.read',
   'https://www.huawei.com/healthkit/stress.read',
+  // Recorded workouts (walks, runs, rides) incl. their summary stats (distance, steps)
+  'https://www.huawei.com/healthkit/activityrecord.read',
 ] as const;
 
 export interface HuaweiNormalizedDayMetrics {
@@ -616,5 +619,130 @@ export function describeHuaweiCloudPayloadShape(payloads: unknown[]): string {
   }
   return shapes.size === 0
     ? 'no sample points'
+    : [...shapes.entries()].map(([k, n]) => `${k} x${n}`).join('; ');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Health Service Kit cloud exercise records (GET /healthkit/v2/activityRecords)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Huawei does not publish its numeric workout-type codes in an accessible form, so the kind is
+ * read from the record name first, then guessed from speed. The streak counts any workout, so
+ * the kind only affects the label shown in Recent workouts.
+ */
+export function inferActivityKind(input: {
+  name: string;
+  durationMinutes: number;
+  distanceMeters: number | null;
+  steps: number | null;
+}): FitnessActivityKind {
+  const name = input.name.toLowerCase();
+  if (/hik/.test(name)) return 'hike';
+  if (/walk/.test(name)) return 'walk';
+  if (/run|jog/.test(name)) return 'run';
+  if (/cycl|bik|ride/.test(name)) return 'cycle';
+  if (input.distanceMeters == null || input.distanceMeters <= 0) return 'other';
+  const kmh = input.distanceMeters / 1000 / (input.durationMinutes / 60);
+  const hasSteps = (input.steps ?? 0) > 0;
+  if (hasSteps && kmh < 7.5) return 'walk';
+  if (hasSteps && kmh < 20) return 'run';
+  if (!hasSteps && kmh >= 8) return 'cycle';
+  return 'other';
+}
+
+function summaryValue(summary: unknown, dataTypeIncludes: string, fields: string[]): number | null {
+  const entries =
+    summary && typeof summary === 'object'
+      ? (summary as Record<string, unknown>).dataSummary
+      : undefined;
+  if (!Array.isArray(entries)) return null;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Record<string, unknown>;
+    if (typeof e.dataTypeName !== 'string' || !e.dataTypeName.includes(dataTypeIncludes)) continue;
+    for (const v of Array.isArray(e.value) ? e.value : []) {
+      if (!v || typeof v !== 'object') continue;
+      const f = v as Record<string, unknown>;
+      const num = [f.integerValue, f.floatValue, f.longValue, f.intValue].find(
+        (x): x is number => typeof x === 'number' && Number.isFinite(x)
+      );
+      if (num !== undefined && (typeof f.fieldName !== 'string' || fields.includes(f.fieldName))) {
+        return num;
+      }
+    }
+  }
+  return null;
+}
+
+/** Turns `activityRecords` responses into Chestlist workouts (no GPS or heart-rate details). */
+export function parseHuaweiCloudActivities(payloads: unknown[]): HuaweiSummaryActivity[] {
+  const out = new Map<string, HuaweiSummaryActivity>();
+  for (const payload of payloads) {
+    const records =
+      payload && typeof payload === 'object'
+        ? (payload as Record<string, unknown>).activityRecord
+        : undefined;
+    if (!Array.isArray(records)) continue;
+    for (const rec of records) {
+      if (!rec || typeof rec !== 'object') continue;
+      const r = rec as Record<string, unknown>;
+      const startMs = toEpochMs(r.startTime);
+      const endMs = toEpochMs(r.endTime);
+      if (startMs == null || endMs == null || endMs <= startMs) continue;
+      const activeMs = typeof r.activeTime === 'number' && r.activeTime > 0 ? r.activeTime : null;
+      const durationMinutes = Math.max(1, Math.round((activeMs ?? endMs - startMs) / 60000));
+      if (durationMinutes > 24 * 60) continue;
+      const distance = summaryValue(r.activitySummary, 'distance', ['distance', 'distance_total']);
+      const steps = summaryValue(r.activitySummary, 'steps', ['steps', 'steps_total']);
+      const distanceMeters = distance != null && distance > 0 ? Math.round(distance) : null;
+      const stepCount = steps != null && steps > 0 ? Math.round(steps) : null;
+      const idRaw =
+        typeof r.id === 'string' || typeof r.id === 'number' ? String(r.id) : `${startMs}`;
+      const externalId = `hk:${idRaw}`.slice(0, 120);
+      out.set(externalId, {
+        externalId,
+        date: toManilaDate(startMs),
+        kind: inferActivityKind({
+          name: typeof r.name === 'string' ? r.name : '',
+          durationMinutes,
+          distanceMeters,
+          steps: stepCount,
+        }),
+        startAt: new Date(startMs).toISOString(),
+        durationMinutes,
+        distanceMeters,
+        steps: stepCount,
+      });
+    }
+  }
+  return [...out.values()];
+}
+
+/** Structure-only description of activityRecords responses (type codes and summary data types). */
+export function describeHuaweiActivityPayloadShape(payloads: unknown[]): string {
+  const shapes = new Map<string, number>();
+  for (const payload of payloads) {
+    const records =
+      payload && typeof payload === 'object'
+        ? (payload as Record<string, unknown>).activityRecord
+        : undefined;
+    if (!Array.isArray(records)) continue;
+    for (const rec of records) {
+      if (!rec || typeof rec !== 'object') continue;
+      const r = rec as Record<string, unknown>;
+      const summary = r.activitySummary as Record<string, unknown> | undefined;
+      const types = Array.isArray(summary?.dataSummary)
+        ? (summary.dataSummary as Array<Record<string, unknown>>)
+            .map((e) => String(e?.dataTypeName ?? '?'))
+            .sort()
+            .join(',')
+        : 'none';
+      const key = `type=${String(r.activityType)} name="${typeof r.name === 'string' ? r.name.slice(0, 30) : ''}" summary=[${types}]`;
+      shapes.set(key, (shapes.get(key) ?? 0) + 1);
+    }
+  }
+  return shapes.size === 0
+    ? 'no exercise records'
     : [...shapes.entries()].map(([k, n]) => `${k} x${n}`).join('; ');
 }
