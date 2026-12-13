@@ -42,6 +42,10 @@ import {
 } from './routes/energyCycle.ts';
 import { createPlannerRouter } from './routes/planner.ts';
 import type { CalendarFeedFetcher } from './services/calendarFeed.ts';
+import {
+  liveGoogleCalendarClient,
+  type GoogleCalendarApiClient,
+} from './services/googleCalendarApi.ts';
 import { createHabitsRouter } from './routes/habits.ts';
 import { createCompassRouter } from './routes/compass.ts';
 import { createBookshelfRouter } from './routes/bookshelf.ts';
@@ -52,6 +56,8 @@ import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
 export interface CreateAppOptions {
   /** Google Calendar iCal downloader (tests inject a fake; defaults to calendar.google.com). */
   calendarFeedFetcher?: CalendarFeedFetcher;
+  /** Google Calendar API client (injected in tests; live client otherwise). */
+  googleCalendarClient?: GoogleCalendarApiClient;
   config?: ServerConfig;
   notesStore?: NotesSecurityStore;
   lifeStore?: LifeStore;
@@ -240,6 +246,19 @@ export function createApp(options: CreateAppOptions = {}): {
       store: lifeStore,
       authJwt,
       calendarFetcher: options.calendarFeedFetcher,
+      googleCalendarApi:
+        config.googleCalendarClientId && config.googleCalendarClientSecret
+          ? {
+              client: options.googleCalendarClient ?? liveGoogleCalendarClient,
+              credentials: {
+                clientId: config.googleCalendarClientId,
+                clientSecret: config.googleCalendarClientSecret,
+                redirectUri: config.googleCalendarRedirectUri,
+              },
+            }
+          : null,
+      oauthStateSecret: config.healthTokenEncryptionKey,
+      appUrl: config.appUrl,
     })
   );
 

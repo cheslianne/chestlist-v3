@@ -38,6 +38,7 @@ Earlier drafts planned four `X-Jobs-Secret` cron jobs. None exist in the code, a
 - **Debt reminders:** shown in-app when the user opens Chestlist (due today, or within 3 days). There are no push or email reminders yet; those arrive with the deferred PWA + Web Push item.
 - **Storage cleanup:** only the private `memories` bucket is used. There are no `exports` or `vision` buckets to purge.
 - **Huawei periodic sync:** no cron needed. The app syncs the last 3 days each time it opens (server-side 15-minute cooldown). Huawei OAuth stays disabled until `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_REDIRECT_URI` (`https://chestlist.onrender.com/api/v1/integrations/huawei/callback`) and `HEALTH_TOKEN_ENCRYPTION_KEY` are set on Render.
+- **Google Calendar sign-in (ADR-029):** in Google Cloud Console enable the Google Calendar API, add the scopes `calendar.calendarlist.readonly` and `calendar.events.readonly`, add the redirect URI `https://chestlist.onrender.com/api/v1/integrations/google-calendar/callback` to the Web client, and publish the app ("In production"). On Render set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` (`GOOGLE_CALENDAR_REDIRECT_URI` is optional; it defaults to `APP_URL` + the path above). Without them, Planner offers only the iCal link.
 Add a job only when a feature needs background work (e.g. push reminders or self-service account deletion).
 
 ### 3.4 Live Environment (2026-12-12)

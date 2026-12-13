@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Google Calendar via Google sign-in (`ADR-029`):** "Sign in with Google" (read-only) brings every calendar ticked in Google Calendar into Planner, including birthdays and holiday calendars, with Google's calendar colours, a 🎂 mark for birthdays, event titles in month cells (+N more), and a calendar legend. Disconnecting revokes access at Google; expired access shows "Reconnect with Google" and keeps saved events. The secret iCal link remains as a fallback.
 - **🔥 Walking Streak & real Huawei export import (`ADR-027`):**
   - Overview header streak chip and an `Energy & Cycle → Dashboard` Walking Streak card (current/best streak, today's steps vs. goal, last 7 days, recent workouts, editable daily step goal). A day counts at the step goal or any recorded walk.
   - The Huawei import now takes the password-protected `HUAWEI_HEALTH` ZIP directly: it is opened in the browser (`src/lib/huaweiExportReader.ts`, lazy `@zip.js/zip.js`) and only a small daily summary is uploaded. Imports a full year of steps, sleep stages, resting HR, stress, and workouts in a few seconds.

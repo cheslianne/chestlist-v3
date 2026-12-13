@@ -354,10 +354,39 @@ function toDayEvents(
   fromDate: string,
   toDate: string
 ): ExternalCalendarEvent[] {
+  return splitEventIntoDays({
+    key: ev.uid,
+    title: unescapeText(ev.summary),
+    location: unescapeText(ev.location),
+    startMs,
+    endMs: startMs + Math.max(0, durationMs),
+    allDay,
+    fromDate,
+    toDate,
+  });
+}
+
+/**
+ * Splits one event occurrence into per-day Chestlist events (Asia/Manila), clipped to
+ * [fromDate, toDate]. All-day end times are exclusive (an all-day event on Dec 25 ends Dec 26 00:00).
+ */
+export function splitEventIntoDays(input: {
+  key: string;
+  title: string;
+  location: string;
+  startMs: number;
+  endMs: number;
+  allDay: boolean;
+  fromDate: string;
+  toDate: string;
+  extra?: Pick<ExternalCalendarEvent, 'calendarName' | 'color' | 'kind'>;
+}): ExternalCalendarEvent[] {
+  const ev = { uid: input.key };
+  const { startMs, allDay, fromDate, toDate } = input;
   const out: ExternalCalendarEvent[] = [];
-  const title = unescapeText(ev.summary).slice(0, 140) || 'Busy';
-  const location = unescapeText(ev.location).slice(0, 140) || null;
-  const endMs = startMs + Math.max(0, durationMs);
+  const title = input.title.trim().slice(0, 140) || 'Busy';
+  const location = input.location.trim().slice(0, 140) || null;
+  const endMs = Math.max(startMs, input.endMs);
   const first = toManilaParts(startMs);
   // All-day DTEND is exclusive; timed events ending exactly at midnight end the previous day.
   const last = toManilaParts(Math.max(startMs, endMs - 1));
@@ -374,6 +403,7 @@ function toDayEvents(
         allDay: allDay || (!isFirst && !isLast),
         startMinute: allDay || !isFirst ? null : first.minute,
         endMinute: allDay || !isLast ? null : endMs === startMs ? first.minute : last.minute + 1,
+        ...input.extra,
       });
     }
     date = addCalendarDays(date, 1);

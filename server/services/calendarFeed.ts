@@ -7,8 +7,26 @@
 
 import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
 import { MAX_FEED_BYTES, parseIcsFeed } from '../../src/domain/icsFeed.ts';
-import type { ExternalCalendarEvent, GoogleCalendarStatus } from '../../src/types.ts';
+import type {
+  ExternalCalendarEvent,
+  GoogleCalendarSource,
+  GoogleCalendarStatus,
+} from '../../src/types.ts';
+import {
+  fetchGoogleCalendarSnapshot,
+  GOOGLE_RECONNECT_MESSAGE,
+  GoogleCalendarApiError,
+  GoogleCalendarAuthError,
+  type GoogleCalendarApiClient,
+  type GoogleOAuthCredentials,
+} from './googleCalendarApi.ts';
 import type { LifeStore } from './lifeStore.ts';
+
+/** Google sign-in (Calendar API) dependencies; null when the server has no Google credentials. */
+export interface GoogleCalendarApiDeps {
+  client: GoogleCalendarApiClient;
+  credentials: GoogleOAuthCredentials;
+}
 
 export type CalendarFeedFetcher = (url: string) => Promise<string>;
 
@@ -114,13 +132,15 @@ const inFlight = new Map<string, Promise<GoogleCalendarStatus>>();
 export async function syncGoogleCalendar(
   store: LifeStore,
   userId: string,
-  fetcher: CalendarFeedFetcher
+  fetcher: CalendarFeedFetcher,
+  api: GoogleCalendarApiDeps | null = null
 ): Promise<GoogleCalendarStatus> {
   const running = inFlight.get(userId);
   if (running) return running;
   const job = (async () => {
     const feed = await store.getCalendarFeed(userId);
-    if (!feed) return toStatus(null);
+    if (!feed) return toStatus(null, Boolean(api));
+    if (feed.provider === 'google_api') return syncViaApi(store, userId, feed, api);
     try {
       const parsed = fetchAndParseFeed(await fetcher(feed.url));
       const saved = await store.saveCalendarFeed(userId, {
@@ -131,7 +151,7 @@ export async function syncGoogleCalendar(
         lastAttemptAt: new Date().toISOString(),
         lastError: null,
       });
-      return toStatus(saved);
+      return toStatus(saved, Boolean(api));
     } catch (err) {
       const code = err instanceof CalendarFeedError ? err.code : 'FETCH_FAILED';
       const saved = await store.saveCalendarFeed(userId, {
@@ -140,7 +160,7 @@ export async function syncGoogleCalendar(
         lastError: CALENDAR_ERROR_MESSAGES[code],
         lastAttemptAt: new Date().toISOString(),
       });
-      return toStatus(saved);
+      return toStatus(saved, Boolean(api));
     }
   })();
   inFlight.set(userId, job);
@@ -151,7 +171,57 @@ export async function syncGoogleCalendar(
   }
 }
 
+async function syncViaApi(
+  store: LifeStore,
+  userId: string,
+  feed: StoredCalendarFeed,
+  api: GoogleCalendarApiDeps | null
+): Promise<GoogleCalendarStatus> {
+  const now = new Date().toISOString();
+  if (!api) {
+    // Server lost its Google credentials; keep what we have.
+    return toStatus(feed, false);
+  }
+  try {
+    const snapshot = await fetchGoogleCalendarSnapshot({
+      client: api.client,
+      credentials: api.credentials,
+      refreshToken: feed.url,
+    });
+    const saved = await store.saveCalendarFeed(userId, {
+      ...feed,
+      calendarName: snapshot.calendarName,
+      calendars: snapshot.calendars,
+      events: snapshot.events,
+      lastSyncedAt: now,
+      lastAttemptAt: now,
+      lastError: null,
+    });
+    return toStatus(saved, true);
+  } catch (err) {
+    const message =
+      err instanceof GoogleCalendarAuthError
+        ? GOOGLE_RECONNECT_MESSAGE
+        : err instanceof GoogleCalendarApiError
+          ? err.message
+          : CALENDAR_ERROR_MESSAGES.FETCH_FAILED;
+    console.warn(
+      `[calendar-sync] api failed reason=${err instanceof GoogleCalendarAuthError ? 'signed_out' : 'unavailable'}`
+    );
+    const saved = await store.saveCalendarFeed(userId, {
+      ...feed,
+      lastError: message,
+      lastAttemptAt: now,
+    });
+    return toStatus(saved, true);
+  }
+}
+
 export interface StoredCalendarFeed {
+  /** 'google_ical' (default): `url` is the secret iCal link. 'google_api': `url` is the refresh token. */
+  provider?: 'google_ical' | 'google_api';
+  /** Calendars read through the API, for the legend. */
+  calendars?: GoogleCalendarSource[];
   url: string;
   calendarName: string | null;
   events: ExternalCalendarEvent[];
@@ -161,13 +231,20 @@ export interface StoredCalendarFeed {
   lastAttemptAt?: string | null;
 }
 
-export function toStatus(feed: StoredCalendarFeed | null): GoogleCalendarStatus {
+export function toStatus(
+  feed: StoredCalendarFeed | null,
+  apiConfigured = false
+): GoogleCalendarStatus {
   return {
     connected: Boolean(feed),
     calendarName: feed?.calendarName ?? null,
     lastSyncedAt: feed?.lastSyncedAt ?? null,
     lastError: feed?.lastError ?? null,
     eventCount: feed?.events.length ?? 0,
+    method: feed ? (feed.provider === 'google_api' ? 'api' : 'ical') : null,
+    apiConfigured,
+    needsReconnect: feed?.lastError === GOOGLE_RECONNECT_MESSAGE,
+    calendars: feed?.calendars ?? [],
   };
 }
 

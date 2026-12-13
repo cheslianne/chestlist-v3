@@ -588,6 +588,16 @@ export interface ExternalCalendarEvent {
   startMinute: number | null;
   /** Minutes from midnight; null when the event continues past this day or is all-day. */
   endMinute: number | null;
+  /** Source calendar (Google Calendar API), e.g. "Holidays in the Philippines". */
+  calendarName?: string | null;
+  /** Source calendar colour from Google, e.g. "#0b8043". */
+  color?: string | null;
+  kind?: 'event' | 'birthday';
+}
+
+export interface GoogleCalendarSource {
+  name: string;
+  color: string | null;
 }
 
 export interface GoogleCalendarStatus {
@@ -596,6 +606,13 @@ export interface GoogleCalendarStatus {
   lastSyncedAt: string | null;
   lastError: string | null;
   eventCount: number;
+  /** 'api' = signed in with Google (all calendars, birthdays); 'ical' = one secret link. */
+  method?: 'api' | 'ical' | null;
+  /** Server has Google OAuth credentials, so "Connect with Google" is available. */
+  apiConfigured?: boolean;
+  /** Google signed Chestlist out (e.g. access removed); reconnect to resume syncing. */
+  needsReconnect?: boolean;
+  calendars?: GoogleCalendarSource[];
 }
 
 export interface CycleSettings {

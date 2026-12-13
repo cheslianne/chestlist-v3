@@ -210,4 +210,16 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Security:** the link is a credential → stored AES-256-GCM encrypted with the events in server-only `calendar_feeds`; never returned by the API; fetched only from `https://calendar.google.com/calendar/ical/...` with redirects refused (no SSRF).
   4. **Refresh:** the Planner refreshes the feed when older than 30 minutes (waits up to 5 s, otherwise shows saved events); failures keep saved events and show a friendly error.
 - **Consequences:** Changes in Google appear within ~30 minutes. Chestlist time blocks do not appear in Google. If the user resets the secret address in Google, she pastes the new one.
+- **Superseded in part by ADR-029:** the iCal export leaves out birthday events and only covers one calendar, so Google sign-in is now the preferred connection; the link stays as a fallback.
+
+### ADR-029 — Google Calendar via Google Sign-In (Read-Only Calendar API)
+- **Status:** Accepted (2026-12-14)
+- **Context:** The user wants Planner to show everything Google Calendar shows: events, birthdays and holidays. A test showed the secret iCal feed omits birthdays (Google stores them as `eventType: "birthday"`), and subscribed calendars such as *Holidays in the Philippines* each need their own link. The Calendar API returns every event type by default and lists every calendar the user has ticked.
+- **Decision:**
+  1. **Google sign-in (OAuth 2.0, offline access)** with only `calendar.calendarlist.readonly` and `calendar.events.readonly`. If the user unticks either box, the grant is revoked and she is asked to try again.
+  2. **OAuth app published "In production" but unverified:** personal use only (one user, far below the 100-user cap). Production status avoids the 7-day expiry of Testing-status authorizations; the one-time "Google hasn't verified this app" screen is accepted.
+  3. **Sync:** every calendar ticked (`selected`) in Google Calendar, primary first, up to 25 calendars, `singleEvents=true`, window 60 days back to ~13 months ahead; per-day events carry `calendarName`, Google's calendar `color` and `kind` (`birthday` | `event`). Duplicates across calendars are dropped. One failing calendar does not hide the others.
+  4. **Security:** the refresh token is the credential → AES-256-GCM in `calendar_feeds.url_ciphertext` (`provider = 'google_api'`), never returned by the API, sent only to `oauth2.googleapis.com`. OAuth `state` is HMAC-signed, expires in 10 minutes and is bound to the `google_calendar` purpose. Disconnecting (or switching to a link) revokes the token at Google. Logs show counts only.
+  5. **Expired access:** a `401`/`invalid_grant` keeps saved events, sets `needsReconnect`, and the card shows "Reconnect with Google".
+- **Consequences:** Birthdays, holidays and shared calendars appear with Google's colours, refreshed every 30 minutes. Requires `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` on Render; without them the card falls back to the iCal link.
 

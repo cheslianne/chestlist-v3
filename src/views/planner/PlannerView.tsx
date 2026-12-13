@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Cake,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -83,6 +84,21 @@ function shiftMonth(date: string, delta: number): string {
 
 const formatUtcDate = (date: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+
+/** Dot colour for a Google event: its calendar's colour from Google, else the theme accent. */
+const googleColor = (e: ExternalCalendarEvent): string => e.color ?? 'var(--c-secondary)';
+
+/** Small leading mark: a cake for birthdays, a colour dot for everything else. */
+const GoogleEventMark: React.FC<{ event: ExternalCalendarEvent }> = ({ event }) =>
+  event.kind === 'birthday' ? (
+    <Cake className="inline w-3 h-3 shrink-0 -mt-0.5" style={{ color: googleColor(event) }} aria-label="Birthday" />
+  ) : (
+    <span
+      aria-hidden="true"
+      className="inline-block w-2 h-2 rounded-full shrink-0"
+      style={{ backgroundColor: googleColor(event) }}
+    />
+  );
 
 /** Time label for a read-only Google Calendar event on one day. */
 function googleEventTime(e: ExternalCalendarEvent): string {
@@ -964,12 +980,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         <div
                           key={e.id}
                           className="rounded-[12px] px-3 py-2 bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 flex items-center justify-between gap-2"
+                          style={{ borderLeft: `4px solid ${googleColor(e)}` }}
                         >
-                          <span className="text-xs font-bold text-[var(--c-tertiary)] truncate">
-                            {e.title}
-                            {e.location && (
-                              <span className="font-semibold text-[var(--c-muted)]"> · {e.location}</span>
-                            )}
+                          <span className="text-xs font-bold text-[var(--c-tertiary)] truncate flex items-center gap-1.5 min-w-0">
+                            <GoogleEventMark event={e} />
+                            <span className="truncate">
+                              {e.title}
+                              {e.location && (
+                                <span className="font-semibold text-[var(--c-muted)]"> · {e.location}</span>
+                              )}
+                              {e.calendarName && (
+                                <span className="font-semibold text-[var(--c-muted)]"> · {e.calendarName}</span>
+                              )}
+                            </span>
                           </span>
                           <span className="text-[11px] font-extrabold tabular-numbers text-[var(--c-secondary)] shrink-0">
                             {googleEventTime(e)}
@@ -1567,11 +1590,12 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       {dayGoogle.map((e) => (
                         <div
                           key={e.id}
-                          title={`${e.title}${e.location ? ` · ${e.location}` : ''} (Google Calendar)`}
+                          title={`${e.title}${e.location ? ` · ${e.location}` : ''} (${e.calendarName ?? 'Google Calendar'})`}
                           className="rounded-[9px] px-2 py-1 text-[10px] font-bold bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 text-[var(--c-tertiary)] truncate"
+                          style={{ borderLeft: `3px solid ${googleColor(e)}` }}
                         >
-                          <CalendarDays className="inline w-3 h-3 mr-1 -mt-0.5 text-[var(--c-secondary)]" />
-                          {googleEventTime(e)} · {e.title}
+                          <span className="mr-1"><GoogleEventMark event={e} /></span>
+                          {e.allDay ? e.title : `${googleEventTime(e)} · ${e.title}`}
                         </div>
                       ))}
 
@@ -1611,7 +1635,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     (t) => t.scheduledDate === date && t.status !== 'done'
                   ).length;
                   const dayMarkers = financeMarkers.filter((m) => m.date === date);
-                  const countGoogle = googleEvents.filter((e) => e.date === date).length;
+                  const dayGoogle = googleEvents
+                    .filter((e) => e.date === date)
+                    .sort((a, b) => Number(b.allDay) - Number(a.allDay));
+                  const countGoogle = dayGoogle.length;
 
                   return (
                     <button
@@ -1646,9 +1673,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                             {countTasks} task{countTasks === 1 ? '' : 's'}
                           </span>
                         )}
-                        {countGoogle > 0 && (
-                          <span className="block text-[10px] font-extrabold text-[var(--c-secondary)] truncate">
-                            {countGoogle} Google event{countGoogle === 1 ? '' : 's'}
+                        {dayGoogle.slice(0, 2).map((e) => (
+                          <span
+                            key={e.id}
+                            title={`${e.title} (${e.calendarName ?? 'Google Calendar'})`}
+                            className="flex items-center gap-1 text-[10px] font-bold text-[var(--c-tertiary)] min-w-0"
+                          >
+                            <GoogleEventMark event={e} />
+                            <span className="truncate">{e.title}</span>
+                          </span>
+                        ))}
+                        {countGoogle > 2 && (
+                          <span className="block text-[10px] font-extrabold text-[var(--c-muted)]">
+                            +{countGoogle - 2} more
                           </span>
                         )}
                         {dayMarkers.length > 0 && (

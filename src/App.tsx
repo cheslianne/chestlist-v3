@@ -354,6 +354,32 @@ function ChestlistApp() {
     return () => window.clearTimeout(timer);
   }, [showToast]);
 
+  // Handle Google Calendar sign-in return (?calendar=connected|cancelled|expired|missing_access|error)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('calendar');
+    if (!result) return;
+    params.delete('calendar');
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+    const messages: Record<string, string> = {
+      connected: 'Google Calendar connected! Your events, birthdays and holidays now show in Planner.',
+      cancelled: 'Google Calendar was not connected.',
+      expired: 'That Google sign-in link expired. Please try connecting again.',
+      missing_access:
+        'Chestlist needs both calendar permissions. Connect again and tick both boxes on the Google screen.',
+      error: 'Could not finish connecting Google Calendar. Please try again.',
+    };
+    const timer = window.setTimeout(() => {
+      setActiveSpace('planner');
+      setPlannerSubTab('calendar');
+      showToast(messages[result] ?? messages.error);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [showToast]);
+
   // Refresh Phase B data whenever selectedDate changes while signed in
   useEffect(() => {
     if (!isAuthenticated) return;

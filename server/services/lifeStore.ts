@@ -347,15 +347,28 @@ export class SupabaseLifeStore implements LifeStore {
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
-    let events: StoredCalendarFeed['events'];
+    let events: StoredCalendarFeed['events'] = [];
+    let calendars: StoredCalendarFeed['calendars'] = [];
     try {
-      events = data.events_ciphertext
-        ? (JSON.parse(decryptText(String(data.events_ciphertext), this.encryptionKey)) as StoredCalendarFeed['events'])
+      const decoded: unknown = data.events_ciphertext
+        ? JSON.parse(decryptText(String(data.events_ciphertext), this.encryptionKey))
         : [];
+      // ADR-028 rows hold an events array; ADR-029 rows hold { events, calendars }.
+      if (Array.isArray(decoded)) {
+        events = decoded as StoredCalendarFeed['events'];
+      } else if (decoded && typeof decoded === 'object') {
+        const obj = decoded as { events?: unknown; calendars?: unknown };
+        events = Array.isArray(obj.events) ? (obj.events as StoredCalendarFeed['events']) : [];
+        calendars = Array.isArray(obj.calendars)
+          ? (obj.calendars as StoredCalendarFeed['calendars'])
+          : [];
+      }
     } catch {
       events = [];
     }
     return {
+      provider: data.provider === 'google_api' ? 'google_api' : 'google_ical',
+      calendars,
       url: decryptText(String(data.url_ciphertext), this.encryptionKey),
       calendarName: data.calendar_name ? String(data.calendar_name) : null,
       events,
@@ -369,9 +382,16 @@ export class SupabaseLifeStore implements LifeStore {
     const { error } = await this.admin.from('calendar_feeds').upsert(
       {
         user_id: userId,
-        provider: 'google_ical',
+        provider: feed.provider ?? 'google_ical',
         url_ciphertext: encryptText(feed.url, this.encryptionKey),
-        events_ciphertext: encryptText(JSON.stringify(feed.events), this.encryptionKey),
+        events_ciphertext: encryptText(
+          JSON.stringify(
+            feed.provider === 'google_api'
+              ? { events: feed.events, calendars: feed.calendars ?? [] }
+              : feed.events
+          ),
+          this.encryptionKey
+        ),
         event_count: feed.events.length,
         calendar_name: feed.calendarName,
         last_synced_at: feed.lastSyncedAt,

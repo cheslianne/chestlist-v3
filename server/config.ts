@@ -26,6 +26,10 @@ const envSchema = z.object({
   HUAWEI_CLIENT_ID: z.string().trim().optional().default(''),
   HUAWEI_CLIENT_SECRET: z.string().trim().optional().default(''),
   HUAWEI_REDIRECT_URI: z.string().trim().optional().default(''),
+  // Google Calendar API (read-only, ADR-029)
+  GOOGLE_CALENDAR_CLIENT_ID: z.string().trim().optional().default(''),
+  GOOGLE_CALENDAR_CLIENT_SECRET: z.string().trim().optional().default(''),
+  GOOGLE_CALENDAR_REDIRECT_URI: z.string().trim().optional().default(''),
 });
 
 export interface ServerConfig {
@@ -47,6 +51,9 @@ export interface ServerConfig {
   huaweiClientId: string;
   huaweiClientSecret: string;
   huaweiRedirectUri: string;
+  googleCalendarClientId: string;
+  googleCalendarClientSecret: string;
+  googleCalendarRedirectUri: string;
 }
 
 // Development/test-only fallback keys (strictly rejected in NODE_ENV=production)
@@ -136,5 +143,10 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     huaweiClientId: parsed.HUAWEI_CLIENT_ID,
     huaweiClientSecret: parsed.HUAWEI_CLIENT_SECRET,
     huaweiRedirectUri,
+    googleCalendarClientId: parsed.GOOGLE_CALENDAR_CLIENT_ID,
+    googleCalendarClientSecret: parsed.GOOGLE_CALENDAR_CLIENT_SECRET,
+    googleCalendarRedirectUri:
+      parsed.GOOGLE_CALENDAR_REDIRECT_URI ||
+      `${parsed.APP_URL.replace(/\/+$/, '')}/api/v1/integrations/google-calendar/callback`,
   };
 }

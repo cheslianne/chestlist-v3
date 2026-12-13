@@ -844,7 +844,7 @@ export async function commitIcsImport(input: {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Google Calendar (read-only iCal feed, ADR-028)
+// Google Calendar (read-only: Google sign-in ADR-029, or iCal link ADR-028)
 // ---------------------------------------------------------------------------------------------
 
 const DEMO_GOOGLE_STATUS: GoogleCalendarStatus = {
@@ -863,6 +863,13 @@ export async function connectGoogleCalendar(url: string): Promise<GoogleCalendar
     method: 'PUT',
     body: JSON.stringify({ url }),
   });
+}
+
+/** Google sign-in page for the read-only Calendar API connection (ADR-029). */
+export async function getGoogleCalendarAuthUrl(): Promise<string> {
+  if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
+  const res = await apiRequest<{ authUrl: string }>('/planner/google-calendar/auth-url');
+  return res.authUrl;
 }
 
 export async function refreshGoogleCalendar(): Promise<GoogleCalendarStatus> {

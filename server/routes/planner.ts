@@ -11,7 +11,19 @@ import {
   syncGoogleCalendar,
   toStatus,
   type CalendarFeedFetcher,
+  type GoogleCalendarApiDeps,
 } from '../services/calendarFeed.ts';
+import {
+  fetchGoogleCalendarSnapshot,
+  GOOGLE_RECONNECT_MESSAGE,
+  GoogleCalendarApiError,
+  GoogleCalendarAuthError,
+} from '../services/googleCalendarApi.ts';
+import { signOAuthState, verifyOAuthState } from '../services/oauthState.ts';
+import {
+  buildGoogleCalendarAuthUrl,
+  GOOGLE_CALENDAR_SCOPES,
+} from '../../src/domain/googleCalendar.ts';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../../src/domain/dates.ts';
 import { computePersonalPatternStats } from '../../src/domain/energy.ts';
 import {
@@ -163,16 +175,26 @@ export function createPlannerRouter(options: {
   authJwt: RequestHandler;
   /** Google Calendar feed downloader (injected in tests). */
   calendarFetcher?: CalendarFeedFetcher;
+  /** Google sign-in for the Calendar API (ADR-029); null when not configured. */
+  googleCalendarApi?: GoogleCalendarApiDeps | null;
+  /** Secret that signs the OAuth state. */
+  oauthStateSecret?: string;
+  /** Where the browser returns after Google sign-in. */
+  appUrl?: string;
 }): Router {
   const { store, authJwt } = options;
   const calendarFetcher = options.calendarFetcher ?? fetchGoogleCalendarFeed;
+  const api = options.googleCalendarApi ?? null;
+  const apiConfigured = Boolean(api && options.oauthStateSecret);
+  const appUrl = (options.appUrl ?? '').replace(/\/+$/, '');
   const router = Router();
+  const status = (feed: Parameters<typeof toStatus>[0]) => toStatus(feed, apiConfigured);
 
   /** Saved Google events for the Planner, refreshed first when older than 30 minutes. */
   const loadGoogleCalendar = async (userId: string, date: string) => {
     let feed = await store.getCalendarFeed(userId).catch(() => null);
     if (feed && isCalendarFeedStale(feed)) {
-      const refresh = syncGoogleCalendar(store, userId, calendarFetcher).catch(() => null);
+      const refresh = syncGoogleCalendar(store, userId, calendarFetcher, api).catch(() => null);
       const timeout = new Promise<null>((resolve) =>
         setTimeout(() => resolve(null), CALENDAR_REFRESH_WAIT_MS)
       );
@@ -182,15 +204,117 @@ export function createPlannerRouter(options: {
     }
     const { from, to } = calendarWindow(date);
     return {
-      googleCalendar: toStatus(feed),
+      googleCalendar: status(feed),
       googleEvents: (feed?.events ?? []).filter((e) => e.date >= from && e.date <= to),
     };
   };
 
+  // Google Calendar via Google sign-in (Calendar API, read-only, ADR-029)
+  router.get(
+    '/planner/google-calendar/auth-url',
+    authJwt,
+    (req: AuthenticatedRequest, res: Response) => {
+      if (!api || !options.oauthStateSecret) {
+        res.status(400).json({
+          data: null,
+          error: {
+            code: 'GOOGLE_CALENDAR_NOT_CONFIGURED',
+            message: 'Google sign-in for Calendar is not set up on the server yet.',
+          },
+        });
+        return;
+      }
+      const state = signOAuthState(req.authUser!.id, 'google_calendar', options.oauthStateSecret);
+      res.json({
+        data: {
+          authUrl: buildGoogleCalendarAuthUrl({
+            clientId: api.credentials.clientId,
+            redirectUri: api.credentials.redirectUri,
+            state,
+          }),
+        },
+        error: null,
+      });
+    }
+  );
+
+  // Google sends the browser here after sign-in. No JWT: the signed state identifies the user.
+  router.get('/integrations/google-calendar/callback', async (req, res: Response) => {
+    const back = (result: string) => res.redirect(302, `${appUrl}/?calendar=${result}`);
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    if (typeof req.query.error === 'string') return back('cancelled');
+    const userId =
+      api && options.oauthStateSecret && code && state
+        ? verifyOAuthState(state, 'google_calendar', options.oauthStateSecret)
+        : null;
+    if (!api || !userId) return back('expired');
+
+    let refreshToken: string;
+    try {
+      const exchanged = await api.client.exchangeCode({ ...api.credentials, code });
+      const granted = new Set(exchanged.scopes);
+      if (exchanged.scopes.length && GOOGLE_CALENDAR_SCOPES.some((s) => !granted.has(s))) {
+        await api.client.revoke?.(exchanged.refreshToken);
+        return back('missing_access');
+      }
+      refreshToken = exchanged.refreshToken;
+    } catch {
+      return back('error');
+    }
+
+    const now = new Date().toISOString();
+    try {
+      const previous = await store.getCalendarFeed(userId).catch(() => null);
+      if (previous?.provider === 'google_api' && previous.url !== refreshToken) {
+        await api.client.revoke?.(previous.url);
+      }
+      let saved;
+      try {
+        const snapshot = await fetchGoogleCalendarSnapshot({
+          client: api.client,
+          credentials: api.credentials,
+          refreshToken,
+        });
+        saved = {
+          provider: 'google_api' as const,
+          url: refreshToken,
+          calendarName: snapshot.calendarName,
+          calendars: snapshot.calendars,
+          events: snapshot.events,
+          lastSyncedAt: now,
+          lastAttemptAt: now,
+          lastError: null,
+        };
+      } catch (err) {
+        // Signed in, but the first read failed: keep the connection, retry on next load.
+        saved = {
+          provider: 'google_api' as const,
+          url: refreshToken,
+          calendarName: null,
+          calendars: [],
+          events: [],
+          lastSyncedAt: null,
+          lastAttemptAt: now,
+          lastError:
+            err instanceof GoogleCalendarAuthError
+              ? GOOGLE_RECONNECT_MESSAGE
+              : err instanceof GoogleCalendarApiError
+                ? err.message
+                : 'Could not reach Google Calendar right now.',
+        };
+      }
+      await store.saveCalendarFeed(userId, saved);
+      return back('connected');
+    } catch {
+      return back('error');
+    }
+  });
+
   // Google Calendar (read-only iCal feed, ADR-028)
   router.get('/planner/google-calendar', authJwt, async (req: AuthenticatedRequest, res: Response) => {
     try {
-      res.json({ data: toStatus(await store.getCalendarFeed(req.authUser!.id)), error: null });
+      res.json({ data: status(await store.getCalendarFeed(req.authUser!.id)), error: null });
     } catch {
       res.status(500).json({
         data: null,
@@ -213,7 +337,10 @@ export function createPlannerRouter(options: {
       // Check the link works before saving it.
       const feed = fetchAndParseFeed(await calendarFetcher(url));
       const now = new Date().toISOString();
+      const previous = await store.getCalendarFeed(req.authUser!.id).catch(() => null);
+      if (previous?.provider === 'google_api') await api?.client.revoke?.(previous.url);
       const saved = await store.saveCalendarFeed(req.authUser!.id, {
+        provider: 'google_ical',
         url,
         calendarName: feed.calendarName,
         events: feed.events,
@@ -221,7 +348,7 @@ export function createPlannerRouter(options: {
         lastAttemptAt: now,
         lastError: null,
       });
-      res.json({ data: toStatus(saved), error: null });
+      res.json({ data: status(saved), error: null });
     } catch (err) {
       if (err instanceof CalendarFeedError) {
         res.status(400).json({ data: null, error: { code: err.code, message: err.message } });
@@ -239,8 +366,8 @@ export function createPlannerRouter(options: {
     authJwt,
     async (req: AuthenticatedRequest, res: Response) => {
       try {
-        const status = await syncGoogleCalendar(store, req.authUser!.id, calendarFetcher);
-        res.json({ data: status, error: null });
+        const result = await syncGoogleCalendar(store, req.authUser!.id, calendarFetcher, api);
+        res.json({ data: result, error: null });
       } catch {
         res.status(500).json({
           data: null,
@@ -252,8 +379,11 @@ export function createPlannerRouter(options: {
 
   router.delete('/planner/google-calendar', authJwt, async (req: AuthenticatedRequest, res: Response) => {
     try {
+      const previous = await store.getCalendarFeed(req.authUser!.id).catch(() => null);
       await store.deleteCalendarFeed(req.authUser!.id);
-      res.json({ data: toStatus(null), error: null });
+      // Also tell Google to forget Chestlist's access (best effort).
+      if (previous?.provider === 'google_api') await api?.client.revoke?.(previous.url);
+      res.json({ data: status(null), error: null });
     } catch {
       res.status(500).json({
         data: null,
@@ -279,7 +409,7 @@ export function createPlannerRouter(options: {
           store.getWeeklyReview(userId, weekStart),
           store.listFocusSessions(userId, date),
           loadGoogleCalendar(userId, date).catch(() => ({
-            googleCalendar: toStatus(null),
+            googleCalendar: status(null),
             googleEvents: [],
           })),
         ]);
