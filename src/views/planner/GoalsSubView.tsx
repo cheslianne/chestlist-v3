@@ -509,7 +509,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
             aria-label="Goal target date"
             className="sm:col-span-2 chest-input px-2 py-2 text-xs"
           />
-          <StitchButton type="submit" size="sm" disabled={addingGoal || !goalTitle.trim()} className="sm:col-span-1 px-2">
+          <StitchButton type="submit" size="sm" disabled={addingGoal || !goalTitle.trim()} className="sm:col-span-1 px-2" aria-label="Add goal">
             <Plus className="w-4 h-4" />
           </StitchButton>
         </form>
@@ -651,6 +651,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                       size="sm"
                       variant="secondary"
                       onClick={() => void handleAddSubgoal(goal.id)}
+                      aria-label={`Add sub-goal to ${goal.title}`}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </StitchButton>
@@ -755,6 +756,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
             type="submit"
             size="sm"
             disabled={addingCompass || !compassTitle.trim()}
+            aria-label="Add to Life Compass"
             className="sm:col-span-1 px-2"
           >
             <Plus className="w-4 h-4" />

@@ -172,16 +172,23 @@ export const DAILY_BIBLE_VERSES: readonly DailyBibleVerse[] = [
   },
 ];
 
+/** Steps through the list in a fixed shuffled order; 7 shares no factor with the list length. */
+const VERSE_STEP = 7;
+
 /**
- * Returns a deterministic Bible Verse of the Day for any `YYYY-MM-DD` date,
- * plus an optional `offset` when the user taps "Next verse".
+ * Returns a deterministic Bible Verse of the Day for any `YYYY-MM-DD` date, plus an optional
+ * `offset` when the user taps "Next verse". Consecutive days walk through every verse before
+ * any repeats (the old date-string hash only reached about a third of the list).
  */
 export function getBibleVerseForDate(dateStr: string, offset = 0): DailyBibleVerse {
-  let hash = 0;
-  for (let i = 0; i < dateStr.length; i++) {
-    hash = (hash * 31 + dateStr.charCodeAt(i)) >>> 0;
-  }
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dayNumber = Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / 86_400_000);
   const len = DAILY_BIBLE_VERSES.length;
-  const idx = (((hash + offset) % len) + len) % len;
+  const step = gcd(VERSE_STEP, len) === 1 ? VERSE_STEP : 1;
+  const idx = ((((dayNumber + offset) * step) % len) + len) % len;
   return DAILY_BIBLE_VERSES[idx];
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
 }

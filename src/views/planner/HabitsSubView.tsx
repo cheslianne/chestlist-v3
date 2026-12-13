@@ -1253,7 +1253,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     placeholder="What I learned this month..."
                     className="flex-1 chest-input px-2.5 py-1.5 text-xs"
                   />
-                  <StitchButton size="sm" variant="secondary" onClick={handleAddLearning}>
+                  <StitchButton size="sm" variant="secondary" onClick={handleAddLearning} aria-label="Add learning">
                     <Plus className="w-3.5 h-3.5" />
                   </StitchButton>
                 </div>
@@ -1291,7 +1291,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     placeholder="Add a mini reminder..."
                     className="flex-1 chest-input px-2.5 py-1.5 text-xs"
                   />
-                  <StitchButton size="sm" variant="secondary" onClick={handleAddReminder}>
+                  <StitchButton size="sm" variant="secondary" onClick={handleAddReminder} aria-label="Add reminder">
                     <Plus className="w-3.5 h-3.5" />
                   </StitchButton>
                 </div>

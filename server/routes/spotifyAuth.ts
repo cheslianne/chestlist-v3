@@ -298,11 +298,14 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
         expiresAt: Date.now() + 5 * 60_000,
       });
 
-      console.info('[Chestlist][Spotify]', {
-        ok: params.ok,
-        isPremium: params.session?.isPremium ?? false,
-        error: params.error ?? null,
-      });
+      // Render flags any line containing "error" as an error, so successes avoid that word.
+      if (params.ok) {
+        console.info(
+          `[Chestlist][Spotify] connected premium=${params.session?.isPremium ? 'yes' : 'no'}`
+        );
+      } else {
+        console.warn('[Chestlist][Spotify] connect failed:', params.error ?? 'unknown');
+      }
 
       const { html, nonce } = renderPopupResultPage(params);
       res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
