@@ -38,6 +38,7 @@ import type { YearlyHabitDashboard } from './domain/habits';
 import { useDiscreteMode } from './hooks/useDiscreteMode';
 import { useColorMode } from './hooks/useColorMode';
 import {
+  autoSyncHuaweiHealth,
   fetchEnergyCycleDashboard,
   saveDailyEnergyLog,
   type EnergyCycleDashboardPayload,
@@ -348,7 +349,7 @@ function ChestlistApp() {
     const timer = window.setTimeout(() => {
       setActiveSpace('energy-cycle');
       setEnergySubTab('dashboard');
-      showToast('Huawei Health connected! You can sync your watch data anytime.');
+      showToast('Huawei Health connected! Your watch data now syncs automatically.');
     }, 0);
     return () => window.clearTimeout(timer);
   }, [showToast]);
@@ -358,6 +359,33 @@ function ChestlistApp() {
     if (!isAuthenticated) return;
     void reloadLifeData(selectedDate);
   }, [isAuthenticated, selectedDate, reloadLifeData]);
+
+  // Automatic Huawei Health sync: on sign-in and whenever Chestlist comes back into view.
+  // The server skips it if a sync ran in the last 15 minutes, so this stays cheap.
+  const selectedDateRef = useRef(selectedDate);
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let running = false;
+    const runAutoSync = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const updatedDays = await autoSyncHuaweiHealth();
+        if (updatedDays > 0) await reloadLifeData(selectedDateRef.current);
+      } finally {
+        running = false;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void runAutoSync();
+    };
+    void runAutoSync();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [isAuthenticated, reloadLifeData]);
 
   // Refresh Phase C Habits when month/year changes
   useEffect(() => {

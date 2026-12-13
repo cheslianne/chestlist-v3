@@ -290,7 +290,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
       const res = await requestHuaweiAuthUrl();
       if (res.demoConnected && res.status) {
         setHuaweiCloudStatus(res.status);
-        showToast?.('Huawei Health connected! Tap Sync Now to pull sample watch sleep & steps.');
+        showToast?.('Huawei Health connected! Tap Sync now to pull sample watch sleep & steps.');
       } else if (res.authUrl) {
         window.location.assign(res.authUrl);
       }
@@ -307,11 +307,16 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setHuaweiCloudSyncing(true);
     setHuaweiCloudError(null);
     try {
-      const res = await triggerHuaweiCloudSync(selectedDate);
+      const res = await triggerHuaweiCloudSync(selectedDate, { days: 3 });
       const updatedStatus = await fetchHuaweiCloudStatus().catch(() => huaweiCloudStatus);
       if (updatedStatus) setHuaweiCloudStatus(updatedStatus);
       await onRefresh();
-      showToast?.(`Synced Huawei Health data for ${res.logDate}!`);
+      const count = res.syncedDates.length;
+      showToast?.(
+        count > 0
+          ? `Synced ${count} day${count === 1 ? '' : 's'} from Huawei Health!`
+          : 'Huawei Health is connected, but it had no new data for these days yet.'
+      );
     } catch (err) {
       setHuaweiCloudError(
         err instanceof Error ? err.message : 'Could not pull Huawei Health data right now.'
@@ -1550,7 +1555,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </span>
                   </div>
                   <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Pull sleep, steps, heart rate &amp; stress straight from Huawei Health Cloud with encrypted OAuth tokens.
+                    Once connected, sleep, steps, resting heart rate &amp; stress sync automatically each time you open Chestlist (the last 3 days).
                   </p>
                 </div>
               </div>
@@ -1598,7 +1603,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                           <RefreshCw
                             className={cn('w-3.5 h-3.5', huaweiCloudSyncing && 'animate-spin')}
                           />
-                          <span>{huaweiCloudSyncing ? 'Syncing...' : `Sync ${selectedDate}`}</span>
+                          <span>{huaweiCloudSyncing ? 'Syncing...' : 'Sync now'}</span>
                         </StitchButton>
                         <StitchButton
                           type="button"

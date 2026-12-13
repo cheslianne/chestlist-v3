@@ -48,22 +48,94 @@ function setupPhaseFServer(overrides?: { huaweiClient?: HuaweiCloudClient }) {
     ],
   }));
 
-  const mockFetchMetrics = vi.fn(async ({ logDate }: { accessToken: string; logDate: string }) => ({
-    logDate,
-    sleepMinutes: 465,
-    bedtime: '23:05',
-    wakeTime: '06:50',
-    sleepScore: 87,
-    sleepStages: { deepMin: 120, lightMin: 245, remMin: 100, awakeMin: 10 },
-    restingHr: 60,
-    stressScore: 28,
-    steps: 8120,
-  }));
+  // Mirrors the documented Health Service Kit `sampleSet:polymerize` response shape:
+  // nanosecond times and `{ fieldName, integerValue | floatValue }` values.
+  const MANILA = 8 * 60 * 60 * 1000;
+  const ns = (isoLocal: string) => (Date.parse(`${isoLocal}:00Z`) - MANILA) * 1e6;
+  const point = (dataTypeName: string, start: string, end: string, value: object[]) => ({
+    startTime: ns(start),
+    endTime: ns(end),
+    dataTypeName,
+    value,
+  });
+  const cloudPayload = {
+    group: [
+      {
+        sampleSet: [
+          {
+            samplePoints: [
+              point(
+                'com.huawei.continuous.sleep.fragment',
+                '2026-12-08T23:05',
+                '2026-12-09T01:05',
+                [{ fieldName: 'sleep_state', integerValue: 1 }]
+              ),
+              point(
+                'com.huawei.continuous.sleep.fragment',
+                '2026-12-09T01:05',
+                '2026-12-09T03:05',
+                [{ fieldName: 'sleep_state', integerValue: 3 }]
+              ),
+              point(
+                'com.huawei.continuous.sleep.fragment',
+                '2026-12-09T03:05',
+                '2026-12-09T03:15',
+                [{ fieldName: 'sleep_state', integerValue: 4 }]
+              ),
+              point(
+                'com.huawei.continuous.sleep.fragment',
+                '2026-12-09T03:15',
+                '2026-12-09T04:55',
+                [{ fieldName: 'sleep_state', integerValue: 2 }]
+              ),
+              point(
+                'com.huawei.continuous.sleep.fragment',
+                '2026-12-09T04:55',
+                '2026-12-09T06:50',
+                [{ fieldName: 'sleep_state', integerValue: 1 }]
+              ),
+              // Afternoon nap (state 5) is not counted as night sleep
+              point(
+                'com.huawei.continuous.sleep.fragment',
+                '2026-12-09T13:00',
+                '2026-12-09T13:40',
+                [{ fieldName: 'sleep_state', integerValue: 5 }]
+              ),
+            ],
+          },
+          {
+            samplePoints: [
+              point('com.huawei.continuous.steps.delta', '2026-12-09T08:00', '2026-12-09T09:00', [
+                { fieldName: 'steps_delta', integerValue: 5000 },
+              ]),
+              point('com.huawei.continuous.steps.delta', '2026-12-09T17:00', '2026-12-09T18:00', [
+                { fieldName: 'steps_delta', integerValue: 3120 },
+              ]),
+              point(
+                'com.huawei.instantaneous.resting_heart_rate',
+                '2026-12-09T07:00',
+                '2026-12-09T07:00',
+                [{ fieldName: 'resting_heart_rate', floatValue: 60 }]
+              ),
+              point('com.huawei.instantaneous.stress', '2026-12-09T10:00', '2026-12-09T10:00', [
+                { fieldName: 'score', integerValue: 28 },
+              ]),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const mockFetchSamples = vi.fn(
+    async (_input: { accessToken: string; clientId: string; startMs: number; endMs: number }) =>
+      cloudPayload
+  );
 
   const huaweiCloudClient: HuaweiCloudClient = overrides?.huaweiClient ?? {
     exchangeAuthCode: mockExchange,
     refreshAccessToken: mockRefresh,
-    fetchDayMetrics: mockFetchMetrics,
+    fetchSamples: mockFetchSamples,
   };
 
   const { app } = createApp({
@@ -75,12 +147,12 @@ function setupPhaseFServer(overrides?: { huaweiClient?: HuaweiCloudClient }) {
     verifyToken: async (token) => USERS[token] ?? null,
   });
 
-  return { app, lifeStore, phaseFStore, mockExchange, mockRefresh, mockFetchMetrics };
+  return { app, lifeStore, phaseFStore, mockExchange, mockRefresh, mockFetchSamples };
 }
 
 describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => {
   it('completes CSRF-verified OAuth flow, encrypts tokens with AES-256-GCM, auto-refreshes expired token on sync, and wipes tokens on disconnect', async () => {
-    const { app, lifeStore, phaseFStore, mockRefresh, mockFetchMetrics } = setupPhaseFServer();
+    const { app, lifeStore, phaseFStore, mockRefresh, mockFetchSamples } = setupPhaseFServer();
 
     // 1. Initial status is disconnected
     const status0 = await request(app)
@@ -108,7 +180,9 @@ describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => 
 
     // 4. Valid callback exchanges code and stores ONLY AES-256-GCM ciphertexts (never plaintext!)
     const okCb = await request(app)
-      .get(`/api/v1/integrations/huawei/callback?code=auth-code-1&state=${encodeURIComponent(signedState)}`)
+      .get(
+        `/api/v1/integrations/huawei/callback?code=auth-code-1&state=${encodeURIComponent(signedState)}`
+      )
       .set('Accept', 'application/json');
     expect(okCb.status).toBe(200);
     expect(okCb.body.data.connected).toBe(true);
@@ -129,21 +203,41 @@ describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => 
     const syncRes = await request(app)
       .post('/api/v1/integrations/huawei/sync')
       .set('Authorization', 'Bearer token-user-a')
-      .send({ date: '2026-12-09' });
+      .send({ date: '2026-12-09', days: 1 });
     expect(syncRes.status).toBe(200);
     expect(syncRes.body.data.synced).toBe(true);
+    expect(syncRes.body.data.syncedDates).toEqual(['2026-12-09']);
     expect(syncRes.body.data.source).toBe('huawei_api');
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(mockFetchMetrics).toHaveBeenCalledWith({
+    // One window per day, starting 6h early (18:00 the evening before, Manila) for the night's sleep
+    expect(mockFetchSamples).toHaveBeenCalledWith({
       accessToken: 'hw-refreshed-access-token-v2',
-      logDate: '2026-12-09',
+      clientId: 'hw-test-client-id',
+      startMs: Date.parse('2026-12-08T18:00:00Z') - 8 * 60 * 60 * 1000,
+      endMs: Date.parse('2026-12-10T00:00:00Z') - 8 * 60 * 60 * 1000 - 1,
     });
 
     const savedLog = await lifeStore.getDailyEnergyLog('user-a', '2026-12-09');
-    expect(savedLog?.sleepMinutes).toBe(465);
-    expect(savedLog?.steps).toBe(8120);
-    expect(savedLog?.restingHr).toBe(60);
-    expect(savedLog?.source).toBe('huawei_api');
+    expect(savedLog).toMatchObject({
+      // light 120 + 115, deep 120, REM 100 (awake 10 and the nap are not sleep)
+      sleepMinutes: 455,
+      bedtime: '23:05',
+      wakeTime: '06:50',
+      sleepStages: { deepMin: 120, lightMin: 235, remMin: 100, awakeMin: 10 },
+      steps: 8120,
+      restingHr: 60,
+      stressScore: 28,
+      source: 'huawei_api',
+    });
+
+    // Automatic sync right after a sync is skipped (15-minute cooldown)
+    const autoSync = await request(app)
+      .post('/api/v1/integrations/huawei/sync')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ auto: true });
+    expect(autoSync.status).toBe(200);
+    expect(autoSync.body.data.skipped).toBe(true);
+    expect(mockFetchSamples).toHaveBeenCalledTimes(1);
 
     // 6. User B cannot sync using User A's connection
     const userBSync = await request(app)

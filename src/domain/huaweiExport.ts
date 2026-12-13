@@ -154,8 +154,16 @@ export function shouldParseHealthDetailFile(fileText: string): boolean {
   return (HUAWEI_WANTED_HEALTH_TYPES as readonly number[]).includes(type);
 }
 
+export type HuaweiSleepStage = keyof SleepStageTotals;
+
 export interface HuaweiExportAccumulator {
+  /** Raw records from the "Request your data" export files. */
   addRecords(records: unknown): void;
+  /** Health Kit cloud samples (see `parseHuaweiCloudSamples` in `huawei.ts`). */
+  addStepDelta(startMs: number, endMs: number, steps: number): void;
+  addSleepSegment(startMs: number, endMs: number, stage: HuaweiSleepStage): void;
+  addRestingHr(atMs: number, bpm: number): void;
+  addStress(atMs: number, score: number): void;
   finish(): HuaweiExportSummary;
 }
 
@@ -172,6 +180,28 @@ export function createHuaweiExportAccumulator(): HuaweiExportAccumulator {
     const list = map.get(date);
     if (list) list.push(value);
     else map.set(date, [value]);
+  };
+
+  const addSleepSegment = (startMs: number, endMs: number, stage: HuaweiSleepStage) => {
+    if (!(endMs > startMs)) return;
+    sleepSegments.set(`${startMs}:${stage}`, { startMs, endMs, stage });
+  };
+
+  const addRestingHr = (atMs: number, bpm: number) => {
+    if (bpm >= 30 && bpm <= 220) pushValue(restingHr, toManilaDate(atMs), bpm);
+  };
+
+  const addStress = (atMs: number, score: number) => {
+    if (score >= 1 && score <= 100) pushValue(stress, toManilaDate(atMs), score);
+  };
+
+  const addStepDelta = (startMs: number, endMs: number, steps: number) => {
+    if (!(steps > 0) || steps > 200000) return;
+    const key = `cloud:${startMs}:${endMs}`;
+    if (seenMinuteKeys.has(key)) return;
+    seenMinuteKeys.add(key);
+    const date = toManilaDate(startMs);
+    minuteSteps.set(date, (minuteSteps.get(date) ?? 0) + Math.round(steps));
   };
 
   const addHealthDetail = (rec: Record<string, unknown>) => {
@@ -194,21 +224,20 @@ export function createHuaweiExportAccumulator(): HuaweiExportAccumulator {
       }
 
       const stage = SLEEP_STAGE_KEYS[key];
-      if (stage && startMs != null && endMs > startMs) {
-        sleepSegments.set(`${startMs}:${stage}`, { startMs, endMs, stage });
+      if (stage && startMs != null) {
+        addSleepSegment(startMs, endMs, stage);
         continue;
       }
 
       if (key === 'RESTING_HEART_RATE') {
         const bpm = toNumber(parseValueObject(pt.value)?.restBpm);
-        if (bpm != null && bpm >= 30 && bpm <= 220) pushValue(restingHr, toManilaDate(endMs), bpm);
+        if (bpm != null) addRestingHr(endMs, bpm);
         continue;
       }
 
       if (key === 'STRESS') {
         const score = toNumber(parseValueObject(pt.value)?.stressScore);
-        if (score != null && score >= 1 && score <= 100)
-          pushValue(stress, toManilaDate(endMs), score);
+        if (score != null) addStress(endMs, score);
       }
     }
   };
@@ -296,6 +325,11 @@ export function createHuaweiExportAccumulator(): HuaweiExportAccumulator {
     list && list.length > 0 ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : undefined;
 
   return {
+    addStepDelta,
+    addSleepSegment,
+    addRestingHr,
+    addStress,
+
     addRecords(records: unknown) {
       if (Array.isArray(records)) {
         for (const rec of records) addRecord(rec);

@@ -37,7 +37,7 @@ Earlier drafts planned four `X-Jobs-Secret` cron jobs. None exist in the code, a
 - **Weekly budget week & Sunday Reset:** the current week is computed from the date whenever the app loads (Sunday `23:59:59 Asia/Manila` cutoff), and the `weekly_reviews` snapshot is written when the user finishes Sunday Reset (`POST` in `server/routes/planner.ts`). Nothing has to "close" a week in the background.
 - **Debt reminders:** shown in-app when the user opens Chestlist (due today, or within 3 days). There are no push or email reminders yet; those arrive with the deferred PWA + Web Push item.
 - **Storage cleanup:** only the private `memories` bucket is used. There are no `exports` or `vision` buckets to purge.
-- **Huawei periodic sync:** Huawei OAuth is disabled in production until its credentials are set.
+- **Huawei periodic sync:** no cron needed. The app syncs the last 3 days each time it opens (server-side 15-minute cooldown). Huawei OAuth stays disabled until `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_REDIRECT_URI` (`https://chestlist.onrender.com/api/v1/integrations/huawei/callback`) and `HEALTH_TOKEN_ENCRYPTION_KEY` are set on Render.
 Add a job only when a feature needs background work (e.g. push reminders or self-service account deletion).
 
 ### 3.4 Live Environment (2026-12-12)

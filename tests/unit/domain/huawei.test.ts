@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildHuaweiAuthorizeUrl,
+  describeHuaweiCloudPayloadShape,
   HUAWEI_MIN_SCOPES,
   HUAWEI_OAUTH_AUTHORIZE_URL,
   normalizeHuaweiDayMetrics,
+  parseHuaweiCloudSamples,
   parseHuaweiHealthExportJson,
 } from '../../../src/domain/huawei';
 
@@ -121,5 +123,84 @@ describe('Domain: Huawei Health Kit Cloud OAuth & Metrics Normalization', () => 
       sleepMinutes: 450,
       steps: 6100,
     });
+  });
+});
+
+describe('Domain: Health Service Kit cloud responses', () => {
+  const MANILA = 8 * 60 * 60 * 1000;
+  const ms = (isoLocal: string) => Date.parse(`${isoLocal}:00Z`) - MANILA;
+  const payload = (points: object[]) => ({ group: [{ sampleSet: [{ samplePoints: points }] }] });
+  const pt = (type: string, start: number, end: number, value: object[]) => ({
+    dataTypeName: `com.huawei.${type}`,
+    startTime: start,
+    endTime: end,
+    value,
+  });
+
+  it('reads nanosecond sleep fragments by stage and counts the night on the wake-up date', () => {
+    const toNs = (iso: string) => ms(iso) * 1e6;
+    const days = parseHuaweiCloudSamples([
+      payload([
+        pt('continuous.sleep.fragment', toNs('2026-12-12T23:30'), toNs('2026-12-13T02:00'), [
+          { fieldName: 'sleep_state', integerValue: 3 },
+        ]),
+        pt('continuous.sleep.fragment', toNs('2026-12-13T02:00'), toNs('2026-12-13T06:30'), [
+          { fieldName: 'sleep_state', integerValue: 1 },
+        ]),
+        pt('continuous.sleep.fragment', toNs('2026-12-13T14:00'), toNs('2026-12-13T15:00'), [
+          { fieldName: 'sleep_state', integerValue: 5 },
+        ]),
+      ]),
+    ]);
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({
+      logDate: '2026-12-13',
+      sleepMinutes: 420,
+      bedtime: '23:30',
+      wakeTime: '06:30',
+      sleepStages: { deepMin: 150, lightMin: 270, remMin: 0, awakeMin: 0 },
+    });
+  });
+
+  it('sums step deltas per Manila day, de-duplicates overlapping windows, and accepts millisecond times', () => {
+    const a = pt('continuous.steps.delta', ms('2026-12-13T07:00'), ms('2026-12-13T08:00'), [
+      { fieldName: 'steps_delta', integerValue: 4000 },
+    ]);
+    const b = pt('continuous.steps.delta', ms('2026-12-13T23:30'), ms('2026-12-13T23:59'), [
+      { fieldName: 'steps_delta', integerValue: 1500 },
+    ]);
+    // The same point returned again by the next day's overlapping window is counted once
+    const days = parseHuaweiCloudSamples([payload([a, b]), payload([b])]);
+    expect(days).toEqual([expect.objectContaining({ logDate: '2026-12-13', steps: 5500 })]);
+  });
+
+  it('falls back to the first numeric field when resting heart rate or stress field names differ', () => {
+    const days = parseHuaweiCloudSamples([
+      payload([
+        pt('instantaneous.resting_heart_rate', ms('2026-12-13T07:00'), ms('2026-12-13T07:00'), [
+          { fieldName: 'unexpected_name', floatValue: 61 },
+        ]),
+        pt('instantaneous.stress', ms('2026-12-13T09:00'), ms('2026-12-13T09:00'), [
+          { fieldName: 'score', integerValue: 20 },
+        ]),
+        pt('instantaneous.stress', ms('2026-12-13T15:00'), ms('2026-12-13T15:00'), [
+          { fieldName: 'score', integerValue: 40 },
+        ]),
+      ]),
+    ]);
+    expect(days[0]).toMatchObject({ logDate: '2026-12-13', restingHr: 61, stressScore: 30 });
+  });
+
+  it('describes response structure for logs without exposing any values', () => {
+    const shape = describeHuaweiCloudPayloadShape([
+      payload([
+        pt('instantaneous.resting_heart_rate', ms('2026-12-13T07:00'), ms('2026-12-13T07:00'), [
+          { fieldName: 'resting_heart_rate', floatValue: 61 },
+        ]),
+      ]),
+    ]);
+    expect(shape).toBe('com.huawei.instantaneous.resting_heart_rate[resting_heart_rate] x1');
+    expect(shape).not.toContain('61');
+    expect(describeHuaweiCloudPayloadShape([{}])).toBe('no sample points');
   });
 });

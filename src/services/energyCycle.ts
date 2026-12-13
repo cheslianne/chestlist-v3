@@ -817,12 +817,20 @@ export async function requestHuaweiAuthUrl(): Promise<{
   }>('/auth-url');
 }
 
-export async function triggerHuaweiCloudSync(date?: string): Promise<{
+export interface HuaweiCloudSyncResult {
   synced: boolean;
+  /** True when an automatic sync was skipped because one ran in the last 15 minutes. */
+  skipped?: boolean;
+  syncedDates: string[];
   logDate: string;
-  source: string;
-  recommendedCapacityMinutes: number;
-}> {
+  source?: string;
+}
+
+/** Syncs the last `days` days (default 3) ending at `date` (default today) from Huawei Health. */
+export async function triggerHuaweiCloudSync(
+  date?: string,
+  options: { days?: number; auto?: boolean } = {}
+): Promise<HuaweiCloudSyncResult> {
   const targetDate = date || getManilaDateString();
 
   if (await shouldUseDevDemoStore()) {
@@ -870,16 +878,33 @@ export async function triggerHuaweiCloudSync(date?: string): Promise<{
 
     return {
       synced: true,
+      syncedDates: [targetDate],
       logDate: targetDate,
       source: 'huawei_api',
-      recommendedCapacityMinutes,
     };
   }
 
-  return huaweiApiRequest('/sync', {
+  return huaweiApiRequest<HuaweiCloudSyncResult>('/sync', {
     method: 'POST',
-    body: JSON.stringify({ date: targetDate }),
+    body: JSON.stringify({ date: targetDate, days: options.days, auto: options.auto }),
   });
+}
+
+/**
+ * Background sync when Chestlist opens: quietly pulls the last 3 days from Huawei Health if the
+ * account is connected. The server skips it when a sync ran in the last 15 minutes. Never throws;
+ * returns how many days were updated so the caller knows whether to refresh.
+ */
+export async function autoSyncHuaweiHealth(): Promise<number> {
+  try {
+    if (await shouldUseDevDemoStore()) return 0;
+    const status = await fetchHuaweiCloudStatus();
+    if (!status.oauthConfigured || status.status !== 'connected') return 0;
+    const res = await triggerHuaweiCloudSync(undefined, { auto: true });
+    return res.skipped ? 0 : res.syncedDates.length;
+  } catch {
+    return 0;
+  }
 }
 
 export async function disconnectHuaweiCloud(): Promise<HuaweiIntegrationStatus> {
