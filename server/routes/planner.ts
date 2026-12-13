@@ -2,6 +2,16 @@ import express, { Router, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
+import {
+  CalendarFeedError,
+  fetchAndParseFeed,
+  fetchGoogleCalendarFeed,
+  isCalendarFeedStale,
+  normalizeGoogleIcalUrl,
+  syncGoogleCalendar,
+  toStatus,
+  type CalendarFeedFetcher,
+} from '../services/calendarFeed.ts';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../../src/domain/dates.ts';
 import { computePersonalPatternStats } from '../../src/domain/energy.ts';
 import {
@@ -134,12 +144,123 @@ const importIcsSchema = z.object({
   color: z.string().trim().min(3).max(24).optional().default('#2C5E5A'),
 });
 
+/** How long the Planner waits for a stale Google Calendar refresh before using saved events. */
+const CALENDAR_REFRESH_WAIT_MS = 5000;
+
+const googleCalendarSchema = z.object({ url: z.string().trim().min(10).max(500) });
+
+/** First day of the month containing `date`, minus a week; last day plus a week. */
+function calendarWindow(date: string): { from: string; to: string } {
+  const [y, m] = date.split('-').map(Number);
+  const first = `${y}-${String(m).padStart(2, '0')}-01`;
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const last = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return { from: addCalendarDays(first, -7), to: addCalendarDays(last, 7) };
+}
+
 export function createPlannerRouter(options: {
   store: LifeStore;
   authJwt: RequestHandler;
+  /** Google Calendar feed downloader (injected in tests). */
+  calendarFetcher?: CalendarFeedFetcher;
 }): Router {
   const { store, authJwt } = options;
+  const calendarFetcher = options.calendarFetcher ?? fetchGoogleCalendarFeed;
   const router = Router();
+
+  /** Saved Google events for the Planner, refreshed first when older than 30 minutes. */
+  const loadGoogleCalendar = async (userId: string, date: string) => {
+    let feed = await store.getCalendarFeed(userId).catch(() => null);
+    if (feed && isCalendarFeedStale(feed)) {
+      const refresh = syncGoogleCalendar(store, userId, calendarFetcher).catch(() => null);
+      const timeout = new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), CALENDAR_REFRESH_WAIT_MS)
+      );
+      if (await Promise.race([refresh, timeout])) {
+        feed = (await store.getCalendarFeed(userId).catch(() => null)) ?? feed;
+      }
+    }
+    const { from, to } = calendarWindow(date);
+    return {
+      googleCalendar: toStatus(feed),
+      googleEvents: (feed?.events ?? []).filter((e) => e.date >= from && e.date <= to),
+    };
+  };
+
+  // Google Calendar (read-only iCal feed, ADR-028)
+  router.get('/planner/google-calendar', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      res.json({ data: toStatus(await store.getCalendarFeed(req.authUser!.id)), error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CALENDAR_STATUS_ERROR', message: 'Could not check Google Calendar right now.' },
+      });
+    }
+  });
+
+  router.put('/planner/google-calendar', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = googleCalendarSchema.safeParse(req.body);
+    const url = parsed.success ? normalizeGoogleIcalUrl(parsed.data.url) : null;
+    if (!url) {
+      res.status(400).json({
+        data: null,
+        error: { code: 'INVALID_URL', message: new CalendarFeedError('INVALID_URL').message },
+      });
+      return;
+    }
+    try {
+      // Check the link works before saving it.
+      const feed = fetchAndParseFeed(await calendarFetcher(url));
+      const now = new Date().toISOString();
+      const saved = await store.saveCalendarFeed(req.authUser!.id, {
+        url,
+        calendarName: feed.calendarName,
+        events: feed.events,
+        lastSyncedAt: now,
+        lastAttemptAt: now,
+        lastError: null,
+      });
+      res.json({ data: toStatus(saved), error: null });
+    } catch (err) {
+      if (err instanceof CalendarFeedError) {
+        res.status(400).json({ data: null, error: { code: err.code, message: err.message } });
+        return;
+      }
+      res.status(500).json({
+        data: null,
+        error: { code: 'CALENDAR_SAVE_ERROR', message: 'Could not connect Google Calendar right now.' },
+      });
+    }
+  });
+
+  router.post(
+    '/planner/google-calendar/sync',
+    authJwt,
+    async (req: AuthenticatedRequest, res: Response) => {
+      try {
+        const status = await syncGoogleCalendar(store, req.authUser!.id, calendarFetcher);
+        res.json({ data: status, error: null });
+      } catch {
+        res.status(500).json({
+          data: null,
+          error: { code: 'CALENDAR_SYNC_ERROR', message: 'Could not refresh Google Calendar right now.' },
+        });
+      }
+    }
+  );
+
+  router.delete('/planner/google-calendar', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      await store.deleteCalendarFeed(req.authUser!.id);
+      res.json({ data: toStatus(null), error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'CALENDAR_DISCONNECT_ERROR', message: 'Could not disconnect Google Calendar right now.' },
+      });
+    }
+  });
 
   // 1. Planner Unified Dashboard
   router.get('/planner/dashboard', authJwt, async (req: AuthenticatedRequest, res: Response) => {
@@ -149,7 +270,7 @@ export function createPlannerRouter(options: {
       const date = DATE_RE.test(rawDate) ? rawDate : getManilaDateString();
       const { weekStart, weekEnd, isSunday } = getManilaWeekBounds(date);
 
-      const [dailyPlan, weekBlocks, tasks, projects, thisWeekReview, focusSessions] =
+      const [dailyPlan, weekBlocks, tasks, projects, thisWeekReview, focusSessions, calendar] =
         await Promise.all([
           store.getDailyPlan(userId, date),
           store.listTimeBlocks(userId, weekStart, weekEnd),
@@ -157,6 +278,10 @@ export function createPlannerRouter(options: {
           store.listProjects(userId),
           store.getWeeklyReview(userId, weekStart),
           store.listFocusSessions(userId, date),
+          loadGoogleCalendar(userId, date).catch(() => ({
+            googleCalendar: toStatus(null),
+            googleEvents: [],
+          })),
         ]);
 
       const todayBlocks = sortTimeBlocks(weekBlocks.filter((b) => b.planDate === date));
@@ -184,6 +309,8 @@ export function createPlannerRouter(options: {
           projects: projectsWithProgress,
           focusSessions,
           plannedVsActual,
+          googleCalendar: calendar.googleCalendar,
+          googleEvents: calendar.googleEvents,
         },
         error: null,
       });

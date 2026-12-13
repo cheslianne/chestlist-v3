@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ServerConfig } from '../config.ts';
+import type { StoredCalendarFeed } from './calendarFeed.ts';
 import { decryptText, encryptText, isEncryptedPayload } from './crypto.ts';
 import type {
   CycleLog,
@@ -93,6 +94,11 @@ export interface LifeStore {
   /** Bulk import path (Huawei export): merges each patch into any existing row for that date. */
   upsertDailyEnergyLogsBulk(userId: string, entries: DailyEnergyLogBulkEntry[]): Promise<number>;
   listStepHistory(userId: string, fromDate: string, toDate: string): Promise<StepHistoryDay[]>;
+
+  // Google Calendar iCal feed (ADR-028) — server-only, link & events encrypted at rest
+  getCalendarFeed(userId: string): Promise<StoredCalendarFeed | null>;
+  saveCalendarFeed(userId: string, feed: StoredCalendarFeed): Promise<StoredCalendarFeed>;
+  deleteCalendarFeed(userId: string): Promise<void>;
 
   // Fitness streak (ADR-027) — server-only tables
   listFitnessActivities(userId: string, fromDate: string, toDate: string): Promise<FitnessActivity[]>;
@@ -331,6 +337,57 @@ export class SupabaseLifeStore implements LifeStore {
       .single();
     if (error) throw error;
     return this.mapEnergyRow(data as Record<string, unknown>);
+  }
+
+  async getCalendarFeed(userId: string): Promise<StoredCalendarFeed | null> {
+    const { data, error } = await this.admin
+      .from('calendar_feeds')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    let events: StoredCalendarFeed['events'];
+    try {
+      events = data.events_ciphertext
+        ? (JSON.parse(decryptText(String(data.events_ciphertext), this.encryptionKey)) as StoredCalendarFeed['events'])
+        : [];
+    } catch {
+      events = [];
+    }
+    return {
+      url: decryptText(String(data.url_ciphertext), this.encryptionKey),
+      calendarName: data.calendar_name ? String(data.calendar_name) : null,
+      events,
+      lastSyncedAt: data.last_synced_at ? String(data.last_synced_at) : null,
+      lastAttemptAt: data.last_attempt_at ? String(data.last_attempt_at) : null,
+      lastError: data.last_error ? String(data.last_error) : null,
+    };
+  }
+
+  async saveCalendarFeed(userId: string, feed: StoredCalendarFeed): Promise<StoredCalendarFeed> {
+    const { error } = await this.admin.from('calendar_feeds').upsert(
+      {
+        user_id: userId,
+        provider: 'google_ical',
+        url_ciphertext: encryptText(feed.url, this.encryptionKey),
+        events_ciphertext: encryptText(JSON.stringify(feed.events), this.encryptionKey),
+        event_count: feed.events.length,
+        calendar_name: feed.calendarName,
+        last_synced_at: feed.lastSyncedAt,
+        last_attempt_at: feed.lastAttemptAt ?? feed.lastSyncedAt,
+        last_error: feed.lastError,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    );
+    if (error) throw error;
+    return { ...feed };
+  }
+
+  async deleteCalendarFeed(userId: string): Promise<void> {
+    const { error } = await this.admin.from('calendar_feeds').delete().eq('user_id', userId);
+    if (error) throw error;
   }
 
   async upsertDailyEnergyLogsBulk(
@@ -1290,6 +1347,22 @@ export class InMemoryLifeStore implements LifeStore {
 
   private readonly fitnessActivities = new Map<string, FitnessActivity[]>();
   private readonly fitnessSettings = new Map<string, FitnessSettings>();
+
+  private readonly calendarFeeds = new Map<string, string>(); // encrypted JSON, like the DB
+
+  async getCalendarFeed(userId: string): Promise<StoredCalendarFeed | null> {
+    const raw = this.calendarFeeds.get(userId);
+    return raw ? (JSON.parse(decryptText(raw, this.encryptionKey)) as StoredCalendarFeed) : null;
+  }
+
+  async saveCalendarFeed(userId: string, feed: StoredCalendarFeed): Promise<StoredCalendarFeed> {
+    this.calendarFeeds.set(userId, encryptText(JSON.stringify(feed), this.encryptionKey));
+    return { ...feed };
+  }
+
+  async deleteCalendarFeed(userId: string): Promise<void> {
+    this.calendarFeeds.delete(userId);
+  }
 
   async upsertDailyEnergyLogsBulk(
     userId: string,

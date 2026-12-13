@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
   - The Huawei import now takes the password-protected `HUAWEI_HEALTH` ZIP directly: it is opened in the browser (`src/lib/huaweiExportReader.ts`, lazy `@zip.js/zip.js`) and only a small daily summary is uploaded. Imports a full year of steps, sleep stages, resting HR, stress, and workouts in a few seconds.
   - `GET /api/v1/energy-cycle/fitness`, `PUT /api/v1/energy-cycle/fitness/settings`, bulk day upserts, and migration `20261213000300_fitness_streak.sql` (`fitness_activities`, `fitness_settings`).
 
+### Added (Google Calendar, read-only — `ADR-028`)
+- Connect a Google Calendar by pasting its **Secret address in iCal format** (Planner → Calendar → Connect Google Calendar). Events appear read-only on the week grid, month calendar and Today, with a Google tag, and refresh every 30 minutes. The link and events are stored encrypted; only `calendar.google.com` is ever contacted. New live feed reader `src/domain/icsFeed.ts` (time zones, repeats, exceptions, cancellations) and migration `20261214000200_google_calendar_feed.sql`.
+
 ### Added (Chesty Stars for walking streaks)
 - Chesty earns **20 ★ at 7 days, 60 ★ at 30 days and 150 ★ at 100 days** of walking streak, awarded server-side whenever the streak is computed and paid once per streak run (ledger dedupe key `walk_streak:<days>:<run start date>`). A toast celebrates it, and the Walking Streak card shows the next milestone. Migration `20261214000100_walk_streak_rewards.sql` adds the `walk_streak` reward kind.
 

@@ -577,6 +577,27 @@ export interface FitnessDashboard {
   newRewards: WalkStreakMilestone[];
 }
 
+/** A read-only event from a connected Google Calendar feed, split per Asia/Manila day. */
+export interface ExternalCalendarEvent {
+  id: string;
+  title: string;
+  location: string | null;
+  date: string; // YYYY-MM-DD
+  allDay: boolean;
+  /** Minutes from midnight; null when the event started on an earlier day or is all-day. */
+  startMinute: number | null;
+  /** Minutes from midnight; null when the event continues past this day or is all-day. */
+  endMinute: number | null;
+}
+
+export interface GoogleCalendarStatus {
+  connected: boolean;
+  calendarName: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  eventCount: number;
+}
+
 export interface CycleSettings {
   trackingEnabled: boolean;
   avgCycleLength: number;

@@ -56,6 +56,7 @@ import type { CompassGoalsPayload } from '../../services/compass';
 import type {
   ChecklistItem,
   DebtItem,
+  ExternalCalendarEvent,
   IcsPreviewEvent,
   LifeArea,
   PlannerSubTab,
@@ -64,8 +65,16 @@ import type {
   TreeIconPack,
 } from '../../types';
 import { HabitsSubView } from './HabitsSubView';
+import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
 import { cn } from '../../lib/cn';
+
+/** Time label for a read-only Google Calendar event on one day. */
+function googleEventTime(e: ExternalCalendarEvent): string {
+  if (e.allDay) return 'All day';
+  if (e.startMinute != null) return formatMinuteOfDay(e.startMinute);
+  return e.endMinute != null ? `Until ${formatMinuteOfDay(e.endMinute)}` : 'All day';
+}
 
 interface PlannerViewProps {
   activeSubTab: PlannerSubTab;
@@ -181,6 +190,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [eodGratitude, setEodGratitude] = useState('');
   const [eodTomorrowPlan, setEodTomorrowPlan] = useState('');
   const [savingDailyPlan, setSavingDailyPlan] = useState(false);
+
+  // Google Calendar connection panel (read-only feed, ADR-028)
+  const [googlePanelOpen, setGooglePanelOpen] = useState(false);
+  const googleEvents = data?.googleEvents ?? [];
+  const googleConnected = Boolean(data?.googleCalendar?.connected);
 
   // Calendar sub-view state
   const [calendarMode, setCalendarMode] = useState<'week' | 'month'>('week');
@@ -923,6 +937,36 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   </div>
                 </form>
 
+                {googleEvents.some((e) => e.date === selectedDate) && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                      <CalendarDays className="w-3 h-3 text-[var(--c-secondary)]" />
+                      From Google Calendar
+                    </p>
+                    {googleEvents
+                      .filter((e) => e.date === selectedDate)
+                      .map((e) => (
+                        <div
+                          key={e.id}
+                          className="rounded-[12px] px-3 py-2 bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-xs font-bold text-[var(--c-tertiary)] truncate">
+                            {e.title}
+                            {e.location && (
+                              <span className="font-semibold text-[var(--c-muted)]"> · {e.location}</span>
+                            )}
+                          </span>
+                          <span className="text-[11px] font-extrabold tabular-numbers text-[var(--c-secondary)] shrink-0">
+                            {googleEventTime(e)}
+                            {e.startMinute != null && e.endMinute != null
+                              ? `–${formatMinuteOfDay(e.endMinute)}`
+                              : ''}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
                 {(data?.todayBlocks ?? []).length === 0 ? (
                   <p className="text-xs font-semibold text-[var(--c-muted)] py-2 text-center">
                     No blocks scheduled yet for {selectedDate}.
@@ -1256,6 +1300,17 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 <span>Show Debt &amp; Savings deadlines</span>
               </label>
 
+              <StitchButton
+                type="button"
+                size="sm"
+                variant={googleConnected ? 'outlined' : 'secondary'}
+                aria-expanded={googlePanelOpen}
+                onClick={() => setGooglePanelOpen((open) => !open)}
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>{googleConnected ? 'Google Calendar ✓' : 'Connect Google Calendar'}</span>
+              </StitchButton>
+
               <input
                 ref={icsInputRef}
                 type="file"
@@ -1276,6 +1331,15 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               </StitchButton>
             </div>
           </div>
+
+          {googlePanelOpen && (
+            <GoogleCalendarCard
+              status={data?.googleCalendar}
+              onChanged={onRefreshPlanner}
+              onClose={() => setGooglePanelOpen(false)}
+              showToast={showToast}
+            />
+          )}
 
           {/* .ics Calendar Import Preview & Confirmation Card (ADR-022) */}
           {icsError && (
@@ -1372,6 +1436,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   (t) => t.scheduledDate === d && t.status !== 'done'
                 );
                 const dayMarkers = financeMarkers.filter((m) => m.date === d);
+                const dayGoogle = googleEvents.filter((e) => e.date === d);
                 const isSelected = d === selectedDate;
 
                 return (
@@ -1434,7 +1499,21 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         </button>
                       ))}
 
-                      {dayBlocks.length === 0 && dayTasks.length === 0 && dayMarkers.length === 0 && (
+                      {dayGoogle.map((e) => (
+                        <div
+                          key={e.id}
+                          title={`${e.title}${e.location ? ` · ${e.location}` : ''} (Google Calendar)`}
+                          className="rounded-[9px] px-2 py-1 text-[10px] font-bold bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 text-[var(--c-tertiary)] truncate"
+                        >
+                          <CalendarDays className="inline w-3 h-3 mr-1 -mt-0.5 text-[var(--c-secondary)]" />
+                          {googleEventTime(e)} · {e.title}
+                        </div>
+                      ))}
+
+                      {dayBlocks.length === 0 &&
+                        dayTasks.length === 0 &&
+                        dayMarkers.length === 0 &&
+                        dayGoogle.length === 0 && (
                         <p className="text-[10px] font-semibold text-[var(--c-muted)] italic">
                           Open day
                         </p>
@@ -1469,6 +1548,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     (t) => t.scheduledDate === date && t.status !== 'done'
                   ).length;
                   const dayMarkers = financeMarkers.filter((m) => m.date === date);
+                  const countGoogle = googleEvents.filter((e) => e.date === date).length;
 
                   return (
                     <button
@@ -1501,6 +1581,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         {countTasks > 0 && (
                           <span className="block text-[10px] font-extrabold text-[var(--c-primary)]">
                             {countTasks} task{countTasks === 1 ? '' : 's'}
+                          </span>
+                        )}
+                        {countGoogle > 0 && (
+                          <span className="block text-[10px] font-extrabold text-[var(--c-secondary)] truncate">
+                            {countGoogle} Google event{countGoogle === 1 ? '' : 's'}
                           </span>
                         )}
                         {dayMarkers.length > 0 && (

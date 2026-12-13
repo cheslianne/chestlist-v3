@@ -199,3 +199,15 @@ This log is the permanent record of every product and technical decision. Do not
   3. **On-device export reading:** the browser opens the ZIP with the user's password (`@zip.js/zip.js`, lazy-loaded), skips unused files (e.g. 50 MB of raw heart rate), and uploads only a ~70 KB `chestlist-huawei-summary` (`src/domain/huaweiExport.ts`). Raw files and the password never reach the server.
   4. **Storage:** daily steps stay in `daily_energy_logs.steps`; workouts in new server-only `fitness_activities` (no GPS); goal in `fitness_settings`.
 - **Consequences:** Strava can be added later as an extra activity source if the user subscribes; streak logic would not change. Health Service Kit cloud sync brings steps, sleep and recorded workouts (scope `activityrecord.read`) and catches up on missed days, so export imports are only needed for history before the connection.
+
+### ADR-028 — Read-Only Google Calendar via Secret iCal Link
+- **Date:** 2026-12-14
+- **Status:** Accepted (Extends `ADR-022`: still no Google OAuth or two-way sync)
+- **Context:** The user wants her Google Calendar in Planner. Google Calendar API OAuth for a personal app in "Testing" status expires its authorizations after 7 days, and publishing needs sensitive-scope verification. Google also offers each calendar a private "Secret address in iCal format".
+- **Decision:**
+  1. **One-way, read-only:** Google → Chestlist only, using the secret iCal link. Events show on `Planner → Calendar` (week & month) and `Planner → Today` with a Google tag; they are edited in Google, never by Chestlist.
+  2. **Live feed reader** (`src/domain/icsFeed.ts`): time zones (incl. DST), all-day & multi-day, DAILY/WEEKLY/MONTHLY/YEARLY repeats with INTERVAL/COUNT/UNTIL/BYDAY/BYMONTHDAY, EXDATE, RECURRENCE-ID overrides, cancellations; window 60 days back to 180 days ahead.
+  3. **Security:** the link is a credential → stored AES-256-GCM encrypted with the events in server-only `calendar_feeds`; never returned by the API; fetched only from `https://calendar.google.com/calendar/ical/...` with redirects refused (no SSRF).
+  4. **Refresh:** the Planner refreshes the feed when older than 30 minutes (waits up to 5 s, otherwise shows saved events); failures keep saved events and show a friendly error.
+- **Consequences:** Changes in Google appear within ~30 minutes. Chestlist time blocks do not appear in Google. If the user resets the secret address in Google, she pastes the new one.
+

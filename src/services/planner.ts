@@ -13,7 +13,9 @@ import {
 } from '../domain/planner';
 import type {
   DailyPlan,
+  ExternalCalendarEvent,
   FocusSessionRecord,
+  GoogleCalendarStatus,
   IcsPreviewEvent,
   PlannedVsActualReport,
   PlannerProject,
@@ -50,6 +52,10 @@ export interface PlannerDashboardPayload {
   projects: ProjectWithProgress[];
   focusSessions: FocusSessionRecord[];
   plannedVsActual: PlannedVsActualReport;
+  /** Connected Google Calendar (read-only, ADR-028). */
+  googleCalendar?: GoogleCalendarStatus;
+  /** Google events around the viewed month, split per day. */
+  googleEvents?: ExternalCalendarEvent[];
 }
 
 export interface IcsImportPreviewPayload {
@@ -337,6 +343,8 @@ export async function fetchPlannerDashboard(
       })),
       focusSessions,
       plannedVsActual,
+      googleCalendar: DEMO_GOOGLE_STATUS,
+      googleEvents: [],
     };
   }
 
@@ -833,4 +841,36 @@ export async function commitIcsImport(input: {
       color,
     }),
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Google Calendar (read-only iCal feed, ADR-028)
+// ---------------------------------------------------------------------------------------------
+
+const DEMO_GOOGLE_STATUS: GoogleCalendarStatus = {
+  connected: false,
+  calendarName: null,
+  lastSyncedAt: null,
+  lastError: null,
+  eventCount: 0,
+};
+
+const DEMO_GOOGLE_MESSAGE = 'Google Calendar can be connected after signing in to your real account.';
+
+export async function connectGoogleCalendar(url: string): Promise<GoogleCalendarStatus> {
+  if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
+  return apiRequest<GoogleCalendarStatus>('/planner/google-calendar', {
+    method: 'PUT',
+    body: JSON.stringify({ url }),
+  });
+}
+
+export async function refreshGoogleCalendar(): Promise<GoogleCalendarStatus> {
+  if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
+  return apiRequest<GoogleCalendarStatus>('/planner/google-calendar/sync', { method: 'POST' });
+}
+
+export async function disconnectGoogleCalendar(): Promise<GoogleCalendarStatus> {
+  if (await shouldUseDevDemoStore()) return DEMO_GOOGLE_STATUS;
+  return apiRequest<GoogleCalendarStatus>('/planner/google-calendar', { method: 'DELETE' });
 }

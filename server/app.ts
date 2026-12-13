@@ -41,6 +41,7 @@ import {
   type HuaweiScreenshotExtractor,
 } from './routes/energyCycle.ts';
 import { createPlannerRouter } from './routes/planner.ts';
+import type { CalendarFeedFetcher } from './services/calendarFeed.ts';
 import { createHabitsRouter } from './routes/habits.ts';
 import { createCompassRouter } from './routes/compass.ts';
 import { createBookshelfRouter } from './routes/bookshelf.ts';
@@ -49,6 +50,8 @@ import { createCompanionRouter } from './routes/companion.ts';
 import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
 
 export interface CreateAppOptions {
+  /** Google Calendar iCal downloader (tests inject a fake; defaults to calendar.google.com). */
+  calendarFeedFetcher?: CalendarFeedFetcher;
   config?: ServerConfig;
   notesStore?: NotesSecurityStore;
   lifeStore?: LifeStore;
@@ -236,6 +239,7 @@ export function createApp(options: CreateAppOptions = {}): {
     createPlannerRouter({
       store: lifeStore,
       authJwt,
+      calendarFetcher: options.calendarFeedFetcher,
     })
   );
 
