@@ -344,7 +344,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         }
 
         const snapshot =
-          params.entrySnapshot || entries.find((e) => e.id === params.entryId);
+          params.entrySnapshot || entriesRef.current.find((e) => e.id === params.entryId);
         if (snapshot) {
           await onSaveEntry(
             {
@@ -404,7 +404,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         }
 
         const snapshot =
-          params.entrySnapshot || entries.find((e) => e.id === params.entryId);
+          params.entrySnapshot || entriesRef.current.find((e) => e.id === params.entryId);
         if (snapshot) {
           try {
             await onSaveEntry(
@@ -596,9 +596,12 @@ export const NotesView: React.FC<NotesViewProps> = ({
         attachedSong: editorAttachedSong,
       });
 
-      activeEntryIdRef.current = saved.id;
-      setSelectedEntryId(saved.id);
-      setDraftId(createDraftId());
+      // Saved: clear the page for the next entry. The saved entry stays in the list and can be
+      // reopened anytime; any AI mood reading below keeps running for it in the background.
+      handleStartNewDraft();
+      setIsSongPanelOpen(false);
+      setIsLyricPickerOpen(false);
+      activeEntryIdRef.current = '';
 
       if (autoReadMoodOnSave && saved.moodSource !== 'user') {
         void runAiMoodReading({
