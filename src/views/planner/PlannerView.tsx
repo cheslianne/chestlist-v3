@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Star,
   CheckCircle2,
@@ -27,7 +29,7 @@ import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { BibleVerseCard } from '../../components/BibleVerseCard';
 import { ChecklistTab } from '../../components/ChecklistTab';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
-import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
+import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
 import { MAX_ICS_BYTES } from '../../domain/ics';
 import type { YearlyHabitDashboard } from '../../domain/habits';
@@ -68,6 +70,19 @@ import { HabitsSubView } from './HabitsSubView';
 import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
 import { cn } from '../../lib/cn';
+
+/** Same day in the month `delta` months away, clamped to that month's length (Jan 31 → Feb 28). */
+function shiftMonth(date: string, delta: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const index = y * 12 + (m - 1) + delta;
+  const ny = Math.floor(index / 12);
+  const nm = (index % 12) + 1;
+  const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+}
+
+const formatUtcDate = (date: string, opts: Intl.DateTimeFormatOptions) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
 
 /** Time label for a read-only Google Calendar event on one day. */
 function googleEventTime(e: ExternalCalendarEvent): string {
@@ -1426,6 +1441,56 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             </StitchCard>
           )}
 
+          {/* Week / month navigation */}
+          {(() => {
+            const today = getManilaDateString();
+            const isWeek = calendarMode === 'week';
+            const label = isWeek
+              ? `${formatUtcDate(weekDates[0], { month: 'short', day: 'numeric' })} – ${formatUtcDate(
+                  weekDates[6],
+                  { month: 'short', day: 'numeric', year: 'numeric' }
+                )}`
+              : formatUtcDate(selectedDate, { month: 'long', year: 'numeric' });
+            const step = (dir: -1 | 1) =>
+              onSelectDate(isWeek ? addCalendarDays(selectedDate, dir * 7) : shiftMonth(selectedDate, dir));
+            const showingToday = isWeek
+              ? weekDates.includes(today)
+              : selectedDate.slice(0, 7) === today.slice(0, 7);
+            return (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => step(-1)}
+                    aria-label={isWeek ? 'Previous week' : 'Previous month'}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    aria-label={isWeek ? 'Next week' : 'Next month'}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <h2
+                    className="ml-1.5 text-lg font-extrabold text-[var(--c-tertiary)]"
+                    aria-live="polite"
+                  >
+                    {label}
+                  </h2>
+                </div>
+                {!showingToday && (
+                  <StitchButton size="sm" variant="outlined" onClick={() => onSelectDate(today)}>
+                    Today
+                  </StitchButton>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Weekly or Monthly Calendar View */}
           {calendarMode === 'week' ? (
             <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5">
@@ -1526,9 +1591,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           ) : (
             <StitchCard className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                  Month View ({monthGrid.year}-{String(monthGrid.month).padStart(2, '0')})
-                </h2>
+                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Month View</h2>
                 <span className="text-xs font-bold text-[var(--c-muted)]">
                   Click any day to open it in Today
                 </span>

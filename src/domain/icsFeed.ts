@@ -385,6 +385,8 @@ export interface IcsFeedResult {
   events: ExternalCalendarEvent[];
   calendarName: string | null;
   truncated: boolean;
+  /** Diagnostics (counts only): events in the whole feed, repeating ones, edited occurrences. */
+  stats: { vevents: number; repeating: number; overrides: number };
 }
 
 export function parseIcsFeed(
@@ -556,7 +558,17 @@ export function parseIcsFeed(
       ? a.date.localeCompare(b.date)
       : (a.startMinute ?? -1) - (b.startMinute ?? -1) || a.title.localeCompare(b.title)
   );
-  return { events, calendarName, truncated };
+  const overrideCount = [...overrides.values()].reduce((n, list) => n + list.length, 0);
+  return {
+    events,
+    calendarName,
+    truncated,
+    stats: {
+      vevents: masters.length + overrideCount,
+      repeating: masters.filter((m) => m.rrule).length,
+      overrides: overrideCount,
+    },
+  };
 }
 
 function splitDate(date: string): [number, number, number] {

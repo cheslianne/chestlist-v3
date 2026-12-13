@@ -103,6 +103,13 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
               {timeAgo(status?.lastSyncedAt ?? null)} · Refreshes every 30 minutes
             </p>
           </div>
+          {!status?.lastError && (status?.eventCount ?? 0) === 0 && (
+            <p className="text-xs font-semibold text-[var(--c-tertiary)]">
+              No events found between 2 months ago and 6 months from now. If your events are in a
+              different Google calendar (for example a School or Work calendar), open that
+              calendar's settings instead and paste its own secret address.
+            </p>
+          )}
           {status?.lastError && (
             <p className="text-xs font-bold text-[var(--c-alert)]">{status.lastError}</p>
           )}

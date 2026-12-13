@@ -89,14 +89,20 @@ export const CALENDAR_ERROR_MESSAGES: Record<CalendarFeedError['code'], string> 
 };
 
 export function fetchAndParseFeed(text: string, today: string = getManilaDateString()) {
+  let parsed: ReturnType<typeof parseIcsFeed>;
   try {
-    return parseIcsFeed(text, {
+    parsed = parseIcsFeed(text, {
       fromDate: addCalendarDays(today, -SYNC_PAST_DAYS),
       toDate: addCalendarDays(today, SYNC_FUTURE_DAYS),
     });
   } catch {
     throw new CalendarFeedError('NOT_CALENDAR');
   }
+  // Counts only — never titles, times or the link (SECURITY.md §7)
+  console.info(
+    `[calendar-sync] feed bytes=${text.length} vevents=${parsed.stats.vevents} repeating=${parsed.stats.repeating} overrides=${parsed.stats.overrides} inWindowDays=${parsed.events.length}`
+  );
+  return parsed;
 }
 
 const inFlight = new Map<string, Promise<GoogleCalendarStatus>>();
