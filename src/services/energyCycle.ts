@@ -23,6 +23,7 @@ import {
   clampDailyStepGoal,
   computeFitnessStreak,
   DEFAULT_DAILY_STEP_GOAL,
+  nextWalkStreakMilestone,
 } from '../domain/fitness';
 import { HUAWEI_MIN_SCOPES, parseHuaweiImport } from '../domain/huawei';
 import type {
@@ -80,15 +81,18 @@ function buildDemoFitness(state: DemoEnergyState): FitnessDashboard {
   const activities = [...(state.fitnessActivities ?? [])].sort((a, b) =>
     a.startAt < b.startAt ? 1 : -1
   );
+  const streak = computeFitnessStreak({
+    today: getManilaDateString(),
+    goalSteps: settings.dailyStepGoal,
+    days: Object.values(state.logs).map((l) => ({ date: l.logDate, steps: l.steps })),
+    activityDates: activities.map((a) => a.activityDate),
+  });
   return {
     settings,
-    streak: computeFitnessStreak({
-      today: getManilaDateString(),
-      goalSteps: settings.dailyStepGoal,
-      days: Object.values(state.logs).map((l) => ({ date: l.logDate, steps: l.steps })),
-      activityDates: activities.map((a) => a.activityDate),
-    }),
+    streak,
     recentActivities: activities.slice(0, 5),
+    nextMilestone: nextWalkStreakMilestone(streak.currentStreak),
+    newRewards: [],
   };
 }
 

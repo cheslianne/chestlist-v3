@@ -360,6 +360,20 @@ function ChestlistApp() {
     void reloadLifeData(selectedDate);
   }, [isAuthenticated, selectedDate, reloadLifeData]);
 
+  // Celebrate walking-streak milestones (Stars are awarded server-side, once per streak run)
+  const celebratedRewardsRef = useRef<string>('');
+  useEffect(() => {
+    const rewards = energyData?.fitness?.newRewards ?? [];
+    if (rewards.length === 0) return;
+    const key = rewards.map((r) => r.days).join(',');
+    if (celebratedRewardsRef.current === key) return;
+    celebratedRewardsRef.current = key;
+    const top = rewards[rewards.length - 1];
+    const stars = rewards.reduce((sum, r) => sum + r.stars, 0);
+    showToast(`🔥 ${top.days}-day walking streak! Chesty earned ${stars} ★`);
+    void reloadCompanion();
+  }, [energyData, showToast, reloadCompanion]);
+
   // Automatic Huawei Health sync: on sign-in and whenever Chestlist comes back into view.
   // The server skips it if a sync ran in the last 15 minutes, so this stays cheap.
   const selectedDateRef = useRef(selectedDate);

@@ -556,14 +556,25 @@ export interface FitnessStreakSummary {
   todaySteps: number | null;
   todayDone: boolean;
   streakAtRisk: boolean;
+  /** First day of the current streak run (null when there is no current streak). */
+  currentStreakStartDate: string | null;
   lastActiveDate: string | null;
   last7Days: FitnessWeekDay[];
+}
+
+export interface WalkStreakMilestone {
+  days: number;
+  stars: number;
 }
 
 export interface FitnessDashboard {
   settings: FitnessSettings;
   streak: FitnessStreakSummary;
   recentActivities: FitnessActivity[];
+  /** Next Chesty Stars milestone for the current streak (null after the last one). */
+  nextMilestone: WalkStreakMilestone | null;
+  /** Milestones whose Stars were just awarded by this request (for a celebration toast). */
+  newRewards: WalkStreakMilestone[];
 }
 
 export interface CycleSettings {
@@ -916,6 +927,7 @@ export type RewardEventKind =
   | 'sunday_reset'
   | 'savings_deposit'
   | 'closet_unlock'
+  | 'walk_streak'
   | 'bonus';
 
 export interface ChestyStageInfo {

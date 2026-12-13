@@ -5,7 +5,7 @@
  * Manila day ends, and simply grows by one once today qualifies.
  */
 
-import type { FitnessStreakSummary, FitnessWeekDay } from '../types';
+import type { FitnessStreakSummary, FitnessWeekDay, WalkStreakMilestone } from '../types';
 
 import { addCalendarDays } from './dates';
 
@@ -13,6 +13,35 @@ export const DEFAULT_DAILY_STEP_GOAL = 5000;
 export const MIN_DAILY_STEP_GOAL = 1000;
 export const MAX_DAILY_STEP_GOAL = 50000;
 export const FITNESS_HISTORY_DAYS = 400;
+
+/**
+ * Chesty Stars for walking streaks (scaled to the existing ledger: check-in 5, habit bloom 10,
+ * Sunday Reset 15). Each streak run earns each milestone once; a new run can earn them again.
+ */
+export const WALK_STREAK_MILESTONES: readonly WalkStreakMilestone[] = [
+  { days: 7, stars: 20 },
+  { days: 30, stars: 60 },
+  { days: 100, stars: 150 },
+];
+
+export interface WalkStreakRewardDue extends WalkStreakMilestone {
+  dedupeKey: string;
+  label: string;
+}
+
+/** Milestones the current streak has reached, keyed to the run's start date for idempotency. */
+export function dueWalkStreakRewards(streak: FitnessStreakSummary): WalkStreakRewardDue[] {
+  if (!streak.currentStreakStartDate) return [];
+  return WALK_STREAK_MILESTONES.filter((m) => streak.currentStreak >= m.days).map((m) => ({
+    ...m,
+    dedupeKey: `walk_streak:${m.days}:${streak.currentStreakStartDate}`,
+    label: `${m.days}-day walking streak`,
+  }));
+}
+
+export function nextWalkStreakMilestone(currentStreak: number): WalkStreakMilestone | null {
+  return WALK_STREAK_MILESTONES.find((m) => m.days > currentStreak) ?? null;
+}
 
 export interface FitnessDayInput {
   date: string; // YYYY-MM-DD
@@ -56,8 +85,10 @@ export function computeFitnessStreak(input: {
 
   let currentStreak = 0;
   let cursor = todayDone ? input.today : addCalendarDays(input.today, -1);
+  let currentStreakStartDate: string | null = null;
   while (qualifies(cursor)) {
     currentStreak += 1;
+    currentStreakStartDate = cursor;
     cursor = addCalendarDays(cursor, -1);
   }
 
@@ -91,6 +122,7 @@ export function computeFitnessStreak(input: {
     todaySteps: stepsByDate.get(input.today) ?? null,
     todayDone,
     streakAtRisk: currentStreak > 0 && !todayDone,
+    currentStreakStartDate,
     lastActiveDate: qualifyingDates.length > 0 ? qualifyingDates[qualifyingDates.length - 1] : null,
     last7Days,
   };

@@ -183,6 +183,7 @@ export function createApp(options: CreateAppOptions = {}): {
       authJwt,
       aiLimiter,
       huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
+      rewardStore: phaseFStore,
     })
   );
 

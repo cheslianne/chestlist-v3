@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
   - The Huawei import now takes the password-protected `HUAWEI_HEALTH` ZIP directly: it is opened in the browser (`src/lib/huaweiExportReader.ts`, lazy `@zip.js/zip.js`) and only a small daily summary is uploaded. Imports a full year of steps, sleep stages, resting HR, stress, and workouts in a few seconds.
   - `GET /api/v1/energy-cycle/fitness`, `PUT /api/v1/energy-cycle/fitness/settings`, bulk day upserts, and migration `20261213000300_fitness_streak.sql` (`fitness_activities`, `fitness_settings`).
 
+### Added (Chesty Stars for walking streaks)
+- Chesty earns **20 ★ at 7 days, 60 ★ at 30 days and 150 ★ at 100 days** of walking streak, awarded server-side whenever the streak is computed and paid once per streak run (ledger dedupe key `walk_streak:<days>:<run start date>`). A toast celebrates it, and the Walking Streak card shows the next milestone. Migration `20261214000100_walk_streak_rewards.sql` adds the `walk_streak` reward kind.
+
 ### Added (Huawei cloud sync)
 - **Catch-up sync:** the first sync after connecting fills every day since your last export import; later syncs fill every day since the last sync (max 30 days), so opening Chestlist after a break leaves no gaps.
 - **Workouts from the cloud:** recorded walks, runs, hikes and rides sync automatically (new read scope `activityrecord.read`), without duplicating workouts already imported from the export.

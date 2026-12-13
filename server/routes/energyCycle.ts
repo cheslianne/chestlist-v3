@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { ServerConfig } from '../config.ts';
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
+import type { PhaseFStore } from '../services/phaseFStore.ts';
 import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
 import {
   buildCycleCalendarMap,
@@ -25,6 +26,8 @@ import {
 import {
   clampDailyStepGoal,
   computeFitnessStreak,
+  dueWalkStreakRewards,
+  nextWalkStreakMilestone,
   FITNESS_HISTORY_DAYS,
   MAX_DAILY_STEP_GOAL,
   MIN_DAILY_STEP_GOAL,
@@ -51,10 +54,13 @@ const RECENT_ACTIVITIES_LIMIT = 5;
  * Fitness streak is always measured against the real Manila "today" (not the date being viewed),
  * so browsing an older day never changes the 🔥 count.
  */
+export type WalkStreakRewardStore = Pick<PhaseFStore, 'appendRewardEvent'>;
+
 export async function buildFitnessDashboard(
   store: LifeStore,
   userId: string,
-  today: string = getManilaDateString()
+  today: string = getManilaDateString(),
+  rewardStore?: WalkStreakRewardStore
 ): Promise<FitnessDashboard> {
   const fromDate = addCalendarDays(today, -(FITNESS_HISTORY_DAYS - 1));
   const [settings, stepDays, activities] = await Promise.all([
@@ -68,7 +74,33 @@ export async function buildFitnessDashboard(
     days: stepDays,
     activityDates: activities.map((a) => a.activityDate),
   });
-  return { settings, streak, recentActivities: activities.slice(0, RECENT_ACTIVITIES_LIMIT) };
+
+  // Chesty Stars for streak milestones. Idempotent: the ledger's dedupe key (milestone + run
+  // start date) means each milestone pays once per streak run, however often this runs.
+  const newRewards: FitnessDashboard['newRewards'] = [];
+  if (rewardStore) {
+    for (const due of dueWalkStreakRewards(streak)) {
+      try {
+        const { inserted } = await rewardStore.appendRewardEvent(userId, {
+          kind: 'walk_streak',
+          deltaStars: due.stars,
+          label: due.label,
+          dedupeKey: due.dedupeKey,
+        });
+        if (inserted) newRewards.push({ days: due.days, stars: due.stars });
+      } catch {
+        // Rewards are a bonus; never let them break the fitness section.
+      }
+    }
+  }
+
+  return {
+    settings,
+    streak,
+    recentActivities: activities.slice(0, RECENT_ACTIVITIES_LIMIT),
+    nextMilestone: nextWalkStreakMilestone(streak.currentStreak),
+    newRewards,
+  };
 }
 
 const fitnessSettingsSchema = z.object({
@@ -334,8 +366,10 @@ export function createEnergyCycleRouter(options: {
   authJwt: RequestHandler;
   aiLimiter: RequestHandler;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
+  /** Chesty Stars ledger for walking-streak milestones (optional). */
+  rewardStore?: WalkStreakRewardStore;
 }): Router {
-  const { config, store, authJwt, aiLimiter } = options;
+  const { config, store, authJwt, aiLimiter, rewardStore } = options;
   const extractHuaweiScreenshot =
     options.huaweiScreenshotExtractor ?? createDefaultHuaweiExtractor(config);
 
@@ -368,7 +402,7 @@ export function createEnergyCycleRouter(options: {
         store.getLatestAiEnergyInsight(userId, 'pattern_report'),
         // Optional section: a fitness failure (e.g. migration not applied yet) must never
         // take down the rest of Energy & Cycle.
-        buildFitnessDashboard(store, userId).catch(() => null),
+        buildFitnessDashboard(store, userId, undefined, rewardStore).catch(() => null),
       ]);
 
       const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
@@ -865,7 +899,7 @@ export function createEnergyCycleRouter(options: {
   // 5c. Fitness Streak (ADR-027): current/best 🔥 streak + personal daily step goal
   router.get('/fitness', authJwt, async (req: AuthenticatedRequest, res: Response) => {
     try {
-      res.json({ data: await buildFitnessDashboard(store, req.authUser!.id), error: null });
+      res.json({ data: await buildFitnessDashboard(store, req.authUser!.id, undefined, rewardStore), error: null });
     } catch {
       res.status(500).json({
         data: null,
@@ -891,7 +925,7 @@ export function createEnergyCycleRouter(options: {
       await store.upsertFitnessSettings(userId, {
         dailyStepGoal: clampDailyStepGoal(parsed.data.dailyStepGoal),
       });
-      res.json({ data: await buildFitnessDashboard(store, userId), error: null });
+      res.json({ data: await buildFitnessDashboard(store, userId, undefined, rewardStore), error: null });
     } catch {
       res.status(500).json({
         data: null,

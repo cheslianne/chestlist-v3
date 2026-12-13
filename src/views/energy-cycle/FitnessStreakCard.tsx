@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Flame, Footprints, Loader2, Pencil } from 'lucide-react';
+import { Flame, Footprints, Loader2, Pencil, Star } from 'lucide-react';
 
 import type { FitnessActivity, FitnessActivityKind, FitnessDashboard } from '../../types';
 
@@ -64,7 +64,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
     );
   }
 
-  const { streak, settings, recentActivities } = fitness;
+  const { streak, settings, recentActivities, nextMilestone } = fitness;
   const goal = settings.dailyStepGoal;
   const todayPct = streak.todaySteps != null ? (streak.todaySteps / goal) * 100 : 0;
   const hasAnyData = streak.lastActiveDate != null || streak.last7Days.some((d) => d.steps != null);
@@ -202,6 +202,17 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
               : 'Reach your goal or log a walk today to start a new streak.'}
         </p>
       </div>
+
+      {nextMilestone && (
+        <p className="text-[11px] font-bold text-[var(--c-muted)] flex items-center gap-1.5">
+          <Star className="w-3.5 h-3.5 text-[var(--c-primary-btn)] fill-current shrink-0" />
+          <span>
+            {nextMilestone.days - streak.currentStreak} more{' '}
+            {nextMilestone.days - streak.currentStreak === 1 ? 'day' : 'days'} to a{' '}
+            {nextMilestone.days}-day streak: Chesty earns {nextMilestone.stars} ★
+          </span>
+        </p>
+      )}
 
       <div className="grid grid-cols-7 gap-1.5" aria-label="Last 7 days">
         {streak.last7Days.map((day) => (

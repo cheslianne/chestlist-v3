@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { addCalendarDays } from '../../../src/domain/dates';
 import {
   clampDailyStepGoal,
   computeFitnessStreak,
   DEFAULT_DAILY_STEP_GOAL,
+  dueWalkStreakRewards,
+  nextWalkStreakMilestone,
 } from '../../../src/domain/fitness';
 
 const days = (entries: Array<[string, number | null]>) =>
@@ -112,5 +115,37 @@ describe('Domain: fitness streak', () => {
     expect(clampDailyStepGoal(10)).toBe(1000);
     expect(clampDailyStepGoal(900000)).toBe(50000);
     expect(clampDailyStepGoal('abc')).toBe(DEFAULT_DAILY_STEP_GOAL);
+  });
+});
+
+describe('Domain: walking-streak Chesty rewards', () => {
+  const streakOf = (n: number, today = '2026-12-14') =>
+    computeFitnessStreak({
+      today,
+      goalSteps: 5000,
+      days: Array.from({ length: n }, (_, i) => ({
+        date: addCalendarDays(today, -i),
+        steps: 6000,
+      })),
+      activityDates: [],
+    });
+
+  it('tracks the first day of the current streak run', () => {
+    expect(streakOf(3).currentStreakStartDate).toBe('2026-12-12');
+    expect(streakOf(0).currentStreakStartDate).toBeNull();
+  });
+
+  it('pays each reached milestone, keyed to the run start so it pays once per run', () => {
+    expect(dueWalkStreakRewards(streakOf(6))).toEqual([]);
+    expect(dueWalkStreakRewards(streakOf(31)).map((r) => [r.days, r.stars, r.dedupeKey])).toEqual([
+      [7, 20, 'walk_streak:7:2026-11-14'],
+      [30, 60, 'walk_streak:30:2026-11-14'],
+    ]);
+  });
+
+  it('points to the next milestone', () => {
+    expect(nextWalkStreakMilestone(0)).toEqual({ days: 7, stars: 20 });
+    expect(nextWalkStreakMilestone(7)).toEqual({ days: 30, stars: 60 });
+    expect(nextWalkStreakMilestone(100)).toBeNull();
   });
 });

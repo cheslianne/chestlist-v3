@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../server/app';
 import { loadServerConfig } from '../../server/config';
 import { InMemoryLifeStore } from '../../server/services/lifeStore';
+import { InMemoryPhaseFStore } from '../../server/services/phaseFStore';
 import { addCalendarDays, getManilaDateString } from '../../src/domain/dates';
 import { HUAWEI_SUMMARY_FORMAT } from '../../src/domain/huaweiExport';
 
@@ -16,13 +17,15 @@ function setup() {
   const encKey = crypto.randomBytes(32).toString('hex');
   const config = loadServerConfig({ NODE_ENV: 'test', DIARY_ENCRYPTION_KEY: encKey });
   const lifeStore = new InMemoryLifeStore(encKey);
+  const phaseFStore = new InMemoryPhaseFStore(crypto.randomBytes(32).toString('hex'));
   const { app } = createApp({
     config,
     lifeStore,
+    phaseFStore,
     enableRateLimits: false,
     verifyToken: async (token) => USERS[token] ?? null,
   });
-  return { app, lifeStore };
+  return { app, lifeStore, phaseFStore };
 }
 
 const today = getManilaDateString();
@@ -158,5 +161,28 @@ describe('Integration: Huawei export import + fitness streak (ADR-027)', () => {
           .send({ dailyStepGoal: 6000 })
       ).status
     ).toBe(401);
+  });
+
+  it('awards Chesty Stars once per milestone per streak run', async () => {
+    const { app, lifeStore, phaseFStore } = setup();
+    for (let i = 0; i < 8; i += 1) {
+      await lifeStore.upsertDailyEnergyLog('user-a', day(-i), { steps: 7000 });
+    }
+
+    const first = await request(app)
+      .get('/api/v1/energy-cycle/fitness')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(first.body.data.streak.currentStreak).toBe(8);
+    expect(first.body.data.newRewards).toEqual([{ days: 7, stars: 20 }]);
+    expect(first.body.data.nextMilestone).toEqual({ days: 30, stars: 60 });
+
+    // Loading again (e.g. the dashboard) never pays twice
+    const again = await request(app)
+      .get('/api/v1/energy-cycle/dashboard')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(again.body.data.fitness.newRewards).toEqual([]);
+
+    const events = await phaseFStore.listRewardEvents('user-a');
+    expect(events.filter((e) => e.kind === 'walk_streak').map((e) => e.deltaStars)).toEqual([20]);
   });
 });
