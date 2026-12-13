@@ -558,6 +558,15 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <p className="max-w-md mx-auto leading-relaxed text-[11px]">
           Your data is encrypted in transit and at rest. Export or delete it anytime.
         </p>
+        <nav aria-label="Legal" className="flex items-center justify-center gap-3 text-[11px] font-bold">
+          <a href="/privacy" className="underline hover:text-[var(--color-primary)]">
+            Privacy Policy
+          </a>
+          <span aria-hidden="true">•</span>
+          <a href="/terms" className="underline hover:text-[var(--color-primary)]">
+            Terms of Service
+          </a>
+        </nav>
       </footer>
     </div>
   );

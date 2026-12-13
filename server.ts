@@ -23,7 +23,8 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    // extensions: /privacy and /terms serve privacy.html and terms.html (static, no JS needed)
+    app.use(express.static(distDir, { extensions: ['html'] }));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });

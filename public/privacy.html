@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Privacy Policy · Chestlist</title>
+<meta name="description" content="How Chestlist collects, uses, stores and deletes your data, including data from Google Calendar." />
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #f4ece8; color: #3b2a24; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 22px 64px; }
+  a { color: #a54e35; }
+  header a { text-decoration: none; font-weight: 800; color: #a54e35; }
+  h1 { font-size: 2rem; margin: 18px 0 4px; }
+  h2 { font-size: 1.15rem; margin: 30px 0 6px; }
+  .muted { color: #7a6a63; font-size: .9rem; }
+  .card { background: #fbf7f5; border: 1px solid #e6d8d1; border-radius: 16px; padding: 4px 22px 18px; margin-top: 22px; }
+  li { margin: 4px 0; }
+  footer { margin-top: 36px; font-size: .85rem; color: #7a6a63; }
+</style>
+</head>
+<body>
+<main>
+<header><a href="/">Chestlist</a></header>
+
+<h1>Privacy Policy</h1>
+<p class="muted">Last updated: December 14, 2026</p>
+
+<p>Chestlist (<a href="https://chestlist.onrender.com">chestlist.onrender.com</a>) is a personal life and finance app: a budget, expense, savings and debt tracker, a planner, a password-protected diary, and an energy and fitness log. This policy explains what data Chestlist collects, why, how it is protected, and how you can delete it. Chestlist follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
+
+<div class="card">
+<h2>1. Data you enter</h2>
+<ul>
+  <li><strong>Account:</strong> your email address and name, used to sign you in.</li>
+  <li><strong>Money:</strong> budgets, expenses, savings goals and debts you type in.</li>
+  <li><strong>Planner:</strong> tasks, time blocks, habits and goals.</li>
+  <li><strong>Diary:</strong> entries you write. Diary text is encrypted (AES-256-GCM) before it is stored and needs your PIN to open.</li>
+  <li><strong>Health and fitness:</strong> steps, sleep, resting heart rate, stress and workouts that you import from a Huawei Health export or connect from Huawei Health. This is sensitive personal information and is stored encrypted or server-only.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>2. Data from Google Calendar</h2>
+<p>If you choose <strong>Sign in with Google</strong> on the Planner page, Chestlist asks Google for read-only access with two permissions:</p>
+<ul>
+  <li><code>calendar.calendarlist.readonly</code>: the names and colours of the calendars you show in Google Calendar (for example your own calendar, Holidays in the Philippines, birthdays).</li>
+  <li><code>calendar.events.readonly</code>: the title, date, time, location and type (for example "birthday") of events in those calendars, from about 2 months ago to about 13 months ahead.</li>
+</ul>
+<p><strong>How it is used:</strong> only to show your Google events, birthdays and holidays on your own Chestlist Planner calendar. Chestlist cannot create, change or delete anything in Google Calendar.</p>
+<p><strong>How it is stored:</strong> the Google access token and the copied events are encrypted (AES-256-GCM) on Chestlist's server database and are never shown to anyone else. They are refreshed about every 30 minutes while you use the app.</p>
+<p><strong>Sharing:</strong> Google Calendar data is not sold, not shared with anyone, not used for advertising, and not used to train or improve AI or machine-learning models. People do not read it, except when you ask for help with your own account or when the law requires it.</p>
+<p><strong>Limited Use:</strong> Chestlist's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<p><strong>Removing access:</strong> choose <strong>Disconnect</strong> in Planner → Calendar → Google Calendar. Chestlist then deletes the copied events and the token and asks Google to revoke its access. You can also remove Chestlist at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+</div>
+
+<div class="card">
+<h2>3. AI features</h2>
+<p>Some features (for example a diary mood reading or song suggestions) send the text you choose to an AI service (Google Gemini, or a backup AI provider) to create a reply. Google Calendar data is never sent to any AI service.</p>
+</div>
+
+<div class="card">
+<h2>4. Where data is kept and who can see it</h2>
+<ul>
+  <li>Data is stored with Supabase (database and sign-in) and the app runs on Render. Both are service providers that store data for Chestlist only.</li>
+  <li>All traffic uses HTTPS. Sensitive data (diary text, health data, calendar data and connection tokens) is encrypted at rest.</li>
+  <li>Only you can see your data after you sign in. Server logs record counts and status only, never your entries, events or tokens.</li>
+  <li>Chestlist does not sell data and does not show ads.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>5. Keeping and deleting your data</h2>
+<p>Your data stays until you delete it. You can disconnect Google Calendar or Huawei Health at any time, export your data from Settings, and delete individual entries in the app. To delete your whole account and all its data, email the contact address below; it is removed from the database within 30 days.</p>
+</div>
+
+<div class="card">
+<h2>6. Your rights and contact</h2>
+<p>Under the Data Privacy Act you may ask to see, correct or delete your personal data, or object to its processing. Contact: <a href="mailto:__EMAIL__">__EMAIL__</a>.</p>
+<p>If this policy changes, the date at the top will be updated.</p>
+</div>
+
+<footer><a href="/">Home</a> · <a href="/terms">Terms of Service</a></footer>
+</main>
+</body>
+</html>
