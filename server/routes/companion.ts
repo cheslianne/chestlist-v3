@@ -33,6 +33,41 @@ const MILESTONE_REWARDS = {
   savings_deposit: { stars: SAVINGS_DEPOSIT_STARS, label: 'Alkansya Savings Deposit' },
 } as const;
 
+/**
+ * Chesty's calm daily check-in: +5 Stars and the streak, once per Manila day. Shared by the
+ * Chesty card and the night check-in (ADR-030), so both feed one streak.
+ */
+export async function performCalmCheckin(
+  store: Pick<PhaseFStore, 'getCompanionProfile' | 'appendRewardEvent' | 'upsertCompanionProfile'>,
+  userId: string,
+  todayStr = getManilaDateString()
+) {
+  const current = await store.getCompanionProfile(userId);
+  const streak = computeNextCheckinStreak({
+    todayStr,
+    lastCheckinDate: current.lastCheckinDate,
+    currentStreak: current.currentStreak,
+    bestStreak: current.bestStreak,
+  });
+
+  let starsAwarded = 0;
+  if (!streak.alreadyCheckedInToday) {
+    const resEvent = await store.appendRewardEvent(userId, {
+      kind: 'daily_checkin',
+      deltaStars: DAILY_CHECKIN_STARS,
+      label: `Daily calm check-in (${todayStr})`,
+      dedupeKey: `daily_checkin:${todayStr}`,
+    });
+    if (resEvent.inserted) starsAwarded = DAILY_CHECKIN_STARS;
+    await store.upsertCompanionProfile(userId, {
+      currentStreak: streak.currentStreak,
+      bestStreak: streak.bestStreak,
+      lastCheckinDate: streak.lastCheckinDate,
+    });
+  }
+  return { streak, starsAwarded };
+}
+
 async function buildCompanionDashboard(
   store: PhaseFStore,
   userId: string
@@ -89,32 +124,7 @@ export function createCompanionRouter(options: {
   router.post('/checkin', authJwt, async (req: AuthenticatedRequest, res: Response) => {
     try {
       const userId = req.authUser!.id;
-      const todayStr = getManilaDateString();
-      const current = await store.getCompanionProfile(userId);
-      const streak = computeNextCheckinStreak({
-        todayStr,
-        lastCheckinDate: current.lastCheckinDate,
-        currentStreak: current.currentStreak,
-        bestStreak: current.bestStreak,
-      });
-
-      let starsAwarded = 0;
-      if (!streak.alreadyCheckedInToday) {
-        const resEvent = await store.appendRewardEvent(userId, {
-          kind: 'daily_checkin',
-          deltaStars: DAILY_CHECKIN_STARS,
-          label: `Daily calm check-in (${todayStr})`,
-          dedupeKey: `daily_checkin:${todayStr}`,
-        });
-        if (resEvent.inserted) {
-          starsAwarded = DAILY_CHECKIN_STARS;
-        }
-        await store.upsertCompanionProfile(userId, {
-          currentStreak: streak.currentStreak,
-          bestStreak: streak.bestStreak,
-          lastCheckinDate: streak.lastCheckinDate,
-        });
-      }
+      const { streak, starsAwarded } = await performCalmCheckin(store, userId);
 
       const dashboard = await buildCompanionDashboard(store, userId);
       res.json({

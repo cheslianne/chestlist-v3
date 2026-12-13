@@ -223,3 +223,14 @@ This log is the permanent record of every product and technical decision. Do not
   5. **Expired access:** a `401`/`invalid_grant` keeps saved events, sets `needsReconnect`, and the card shows "Reconnect with Google".
 - **Consequences:** Birthdays, holidays and shared calendars appear with Google's colours, refreshed every 30 minutes. Requires `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` on Render; without them the card falls back to the iCal link.
 
+
+### ADR-030 — Daily Check-ins, Year Grids and the Wrapped Data Model
+- **Status:** Accepted (2026-12-14)
+- **Context:** Ches wants bullet-journal style trackers inside Chestlist, feeding a Spotify-Wrapped style year review (plan: project doc `TRACKERS_AND_WRAPPED.md`).
+- **Decision:**
+  1. **Two check-ins a day.** Morning: sleep quality 1–5, energy 1–5, top 1–3 priorities. Night: 1–3 of 9 emotions (Joy, Sadness, Anger, Fear, Disgust, Anxiety, Envy, Ennui, Embarrassment; first = main), crying (count), one daily positive, song of the day (title/artist), water, habits (studied, prayed/meditated, read + book title), priorities done, screen time (typed from Digital Wellbeing), moments (friends, new place, fast food / milk tea).
+  2. **Storage:** one `daily_checkins` row per user per Manila day; structured answers as plain columns for grids and Wrapped stats, free text AES-256-GCM encrypted (`private_ciphertext`). Server-only table. The year endpoint never returns free text.
+  3. **One streak:** finishing tonight's night check-in for the first time runs Chesty's existing calm daily check-in (+5 ★, shared streak). Editing past days never pays Stars; future days are rejected.
+  4. **Year grids** live in Energy & Cycle → Trackers (the app keeps exactly 5 spaces, ADR-025). Sleep hours and steps come from Huawei automatically.
+  5. **Emotion visuals:** Chestlist's own colour palette and labels; original emotion characters come with the UI/UX redesign. No film characters or artwork are used.
+- **Consequences:** Wrapped, insights and mini-Wrapped (later steps) read from this table plus existing energy, fitness and money data.

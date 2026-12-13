@@ -1,0 +1,130 @@
+import crypto from 'node:crypto';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../server/app';
+import { loadServerConfig } from '../../server/config';
+import { InMemoryLifeStore } from '../../server/services/lifeStore';
+import { getManilaDateString, addCalendarDays } from '../../src/domain/dates';
+
+function setup() {
+  const key = crypto.randomBytes(32).toString('hex');
+  const lifeStore = new InMemoryLifeStore(key);
+  const { app } = createApp({
+    config: loadServerConfig({ NODE_ENV: 'test', DIARY_ENCRYPTION_KEY: key }),
+    lifeStore,
+    enableRateLimits: false,
+    verifyToken: async (t) =>
+      t === 'b' ? { id: 'user-b', email: 'b@x.y' } : { id: 'user-a', email: 'a@x.y' },
+  });
+  return { app, lifeStore };
+}
+const as = (t = 'a') => ({ Authorization: `Bearer ${t}` });
+const today = getManilaDateString();
+
+describe('Integration: daily check-ins (ADR-030)', () => {
+  it('saves morning then night, shows Huawei values, and pays Chesty once', async () => {
+    const { app, lifeStore } = setup();
+    await lifeStore.upsertDailyEnergyLog('user-a', today, { sleepMinutes: 412, steps: 6100 });
+
+    const empty = await request(app).get(`/api/v1/checkins/day?date=${today}`).set(as());
+    expect(empty.status).toBe(200);
+    expect(empty.body.data.checkin.morningDoneAt).toBeNull();
+    expect(empty.body.data.auto).toMatchObject({ sleepMinutes: 412, steps: 6100 });
+
+    const morning = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({
+        part: 'morning',
+        sleepQuality: 4,
+        energy: 3,
+        priorities: [{ text: 'Capstone docs' }, { text: '' }],
+      });
+    expect(morning.status).toBe(200);
+    expect(morning.body.data.checkin.priorities).toEqual([{ text: 'Capstone docs', done: false }]);
+    expect(morning.body.data.checkin.morningDoneAt).toBeTruthy();
+    expect(morning.body.data.starsAwarded).toBe(0);
+
+    const night = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({
+        part: 'night',
+        emotions: ['joy', 'fear', 'anxiety'],
+        criedCount: 1,
+        positive: 'Finished chapter 3!',
+        song: { title: 'Some Song', artist: 'Some Artist' },
+        priorities: [{ text: 'Capstone docs', done: true }],
+        habits: { studied: true, read: false },
+        screenTimeMinutes: 245,
+        moments: { fastFood: true },
+      });
+    expect(night.status).toBe(200);
+    expect(night.body.data.checkin).toMatchObject({
+      sleepQuality: 4,
+      emotions: ['joy', 'fear', 'anxiety'],
+      criedCount: 1,
+      positive: 'Finished chapter 3!',
+      habits: { studied: true, prayed: null, read: false },
+    });
+    expect(night.body.data.starsAwarded).toBe(5);
+    expect(night.body.data.streak.current).toBe(1);
+
+    // Editing tonight again doesn't pay twice
+    const again = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({ part: 'night', waterGlasses: 6 });
+    expect(again.body.data.starsAwarded).toBe(0);
+    expect(again.body.data.checkin.emotions).toEqual(['joy', 'fear', 'anxiety']);
+  });
+
+  it('rejects bad answers and future days', async () => {
+    const { app } = setup();
+    const tooMany = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({ part: 'night', emotions: ['joy', 'fear', 'anger', 'envy'] });
+    expect(tooMany.status).toBe(400);
+    const unknown = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({ part: 'night', emotions: ['happy'] });
+    expect(unknown.status).toBe(400);
+    const future = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({ part: 'morning', date: addCalendarDays(today, 1), energy: 3 });
+    expect(future.status).toBe(400);
+  });
+
+  it('builds the year grid without free text, and keeps users apart', async () => {
+    const { app, lifeStore } = setup();
+    const yesterday = addCalendarDays(today, -1);
+    await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({ part: 'edit', date: yesterday, emotions: ['sadness'], positive: 'secret line' });
+    await lifeStore.upsertDailyEnergyLog('user-a', today, { steps: 9000 });
+
+    const year =
+      today.slice(0, 4) === yesterday.slice(0, 4)
+        ? Number(today.slice(0, 4))
+        : Number(yesterday.slice(0, 4));
+    const res = await request(app).get(`/api/v1/checkins/year?year=${year}`).set(as());
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain('secret line');
+    expect(
+      res.body.data.days.find((d: { logDate: string }) => d.logDate === yesterday).emotions
+    ).toEqual(['sadness']);
+
+    const other = await request(app).get(`/api/v1/checkins/year?year=${year}`).set(as('b'));
+    expect(other.body.data.days).toEqual([]);
+  });
+
+  it('requires sign-in', async () => {
+    const { app } = setup();
+    const res = await request(app).get('/api/v1/checkins/day');
+    expect(res.status).toBe(401);
+  });
+});

@@ -130,3 +130,8 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `PATCH /api/v1/companion/profile` — Renames Chesty (`1..32` chars) or equips owned Closet items (`403 CLOSET_ITEM_LOCKED` otherwise).
   - `POST /api/v1/companion/closet/:itemId/unlock` — Verifies balance (`409 INSUFFICIENT_STARS`), appends negative `closet_unlock` ledger row, unlocks item, and auto-equips it.
 - **Data Ownership & Jobs:** `POST/GET /api/v1/exports`, `POST /api/v1/reset/calm`, `DELETE /api/v1/me`, and `X-Jobs-Secret`-protected `/api/v1/jobs/weekly-rollover`, `/api/v1/jobs/debt-reminders`, `/api/v1/jobs/huawei-sync`, `/api/v1/jobs/cleanup`.
+
+## Daily check-ins (ADR-030)
+- `GET /api/v1/checkins/day?date=YYYY-MM-DD` → `{ checkin, auto: { sleepMinutes, deepSleepMinutes, steps }, streak: { current, best } }`
+- `PUT /api/v1/checkins/day` body `{ date?, part: 'morning'|'night'|'edit', sleepQuality?, energy?, priorities?[≤3], emotions?[≤3 of 9], criedCount?, positive?, song?, waterGlasses?, screenTimeMinutes?, habits?, bookTitle?, moments? }` → same as GET plus `starsAwarded`. `400 INVALID_CHECKIN` for unknown/too many emotions, out-of-range values or a future date.
+- `GET /api/v1/checkins/year?year=YYYY` → `{ year, days: CheckinGridDay[] }` (no free text).

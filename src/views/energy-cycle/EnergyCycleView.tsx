@@ -79,6 +79,7 @@ import {
   type HuaweiExportProgress,
 } from '../../lib/huaweiExportReader';
 import { FitnessStreakCard } from './FitnessStreakCard';
+import { TrackersView } from './TrackersView';
 
 interface EnergyCycleViewProps {
   activeSubTab: EnergyCycleSubTab;
@@ -652,6 +653,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
           items={[
             { value: 'dashboard', label: 'Dashboard' },
             { value: 'mood-patterns', label: 'Mood & Patterns' },
+            { value: 'trackers', label: 'Trackers' },
           ]}
         />
       </div>
@@ -662,7 +664,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
         <span>{CYCLE_NON_MEDICAL_DISCLAIMER}</span>
       </div>
 
-      {activeSubTab === 'dashboard' ? (
+      {activeSubTab === 'trackers' ? (
+        <TrackersView />
+      ) : activeSubTab === 'dashboard' ? (
         <div className="space-y-6">
           {/* Row 1: Energy Scrubber + Sleep & Huawei Import */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

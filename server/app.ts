@@ -51,6 +51,12 @@ import { createCompassRouter } from './routes/compass.ts';
 import { createBookshelfRouter } from './routes/bookshelf.ts';
 import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
 import { createCompanionRouter } from './routes/companion.ts';
+import { createCheckinsRouter } from './routes/checkins.ts';
+import {
+  InMemoryCheckinStore,
+  SupabaseCheckinStore,
+  type CheckinStore,
+} from './services/checkinStore.ts';
 import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
 
 export interface CreateAppOptions {
@@ -64,6 +70,7 @@ export interface CreateAppOptions {
   growthStore?: GrowthStore;
   bookshelfStore?: BookshelfStore;
   phaseFStore?: PhaseFStore;
+  checkinStore?: CheckinStore;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   huaweiCloudClient?: HuaweiCloudClient;
   verifyToken?: TokenVerifier;
@@ -137,6 +144,12 @@ export function createApp(options: CreateAppOptions = {}): {
     (config.supabaseUrl && config.supabaseServiceRoleKey
       ? new SupabasePhaseFStore(config)
       : new InMemoryPhaseFStore(config.healthTokenEncryptionKey));
+
+  const checkinStore: CheckinStore =
+    options.checkinStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseCheckinStore(config)
+      : new InMemoryCheckinStore());
 
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
@@ -230,6 +243,12 @@ export function createApp(options: CreateAppOptions = {}): {
       store: phaseFStore,
       authJwt,
     })
+  );
+
+  // Daily check-ins + year grids (ADR-030)
+  app.use(
+    '/api/v1/checkins',
+    createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, authJwt })
   );
 
   app.use(

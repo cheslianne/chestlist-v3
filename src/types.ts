@@ -484,7 +484,7 @@ export interface SignUpResult {
 
 export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
 export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals';
-export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns';
+export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns' | 'trackers';
 export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet';
 export type KeepsakesSubTab = 'diary' | 'bookshelf';
 
@@ -1022,3 +1022,87 @@ export interface CompanionDashboardPayload {
 
 
 
+
+// =============================================================================
+// Daily check-ins (morning + night) — Trackers & Wrapped (ADR-030)
+// =============================================================================
+
+export type EmotionKey =
+  | 'joy'
+  | 'sadness'
+  | 'anger'
+  | 'fear'
+  | 'disgust'
+  | 'anxiety'
+  | 'envy'
+  | 'ennui'
+  | 'embarrassment';
+
+export interface CheckinPriority {
+  text: string;
+  done: boolean;
+}
+
+export interface CheckinSong {
+  title: string;
+  artist: string;
+}
+
+export interface DailyCheckin {
+  logDate: string; // YYYY-MM-DD (Asia/Manila)
+  // Morning
+  sleepQuality: number | null; // 1–5
+  energy: number | null; // 1–5
+  priorities: CheckinPriority[]; // up to 3
+  // Night
+  emotions: EmotionKey[]; // 0–3, first is the main one
+  criedCount: number | null; // null = not answered, 0 = didn't cry
+  positive: string;
+  song: CheckinSong | null;
+  waterGlasses: number | null;
+  screenTimeMinutes: number | null;
+  habits: { studied: boolean | null; prayed: boolean | null; read: boolean | null };
+  bookTitle: string;
+  moments: { friends: boolean | null; newPlace: boolean | null; fastFood: boolean | null };
+  morningDoneAt: string | null;
+  nightDoneAt: string | null;
+  updatedAt: string | null;
+}
+
+/** Values Chestlist already knows for a day (from Huawei Health), shown beside the check-in. */
+export interface CheckinAutoValues {
+  sleepMinutes: number | null;
+  deepSleepMinutes: number | null;
+  steps: number | null;
+}
+
+export interface CheckinDayPayload {
+  checkin: DailyCheckin;
+  auto: CheckinAutoValues;
+  /** Chesty's daily check-in streak (shared with the companion). */
+  streak: { current: number; best: number };
+  /** Stars just awarded by this save (night check-in), else 0. */
+  starsAwarded?: number;
+}
+
+/** One compact day for the year grids: no free text. */
+export interface CheckinGridDay {
+  logDate: string;
+  sleepQuality: number | null;
+  energy: number | null;
+  emotions: EmotionKey[];
+  criedCount: number | null;
+  waterGlasses: number | null;
+  screenTimeMinutes: number | null;
+  habits: DailyCheckin['habits'];
+  moments: DailyCheckin['moments'];
+  prioritiesTotal: number;
+  prioritiesDone: number;
+  sleepMinutes: number | null;
+  steps: number | null;
+}
+
+export interface CheckinYearPayload {
+  year: number;
+  days: CheckinGridDay[];
+}

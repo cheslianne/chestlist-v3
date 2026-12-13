@@ -28,7 +28,7 @@ import { ChestyIllustration } from '../../components/ChestyIllustration';
 import { ChestyClosetModal } from '../../components/ChestyClosetModal';
 import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { FitnessStreakChip } from '../../components/FitnessStreakChip';
-import { checkinCompanion } from '../../services/companion';
+import { checkinCompanion, fetchCompanionDashboard } from '../../services/companion';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
 import { computeChecklistProgress } from '../../domain/checklist';
@@ -46,6 +46,7 @@ import type {
   TreeIconPack,
 } from '../../types';
 import { SundayResetModal } from './SundayResetModal';
+import { DailyCheckinCard } from './DailyCheckinCard';
 import { cn } from '../../lib/cn';
 
 interface OverviewViewProps {
@@ -100,6 +101,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const [isSundayModalOpen, setIsSundayModalOpen] = useState(false);
   const [isClosetOpen, setIsClosetOpen] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
+
+  const refreshCompanion = async () => {
+    try {
+      onCompanionUpdated(await fetchCompanionDashboard());
+    } catch {
+      // Chesty's card simply keeps its last state.
+    }
+  };
 
   const handleChestyCheckin = async () => {
     if (checkingIn) return;
@@ -218,6 +227,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </StitchButton>
         </div>
       </div>
+
+      {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
+      <DailyCheckinCard
+        date={selectedDate}
+        showToast={showToast}
+        onStarsAwarded={() => {
+          void refreshCompanion();
+        }}
+        onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
+      />
 
       {/* Interactive 7-Day Week Strip (Sunday clearly marked as Reset Day) */}
       <StitchCard className="p-3.5 sm:p-4">
