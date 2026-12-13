@@ -3,7 +3,33 @@
  * Zero I/O, zero background audio, zero guilt-inducing copy.
  */
 
-import type { FocusSessionRecord, PlannedVsActualReport, TimeBlock } from '../types';
+import type { FocusCategory, FocusSessionRecord, PlannedVsActualReport, TimeBlock } from '../types';
+
+/** Focus timer labels (ADR-031). Capstone and school work count as Studies. */
+export const FOCUS_CATEGORIES: readonly { key: FocusCategory; label: string; color: string }[] = [
+  { key: 'studies', label: 'Studies', color: '#8E6CC9' },
+  { key: 'work', label: 'Work', color: '#2C78B0' },
+  { key: 'learning', label: 'Learning', color: '#3FB8AF' },
+];
+
+export function focusCategoryLabel(key: FocusCategory): string {
+  return FOCUS_CATEGORIES.find((c) => c.key === key)?.label ?? 'Focus';
+}
+
+/** Minutes per label for one day's sessions (unlabelled sessions are left out). */
+export function focusMinutesByCategory(
+  sessions: readonly Pick<FocusSessionRecord, 'category' | 'durationSeconds'>[]
+): Record<FocusCategory, number> {
+  const out: Record<FocusCategory, number> = { studies: 0, work: 0, learning: 0 };
+  for (const s of sessions) {
+    if (s.category) out[s.category] += s.durationSeconds / 60;
+  }
+  return {
+    studies: Math.round(out.studies),
+    work: Math.round(out.work),
+    learning: Math.round(out.learning),
+  };
+}
 
 export interface FocusPresetOption {
   minutes: number;
@@ -76,7 +102,8 @@ export function computePlannedVsActual(
 
   if (plannedMinutes === 0 && actualMinutes === 0) {
     tone = 'open';
-    summary = 'No time blocks or focus sessions logged yet. Keep the day light or add a single gentle block.';
+    summary =
+      'No time blocks or focus sessions logged yet. Keep the day light or add a single gentle block.';
   } else if (plannedMinutes === 0 && actualMinutes > 0) {
     tone = 'steady';
     summary = `You carved out ${formatFocusMinutes(actualMinutes)} of focused time across ${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} today.`;

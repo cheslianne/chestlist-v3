@@ -135,3 +135,9 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 - `GET /api/v1/checkins/day?date=YYYY-MM-DD` → `{ checkin, auto: { sleepMinutes, deepSleepMinutes, steps }, streak: { current, best } }`
 - `PUT /api/v1/checkins/day` body `{ date?, part: 'morning'|'night'|'edit', sleepQuality?, energy?, priorities?[≤3], emotions?[≤3 of the 11 mood keys: excited, happy, sad, stressed, nervous, annoyed, bored, tired, productive, unwell, normal], criedCount?, positive?, song?, waterGlasses?, screenTimeMinutes?, habits?, bookTitle?, moments? }` → same as GET plus `starsAwarded`. `400 INVALID_CHECKIN` for unknown/too many emotions, out-of-range values or a future date.
 - `GET /api/v1/checkins/year?year=YYYY` → `{ year, days: CheckinGridDay[] }` (no free text).
+
+## Focus labels, Achievements, Cravings (ADR-031)
+- `POST /api/v1/planner/focus-sessions` accepts `category: 'studies'|'work'|'learning'|null`.
+- `GET /api/v1/checkins/year` days include `focus: { studies, work, learning }` minutes and water from the Hydration Tracker.
+- `GET|POST /api/v1/achievements`, `PUT|DELETE /api/v1/achievements/:id` — body `{ title, kind, achievedOn, proofUrl?, note? }`; `400 INVALID_PROOF_URL` unless https.
+- `GET /api/v1/cravings?year=` → `{ cravings, totals }`; `POST /api/v1/cravings` `{ item, price }`; `PUT /api/v1/cravings/:id/decision` `{ status: 'waiting'|'bought'|'resisted' }`; `DELETE /api/v1/cravings/:id`.

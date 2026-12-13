@@ -94,7 +94,12 @@ export function suggestedCheckinPart(
 
 export function toGridDay(
   c: DailyCheckin,
-  auto: { sleepMinutes: number | null; steps: number | null; habitsDone?: string[] }
+  auto: {
+    sleepMinutes: number | null;
+    steps: number | null;
+    habitsDone?: string[];
+    focus?: CheckinGridDay['focus'];
+  }
 ): CheckinGridDay {
   return {
     logDate: c.logDate,
@@ -111,6 +116,7 @@ export function toGridDay(
     sleepMinutes: auto.sleepMinutes,
     steps: auto.steps,
     habitsDone: auto.habitsDone ?? [],
+    focus: auto.focus ?? { studies: 0, work: 0, learning: 0 },
   };
 }
 
@@ -127,6 +133,9 @@ export type GridTrackerKey =
   | 'steps'
   | 'water'
   | 'screenTime'
+  | 'focusStudies'
+  | 'focusWork'
+  | 'focusLearning'
   | 'priorities'
   | 'friends'
   | 'newPlace'
@@ -289,6 +298,57 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     describe: (d) => (d.waterGlasses == null ? null : `${d.waterGlasses} glasses of water`),
   },
   {
+    key: 'focusStudies',
+    label: 'Studies hours',
+    group: 'Growth',
+    auto: true,
+    legend: [
+      { label: '< 30m', color: '#E6DDF3' },
+      { label: '30m–1h', color: '#C4B1E6' },
+      { label: '1–3h', color: '#9F83D6' },
+      { label: '3h+', color: '#7656BE' },
+    ],
+    colorsFor: (d) =>
+      d.focus.studies > 0
+        ? bucket(d.focus.studies, [30, 60, 180], ['#E6DDF3', '#C4B1E6', '#9F83D6', '#7656BE'])
+        : [],
+    describe: (d) => (d.focus.studies > 0 ? `Studies: ${hoursLabel(d.focus.studies)}` : null),
+  },
+  {
+    key: 'focusWork',
+    label: 'Work hours',
+    group: 'Growth',
+    auto: true,
+    legend: [
+      { label: '< 30m', color: '#D6E6F3' },
+      { label: '30m–1h', color: '#A3C6E4' },
+      { label: '1–3h', color: '#5E9BCB' },
+      { label: '3h+', color: '#2C6E9E' },
+    ],
+    colorsFor: (d) =>
+      d.focus.work > 0
+        ? bucket(d.focus.work, [30, 60, 180], ['#D6E6F3', '#A3C6E4', '#5E9BCB', '#2C6E9E'])
+        : [],
+    describe: (d) => (d.focus.work > 0 ? `Work: ${hoursLabel(d.focus.work)}` : null),
+  },
+  {
+    key: 'focusLearning',
+    label: 'Learning hours',
+    group: 'Growth',
+    auto: true,
+    legend: [
+      { label: '< 30m', color: '#D3EFEC' },
+      { label: '30m–1h', color: '#9BDAD4' },
+      { label: '1–3h', color: '#5DC1B8' },
+      { label: '3h+', color: '#2F938A' },
+    ],
+    colorsFor: (d) =>
+      d.focus.learning > 0
+        ? bucket(d.focus.learning, [30, 60, 180], ['#D3EFEC', '#9BDAD4', '#5DC1B8', '#2F938A'])
+        : [],
+    describe: (d) => (d.focus.learning > 0 ? `Learning: ${hoursLabel(d.focus.learning)}` : null),
+  },
+  {
     key: 'screenTime',
     label: 'Screen time',
     group: 'Growth',
@@ -386,6 +446,13 @@ export function summarizeTracker(key: GridTrackerKey, days: readonly CheckinGrid
     case 'water': {
       const v = days.map((d) => d.waterGlasses).filter((n): n is number => n != null);
       return v.length ? `Average ${avg(v).toFixed(1)} glasses a day` : 'No entries yet';
+    }
+    case 'focusStudies':
+    case 'focusWork':
+    case 'focusLearning': {
+      const field = key === 'focusStudies' ? 'studies' : key === 'focusWork' ? 'work' : 'learning';
+      const total = days.reduce((sum, d) => sum + d.focus[field], 0);
+      return total ? `${hoursLabel(total)} in total` : 'No focus time logged yet';
     }
     case 'screenTime': {
       const v = days.map((d) => d.screenTimeMinutes).filter((n): n is number => n != null);

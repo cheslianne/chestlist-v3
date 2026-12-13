@@ -234,3 +234,12 @@ This log is the permanent record of every product and technical decision. Do not
   4. **Year grids** live in Energy & Cycle → Trackers (one grid per Planner daily habit) (the app keeps exactly 5 spaces, ADR-025). Sleep hours and steps come from Huawei automatically.
   5. **Mood visuals:** colour tiles in Chestlist's own palette; original mood characters may come with the UI/UX redesign.
 - **Consequences:** Wrapped, insights and mini-Wrapped (later steps) read from this table plus existing energy, fitness and money data. Song of the day was dropped (2026-12-14): Wrapped's soundtrack comes from songs saved on diary entries.
+
+### ADR-031 — Focus Labels, Achievements and Cravings vs Buys
+- **Status:** Accepted (2026-12-14)
+- **Decision:**
+  1. **Focus timer labels:** every focus session can be tagged **Studies, Work or Learning** (`focus_sessions.category`, null for older sessions). "Forgot the timer? Add time" logs minutes by hand. Trackers get Studies / Work / Learning hours grids; the separate "Studied" tick was dropped.
+  2. **Achievements** (Keepsakes → Achievements): title, type (certificate, course, milestone, award, other), date (not in the future), optional https-only proof link, optional encrypted note. Delete asks for confirmation.
+  3. **Cravings vs buys** (Finances → Cravings): log a wanted item + price; later mark **resisted** or **bought** (undo allowed). Year totals feed Wrapped. "Bought" does not create an expense automatically; the toast reminds to log it.
+  4. **One water count:** the check-in's water is the Planner's Hydration Tracker (`daily_plans.hydration_cups`); saving either updates the same number, and the water grid reads both.
+  5. All new tables are server-only (RLS on, no browser grants).

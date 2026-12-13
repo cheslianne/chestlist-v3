@@ -16,6 +16,7 @@ import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
 import { performCalmCheckin } from './companion.ts';
 import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
+import { focusMinutesByCategory } from '../../src/domain/focus.ts';
 import {
   EMOTION_KEYS,
   emptyCheckin,
@@ -68,12 +69,22 @@ const saveSchema = z.object({
   moments: z.object({ friends: ynull, newPlace: ynull, fastFood: ynull }).optional(),
 });
 
-function autoFrom(log: DailyEnergyLog | undefined | null): CheckinAutoValues {
+function autoFrom(
+  log: DailyEnergyLog | undefined | null,
+  hydrationCups: number | null = null
+): CheckinAutoValues {
   return {
     sleepMinutes: log?.sleepMinutes ?? null,
     deepSleepMinutes: log?.sleepStages?.deepMin ?? null,
     steps: log?.steps ?? null,
+    hydrationCups,
   };
+}
+
+/** Planner hydration cups for a day, or null when nothing was logged there. */
+async function hydrationFor(lifeStore: LifeStore, userId: string, date: string) {
+  const plan = await lifeStore.getDailyPlan(userId, date).catch(() => null);
+  return plan && plan.hydrationCups > 0 ? plan.hydrationCups : null;
 }
 
 export function createCheckinsRouter(options: {
@@ -101,18 +112,19 @@ export function createCheckinsRouter(options: {
     }
     try {
       const userId = req.authUser!.id;
-      const [checkin, log, streak, recent] = await Promise.all([
+      const [checkin, log, streak, recent, cups] = await Promise.all([
         checkinStore.getCheckin(userId, date),
         lifeStore.getDailyEnergyLog(userId, date).catch(() => null),
         streakOf(userId),
         checkinStore
           .listCheckins(userId, addCalendarDays(date, -120), addCalendarDays(date, -1))
           .catch(() => []),
+        hydrationFor(lifeStore, userId, date),
       ]);
       const lastBookTitle = [...recent].reverse().find((c) => c.bookTitle)?.bookTitle ?? '';
       const payload: CheckinDayPayload = {
         checkin: checkin ?? emptyCheckin(date),
-        auto: autoFrom(log),
+        auto: autoFrom(log, cups),
         streak,
         lastBookTitle,
       };
@@ -160,19 +172,27 @@ export function createCheckinsRouter(options: {
         markNightDone: part === 'night',
       });
 
+      // One water count: the check-in's water is the Planner's Hydration Tracker.
+      if (typeof rest.waterGlasses === 'number') {
+        await lifeStore
+          .upsertDailyPlan(userId, date, { hydrationCups: Math.min(20, rest.waterGlasses) })
+          .catch(() => null);
+      }
+
       // Finishing tonight's check-in for the first time counts as Chesty's daily check-in.
       let starsAwarded = 0;
       if (part === 'night' && date === today && !before?.nightDoneAt) {
         starsAwarded =
           (await performCalmCheckin(phaseFStore, userId).catch(() => null))?.starsAwarded ?? 0;
       }
-      const [log, streak] = await Promise.all([
+      const [log, streak, cups] = await Promise.all([
         lifeStore.getDailyEnergyLog(userId, date).catch(() => null),
         streakOf(userId),
+        hydrationFor(lifeStore, userId, date),
       ]);
       const payload: CheckinDayPayload = {
         checkin: saved,
-        auto: autoFrom(log),
+        auto: autoFrom(log, cups),
         streak,
         starsAwarded,
       };
@@ -200,12 +220,21 @@ export function createCheckinsRouter(options: {
       const userId = req.authUser!.id;
       const from = `${year}-01-01`;
       const to = `${year}-12-31`;
-      const [checkins, logs, habits, habitLogs] = await Promise.all([
+      const [checkins, logs, habits, habitLogs, focusSessions, plans] = await Promise.all([
         checkinStore.listCheckins(userId, from, to),
         lifeStore.listDailyEnergyLogs(userId, from, to).catch(() => [] as DailyEnergyLog[]),
         growthStore?.listHabits(userId, false).catch(() => []) ?? Promise.resolve([]),
         growthStore?.listHabitLogs(userId, from, to).catch(() => []) ?? Promise.resolve([]),
+        lifeStore.listFocusSessionsRange(userId, from, to).catch(() => []),
+        lifeStore.listDailyPlans(userId, from, to).catch(() => []),
       ]);
+      const cupsByDate = new Map(
+        plans.filter((p) => p.hydrationCups > 0).map((p) => [p.planDate, p.hydrationCups])
+      );
+      const focusByDate = new Map<string, typeof focusSessions>();
+      for (const f of focusSessions) {
+        focusByDate.set(f.sessionDate, [...(focusByDate.get(f.sessionDate) ?? []), f]);
+      }
       const dailyHabits = habits.filter((h) => h.cadence === 'daily' && !h.isArchived);
       const dailyIds = new Set(dailyHabits.map((h) => h.id));
       const habitsByDate = new Map<string, string[]>();
@@ -218,15 +247,23 @@ export function createCheckinsRouter(options: {
         ...checkins.map((c) => c.logDate),
         ...logs.map((l) => l.logDate),
         ...habitsByDate.keys(),
+        ...focusByDate.keys(),
+        ...cupsByDate.keys(),
       ]);
       const checkinByDate = new Map(checkins.map((c) => [c.logDate, c]));
       const days = [...dates].sort().map((d) => {
         const log = logByDate.get(d);
-        return toGridDay(checkinByDate.get(d) ?? emptyCheckin(d), {
-          sleepMinutes: log?.sleepMinutes ?? null,
-          steps: log?.steps ?? null,
-          habitsDone: habitsByDate.get(d) ?? [],
-        });
+        const base = checkinByDate.get(d) ?? emptyCheckin(d);
+        const water = base.waterGlasses ?? cupsByDate.get(d) ?? null;
+        return toGridDay(
+          { ...base, waterGlasses: water },
+          {
+            sleepMinutes: log?.sleepMinutes ?? null,
+            steps: log?.steps ?? null,
+            habitsDone: habitsByDate.get(d) ?? [],
+            focus: focusMinutesByCategory(focusByDate.get(d) ?? []),
+          }
+        );
       });
       const payload: CheckinYearPayload = {
         year,

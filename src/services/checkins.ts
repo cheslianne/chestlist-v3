@@ -6,6 +6,7 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
 import { addCalendarDays, getManilaDateString } from '../domain/dates';
+import { focusMinutesByCategory } from '../domain/focus';
 import {
   EMOTION_KEYS,
   emptyCheckin,
@@ -157,7 +158,12 @@ export async function fetchCheckinDay(date: string): Promise<CheckinDayPayload> 
     return {
       lastBookTitle,
       checkin: state.days[date] ?? emptyCheckin(date),
-      auto: { sleepMinutes: 405, deepSleepMinutes: 82, steps: demoSteps(date) },
+      auto: {
+        sleepMinutes: 405,
+        deepSleepMinutes: 82,
+        steps: demoSteps(date),
+        hydrationCups: null,
+      },
       streak: { current: state.streak.current, best: state.streak.best },
     };
   }
@@ -205,7 +211,12 @@ export async function saveCheckin(input: CheckinSaveInput): Promise<CheckinDayPa
     saveDemo(state);
     return {
       checkin: next,
-      auto: { sleepMinutes: 405, deepSleepMinutes: 82, steps: demoSteps(date) },
+      auto: {
+        sleepMinutes: 405,
+        deepSleepMinutes: 82,
+        steps: demoSteps(date),
+        hydrationCups: null,
+      },
       streak: { current: state.streak.current, best: state.streak.best },
       starsAwarded,
     };
@@ -235,9 +246,33 @@ export async function fetchCheckinYear(year: number): Promise<CheckinYearPayload
     } catch {
       // ignore
     }
+    let demoFocus: {
+      sessionDate: string;
+      category?: 'studies' | 'work' | 'learning' | null;
+      durationSeconds: number;
+    }[] = [];
+    try {
+      demoFocus =
+        (
+          JSON.parse(localStorage.getItem('chestlist_dev_demo_planner_v1') ?? '{}') as {
+            focusSessions?: typeof demoFocus;
+          }
+        ).focusSessions ?? [];
+    } catch {
+      // ignore
+    }
+    const focusOn = (date: string) =>
+      focusMinutesByCategory(demoFocus.filter((f) => f.sessionDate === date));
     const doneOn = (date: string) =>
       demoLogs.filter((l) => l.completed && l.logDate === date).map((l) => l.habitId);
-    const days = Object.values(state.days)
+    // Days with a check-in, a habit tick or focus time (same rule as the server).
+    const allDates = new Set<string>([
+      ...Object.keys(state.days),
+      ...demoLogs.filter((l) => l.completed).map((l) => l.logDate),
+      ...demoFocus.map((f) => f.sessionDate),
+    ]);
+    const days = [...allDates]
+      .map((date) => state.days[date] ?? emptyCheckin(date))
       .filter((d) => d.logDate.startsWith(String(year)))
       .sort((a, b) => a.logDate.localeCompare(b.logDate))
       .map((d) =>
@@ -245,6 +280,7 @@ export async function fetchCheckinYear(year: number): Promise<CheckinYearPayload
           sleepMinutes: 360 + (Number(d.logDate.slice(8)) % 5) * 30,
           steps: demoSteps(d.logDate),
           habitsDone: doneOn(d.logDate),
+          focus: focusOn(d.logDate),
         })
       );
     return {

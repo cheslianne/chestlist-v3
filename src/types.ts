@@ -485,8 +485,8 @@ export interface SignUpResult {
 export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
 export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals';
 export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns' | 'trackers';
-export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet';
-export type KeepsakesSubTab = 'diary' | 'bookshelf';
+export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet' | 'cravings';
+export type KeepsakesSubTab = 'diary' | 'bookshelf' | 'achievements';
 
 export type EnergyLevel = 'rest' | '30' | '50' | '100';
 export type WeatherKind = 'Sunny' | 'Partly Cloudy' | 'Cloudy' | 'Rainy' | 'Stormy' | 'Breezy';
@@ -839,12 +839,17 @@ export interface VisionBoardYear {
 export type ColorMode = 'light' | 'dark';
 export type TreeIconPack = 'botanical' | 'sakura' | 'pine';
 
+/** Focus timer labels (ADR-031): what the time was for. */
+export type FocusCategory = 'studies' | 'work' | 'learning';
+
 export interface FocusSessionRecord {
   id: string;
   sessionDate: string; // YYYY-MM-DD
   timeBlockId: string | null;
   taskId: string | null;
   label: string;
+  /** null for sessions logged before labels existed. */
+  category?: FocusCategory | null;
   durationSeconds: number;
   startedAt: string;
   endedAt: string;
@@ -1076,6 +1081,8 @@ export interface CheckinAutoValues {
   sleepMinutes: number | null;
   deepSleepMinutes: number | null;
   steps: number | null;
+  /** Cups from the Planner's Hydration Tracker (shared with the check-in's water). */
+  hydrationCups: number | null;
 }
 
 export interface CheckinDayPayload {
@@ -1106,6 +1113,8 @@ export interface CheckinGridDay {
   steps: number | null;
   /** Planner habits ticked that day (habit ids). */
   habitsDone: string[];
+  /** Focus timer minutes by label that day. */
+  focus: { studies: number; work: number; learning: number };
 }
 
 export interface CheckinYearPayload {
@@ -1113,4 +1122,41 @@ export interface CheckinYearPayload {
   days: CheckinGridDay[];
   /** Planner daily habits, for one year grid each. */
   habits: { id: string; title: string; color: string }[];
+}
+
+// =============================================================================
+// Achievements + Cravings vs actual buys (ADR-031)
+// =============================================================================
+
+export type AchievementKind = 'certificate' | 'course' | 'milestone' | 'award' | 'other';
+
+export interface Achievement {
+  id: string;
+  title: string;
+  kind: AchievementKind;
+  achievedOn: string; // YYYY-MM-DD
+  proofUrl: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export type CravingStatus = 'waiting' | 'bought' | 'resisted';
+
+export interface Craving {
+  id: string;
+  item: string;
+  price: number;
+  wantedOn: string; // YYYY-MM-DD
+  status: CravingStatus;
+  decidedOn: string | null;
+  createdAt: string;
+}
+
+export interface CravingTotals {
+  year: number;
+  boughtCount: number;
+  boughtTotal: number;
+  resistedCount: number;
+  resistedTotal: number;
+  waitingCount: number;
 }

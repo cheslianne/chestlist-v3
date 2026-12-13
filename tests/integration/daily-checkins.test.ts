@@ -150,4 +150,26 @@ describe('Integration: daily check-ins (ADR-030)', () => {
       res.body.data.days.find((d: { logDate: string }) => d.logDate === today).habitsDone
     ).toEqual([habitId]);
   });
+
+  it('shares one water count with the Planner hydration tracker', async () => {
+    const { app, lifeStore } = setup();
+    await lifeStore.upsertDailyPlan('user-a', today, { hydrationCups: 3 });
+    const before = await request(app).get(`/api/v1/checkins/day?date=${today}`).set(as());
+    expect(before.body.data.auto.hydrationCups).toBe(3);
+
+    await request(app)
+      .put('/api/v1/checkins/day')
+      .set(as())
+      .send({ part: 'night', waterGlasses: 6 });
+    expect((await lifeStore.getDailyPlan('user-a', today)).hydrationCups).toBe(6);
+
+    const yesterday = addCalendarDays(today, -1);
+    await lifeStore.upsertDailyPlan('user-a', yesterday, { hydrationCups: 5 });
+    const year = await request(app)
+      .get(`/api/v1/checkins/year?year=${yesterday.slice(0, 4)}`)
+      .set(as());
+    expect(
+      year.body.data.days.find((d: { logDate: string }) => d.logDate === yesterday).waterGlasses
+    ).toBe(5);
+  });
 });

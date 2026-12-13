@@ -14,6 +14,7 @@ import {
 import type {
   DailyPlan,
   ExternalCalendarEvent,
+  FocusCategory,
   FocusSessionRecord,
   GoogleCalendarStatus,
   IcsPreviewEvent,
@@ -696,6 +697,7 @@ export async function logFocusSession(input: {
   timeBlockId?: string | null;
   taskId?: string | null;
   label: string;
+  category?: FocusCategory | null;
   durationSeconds: number;
   startedAt?: string;
   endedAt?: string;
@@ -712,6 +714,7 @@ export async function logFocusSession(input: {
       timeBlockId: input.timeBlockId ?? null,
       taskId: input.taskId ?? null,
       label: input.label.trim() || 'Focus block',
+      category: input.category ?? null,
       durationSeconds: Math.max(1, Math.round(input.durationSeconds)),
       startedAt,
       endedAt,

@@ -52,6 +52,8 @@ import { createBookshelfRouter } from './routes/bookshelf.ts';
 import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
 import { createCompanionRouter } from './routes/companion.ts';
 import { createCheckinsRouter } from './routes/checkins.ts';
+import { createExtrasRouter } from './routes/extras.ts';
+import { InMemoryExtrasStore, SupabaseExtrasStore, type ExtrasStore } from './services/extrasStore.ts';
 import {
   InMemoryCheckinStore,
   SupabaseCheckinStore,
@@ -71,6 +73,7 @@ export interface CreateAppOptions {
   bookshelfStore?: BookshelfStore;
   phaseFStore?: PhaseFStore;
   checkinStore?: CheckinStore;
+  extrasStore?: ExtrasStore;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   huaweiCloudClient?: HuaweiCloudClient;
   verifyToken?: TokenVerifier;
@@ -150,6 +153,12 @@ export function createApp(options: CreateAppOptions = {}): {
     (config.supabaseUrl && config.supabaseServiceRoleKey
       ? new SupabaseCheckinStore(config)
       : new InMemoryCheckinStore());
+
+  const extrasStore: ExtrasStore =
+    options.extrasStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseExtrasStore(config)
+      : new InMemoryExtrasStore());
 
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
@@ -250,6 +259,9 @@ export function createApp(options: CreateAppOptions = {}): {
     '/api/v1/checkins',
     createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, growthStore, authJwt })
   );
+
+  // Achievements + cravings vs buys (ADR-031)
+  app.use('/api/v1', createExtrasRouter({ store: extrasStore, authJwt }));
 
   app.use(
     '/api/v1',

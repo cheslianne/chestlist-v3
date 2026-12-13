@@ -166,6 +166,8 @@ export interface LifeStore {
   deleteTask(userId: string, taskId: string): Promise<boolean>;
 
   getDailyPlan(userId: string, planDate: string): Promise<DailyPlan>;
+  /** Saved daily plans between two dates (inclusive); days without a row are omitted. */
+  listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]>;
   upsertDailyPlan(
     userId: string,
     planDate: string,
@@ -187,6 +189,12 @@ export interface LifeStore {
 
   // Focus Sessions (Compact Optional Focus Timer — ADR-015)
   listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]>;
+  /** All focus sessions between two dates (inclusive), for year grids and Wrapped. */
+  listFocusSessionsRange(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FocusSessionRecord[]>;
   createFocusSession(
     userId: string,
     input: Omit<FocusSessionRecord, 'id'>
@@ -894,6 +902,17 @@ export class SupabaseLifeStore implements LifeStore {
     };
   }
 
+  async listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]> {
+    const { data, error } = await this.admin
+      .from('daily_plans')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('plan_date', fromDate)
+      .lte('plan_date', toDate);
+    if (error) throw error;
+    return (data || []).map((row) => this.mapDailyPlanRow(row as Record<string, unknown>));
+  }
+
   async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
     const { data, error } = await this.admin
       .from('daily_plans')
@@ -1077,6 +1096,10 @@ export class SupabaseLifeStore implements LifeStore {
       timeBlockId: row.time_block_id ? String(row.time_block_id) : null,
       taskId: row.task_id ? String(row.task_id) : null,
       label: String(row.label || 'Focus block'),
+      category:
+        row.category === 'studies' || row.category === 'work' || row.category === 'learning'
+          ? row.category
+          : null,
       durationSeconds: Number(row.duration_seconds || 0),
       startedAt: String(row.started_at || row.created_at || new Date().toISOString()),
       endedAt: String(row.ended_at || row.created_at || new Date().toISOString()),
@@ -1094,6 +1117,22 @@ export class SupabaseLifeStore implements LifeStore {
     return (data || []).map((row) => this.mapFocusSessionRow(row as Record<string, unknown>));
   }
 
+  async listFocusSessionsRange(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FocusSessionRecord[]> {
+    const { data, error } = await this.admin
+      .from('focus_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('session_date', fromDate)
+      .lte('session_date', toDate)
+      .order('session_date', { ascending: true });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapFocusSessionRow(row as Record<string, unknown>));
+  }
+
   async createFocusSession(
     userId: string,
     input: Omit<FocusSessionRecord, 'id'>
@@ -1106,6 +1145,7 @@ export class SupabaseLifeStore implements LifeStore {
         time_block_id: input.timeBlockId,
         task_id: input.taskId,
         label: input.label,
+        category: input.category ?? null,
         duration_seconds: input.durationSeconds,
         started_at: input.startedAt,
         ended_at: input.endedAt,
@@ -1609,6 +1649,12 @@ export class InMemoryLifeStore implements LifeStore {
     return true;
   }
 
+  async listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]> {
+    return [...this.dailyPlans.entries()]
+      .filter(([k, p]) => k.startsWith(`${userId}:`) && p.planDate >= fromDate && p.planDate <= toDate)
+      .map(([, p]) => p);
+  }
+
   async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
     return this.dailyPlans.get(`${userId}:${planDate}`) ?? createEmptyDailyPlan(planDate);
   }
@@ -1736,6 +1782,15 @@ export class InMemoryLifeStore implements LifeStore {
   async listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]> {
     const list = this.focusSessions.get(userId) ?? [];
     return list.filter((s) => s.sessionDate === sessionDate);
+  }
+
+  async listFocusSessionsRange(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FocusSessionRecord[]> {
+    const list = this.focusSessions.get(userId) ?? [];
+    return list.filter((s) => s.sessionDate >= fromDate && s.sessionDate <= toDate);
   }
 
   async createFocusSession(

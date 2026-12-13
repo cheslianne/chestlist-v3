@@ -106,3 +106,8 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 
 ### `daily_checkins` (ADR-030, migration `20261214000400_daily_checkins.sql`)
 One row per `(user_id, log_date)`. Columns: `sleep_quality`, `energy` (1–5); `emotions text[]` (≤3 of the 11 mood keys); `cried_count`; `water_glasses`; `screen_time_minutes`; `habit_studied|prayed|read`; `moment_friends|new_place|fast_food`; `priorities_total|done`; `private_ciphertext` (AES-256-GCM JSON: priorities, positive, song, bookTitle); `morning_done_at`, `night_done_at`, timestamps. RLS on, no anon/authenticated access (server-only).
+
+### ADR-031 (migrations `20261214000500_focus_categories.sql`, `20261214000600_achievements_cravings.sql`)
+- `focus_sessions.category` text null, check in (`studies`, `work`, `learning`).
+- `achievements`: `title`, `kind`, `achieved_on`, `proof_url` (https, server-checked), `note_ciphertext` (AES-256-GCM). Server-only.
+- `cravings`: `item`, `price numeric(12,2)`, `wanted_on`, `status` (`waiting`|`bought`|`resisted`), `decided_on` (null only while waiting). Server-only.

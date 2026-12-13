@@ -9,6 +9,7 @@ import { BudgetView } from '../BudgetView';
 import { SavingsView } from '../SavingsView';
 import { DebtView } from '../DebtView';
 import { WalletView } from '../WalletView';
+import { CravingsView } from './CravingsView';
 import { formatPHP } from '../../domain/money';
 import type {
   AccountType,
@@ -161,6 +162,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             { value: 'budget', label: 'Budget' },
             { value: 'savings', label: 'Savings' },
             { value: 'debt-wallet', label: 'Debt & Wallet' },
+            { value: 'cravings', label: 'Cravings' },
           ]}
         />
       </div>
@@ -194,6 +196,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
       {/* Sub-tab Viewports (blur exact figures when Discrete Mode is on) */}
       <div className={discreteMode ? 'blur-sm select-none pointer-events-none opacity-80 transition-all' : 'transition-all'}>
+        {activeSubTab === 'cravings' && <CravingsView showToast={showToast} discreteMode={discreteMode} />}
+
         {activeSubTab === 'budget' && (
           <BudgetView
             financialHealth={financialHealth}

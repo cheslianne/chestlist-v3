@@ -355,13 +355,18 @@ function morningFrom(c: DailyCheckin): MorningDraft {
   };
 }
 
-function nightFrom(c: DailyCheckin, lastBookTitle = ''): NightDraft {
+function nightFrom(
+  c: DailyCheckin,
+  lastBookTitle = '',
+  hydrationCups: number | null = null
+): NightDraft {
   return {
     emotions: c.emotions,
     cried: c.criedCount == null ? null : c.criedCount > 0,
     criedCount: Math.max(1, c.criedCount ?? 1),
     positive: c.positive,
-    water: c.waterGlasses,
+    // Same count as the Planner's Hydration Tracker.
+    water: c.waterGlasses ?? hydrationCups,
     screenHours: c.screenTimeMinutes != null ? String(Math.floor(c.screenTimeMinutes / 60)) : '',
     screenMinutes: c.screenTimeMinutes != null ? String(c.screenTimeMinutes % 60) : '',
     // "Currently reading" carries over from the last day you entered a book.
@@ -413,7 +418,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         if (ignore) return;
         setResult({ key, data: res, error: null });
         setMorning(morningFrom(res.checkin));
-        setNight(nightFrom(res.checkin, res.lastBookTitle));
+        setNight(nightFrom(res.checkin, res.lastBookTitle, res.auto.hydrationCups));
         const suggested = suggestedCheckinPart(res.checkin, date === today ? manilaHour() : 23);
         setPart(suggested === 'morning' ? 'morning' : 'night');
         setEditing(false);
@@ -515,7 +520,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
       }
       setData(res);
       setMorning(morningFrom(res.checkin));
-      setNight(nightFrom(res.checkin, res.lastBookTitle));
+      setNight(nightFrom(res.checkin, res.lastBookTitle, res.auto.hydrationCups));
       setEditing(false);
       if (habitError) {
         setSaveError(
@@ -895,10 +900,13 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
               <div className="space-y-3 rounded-[14px] border border-[var(--c-border)] p-3">
                 <Stepper
                   label="Water"
-                  unit="glasses"
+                  unit="cups"
                   value={night.water}
                   onChange={(v) => setNight({ ...night, water: v })}
                 />
+                <p className="text-[10px] font-bold text-[var(--c-muted)]">
+                  Same count as your Hydration Tracker in Planner.
+                </p>
                 <fieldset className="flex flex-wrap items-center justify-between gap-2">
                   <legend className="text-xs font-extrabold text-[var(--c-tertiary)] float-left">
                     Screen time
