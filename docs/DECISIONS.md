@@ -188,3 +188,14 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Spotify listening taste (read-only):** add `user-top-read` and `user-read-recently-played` scopes. The browser fetches top artists, top tracks and recent plays at most every 12 hours and stores names only. They are sent per request as a taste hint, never stored server-side, and never outrank a clearly better match for the entry.
   4. **Backup AI provider:** any OpenAI-compatible API (`FALLBACK_LLM_*`) takes over when Gemini is missing or out of quota. Raw diary text is only ever sent to Gemini; the backup receives mood, themes and the short summary.
 - **Consequences:** Existing Spotify connections must reconnect once to grant the new read scopes (the song panel explains how). Public launch beyond 5 Spotify users would require Spotify extended quota; without it, Spotify taste simply stays off for those users.
+
+### ADR-027 — Walking Streak from Huawei Health; Strava Not Adopted
+- **Date:** 2026-12-13
+- **Status:** Accepted (Narrows `ADR-019`: recorded walks/runs are summarized, detailed sets/reps and meals stay deferred)
+- **Context:** The user wants a 🔥 streak on Overview for her fitness journey ("did I walk today?") and considered the Strava API. Since June 2026 Strava requires developers to hold a paid Strava subscription, and its API Agreement (Nov 2024) bans using Strava data in AI models, which would keep it out of the Gemini Day Coach and Patterns. Strava also only sees workouts started on purpose, while the user's Huawei watch counts steps all day. The real Huawei "Request your data" export is a password-protected (WinZip AES) ZIP of ~60 JSON files (~200 MB) whose field names the original JSON importer did not recognize.
+- **Decision:**
+  1. **Source:** daily steps from Huawei (export backfill + existing Phase F Health Kit sync); recorded workouts from the export's Motion path data. No Strava integration at ₱0 budget.
+  2. **Streak rule:** a day counts when steps reach the personal daily goal (default 5,000, range 1,000–50,000) **or** any workout was recorded. Today never breaks the streak while it is in progress (`streakAtRisk`). Measured against today in `Asia/Manila`. Pure math in `src/domain/fitness.ts`.
+  3. **On-device export reading:** the browser opens the ZIP with the user's password (`@zip.js/zip.js`, lazy-loaded), skips unused files (e.g. 50 MB of raw heart rate), and uploads only a ~70 KB `chestlist-huawei-summary` (`src/domain/huaweiExport.ts`). Raw files and the password never reach the server.
+  4. **Storage:** daily steps stay in `daily_energy_logs.steps`; workouts in new server-only `fitness_activities` (no GPS); goal in `fitness_settings`.
+- **Consequences:** Strava can be added later as an extra activity source if the user subscribes; streak logic would not change. Health Kit cloud sync currently brings steps but not workouts, so new workouts appear after the next export import.

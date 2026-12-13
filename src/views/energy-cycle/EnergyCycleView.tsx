@@ -72,6 +72,13 @@ import type {
   WeatherKind,
 } from '../../types';
 import { cn } from '../../lib/cn';
+import {
+  HuaweiExportPasswordError,
+  isZipFile,
+  readHuaweiExportFiles,
+  type HuaweiExportProgress,
+} from '../../lib/huaweiExportReader';
+import { FitnessStreakCard } from './FitnessStreakCard';
 
 interface EnergyCycleViewProps {
   activeSubTab: EnergyCycleSubTab;
@@ -116,40 +123,74 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const [importingJson, setImportingJson] = useState(false);
 
-  const handleJsonExportSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setScreenshotError('Please upload a Huawei JSON export smaller than 5 MB.');
-      return;
-    }
+  // Huawei "Request your data" ZIP: decrypted & summarized on this device; only a small daily
+  // summary is uploaded (ADR-027). Loose JSON files from an unzipped export also work.
+  const [pendingExportFiles, setPendingExportFiles] = useState<File[] | null>(null);
+  const [exportPassword, setExportPassword] = useState('');
+  const [exportProgress, setExportProgress] = useState<HuaweiExportProgress | null>(null);
 
+  const runHuaweiExportImport = async (files: File[], password?: string) => {
     setImportingJson(true);
     setScreenshotError(null);
+    setExportProgress(null);
     try {
-      const text = await file.text();
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        setScreenshotError(
-          'That file is not valid JSON. Unzip your Huawei Privacy Center download first and select one of the .json files inside.'
-        );
-        return;
+      const summary = await readHuaweiExportFiles(files, { password, onProgress: setExportProgress });
+      let payload: unknown = summary;
+      if (summary.days.length === 0 && summary.activities.length === 0) {
+        // Not a raw Huawei export: let the server try a hand-made daily-summary JSON instead.
+        const jsonFile = files.find((f) => !isZipFile(f));
+        if (!jsonFile) {
+          throw new Error('No steps, sleep, or workouts were found in that Huawei export.');
+        }
+        try {
+          payload = JSON.parse(await jsonFile.text());
+        } catch {
+          throw new Error('That file is not valid JSON. Choose the HUAWEI_HEALTH ZIP instead.');
+        }
       }
-      const res = await importHuaweiHealthExportJson(parsed);
+      const res = await importHuaweiHealthExportJson(payload);
+      setPendingExportFiles(null);
+      setExportPassword('');
       await onRefresh();
+      const walks = res.activitiesImported ?? 0;
       showToast?.(
-        `Imported ${res.importedCount} day${res.importedCount === 1 ? '' : 's'} of Huawei Health data!`
+        `Imported ${res.importedCount} day${res.importedCount === 1 ? '' : 's'}` +
+          (walks > 0 ? ` and ${walks} workout${walks === 1 ? '' : 's'}` : '') +
+          ' from Huawei Health!'
       );
     } catch (err) {
-      setScreenshotError(
-        err instanceof Error ? err.message : 'Could not import that Huawei JSON export.'
-      );
+      if (err instanceof HuaweiExportPasswordError) {
+        setPendingExportFiles(files);
+        setScreenshotError(err.message);
+      } else {
+        setScreenshotError(
+          err instanceof Error ? err.message : 'Could not import that Huawei Health export.'
+        );
+      }
     } finally {
       setImportingJson(false);
+      setExportProgress(null);
     }
+  };
+
+  const handleJsonExportSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setScreenshotError(null);
+    if (files.some(isZipFile)) {
+      // Huawei always encrypts the export; ask for the password before reading it.
+      setPendingExportFiles(files);
+      setExportPassword('');
+      return;
+    }
+    await runHuaweiExportImport(files);
+  };
+
+  const handleSubmitExportPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingExportFiles || !exportPassword) return;
+    await runHuaweiExportImport(pendingExportFiles, exportPassword);
   };
 
   // Tier 2 Infinix Android Health Sync Webhook state (ADR-018)
@@ -681,7 +722,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       Sleep Log &amp; Huawei Health Import
                     </h2>
                     <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                      Enter hours manually, upload a Huawei sleep screenshot, or import your Huawei JSON export
+                      Enter hours manually, upload a Huawei sleep screenshot, or import your Huawei data export (ZIP)
                     </p>
                   </div>
                 </div>
@@ -697,7 +738,8 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   <input
                     ref={jsonInputRef}
                     type="file"
-                    accept=".json,application/json"
+                    accept=".zip,.json,application/zip,application/json"
+                    multiple
                     onChange={(e) => void handleJsonExportSelected(e)}
                     className="hidden"
                   />
@@ -728,17 +770,69 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     {importingJson ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Importing...</span>
+                        <span>
+                          {exportProgress && exportProgress.total > 0
+                            ? `Reading ${exportProgress.done}/${exportProgress.total}...`
+                            : 'Importing...'}
+                        </span>
                       </>
                     ) : (
                       <>
                         <FileJson className="w-4 h-4 shrink-0" />
-                        <span>Huawei JSON</span>
+                        <span>Huawei Export</span>
                       </>
                     )}
                   </StitchButton>
                 </div>
               </div>
+
+              {pendingExportFiles && (
+                <form
+                  onSubmit={(e) => void handleSubmitExportPassword(e)}
+                  className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-3.5 space-y-2.5"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                      Enter your Huawei export password
+                    </p>
+                    <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                      It's the password you set when you requested your data. The ZIP is opened on
+                      this device and only a small daily summary of steps, sleep, and workouts is
+                      uploaded.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor="huawei-export-password">
+                      Huawei export password
+                    </label>
+                    <input
+                      id="huawei-export-password"
+                      type="password"
+                      autoComplete="off"
+                      value={exportPassword}
+                      onChange={(e) => setExportPassword(e.target.value)}
+                      disabled={importingJson}
+                      className="h-9 flex-1 min-w-[160px] rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card)] px-3 text-sm font-semibold text-[var(--c-tertiary)]"
+                      autoFocus
+                    />
+                    <StitchButton type="submit" size="sm" disabled={importingJson || !exportPassword}>
+                      {importingJson ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Import'}
+                    </StitchButton>
+                    <StitchButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={importingJson}
+                      onClick={() => {
+                        setPendingExportFiles(null);
+                        setExportPassword('');
+                        setScreenshotError(null);
+                      }}
+                    >
+                      Cancel
+                    </StitchButton>
+                  </div>
+                </form>
+              )}
 
               {/* Color-Coded Sleep Quality Banner */}
               <div
@@ -885,11 +979,20 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
                 <span>
-                  Screenshots are read strictly in memory and discarded immediately — never stored. JSON files come from Huawei Health → Me → Profile Picture → Privacy Center → Request Your Data → Health.
+                  Screenshots are read strictly in memory and discarded immediately — never stored. Get the export ZIP from Huawei Health → Me → Profile Picture → Privacy Center → Request Your Data → Health; it's opened on this device and only a daily summary is uploaded.
                 </span>
               </p>
             </StitchCard>
           </div>
+
+          {/* Row 1a: Walking Streak 🔥 (ADR-027) */}
+          {data && (
+            <FitnessStreakCard
+              fitness={data.fitness ?? null}
+              onChanged={onRefresh}
+              showToast={showToast}
+            />
+          )}
 
           {/* Row 1b: AI Day Recommendation (Energy Day Coach right on Dashboard!) */}
           <StitchCard className="space-y-4">

@@ -523,6 +523,49 @@ export interface DailyEnergyLog {
   updatedAt: string;
 }
 
+export type FitnessActivityKind = 'walk' | 'run' | 'hike' | 'cycle' | 'other';
+
+/** A recorded workout (walk, run, hike, ride). GPS tracks are never stored. */
+export interface FitnessActivity {
+  id: string;
+  externalId: string;
+  activityDate: string; // YYYY-MM-DD (Asia/Manila)
+  kind: FitnessActivityKind;
+  startAt: string; // ISO timestamp
+  durationMinutes: number;
+  distanceMeters: number | null;
+  steps: number | null;
+  source: 'huawei_export' | 'huawei_api' | 'manual';
+}
+
+export interface FitnessSettings {
+  dailyStepGoal: number;
+}
+
+export interface FitnessWeekDay {
+  date: string;
+  steps: number | null;
+  activityCount: number;
+  done: boolean;
+}
+
+export interface FitnessStreakSummary {
+  goalSteps: number;
+  currentStreak: number;
+  bestStreak: number;
+  todaySteps: number | null;
+  todayDone: boolean;
+  streakAtRisk: boolean;
+  lastActiveDate: string | null;
+  last7Days: FitnessWeekDay[];
+}
+
+export interface FitnessDashboard {
+  settings: FitnessSettings;
+  streak: FitnessStreakSummary;
+  recentActivities: FitnessActivity[];
+}
+
 export interface CycleSettings {
   trackingEnabled: boolean;
   avgCycleLength: number;

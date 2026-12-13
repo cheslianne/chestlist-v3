@@ -27,6 +27,7 @@ import { HabitTreeIllustration } from '../../components/HabitTreeIllustration';
 import { ChestyIllustration } from '../../components/ChestyIllustration';
 import { ChestyClosetModal } from '../../components/ChestyClosetModal';
 import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
+import { FitnessStreakChip } from '../../components/FitnessStreakChip';
 import { checkinCompanion } from '../../services/companion';
 import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
@@ -200,6 +201,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {energyData?.fitness && (
+            <FitnessStreakChip
+              streak={energyData.fitness.streak}
+              onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
+            />
+          )}
           <StitchButton
             variant={isSunday && !plannerData?.sundayResetCompleted ? 'primary' : 'secondary'}
             onClick={() => setIsSundayModalOpen(true)}

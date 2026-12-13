@@ -5,6 +5,18 @@
 
 import type { SleepStages } from '../types';
 
+import {
+  createHuaweiExportAccumulator,
+  HUAWEI_SUMMARY_FORMAT,
+  looksLikeRawHuaweiExport,
+  MAX_SUMMARY_ACTIVITIES,
+  MAX_SUMMARY_DAYS,
+  type FitnessActivityKind,
+  type HuaweiExportSummary,
+  type HuaweiSummaryActivity,
+  type HuaweiSummaryDay,
+} from './huaweiExport';
+
 export const HUAWEI_OAUTH_AUTHORIZE_URL =
   'https://oauth-login.cloud.huawei.com/oauth2/v3/authorize';
 export const HUAWEI_OAUTH_TOKEN_URL =
@@ -143,11 +155,116 @@ function parseDateValue(raw: unknown): string | null {
 }
 
 /**
- * Parses official Huawei Health data exports (Me -> Profile -> Privacy Center -> Request Your Data -> Health)
- * as well as clean JSON arrays/objects of daily health summaries.
- * Works on ALL Android phones (including Infinix) with zero Huawei Health Kit toggle required!
+ * Daily metrics only (kept for existing callers). See `parseHuaweiImport` for workouts too.
  */
 export function parseHuaweiHealthExportJson(rawJson: unknown): HuaweiNormalizedDayMetrics[] {
+  return parseHuaweiImport(rawJson).days;
+}
+
+export interface HuaweiImportResult {
+  days: HuaweiNormalizedDayMetrics[];
+  activities: HuaweiSummaryActivity[];
+}
+
+const ACTIVITY_KINDS: readonly FitnessActivityKind[] = ['walk', 'run', 'hike', 'cycle', 'other'];
+
+function sanitizeSummaryActivity(raw: unknown): HuaweiSummaryActivity | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const a = raw as Record<string, unknown>;
+  const externalId = typeof a.externalId === 'string' ? a.externalId.trim().slice(0, 120) : '';
+  const date = typeof a.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : null;
+  const startMs = typeof a.startAt === 'string' ? Date.parse(a.startAt) : Number.NaN;
+  const duration = typeof a.durationMinutes === 'number' ? Math.round(a.durationMinutes) : Number.NaN;
+  if (!externalId || !date || Number.isNaN(startMs) || !(duration >= 1 && duration <= 24 * 60)) {
+    return null;
+  }
+  const kind = ACTIVITY_KINDS.includes(a.kind as FitnessActivityKind)
+    ? (a.kind as FitnessActivityKind)
+    : 'other';
+  const intOrNull = (val: unknown, max: number): number | null =>
+    typeof val === 'number' && Number.isFinite(val) && val > 0 && val <= max ? Math.round(val) : null;
+  return {
+    externalId,
+    date,
+    kind,
+    startAt: new Date(startMs).toISOString(),
+    durationMinutes: duration,
+    distanceMeters: intOrNull(a.distanceMeters, 500000),
+    steps: intOrNull(a.steps, 200000),
+  };
+}
+
+function summaryDayToMetrics(day: HuaweiSummaryDay): HuaweiNormalizedDayMetrics {
+  const hasStages =
+    day.deepMin != null || day.lightMin != null || day.remMin != null || day.awakeMin != null;
+  return normalizeHuaweiDayMetrics({
+    logDate: day.date,
+    sleepMinutes: day.sleepMinutes ?? null,
+    bedtime: day.bedtime ?? null,
+    wakeTime: day.wakeTime ?? null,
+    sleepScore: null,
+    sleepStages: hasStages
+      ? { deepMin: day.deepMin, lightMin: day.lightMin, remMin: day.remMin, awakeMin: day.awakeMin }
+      : null,
+    restingHr: day.restingHr ?? null,
+    stressScore: day.stressScore ?? null,
+    steps: day.steps ?? null,
+  });
+}
+
+function hasAnyDayMetric(day: HuaweiNormalizedDayMetrics): boolean {
+  return (
+    day.sleepMinutes != null ||
+    day.steps != null ||
+    day.restingHr != null ||
+    day.stressScore != null
+  );
+}
+
+function fromSummary(summary: Partial<HuaweiExportSummary>): HuaweiImportResult {
+  const days = (Array.isArray(summary.days) ? summary.days : [])
+    .filter(
+      (d): d is HuaweiSummaryDay =>
+        !!d && typeof d === 'object' && typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date)
+    )
+    .map(summaryDayToMetrics)
+    .filter(hasAnyDayMetric)
+    .sort((a, b) => (a.logDate < b.logDate ? 1 : -1))
+    .slice(0, MAX_SUMMARY_DAYS);
+
+  const activities = (Array.isArray(summary.activities) ? summary.activities : [])
+    .map(sanitizeSummaryActivity)
+    .filter((a): a is HuaweiSummaryActivity => a !== null)
+    .slice(0, MAX_SUMMARY_ACTIVITIES);
+
+  return { days, activities };
+}
+
+/**
+ * Accepts any of:
+ * 1. Chestlist's compact summary (built in the browser from the Huawei ZIP) — preferred path.
+ * 2. One raw JSON file from the real Huawei export (Health detail / Sport per minute / Motion path).
+ * 3. A hand-made array of daily summaries (legacy generic keys).
+ */
+export function parseHuaweiImport(rawJson: unknown): HuaweiImportResult {
+  if (
+    rawJson &&
+    typeof rawJson === 'object' &&
+    (rawJson as Record<string, unknown>).format === HUAWEI_SUMMARY_FORMAT
+  ) {
+    return fromSummary(rawJson as Partial<HuaweiExportSummary>);
+  }
+
+  if (looksLikeRawHuaweiExport(rawJson)) {
+    const acc = createHuaweiExportAccumulator();
+    acc.addRecords(rawJson);
+    return fromSummary(acc.finish());
+  }
+
+  return { days: parseGenericHuaweiDays(rawJson), activities: [] };
+}
+
+function parseGenericHuaweiDays(rawJson: unknown): HuaweiNormalizedDayMetrics[] {
   const byDate = new Map<
     string,
     {

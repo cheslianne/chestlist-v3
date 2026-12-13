@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **🔥 Walking Streak & real Huawei export import (`ADR-027`):**
+  - Overview header streak chip and an `Energy & Cycle → Dashboard` Walking Streak card (current/best streak, today's steps vs. goal, last 7 days, recent workouts, editable daily step goal). A day counts at the step goal or any recorded walk.
+  - The Huawei import now takes the password-protected `HUAWEI_HEALTH` ZIP directly: it is opened in the browser (`src/lib/huaweiExportReader.ts`, lazy `@zip.js/zip.js`) and only a small daily summary is uploaded. Imports a full year of steps, sleep stages, resting HR, stress, and workouts in a few seconds.
+  - `GET /api/v1/energy-cycle/fitness`, `PUT /api/v1/energy-cycle/fitness/settings`, bulk day upserts, and migration `20261213000300_fitness_streak.sql` (`fitness_activities`, `fitness_settings`).
+
+### Fixed
+- **Huawei JSON import ignored most real export data:** the parser looked for guessed field names, so real exports imported no steps (`stepUserValue`), no sleep (`PROFESSIONAL_SLEEP_*` segments), and no resting HR (`restBpm`), and the 5 MB limit blocked most files. Rewritten against a real Dec 2026 export (`src/domain/huaweiExport.ts`); the 90-day cap is now 400 days.
 - **More accurate AI suggestions for Budget categories and Diary songs (no model training required):**
   - **Budget learns from you (`src/domain/categoryLearning.ts`):** saved correction rules now also match as the leading word of longer titles ("Jollibee" rule -> "Jollibee spaghetti"); past expenses vote on similar new ones (recency-weighted, your manual corrections count double) and skip the AI when they clearly agree; the most similar past expenses are sent to the AI as personal examples so it follows your own conventions. Temperature lowered to 0.1.
   - **Songs ranked by fit + real data + your taste (`src/domain/songRanking.ts`):** the AI now proposes 12 songs instead of 6; any AI song that iTunes/Deezer cannot find is dropped (no more invented songs); results are ranked by AI fit, optional Last.fm listening data (`server/services/lastfm.ts`), and your likes, attached songs, skips and dislikes (same-mood likes weigh more), with at most 2 songs per artist. Temperature lowered from 0.7 to 0.4 with more reasoning.

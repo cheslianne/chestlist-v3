@@ -19,12 +19,19 @@ import {
   type PersonalPatternStats,
   type SleepQualityGuide,
 } from '../domain/energy';
-import { HUAWEI_MIN_SCOPES, parseHuaweiHealthExportJson } from '../domain/huawei';
+import {
+  clampDailyStepGoal,
+  computeFitnessStreak,
+  DEFAULT_DAILY_STEP_GOAL,
+} from '../domain/fitness';
+import { HUAWEI_MIN_SCOPES, parseHuaweiImport } from '../domain/huawei';
 import type {
   AiPatternReport,
   CycleLog,
   CycleSettings,
   DailyEnergyLog,
+  FitnessActivity,
+  FitnessDashboard,
   HuaweiIntegrationStatus,
   HuaweiSleepProposal,
   PlannerTask,
@@ -43,7 +50,17 @@ export interface EnergyCycleDashboardPayload {
   patternStats: PersonalPatternStats;
   latestDayPlan: DayPlanProposal | null;
   latestPatternReport: AiPatternReport | null;
+  /** Null when the fitness section could not load; the rest of the dashboard still works. */
+  fitness: FitnessDashboard | null;
   disclaimer: string;
+}
+
+export interface HuaweiImportResponse {
+  importedCount: number;
+  activitiesImported: number;
+  latestDate: string | null;
+  earliestDate: string | null;
+  dates: string[];
 }
 
 const DEMO_STORAGE_KEY = 'chestlist_dev_demo_energy_cycle_v1';
@@ -54,6 +71,25 @@ interface DemoEnergyState {
   cycleLogs: CycleLog[];
   latestDayPlan: DayPlanProposal | null;
   latestPatternReport: AiPatternReport | null;
+  fitnessActivities?: FitnessActivity[];
+  dailyStepGoal?: number;
+}
+
+function buildDemoFitness(state: DemoEnergyState): FitnessDashboard {
+  const settings = { dailyStepGoal: state.dailyStepGoal ?? DEFAULT_DAILY_STEP_GOAL };
+  const activities = [...(state.fitnessActivities ?? [])].sort((a, b) =>
+    a.startAt < b.startAt ? 1 : -1
+  );
+  return {
+    settings,
+    streak: computeFitnessStreak({
+      today: getManilaDateString(),
+      goalSteps: settings.dailyStepGoal,
+      days: Object.values(state.logs).map((l) => ({ date: l.logDate, steps: l.steps })),
+      activityDates: activities.map((a) => a.activityDate),
+    }),
+    recentActivities: activities.slice(0, 5),
+  };
 }
 
 async function getBearerToken(): Promise<string | null> {
@@ -180,6 +216,7 @@ export async function fetchEnergyCycleDashboard(
       patternStats: computePersonalPatternStats(recentLogs),
       latestDayPlan: state.latestDayPlan,
       latestPatternReport: state.latestPatternReport,
+      fitness: buildDemoFitness(state),
       disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
     };
   }
@@ -359,16 +396,14 @@ export async function importHuaweiHealthScreenshot(
   });
 }
 
-export async function importHuaweiHealthExportJson(exportData: unknown): Promise<{
-  importedCount: number;
-  latestDate: string | null;
-  dates: string[];
-}> {
+export async function importHuaweiHealthExportJson(
+  exportData: unknown
+): Promise<HuaweiImportResponse> {
   if (await shouldUseDevDemoStore()) {
-    const parsedDays = parseHuaweiHealthExportJson(exportData);
-    if (parsedDays.length === 0) {
+    const { days: parsedDays, activities } = parseHuaweiImport(exportData);
+    if (parsedDays.length === 0 && activities.length === 0) {
       throw new Error(
-        'No sleep, step, heart rate, or stress entries found in that JSON file. Upload a Health detail JSON file from Huawei Privacy Center.'
+        'No steps, sleep, heart rate, stress, or workouts found. Choose the HUAWEI_HEALTH ZIP from your Huawei data download.'
       );
     }
     const state = loadDemoState();
@@ -407,17 +442,52 @@ export async function importHuaweiHealthExportJson(exportData: unknown): Promise
       dates.push(day.logDate);
     }
 
+    const byExternalId = new Map(
+      (state.fitnessActivities ?? []).map((a) => [a.externalId, a] as const)
+    );
+    for (const a of activities) {
+      byExternalId.set(a.externalId, {
+        id: byExternalId.get(a.externalId)?.id ?? `demo-activity-${a.externalId}`,
+        externalId: a.externalId,
+        activityDate: a.date,
+        kind: a.kind,
+        startAt: a.startAt,
+        durationMinutes: a.durationMinutes,
+        distanceMeters: a.distanceMeters,
+        steps: a.steps,
+        source: 'huawei_export',
+      });
+    }
+    state.fitnessActivities = [...byExternalId.values()];
+
     saveDemoState(state);
+    const sorted = [...dates].sort();
     return {
       importedCount: dates.length,
-      latestDate: dates[0] ?? null,
-      dates,
+      activitiesImported: activities.length,
+      latestDate: sorted[sorted.length - 1] ?? null,
+      earliestDate: sorted[0] ?? null,
+      dates: sorted.reverse(),
     };
   }
 
   return apiRequest('/import-huawei-json', {
     method: 'POST',
     body: JSON.stringify({ exportData }),
+  });
+}
+
+export async function updateFitnessStepGoal(dailyStepGoal: number): Promise<FitnessDashboard> {
+  const goal = clampDailyStepGoal(dailyStepGoal);
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    state.dailyStepGoal = goal;
+    saveDemoState(state);
+    return buildDemoFitness(state);
+  }
+  return apiRequest<FitnessDashboard>('/fitness/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ dailyStepGoal: goal }),
   });
 }
 

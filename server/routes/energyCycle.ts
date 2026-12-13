@@ -22,8 +22,20 @@ import {
   formatSleepDuration,
   type DayPlanProposal,
 } from '../../src/domain/energy.ts';
-import { parseHuaweiHealthExportJson } from '../../src/domain/huawei.ts';
-import type { AiPatternReport, CycleSettings, HuaweiSleepProposal } from '../../src/types.ts';
+import {
+  clampDailyStepGoal,
+  computeFitnessStreak,
+  FITNESS_HISTORY_DAYS,
+  MAX_DAILY_STEP_GOAL,
+  MIN_DAILY_STEP_GOAL,
+} from '../../src/domain/fitness.ts';
+import { parseHuaweiImport } from '../../src/domain/huawei.ts';
+import type {
+  AiPatternReport,
+  CycleSettings,
+  FitnessDashboard,
+  HuaweiSleepProposal,
+} from '../../src/types.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -32,6 +44,36 @@ const MAX_SCREENSHOT_BYTES = 3 * 1024 * 1024; // 3 MB strict cap (SECURITY.md §
 function getOptionalThinkingConfig(model: string) {
   return /^gemini-[34]/i.test(model) ? { thinkingLevel: ThinkingLevel.MINIMAL } : undefined;
 }
+
+const RECENT_ACTIVITIES_LIMIT = 5;
+
+/**
+ * Fitness streak is always measured against the real Manila "today" (not the date being viewed),
+ * so browsing an older day never changes the 🔥 count.
+ */
+export async function buildFitnessDashboard(
+  store: LifeStore,
+  userId: string,
+  today: string = getManilaDateString()
+): Promise<FitnessDashboard> {
+  const fromDate = addCalendarDays(today, -(FITNESS_HISTORY_DAYS - 1));
+  const [settings, stepDays, activities] = await Promise.all([
+    store.getFitnessSettings(userId),
+    store.listStepHistory(userId, fromDate, today),
+    store.listFitnessActivities(userId, fromDate, today),
+  ]);
+  const streak = computeFitnessStreak({
+    today,
+    goalSteps: settings.dailyStepGoal,
+    days: stepDays,
+    activityDates: activities.map((a) => a.activityDate),
+  });
+  return { settings, streak, recentActivities: activities.slice(0, RECENT_ACTIVITIES_LIMIT) };
+}
+
+const fitnessSettingsSchema = z.object({
+  dailyStepGoal: z.number().int().min(MIN_DAILY_STEP_GOAL).max(MAX_DAILY_STEP_GOAL),
+});
 
 const DEFAULT_CYCLE_SETTINGS: CycleSettings = {
   trackingEnabled: false,
@@ -309,15 +351,25 @@ export function createEnergyCycleRouter(options: {
       const [yearStr, monthStr] = date.split('-');
       const fromDate = addCalendarDays(date, -29);
 
-      const [dailyLog, recentLogs, cycleSettings, cycleLogs, latestDayPlan, latestPatternReport] =
-        await Promise.all([
-          store.getDailyEnergyLog(userId, date),
-          store.listDailyEnergyLogs(userId, fromDate, date),
-          store.getCycleSettings(userId),
-          store.listCycleLogs(userId),
-          store.getLatestAiEnergyInsight(userId, 'day_plan'),
-          store.getLatestAiEnergyInsight(userId, 'pattern_report'),
-        ]);
+      const [
+        dailyLog,
+        recentLogs,
+        cycleSettings,
+        cycleLogs,
+        latestDayPlan,
+        latestPatternReport,
+        fitness,
+      ] = await Promise.all([
+        store.getDailyEnergyLog(userId, date),
+        store.listDailyEnergyLogs(userId, fromDate, date),
+        store.getCycleSettings(userId),
+        store.listCycleLogs(userId),
+        store.getLatestAiEnergyInsight(userId, 'day_plan'),
+        store.getLatestAiEnergyInsight(userId, 'pattern_report'),
+        // Optional section: a fitness failure (e.g. migration not applied yet) must never
+        // take down the rest of Energy & Cycle.
+        buildFitnessDashboard(store, userId).catch(() => null),
+      ]);
 
       const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
       const cycleCalendar = buildCycleCalendarMap(
@@ -348,6 +400,7 @@ export function createEnergyCycleRouter(options: {
           patternStats,
           latestDayPlan: latestDayPlan?.payload ?? null,
           latestPatternReport: latestPatternReport?.payload ?? null,
+          fitness,
           disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
         },
         error: null,
@@ -718,14 +771,14 @@ export function createEnergyCycleRouter(options: {
           ? (req.body as Record<string, unknown>).exportData
           : req.body;
 
-      const parsedDays = parseHuaweiHealthExportJson(rawExport);
-      if (parsedDays.length === 0) {
+      const { days: parsedDays, activities } = parseHuaweiImport(rawExport);
+      if (parsedDays.length === 0 && activities.length === 0) {
         res.status(400).json({
           data: null,
           error: {
             code: 'NO_HUAWEI_RECORDS_FOUND',
             message:
-              'We could not find sleep, step, heart rate, or stress records in that JSON file. Upload a Health detail JSON file from your Huawei Privacy Center ZIP export.',
+              'We could not find steps, sleep, heart rate, stress, or workouts in that file. Choose the HUAWEI_HEALTH ZIP from your Huawei data download.',
           },
         });
         return;
@@ -733,42 +786,67 @@ export function createEnergyCycleRouter(options: {
 
       try {
         const userId = req.authUser!.id;
-        const [cycleSettings, cycleLogs] = await Promise.all([
+        const sortedDates = parsedDays.map((d) => d.logDate).sort();
+        const [cycleSettings, cycleLogs, existingLogs] = await Promise.all([
           store.getCycleSettings(userId).catch(() => DEFAULT_CYCLE_SETTINGS),
           store.listCycleLogs(userId).catch(() => []),
+          sortedDates.length > 0
+            ? store.listDailyEnergyLogs(userId, sortedDates[0], sortedDates[sortedDates.length - 1])
+            : Promise.resolve([]),
         ]);
+        const existingByDate = new Map(existingLogs.map((log) => [log.logDate, log]));
 
-        const importedDates: string[] = [];
-        for (const day of parsedDays) {
-          const existing = await store.getDailyEnergyLog(userId, day.logDate).catch(() => null);
-          const mergedSleep = day.sleepMinutes ?? existing?.sleepMinutes ?? null;
-          const cycleStatus = computeCycleStatus(day.logDate, cycleSettings, cycleLogs);
-          const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
-            energyLevel: existing?.energyLevel ?? null,
-            sleepMinutes: mergedSleep,
-            cyclePhase: cycleStatus.phase,
-          });
+        const importedCount = await store.upsertDailyEnergyLogsBulk(
+          userId,
+          parsedDays.map((day) => {
+            const existing = existingByDate.get(day.logDate);
+            const cycleStatus = computeCycleStatus(day.logDate, cycleSettings, cycleLogs);
+            return {
+              logDate: day.logDate,
+              patch: {
+                sleepMinutes: day.sleepMinutes ?? undefined,
+                bedtime: day.bedtime ?? undefined,
+                wakeTime: day.wakeTime ?? undefined,
+                sleepScore: day.sleepScore ?? undefined,
+                sleepStages: day.sleepStages ?? undefined,
+                restingHr: day.restingHr ?? undefined,
+                stressScore: day.stressScore ?? undefined,
+                steps: day.steps ?? undefined,
+                recommendedCapacityMinutes: computeDailyFocusCapacityMinutes({
+                  energyLevel: existing?.energyLevel ?? null,
+                  sleepMinutes: day.sleepMinutes ?? existing?.sleepMinutes ?? null,
+                  cyclePhase: cycleStatus.phase,
+                }),
+                source: 'huawei_api',
+              },
+            };
+          })
+        );
 
-          await store.upsertDailyEnergyLog(userId, day.logDate, {
-            sleepMinutes: day.sleepMinutes ?? undefined,
-            bedtime: day.bedtime ?? undefined,
-            wakeTime: day.wakeTime ?? undefined,
-            sleepScore: day.sleepScore ?? undefined,
-            sleepStages: day.sleepStages ?? undefined,
-            restingHr: day.restingHr ?? undefined,
-            stressScore: day.stressScore ?? undefined,
-            steps: day.steps ?? undefined,
-            recommendedCapacityMinutes,
-            source: 'huawei_api',
-          });
-          importedDates.push(day.logDate);
-        }
+        const activitiesImported =
+          activities.length > 0
+            ? await store.upsertFitnessActivities(
+                userId,
+                activities.map((a) => ({
+                  externalId: a.externalId,
+                  activityDate: a.date,
+                  kind: a.kind,
+                  startAt: a.startAt,
+                  durationMinutes: a.durationMinutes,
+                  distanceMeters: a.distanceMeters,
+                  steps: a.steps,
+                  source: 'huawei_export',
+                }))
+              )
+            : 0;
 
         res.json({
           data: {
-            importedCount: importedDates.length,
-            latestDate: importedDates[0] ?? null,
-            dates: importedDates,
+            importedCount,
+            activitiesImported,
+            latestDate: sortedDates[sortedDates.length - 1] ?? null,
+            earliestDate: sortedDates[0] ?? null,
+            dates: [...sortedDates].reverse(),
           },
           error: null,
         });
@@ -777,12 +855,50 @@ export function createEnergyCycleRouter(options: {
           data: null,
           error: {
             code: 'HUAWEI_JSON_IMPORT_ERROR',
-            message: 'Could not save imported Huawei Health JSON records right now.',
+            message: 'Could not save imported Huawei Health records right now.',
           },
         });
       }
     }
   );
+
+  // 5c. Fitness Streak (ADR-027): current/best 🔥 streak + personal daily step goal
+  router.get('/fitness', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      res.json({ data: await buildFitnessDashboard(store, req.authUser!.id), error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'FITNESS_LOAD_ERROR', message: 'Could not load your walking streak right now.' },
+      });
+    }
+  });
+
+  router.put('/fitness/settings', authJwt, async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = fitnessSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        data: null,
+        error: {
+          code: 'INVALID_STEP_GOAL',
+          message: `Choose a daily step goal between ${MIN_DAILY_STEP_GOAL.toLocaleString('en-US')} and ${MAX_DAILY_STEP_GOAL.toLocaleString('en-US')}.`,
+        },
+      });
+      return;
+    }
+    try {
+      const userId = req.authUser!.id;
+      await store.upsertFitnessSettings(userId, {
+        dailyStepGoal: clampDailyStepGoal(parsed.data.dailyStepGoal),
+      });
+      res.json({ data: await buildFitnessDashboard(store, userId), error: null });
+    } catch {
+      res.status(500).json({
+        data: null,
+        error: { code: 'FITNESS_SETTINGS_ERROR', message: 'Could not save your step goal right now.' },
+      });
+    }
+  });
 
   // 6. Gemini Energy Day Coach ("Plan my day") — deterministic math + optional Gemini refinement
   router.post(
