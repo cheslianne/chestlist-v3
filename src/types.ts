@@ -1102,9 +1102,13 @@ export interface CheckinGridDay {
   prioritiesDone: number;
   sleepMinutes: number | null;
   steps: number | null;
+  /** Planner habits ticked that day (habit ids). */
+  habitsDone: string[];
 }
 
 export interface CheckinYearPayload {
   year: number;
   days: CheckinGridDay[];
+  /** Planner daily habits, for one year grid each. */
+  habits: { id: string; title: string; color: string }[];
 }

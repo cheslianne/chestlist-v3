@@ -228,9 +228,9 @@ This log is the permanent record of every product and technical decision. Do not
 - **Status:** Accepted (2026-12-14)
 - **Context:** Ches wants bullet-journal style trackers inside Chestlist, feeding a Spotify-Wrapped style year review (plan: project doc `TRACKERS_AND_WRAPPED.md`).
 - **Decision:**
-  1. **Two check-ins a day.** Morning: sleep quality 1–5, energy 1–5, top 1–3 priorities. Night: up to 3 of 11 moods ticked by colour (Excited, Happy, Productive, Normal, Yearning / sad, Stressed, Nervous, Annoyed, Bored, Tired, Unwell), crying (count), one daily positive, song of the day (title/artist), water, habits (studied, prayed/meditated, read + book title), priorities done, screen time (typed from Digital Wellbeing), moments (friends, new place, fast food / milk tea).
+  1. **Two check-ins a day.** Morning: sleep quality 1–5, energy 1–5, top 1–3 priorities. Night: up to 3 of 11 moods ticked by colour (Excited, Happy, Productive, Normal, Yearning / sad, Stressed, Nervous, Annoyed, Bored, Tired, Unwell), crying (count), one daily positive, water, Planner daily habits (ticked live, with Add habit; no separate habit list), book you're reading, priorities done, screen time (typed from Digital Wellbeing), moments (friends, new place, fast food / milk tea).
   2. **Storage:** one `daily_checkins` row per user per Manila day; structured answers as plain columns for grids and Wrapped stats, free text AES-256-GCM encrypted (`private_ciphertext`). Server-only table. The year endpoint never returns free text.
   3. **One streak:** finishing tonight's night check-in for the first time runs Chesty's existing calm daily check-in (+5 ★, shared streak). Editing past days never pays Stars; future days are rejected.
-  4. **Year grids** live in Energy & Cycle → Trackers (the app keeps exactly 5 spaces, ADR-025). Sleep hours and steps come from Huawei automatically.
+  4. **Year grids** live in Energy & Cycle → Trackers (one grid per Planner daily habit) (the app keeps exactly 5 spaces, ADR-025). Sleep hours and steps come from Huawei automatically.
   5. **Mood visuals:** colour tiles in Chestlist's own palette; original mood characters may come with the UI/UX redesign.
-- **Consequences:** Wrapped, insights and mini-Wrapped (later steps) read from this table plus existing energy, fitness and money data.
+- **Consequences:** Wrapped, insights and mini-Wrapped (later steps) read from this table plus existing energy, fitness and money data. Song of the day was dropped (2026-12-14): Wrapped's soundtrack comes from songs saved on diary entries.

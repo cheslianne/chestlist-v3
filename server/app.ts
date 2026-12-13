@@ -248,7 +248,7 @@ export function createApp(options: CreateAppOptions = {}): {
   // Daily check-ins + year grids (ADR-030)
   app.use(
     '/api/v1/checkins',
-    createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, authJwt })
+    createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, growthStore, authJwt })
   );
 
   app.use(

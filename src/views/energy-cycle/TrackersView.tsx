@@ -4,7 +4,12 @@ import { ChevronLeft, ChevronRight, Loader2, RefreshCw } from 'lucide-react';
 import { StitchButton, StitchCard } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { getManilaDateString } from '../../domain/dates';
-import { GRID_TRACKERS, summarizeTracker, type GridTrackerKey } from '../../domain/checkins';
+import {
+  GRID_TRACKERS,
+  habitTracker,
+  summarizeTracker,
+  type GridTrackerKey,
+} from '../../domain/checkins';
 import { fetchCheckinYear } from '../../services/checkins';
 import type { CheckinGridDay, CheckinYearPayload } from '../../types';
 
@@ -23,7 +28,7 @@ const MONTH_NAMES = [
   'November',
   'December',
 ];
-const GROUPS = ['Feelings', 'Body', 'Growth', 'Life & fun'] as const;
+const GROUPS = ['Feelings', 'Body', 'Habits', 'Growth', 'Life & fun'] as const;
 
 function daysInMonth(year: number, month0: number) {
   return new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
@@ -60,7 +65,7 @@ export const TrackersView: React.FC = () => {
   const current = result?.key === requestKey ? result : null;
   const data = current?.data ?? null;
   const error = current?.error ?? null;
-  const [trackerKey, setTrackerKey] = useState<GridTrackerKey>('emotions');
+  const [trackerKey, setTrackerKey] = useState<string>('emotions');
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,7 +88,12 @@ export const TrackersView: React.FC = () => {
     };
   }, [year, reloadKey]);
 
-  const tracker = GRID_TRACKERS.find((t) => t.key === trackerKey)!;
+  const allTrackers = useMemo(
+    () => [...GRID_TRACKERS, ...(data?.habits ?? []).map(habitTracker)],
+    [data]
+  );
+  const tracker = allTrackers.find((t) => t.key === trackerKey) ?? GRID_TRACKERS[0];
+  const isHabit = tracker.key.startsWith('habit:');
   const byDate = useMemo(
     () => new Map<string, CheckinGridDay>((data?.days ?? []).map((d) => [d.logDate, d])),
     [data]
@@ -138,26 +148,33 @@ export const TrackersView: React.FC = () => {
               <span className="w-20 shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                 {g}
               </span>
-              {GRID_TRACKERS.filter((t) => t.group === g).map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  aria-pressed={t.key === trackerKey}
-                  onClick={() => {
-                    setTrackerKey(t.key);
-                    setSelected(null);
-                  }}
-                  className={cn(
-                    'h-8 rounded-full px-3 text-xs font-extrabold border cursor-pointer',
-                    t.key === trackerKey
-                      ? 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] border-transparent'
-                      : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
-                  )}
-                >
-                  {t.label}
-                  {t.auto ? ' · auto' : ''}
-                </button>
-              ))}
+              {g === 'Habits' && !data?.habits.length && (
+                <span className="text-[11px] font-semibold text-[var(--c-muted)]">
+                  Your Planner daily habits show here.
+                </span>
+              )}
+              {allTrackers
+                .filter((t) => t.group === g)
+                .map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={t.key === trackerKey}
+                    onClick={() => {
+                      setTrackerKey(t.key);
+                      setSelected(null);
+                    }}
+                    className={cn(
+                      'h-8 rounded-full px-3 text-xs font-extrabold border cursor-pointer',
+                      t.key === trackerKey
+                        ? 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] border-transparent'
+                        : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
+                    )}
+                  >
+                    {t.label}
+                    {t.auto ? ' · auto' : ''}
+                  </button>
+                ))}
             </div>
           ))}
         </div>
@@ -170,7 +187,9 @@ export const TrackersView: React.FC = () => {
           </h3>
           {data && (
             <p className="text-xs font-bold text-[var(--c-muted)]">
-              {summarizeTracker(tracker.key, data.days)}
+              {isHabit
+                ? `Done on ${filledDays.length} day${filledDays.length === 1 ? '' : 's'}`
+                : summarizeTracker(tracker.key as GridTrackerKey, data.days)}
             </p>
           )}
         </div>

@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { CheckinStore } from '../services/checkinStore.ts';
+import type { GrowthStore } from '../services/growthStore.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
 import { performCalmCheckin } from './companion.ts';
@@ -79,9 +80,10 @@ export function createCheckinsRouter(options: {
   checkinStore: CheckinStore;
   lifeStore: LifeStore;
   phaseFStore: PhaseFStore;
+  growthStore?: GrowthStore;
   authJwt: RequestHandler;
 }): Router {
-  const { checkinStore, lifeStore, phaseFStore, authJwt } = options;
+  const { checkinStore, lifeStore, phaseFStore, growthStore, authJwt } = options;
   const router = Router();
 
   const streakOf = async (userId: string) => {
@@ -193,21 +195,39 @@ export function createCheckinsRouter(options: {
       const userId = req.authUser!.id;
       const from = `${year}-01-01`;
       const to = `${year}-12-31`;
-      const [checkins, logs] = await Promise.all([
+      const [checkins, logs, habits, habitLogs] = await Promise.all([
         checkinStore.listCheckins(userId, from, to),
         lifeStore.listDailyEnergyLogs(userId, from, to).catch(() => [] as DailyEnergyLog[]),
+        growthStore?.listHabits(userId, false).catch(() => []) ?? Promise.resolve([]),
+        growthStore?.listHabitLogs(userId, from, to).catch(() => []) ?? Promise.resolve([]),
       ]);
+      const dailyHabits = habits.filter((h) => h.cadence === 'daily' && !h.isArchived);
+      const dailyIds = new Set(dailyHabits.map((h) => h.id));
+      const habitsByDate = new Map<string, string[]>();
+      for (const l of habitLogs) {
+        if (!l.completed || !dailyIds.has(l.habitId)) continue;
+        habitsByDate.set(l.logDate, [...(habitsByDate.get(l.logDate) ?? []), l.habitId]);
+      }
       const logByDate = new Map(logs.map((l) => [l.logDate, l]));
-      const dates = new Set([...checkins.map((c) => c.logDate), ...logs.map((l) => l.logDate)]);
+      const dates = new Set([
+        ...checkins.map((c) => c.logDate),
+        ...logs.map((l) => l.logDate),
+        ...habitsByDate.keys(),
+      ]);
       const checkinByDate = new Map(checkins.map((c) => [c.logDate, c]));
       const days = [...dates].sort().map((d) => {
         const log = logByDate.get(d);
         return toGridDay(checkinByDate.get(d) ?? emptyCheckin(d), {
           sleepMinutes: log?.sleepMinutes ?? null,
           steps: log?.steps ?? null,
+          habitsDone: habitsByDate.get(d) ?? [],
         });
       });
-      const payload: CheckinYearPayload = { year, days };
+      const payload: CheckinYearPayload = {
+        year,
+        days,
+        habits: dailyHabits.map((h) => ({ id: h.id, title: h.title, color: h.color })),
+      };
       res.json({ data: payload, error: null });
     } catch {
       res.status(500).json({

@@ -10,7 +10,6 @@ import {
   MAX_EMOTIONS_PER_DAY,
   MAX_POSITIVE_LENGTH,
   MAX_PRIORITY_LENGTH,
-  MAX_SONG_FIELD_LENGTH,
   emotionInfo,
   emptyCheckin,
   suggestedCheckinPart,
@@ -19,8 +18,19 @@ import { formatSleepDuration } from '../../domain/energy';
 import { fetchCheckinDay, saveCheckin } from '../../services/checkins';
 import type { CheckinDayPayload, DailyCheckin, EmotionKey } from '../../types';
 
+interface CheckinHabit {
+  id: string;
+  title: string;
+  color: string;
+  done: boolean;
+}
+
 interface DailyCheckinCardProps {
   date: string;
+  /** Today's Planner daily habits (shared with the Habit Tree). */
+  habits?: CheckinHabit[];
+  onToggleHabit?: (habitId: string, currentlyDone: boolean) => Promise<void>;
+  onAddHabit?: (title: string) => Promise<void>;
   showToast?: (message: string) => void;
   /** Called after Chesty Stars were awarded so the companion card can refresh. */
   onStarsAwarded?: () => void;
@@ -183,6 +193,130 @@ const MoodTile: React.FC<{
   </button>
 );
 
+/** Planner daily habits, ticked right away (same as the Habit Tree), plus a quick add. */
+const HabitsSection: React.FC<{
+  isToday: boolean;
+  habits: CheckinHabit[];
+  onToggleHabit?: (habitId: string, currentlyDone: boolean) => Promise<void>;
+  onAddHabit?: (title: string) => Promise<void>;
+}> = ({ isToday, habits, onToggleHabit, onAddHabit }) => {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = async (h: CheckinHabit) => {
+    if (!onToggleHabit || busyId) return;
+    setBusyId(h.id);
+    setError(null);
+    try {
+      await onToggleHabit(h.id, h.done);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update that habit.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const add = async () => {
+    const t = title.trim();
+    if (!t || !onAddHabit || busyId) return;
+    setBusyId('new');
+    setError(null);
+    try {
+      await onAddHabit(t);
+      setTitle('');
+      setAdding(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add that habit.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">Habits</legend>
+      {!isToday ? (
+        <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          Tick habits for past days in Planner → Habits.
+        </p>
+      ) : (
+        <>
+          {habits.length === 0 && !adding && (
+            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              No daily habits yet. Add one, like &ldquo;Read a book&rdquo; or &ldquo;Pray&rdquo;.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {habits.map((h) => (
+              <ToggleChip
+                key={h.id}
+                label={busyId === h.id ? `${h.title}…` : h.title}
+                color={h.color}
+                pressed={h.done}
+                disabled={busyId !== null}
+                onToggle={() => void toggle(h)}
+              />
+            ))}
+            {onAddHabit && !adding && (
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className="h-9 rounded-full px-3 text-xs font-extrabold border border-dashed border-[var(--c-border-strong)] text-[var(--c-tertiary)] flex items-center gap-1 cursor-pointer hover:bg-[var(--c-soft)]"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                Add habit
+              </button>
+            )}
+          </div>
+          {adding && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="new-habit" className="sr-only">
+                New daily habit
+              </label>
+              <input
+                id="new-habit"
+                autoFocus
+                maxLength={140}
+                placeholder="e.g. Read a book"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void add();
+                  }
+                  if (e.key === 'Escape') setAdding(false);
+                }}
+                className={cn(inputClass, 'flex-1 min-w-[180px]')}
+              />
+              <StitchButton
+                size="sm"
+                disabled={!title.trim() || busyId !== null}
+                onClick={() => void add()}
+              >
+                {busyId === 'new' ? 'Adding…' : 'Add'}
+              </StitchButton>
+              <StitchButton size="sm" variant="ghost" onClick={() => setAdding(false)}>
+                Cancel
+              </StitchButton>
+            </div>
+          )}
+          <p className="text-[10px] font-bold text-[var(--c-muted)]">
+            Same habits as your Habit Tree. Ticks save right away.
+          </p>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+};
+
 const inputClass =
   'h-9 w-full min-w-0 rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-sm font-semibold text-[var(--c-tertiary)]';
 
@@ -199,14 +333,9 @@ interface NightDraft {
   cried: boolean | null;
   criedCount: number;
   positive: string;
-  songTitle: string;
-  songArtist: string;
   water: number;
   screenHours: string;
   screenMinutes: string;
-  studied: boolean;
-  prayed: boolean;
-  read: boolean;
   bookTitle: string;
   friends: boolean;
   newPlace: boolean;
@@ -229,14 +358,9 @@ function nightFrom(c: DailyCheckin): NightDraft {
     cried: c.criedCount == null ? null : c.criedCount > 0,
     criedCount: Math.max(1, c.criedCount ?? 1),
     positive: c.positive,
-    songTitle: c.song?.title ?? '',
-    songArtist: c.song?.artist ?? '',
     water: c.waterGlasses ?? 0,
     screenHours: c.screenTimeMinutes != null ? String(Math.floor(c.screenTimeMinutes / 60)) : '',
     screenMinutes: c.screenTimeMinutes != null ? String(c.screenTimeMinutes % 60) : '',
-    studied: Boolean(c.habits.studied),
-    prayed: Boolean(c.habits.prayed),
-    read: Boolean(c.habits.read),
     bookTitle: c.bookTitle,
     friends: Boolean(c.moments.friends),
     newPlace: Boolean(c.moments.newPlace),
@@ -247,6 +371,9 @@ function nightFrom(c: DailyCheckin): NightDraft {
 
 export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
   date,
+  habits = [],
+  onToggleHabit,
+  onAddHabit,
   showToast,
   onStarsAwarded,
   onOpenTrackers,
@@ -352,14 +479,9 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           emotions: n.emotions,
           criedCount: n.cried == null ? null : n.cried ? n.criedCount : 0,
           positive: n.positive,
-          song:
-            n.songTitle.trim() || n.songArtist.trim()
-              ? { title: n.songTitle, artist: n.songArtist }
-              : null,
           waterGlasses: n.water,
           screenTimeMinutes: hasScreen ? Math.min(1440, Math.max(0, Math.round(h * 60 + m))) : null,
-          habits: { studied: n.studied, prayed: n.prayed, read: n.read },
-          bookTitle: n.read ? n.bookTitle : '',
+          bookTitle: n.bookTitle,
           moments: { friends: n.friends, newPlace: n.newPlace, fastFood: n.fastFood },
           priorities: checkin.priorities.map((p, i) => ({
             text: p.text,
@@ -610,12 +732,12 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
               <ToggleChip
                 label="No"
                 pressed={night.cried === false}
-                onToggle={() => setNight({ ...night, cried: false })}
+                onToggle={() => setNight({ ...night, cried: night.cried === false ? null : false })}
               />
               <ToggleChip
                 label="Yes"
                 pressed={night.cried === true}
-                onToggle={() => setNight({ ...night, cried: true })}
+                onToggle={() => setNight({ ...night, cried: night.cried === true ? null : true })}
               />
             </div>
             {night.cried && (
@@ -672,41 +794,26 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
             </fieldset>
           )}
 
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">Habits</legend>
-            <div className="flex flex-wrap gap-1.5">
-              <ToggleChip
-                label="Studied / school work"
-                pressed={night.studied}
-                onToggle={() => setNight({ ...night, studied: !night.studied })}
-              />
-              <ToggleChip
-                label="Prayed / meditated"
-                pressed={night.prayed}
-                onToggle={() => setNight({ ...night, prayed: !night.prayed })}
-              />
-              <ToggleChip
-                label="Read a book"
-                pressed={night.read}
-                onToggle={() => setNight({ ...night, read: !night.read })}
-              />
-            </div>
-            {night.read && (
-              <div>
-                <label htmlFor="book-title" className="sr-only">
-                  Book title
-                </label>
-                <input
-                  id="book-title"
-                  className={inputClass}
-                  maxLength={MAX_BOOK_TITLE_LENGTH}
-                  placeholder="Book title (optional)"
-                  value={night.bookTitle}
-                  onChange={(e) => setNight({ ...night, bookTitle: e.target.value })}
-                />
-              </div>
-            )}
-          </fieldset>
+          <HabitsSection
+            isToday={isToday}
+            habits={habits}
+            onToggleHabit={onToggleHabit}
+            onAddHabit={onAddHabit}
+          />
+
+          <div className="space-y-1.5">
+            <label htmlFor="book-title" className="text-xs font-extrabold text-[var(--c-tertiary)]">
+              Book you&apos;re reading (optional)
+            </label>
+            <input
+              id="book-title"
+              className={inputClass}
+              maxLength={MAX_BOOK_TITLE_LENGTH}
+              placeholder="For your books of the year"
+              value={night.bookTitle}
+              onChange={(e) => setNight({ ...night, bookTitle: e.target.value })}
+            />
+          </div>
 
           <fieldset className="space-y-2">
             <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">Moments</legend>
@@ -777,40 +884,6 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
               On your phone: Settings → Digital Wellbeing shows today&apos;s total.
             </p>
           </div>
-
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
-              Song of the day (optional)
-            </legend>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="song-title" className="sr-only">
-                  Song title
-                </label>
-                <input
-                  id="song-title"
-                  className={inputClass}
-                  maxLength={MAX_SONG_FIELD_LENGTH}
-                  placeholder="Title"
-                  value={night.songTitle}
-                  onChange={(e) => setNight({ ...night, songTitle: e.target.value })}
-                />
-              </div>
-              <div>
-                <label htmlFor="song-artist" className="sr-only">
-                  Song artist
-                </label>
-                <input
-                  id="song-artist"
-                  className={inputClass}
-                  maxLength={MAX_SONG_FIELD_LENGTH}
-                  placeholder="Artist"
-                  value={night.songArtist}
-                  onChange={(e) => setNight({ ...night, songArtist: e.target.value })}
-                />
-              </div>
-            </div>
-          </fieldset>
 
           {saveError && (
             <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">

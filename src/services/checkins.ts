@@ -211,6 +211,27 @@ export async function saveCheckin(input: CheckinSaveInput): Promise<CheckinDayPa
 export async function fetchCheckinYear(year: number): Promise<CheckinYearPayload> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemo();
+    // Demo Planner habits live in the habits demo store (same browser).
+    let demoHabits: {
+      id: string;
+      title: string;
+      color: string;
+      cadence: string;
+      isArchived: boolean;
+    }[] = [];
+    let demoLogs: { habitId: string; logDate: string; completed: boolean }[] = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem('chestlist_dev_demo_habits_v1') ?? '{}') as {
+        habits?: typeof demoHabits;
+        logs?: typeof demoLogs;
+      };
+      demoHabits = (raw.habits ?? []).filter((h) => h.cadence === 'daily' && !h.isArchived);
+      demoLogs = raw.logs ?? [];
+    } catch {
+      // ignore
+    }
+    const doneOn = (date: string) =>
+      demoLogs.filter((l) => l.completed && l.logDate === date).map((l) => l.habitId);
     const days = Object.values(state.days)
       .filter((d) => d.logDate.startsWith(String(year)))
       .sort((a, b) => a.logDate.localeCompare(b.logDate))
@@ -218,9 +239,14 @@ export async function fetchCheckinYear(year: number): Promise<CheckinYearPayload
         toGridDay(d, {
           sleepMinutes: 360 + (Number(d.logDate.slice(8)) % 5) * 30,
           steps: demoSteps(d.logDate),
+          habitsDone: doneOn(d.logDate),
         })
       );
-    return { year, days };
+    return {
+      year,
+      days,
+      habits: demoHabits.map((h) => ({ id: h.id, title: h.title, color: h.color })),
+    };
   }
   return apiRequest<CheckinYearPayload>(`/year?year=${year}`);
 }

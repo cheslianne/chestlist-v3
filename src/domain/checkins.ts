@@ -94,7 +94,7 @@ export function suggestedCheckinPart(
 
 export function toGridDay(
   c: DailyCheckin,
-  auto: { sleepMinutes: number | null; steps: number | null }
+  auto: { sleepMinutes: number | null; steps: number | null; habitsDone?: string[] }
 ): CheckinGridDay {
   return {
     logDate: c.logDate,
@@ -110,6 +110,7 @@ export function toGridDay(
     prioritiesDone: c.priorities.filter((p) => p.done).length,
     sleepMinutes: auto.sleepMinutes,
     steps: auto.steps,
+    habitsDone: auto.habitsDone ?? [],
   };
 }
 
@@ -126,9 +127,6 @@ export type GridTrackerKey =
   | 'steps'
   | 'water'
   | 'screenTime'
-  | 'studied'
-  | 'prayed'
-  | 'read'
   | 'priorities'
   | 'friends'
   | 'newPlace'
@@ -142,7 +140,7 @@ export interface GridLegendItem {
 export interface GridTracker {
   key: GridTrackerKey;
   label: string;
-  group: 'Feelings' | 'Body' | 'Growth' | 'Life & fun';
+  group: 'Feelings' | 'Body' | 'Habits' | 'Growth' | 'Life & fun';
   /** Filled in by Chestlist (Huawei), not by the check-in. */
   auto?: boolean;
   legend: GridLegendItem[];
@@ -174,6 +172,23 @@ function hoursLabel(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+/** One year grid per Planner habit (ticked days only; habits have no "no" entry). */
+export function habitTracker(habit: { id: string; title: string; color: string }): Omit<
+  GridTracker,
+  'key'
+> & {
+  key: string;
+} {
+  return {
+    key: `habit:${habit.id}`,
+    label: habit.title,
+    group: 'Habits',
+    legend: [{ label: 'Done', color: habit.color }],
+    colorsFor: (d) => (d.habitsDone.includes(habit.id) ? [habit.color] : []),
+    describe: (d) => (d.habitsDone.includes(habit.id) ? `${habit.title}: done` : null),
+  };
 }
 
 const YES_NO_LEGEND = (label: string, color: string): GridLegendItem[] => [
@@ -311,31 +326,6 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
       d.prioritiesTotal === 0 ? null : `${d.prioritiesDone}/${d.prioritiesTotal} priorities done`,
   },
   {
-    key: 'studied',
-    label: 'Studied',
-    group: 'Growth',
-    legend: YES_NO_LEGEND('Studied', '#8E6CC9'),
-    colorsFor: (d) => yesNo(d.habits.studied, '#8E6CC9'),
-    describe: (d) => (d.habits.studied == null ? null : d.habits.studied ? 'Studied' : 'No study'),
-  },
-  {
-    key: 'prayed',
-    label: 'Prayed / meditated',
-    group: 'Growth',
-    legend: YES_NO_LEGEND('Yes', '#C9A227'),
-    colorsFor: (d) => yesNo(d.habits.prayed, '#C9A227'),
-    describe: (d) =>
-      d.habits.prayed == null ? null : d.habits.prayed ? 'Prayed / meditated' : 'No',
-  },
-  {
-    key: 'read',
-    label: 'Read a book',
-    group: 'Growth',
-    legend: YES_NO_LEGEND('Read', '#3FB8AF'),
-    colorsFor: (d) => yesNo(d.habits.read, '#3FB8AF'),
-    describe: (d) => (d.habits.read == null ? null : d.habits.read ? 'Read' : 'Did not read'),
-  },
-  {
     key: 'friends',
     label: 'Out with friends',
     group: 'Life & fun',
@@ -406,12 +396,6 @@ export function summarizeTracker(key: GridTrackerKey, days: readonly CheckinGrid
       const done = days.reduce((s, d) => s + d.prioritiesDone, 0);
       return total ? `${done} of ${total} priorities done` : 'No entries yet';
     }
-    case 'studied':
-      return `${count((d) => d.habits.studied === true)} days`;
-    case 'prayed':
-      return `${count((d) => d.habits.prayed === true)} days`;
-    case 'read':
-      return `${count((d) => d.habits.read === true)} days`;
     case 'friends':
       return `${count((d) => d.moments.friends === true)} days`;
     case 'newPlace':

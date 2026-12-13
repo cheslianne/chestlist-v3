@@ -54,6 +54,7 @@ import {
   fetchMonthlyHabits,
   fetchYearlyHabits,
   tickHabit,
+  createHabit,
   type MonthlyHabitsPayload,
 } from './services/habits';
 import {
@@ -1043,6 +1044,11 @@ function ChestlistApp() {
                 onQuickAddTask={handleQuickAddTask}
                 onToggleTaskDone={handleToggleTaskDone}
                 onQuickSetEnergy={handleQuickSetEnergy}
+                onQuickAddHabit={async (title) => {
+                  await createHabit({ title, cadence: 'daily' });
+                  await reloadHabits(habitsYear, habitsMonth);
+                  showToast(`Added "${title}" to your daily habits.`);
+                }}
                 onQuickTickHabit={async (habitId, currentlyDone) => {
                   const targetDay = habitsData?.todayStr ?? selectedDate;
                   const res = await tickHabit(habitId, {

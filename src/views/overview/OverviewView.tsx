@@ -66,6 +66,8 @@ interface OverviewViewProps {
   onToggleTaskDone: (taskId: string, currentlyDone: boolean) => Promise<void>;
   onQuickSetEnergy: (level: EnergyLevel) => Promise<void>;
   onQuickTickHabit: (habitId: string, currentlyDone: boolean) => Promise<void>;
+  /** Adds a Planner daily habit from the check-in. */
+  onQuickAddHabit?: (title: string) => Promise<void>;
   onOpenSpace: (space: PrimarySpace, subTab?: string) => void;
   onOpenQuickDeposit: () => void;
   onRefreshAll: () => Promise<void>;
@@ -91,6 +93,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onToggleTaskDone,
   onQuickSetEnergy,
   onQuickTickHabit,
+  onQuickAddHabit,
   onOpenSpace,
   onOpenQuickDeposit,
   onRefreshAll,
@@ -231,6 +234,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
       <DailyCheckinCard
         date={selectedDate}
+        habits={(habitsData?.habits ?? [])
+          .filter((h) => h.cadence === 'daily' && !h.isArchived)
+          .map((h) => ({
+            id: h.id,
+            title: h.title,
+            color: h.color,
+            done: (habitsData?.logs ?? []).some(
+              (l) => l.habitId === h.id && l.logDate === habitsData?.todayStr && l.completed
+            ),
+          }))}
+        onToggleHabit={onQuickTickHabit}
+        onAddHabit={onQuickAddHabit}
         showToast={showToast}
         onStarsAwarded={() => {
           void refreshCompanion();

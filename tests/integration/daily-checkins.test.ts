@@ -118,6 +118,8 @@ describe('Integration: daily check-ins (ADR-030)', () => {
       res.body.data.days.find((d: { logDate: string }) => d.logDate === yesterday).emotions
     ).toEqual(['sad']);
 
+    expect(res.body.data.habits).toEqual([]);
+
     const other = await request(app).get(`/api/v1/checkins/year?year=${year}`).set(as('b'));
     expect(other.body.data.days).toEqual([]);
   });
@@ -126,5 +128,26 @@ describe('Integration: daily check-ins (ADR-030)', () => {
     const { app } = setup();
     const res = await request(app).get('/api/v1/checkins/day');
     expect(res.status).toBe(401);
+  });
+
+  it('shows Planner daily habits as their own year grids', async () => {
+    const { app } = setup();
+    const created = await request(app)
+      .post('/api/v1/habits')
+      .set(as())
+      .send({ title: 'Read a book', cadence: 'daily', color: '#3FB8AF' });
+    expect(created.status).toBeLessThan(300);
+    const habitId = created.body.data.habit?.id ?? created.body.data.id;
+    await request(app)
+      .put(`/api/v1/habits/${habitId}/tick`)
+      .set(as())
+      .send({ logDate: today, completed: true });
+    const res = await request(app)
+      .get(`/api/v1/checkins/year?year=${today.slice(0, 4)}`)
+      .set(as());
+    expect(res.body.data.habits).toEqual([{ id: habitId, title: 'Read a book', color: '#3FB8AF' }]);
+    expect(
+      res.body.data.days.find((d: { logDate: string }) => d.logDate === today).habitsDone
+    ).toEqual([habitId]);
   });
 });
