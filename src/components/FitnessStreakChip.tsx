@@ -18,7 +18,7 @@ function chipCopy(streak: FitnessStreakSummary): { title: string; hint: string }
       hint: `${streak.goalSteps.toLocaleString('en-US')} steps or a walk today`,
     };
   }
-  const title = `${streak.currentStreak}-day streak`;
+  const title = `${streak.currentStreak}-day walk streak`;
   if (streak.todayDone) return { title, hint: 'Today counted' };
   return { title, hint: 'Walk today to keep it' };
 }

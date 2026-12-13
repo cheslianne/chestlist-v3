@@ -15,7 +15,7 @@ import type { GrowthStore } from '../services/growthStore.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
 import { performCalmCheckin } from './companion.ts';
-import { getManilaDateString } from '../../src/domain/dates.ts';
+import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
 import {
   EMOTION_KEYS,
   emptyCheckin,
@@ -101,15 +101,20 @@ export function createCheckinsRouter(options: {
     }
     try {
       const userId = req.authUser!.id;
-      const [checkin, log, streak] = await Promise.all([
+      const [checkin, log, streak, recent] = await Promise.all([
         checkinStore.getCheckin(userId, date),
         lifeStore.getDailyEnergyLog(userId, date).catch(() => null),
         streakOf(userId),
+        checkinStore
+          .listCheckins(userId, addCalendarDays(date, -120), addCalendarDays(date, -1))
+          .catch(() => []),
       ]);
+      const lastBookTitle = [...recent].reverse().find((c) => c.bookTitle)?.bookTitle ?? '';
       const payload: CheckinDayPayload = {
         checkin: checkin ?? emptyCheckin(date),
         auto: autoFrom(log),
         streak,
+        lastBookTitle,
       };
       res.json({ data: payload, error: null });
     } catch {

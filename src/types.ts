@@ -1085,6 +1085,8 @@ export interface CheckinDayPayload {
   streak: { current: number; best: number };
   /** Stars just awarded by this save (night check-in), else 0. */
   starsAwarded?: number;
+  /** Most recent book title from an earlier day, to pre-fill "Currently reading". */
+  lastBookTitle?: string;
 }
 
 /** One compact day for the year grids: no free text. */

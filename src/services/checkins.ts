@@ -150,7 +150,12 @@ function demoSteps(date: string): number {
 export async function fetchCheckinDay(date: string): Promise<CheckinDayPayload> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemo();
+    const lastBookTitle =
+      Object.values(state.days)
+        .filter((d) => d.logDate < date && d.bookTitle)
+        .sort((a, b) => b.logDate.localeCompare(a.logDate))[0]?.bookTitle ?? '';
     return {
+      lastBookTitle,
       checkin: state.days[date] ?? emptyCheckin(date),
       auto: { sleepMinutes: 405, deepSleepMinutes: 82, steps: demoSteps(date) },
       streak: { current: state.streak.current, best: state.streak.best },
