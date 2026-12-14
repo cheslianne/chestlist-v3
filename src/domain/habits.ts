@@ -22,6 +22,8 @@ export interface DomainHabit {
   title: string;
   cadence: HabitCadence;
   weeklyGoalCount: number; // 1..7 for daily habits
+  /** Days a daily habit is due, 0 = Sunday … 6 = Saturday; null = every day (ADR-041). */
+  daysOfWeek?: readonly number[] | null;
   lifeArea: LifeArea;
   icon: string;
   color: string;
@@ -257,6 +259,89 @@ export function computeHabitStreaks(
   return { currentStreak, bestStreak, goalWeeksStreak };
 }
 
+// ─── Pick days (ADR-041) ───────────────────────────────────────────────────
+
+export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Day of the week for a calendar date: 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** Unique sorted days 0–6; null when none or all seven are picked (= every day). */
+export function normalizeDaysOfWeek(value: unknown): number[] | null {
+  if (!Array.isArray(value)) return null;
+  const days = [
+    ...new Set(value.filter((v) => Number.isInteger(v) && v >= 0 && v <= 6) as number[]),
+  ].sort((a, b) => a - b);
+  return days.length === 0 || days.length === 7 ? null : days;
+}
+
+export function isHabitDueOn(
+  habit: { daysOfWeek?: readonly number[] | null },
+  date: string
+): boolean {
+  const days = habit.daysOfWeek;
+  return !days || days.length === 0 || days.includes(weekdayOf(date));
+}
+
+/** "Every day", "Sundays", "Mon, Wed and Fri", "Weekdays", "Weekends". */
+export function describeHabitDays(daysOfWeek: readonly number[] | null | undefined): string {
+  const days = normalizeDaysOfWeek(daysOfWeek ? [...daysOfWeek] : null);
+  if (!days) return 'Every day';
+  if (days.join() === '1,2,3,4,5') return 'Weekdays';
+  if (days.join() === '0,6') return 'Weekends';
+  if (days.length === 1) return `${WEEKDAY_LONG[days[0]]}s`;
+  const names = days.map((d) => WEEKDAY_SHORT[d]);
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Streaks for a habit with picked days: a streak is a run of due days that were done;
+ * days the habit is not due are skipped, not counted as misses.
+ */
+export function computeScheduledStreaks(
+  completedDates: readonly string[],
+  daysOfWeek: readonly number[],
+  referenceDate: string
+): { currentStreak: number; bestStreak: number } {
+  const done = new Set(completedDates);
+  const sorted = [...done].sort();
+  if (sorted.length === 0) return { currentStreak: 0, bestStreak: 0 };
+  const due = (d: string) => daysOfWeek.includes(weekdayOf(d));
+
+  let best = 0;
+  let run = 0;
+  const last =
+    referenceDate > sorted[sorted.length - 1] ? referenceDate : sorted[sorted.length - 1];
+  for (let d = sorted[0]; d <= last; d = addCalendarDays(d, 1)) {
+    if (!due(d)) continue;
+    if (done.has(d)) {
+      run += 1;
+      if (run > best) best = run;
+    } else if (d < referenceDate) {
+      run = 0;
+    }
+  }
+
+  // Current: walk back over due days; today (if due) may still be open.
+  let current = 0;
+  let cursor = referenceDate;
+  let first = true;
+  for (let i = 0; i < 4000; i++) {
+    if (due(cursor)) {
+      if (done.has(cursor)) current += 1;
+      else if (!(first && cursor === referenceDate)) break;
+      first = false;
+    }
+    cursor = addCalendarDays(cursor, -1);
+    if (cursor < sorted[0]) break;
+  }
+  return { currentStreak: current, bestStreak: Math.max(best, current) };
+}
+
 export function getDaysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
@@ -293,8 +378,11 @@ export function computeMonthlyHabitAnalytics(input: {
     let doneDays = 0;
     let totalMinutes = 0;
 
+    const pickedDays = normalizeDaysOfWeek(habit.daysOfWeek ? [...habit.daysOfWeek] : null);
+    let dueDays = 0;
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+      if (isHabitDueOn(habit, dateStr)) dueDays += 1;
       const entry = habitMap.get(dateStr);
       if (entry) {
         doneDays += 1;
@@ -302,9 +390,13 @@ export function computeMonthlyHabitAnalytics(input: {
       }
     }
 
-    const goalDays = Math.min(daysInMonth, Math.max(1, Math.round((habit.weeklyGoalCount / 7) * daysInMonth)));
+    const goalDays = pickedDays
+      ? Math.max(1, dueDays)
+      : Math.min(daysInMonth, Math.max(1, Math.round((habit.weeklyGoalCount / 7) * daysInMonth)));
     const percentage = Math.min(100, Math.round((doneDays / Math.max(1, goalDays)) * 100));
-    const streaks = computeHabitStreaks(allDates, habit.weeklyGoalCount, todayStr);
+    const streaks = pickedDays
+      ? computeScheduledStreaks(allDates, pickedDays, todayStr)
+      : computeHabitStreaks(allDates, habit.weeklyGoalCount, todayStr);
     const todayMinutes = habitMap.get(todayStr)?.durationMinutes ?? 0;
 
     return {
@@ -325,7 +417,9 @@ export function computeMonthlyHabitAnalytics(input: {
   });
 
   const topHabits = [...perHabit]
-    .sort((a, b) => (b.doneDays !== a.doneDays ? b.doneDays - a.doneDays : b.percentage - a.percentage))
+    .sort((a, b) =>
+      b.doneDays !== a.doneDays ? b.doneDays - a.doneDays : b.percentage - a.percentage
+    )
     .slice(0, 5);
 
   // Daily Progress Chart + Daily Forest (1..daysInMonth)
@@ -334,20 +428,22 @@ export function computeMonthlyHabitAnalytics(input: {
   let bestDayDate: string | null = null;
   let bestDayPct = 0;
   let totalDoneInMonth = 0;
+  let monthPossible = 0;
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${ymPrefix}-${String(d).padStart(2, '0')}`;
+    const dueToday = activeDaily.filter((habit) => isHabitDueOn(habit, dateStr));
     let doneCount = 0;
-    for (const habit of activeDaily) {
+    for (const habit of dueToday) {
       if (byHabit.get(habit.id)?.has(dateStr)) {
         doneCount += 1;
       }
     }
     if (doneCount > 0) daysTracked += 1;
     totalDoneInMonth += doneCount;
+    monthPossible += dueToday.length;
 
-    const pct =
-      activeDaily.length === 0 ? 0 : Math.round((doneCount / activeDaily.length) * 100);
+    const pct = dueToday.length === 0 ? 0 : Math.round((doneCount / dueToday.length) * 100);
     if (doneCount > 0 && pct >= bestDayPct) {
       bestDayPct = pct;
       bestDayDate = dateStr;
@@ -359,7 +455,7 @@ export function computeMonthlyHabitAnalytics(input: {
       dayNum: d,
       weekIndex,
       doneCount,
-      totalHabits: activeDaily.length,
+      totalHabits: dueToday.length,
       percentage: pct,
       treeStage: getHabitTreeStage(pct).stage,
     });
@@ -373,7 +469,7 @@ export function computeMonthlyHabitAnalytics(input: {
     const endDay = Math.min(daysInMonth, w * 7);
     const slice = dailyForest.filter((pt) => pt.dayNum >= startDay && pt.dayNum <= endDay);
     const doneCount = slice.reduce((acc, pt) => acc + pt.doneCount, 0);
-    const possibleCount = slice.length * activeDaily.length;
+    const possibleCount = slice.reduce((acc, pt) => acc + pt.totalHabits, 0);
     const percentage = possibleCount === 0 ? 0 : Math.round((doneCount / possibleCount) * 100);
     weeklyBars.push({
       weekIndex: w,
@@ -400,24 +496,25 @@ export function computeMonthlyHabitAnalytics(input: {
   }
 
   // Momentum Rings (Today, Last 7 Days, Month, Momentum)
+  const dueOnToday = activeDaily.filter((habit) => isHabitDueOn(habit, todayStr));
   let todayDone = 0;
-  for (const habit of activeDaily) {
+  for (const habit of dueOnToday) {
     if (byHabit.get(habit.id)?.has(todayStr)) todayDone += 1;
   }
-  const todayPct =
-    activeDaily.length === 0 ? 0 : Math.round((todayDone / activeDaily.length) * 100);
+  const todayPct = dueOnToday.length === 0 ? 0 : Math.round((todayDone / dueOnToday.length) * 100);
 
   let last7Done = 0;
+  let last7Possible = 0;
   for (let offset = 0; offset < 7; offset++) {
     const dStr = addCalendarDays(todayStr, -offset);
     for (const habit of activeDaily) {
+      if (!isHabitDueOn(habit, dStr)) continue;
+      last7Possible += 1;
       if (byHabit.get(habit.id)?.has(dStr)) last7Done += 1;
     }
   }
-  const last7Possible = activeDaily.length * 7;
   const last7DaysPct = last7Possible === 0 ? 0 : Math.round((last7Done / last7Possible) * 100);
 
-  const monthPossible = activeDaily.length * daysInMonth;
   const monthPct = monthPossible === 0 ? 0 : Math.round((totalDoneInMonth / monthPossible) * 100);
   const momentumPct = Math.round(todayPct * 0.35 + last7DaysPct * 0.4 + monthPct * 0.25);
 
@@ -519,8 +616,7 @@ export function computeYearlyHabitDashboard(input: {
       month: m,
       label,
       doneCount: monthly.momentumRings.totalDone,
-      leftCount:
-        activeDaily.length === 0 ? 0 : monthly.momentumRings.totalRemaining,
+      leftCount: activeDaily.length === 0 ? 0 : monthly.momentumRings.totalRemaining,
       percentage: pct,
       treeStage: getHabitTreeStage(pct).stage,
       topMood,

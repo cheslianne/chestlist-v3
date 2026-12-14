@@ -122,3 +122,7 @@ Server-only tables (RLS on, `anon`/`authenticated` revoked): `reminder_settings`
 ## First-use setup (ADR-040)
 
 `profiles.setup_completed_at` (timestamptz, null until setup is finished or skipped) and `profiles.water_goal_cups` (smallint, default 8, 1–20). Migration `20261214000900_first_use_setup.sql`.
+
+## Habit pick days (ADR-041)
+
+`habits.days_of_week smallint[]`: due weekdays for daily habits (0 = Sunday); null = every day. Migration `20261214001000_habit_days.sql`.

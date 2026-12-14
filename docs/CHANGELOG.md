@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Habit pick days (`ADR-041`):** daily habits can be set to only some weekdays (e.g. Sundays); they show, count and keep streaks on those days only.
 - **First-use setup (`ADR-040`):** a one-minute welcome for name, weekly budget, water goal and reminders; opens once, and again from Menu → Setup guide. Also covers Word of the year, goals, daily habits and the letter to future me, for next year when run in December. New days use the chosen water goal.
 - **Reminders (`ADR-039`):** phone notifications for the morning and night check-ins, water, bills and debts (with the amount) and a Sunday summary; Settings → Reminders to turn them on, pick times and send a test.
 - **Phone audio and "+" quick actions (`ADR-038`):** on phones, full songs and picked parts play in your Spotify app (Spotify's in-browser player is silent there) and never pretend to play without sound; expired preview links refresh once; a "+" button opens Add expense, Daily check-in and Write diary.

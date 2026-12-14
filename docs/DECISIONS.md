@@ -321,3 +321,11 @@ This log is the permanent record of every product and technical decision. Do not
   2. **Water goal** (`profiles.water_goal_cups`, default 8, check 1–20): new days start with it (server `getDailyPlan` reads it when a day has no row yet); setup also updates today. Days already saved keep their own target.
   4. **Year steps (added the same day):** after water come Word of the year plus a one-sentence focus (`vision_board_years`), goals for the year with a part of life (`life_goals`), daily habits from 8 suggestions or typed (`habits`; one added in setup can be removed by tapping it again; existing ones show as already tracked), and the sealed letter to future me (the existing card, ADR-032). The year is next year during December (`planningYear`), so setup on Dec 31 plans 2027. Nine steps in all; each can be skipped.
   3. Rules in `src/domain/firstUse.ts` (name cleanup, peso parsing, water range, clock and reminder summary text). Migration `20261214000900_first_use_setup.sql` adds the two columns; `profiles` keeps its existing row-level security.
+
+### ADR-041 — Habit Pick Days
+- **Status:** Accepted (2026-12-14)
+- **Decision:** A daily habit can be due only on chosen weekdays (for example "Went to church" and "Meal prep" on Sundays). `habits.days_of_week smallint[]` (0 = Sunday … 6 = Saturday; null = every day; check 1–7 values within 0–6). Migration `20261214001000_habit_days.sql`.
+  1. **Rules** (`src/domain/habits.ts`): `isHabitDueOn`, `normalizeDaysOfWeek` (none or all seven = every day), `describeHabitDays` ("Sundays", "Weekdays", "Mon, Wed and Fri"), `computeScheduledStreaks` (a streak is a run of due days done; other days are skipped, not misses; today stays open until it ends).
+  2. **Counting:** month goal = due days in the month; daily forest, weekly bars, today and last-7 rings count only habits due that day. A tick on a non-due day (e.g. a Saturday anticipated Mass) still counts as done.
+  3. **Screens:** Habits add and edit forms show seven day toggles for daily habits; with days picked, the weekly goal follows the number of days. The grid shows a small dot on days a habit is not due, and its subtitle reads the days ("Sundays · 1/4"). The night check-in and Home's today list show only habits due today.
+  4. Non-daily habits never keep days; the server clears them.

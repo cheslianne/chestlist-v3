@@ -759,6 +759,8 @@ export interface HabitRecord {
   title: string;
   cadence: HabitCadence;
   weeklyGoalCount: number;
+  /** Daily habits only: due weekdays, 0 = Sunday … 6 = Saturday; null = every day (ADR-041). */
+  daysOfWeek: number[] | null;
   lifeArea: LifeArea;
   icon: string;
   color: string;

@@ -55,6 +55,7 @@ import { SundayResetModal } from './SundayResetModal';
 import { DailyCheckinCard } from './DailyCheckinCard';
 import { NewYearCard } from './NewYearCard';
 import { cn } from '../../lib/cn';
+import { isHabitDueOn } from '../../domain/habits';
 
 interface OverviewViewProps {
   userName?: string;
@@ -273,7 +274,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           date={selectedDate}
           openNightSignal={nightSignal}
           habits={(habitsData?.habits ?? [])
-            .filter((h) => h.cadence === 'daily' && !h.isArchived)
+            .filter(
+              (h) =>
+                h.cadence === 'daily' &&
+                !h.isArchived &&
+                isHabitDueOn(h, habitsData?.todayStr ?? selectedDate)
+            )
             .map((h) => ({
               id: h.id,
               title: h.title,
@@ -586,10 +592,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
 
             {(() => {
-              const dailyHabits = (habitsData?.habits ?? []).filter(
-                (h) => h.cadence === 'daily' && !h.isArchived
-              );
               const todayKey = habitsData?.todayStr ?? selectedDate;
+              const dailyHabits = (habitsData?.habits ?? []).filter(
+                (h) => h.cadence === 'daily' && !h.isArchived && isHabitDueOn(h, todayKey)
+              );
               if (dailyHabits.length === 0) {
                 return (
                   <p className="text-xs font-semibold text-[var(--c-muted)]">

@@ -25,9 +25,12 @@ import {
   StitchProgressTrack,
 } from '../../components/ui';
 import { HabitTreeIllustration } from '../../components/HabitTreeIllustration';
+import { HabitDayPicker } from '../../components/HabitDayPicker';
 import {
   MONTH_LABELS_SHORT,
   type YearlyHabitDashboard,
+  describeHabitDays,
+  isHabitDueOn,
 } from '../../domain/habits';
 import { formatSleepDuration } from '../../domain/energy';
 import { LIFE_AREA_META } from '../../domain/planner';
@@ -133,6 +136,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   const [newTitle, setNewTitle] = useState('');
   const [newCadence, setNewCadence] = useState<HabitCadence>('daily');
   const [newWeeklyGoal, setNewWeeklyGoal] = useState(5);
+  const [newDays, setNewDays] = useState<number[]>([]);
   const [newArea, setNewArea] = useState<LifeArea>('growth');
   const [addingHabit, setAddingHabit] = useState(false);
 
@@ -141,6 +145,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editCadence, setEditCadence] = useState<HabitCadence>('daily');
   const [editWeeklyGoal, setEditWeeklyGoal] = useState(5);
+  const [editDays, setEditDays] = useState<number[]>([]);
   const [editArea, setEditArea] = useState<LifeArea>('growth');
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -234,6 +239,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
     setEditTitle(habit.title);
     setEditCadence(habit.cadence);
     setEditWeeklyGoal(habit.weeklyGoalCount || 5);
+    setEditDays(habit.daysOfWeek ?? []);
     setEditArea(habit.lifeArea);
   };
 
@@ -247,7 +253,9 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
       await updateHabit(editingHabit.id, {
         title: trimmed,
         cadence: editCadence,
-        weeklyGoalCount: editCadence === 'daily' ? editWeeklyGoal : 1,
+        weeklyGoalCount:
+          editCadence !== 'daily' ? 1 : editDays.length > 0 ? editDays.length : editWeeklyGoal,
+        daysOfWeek: editCadence === 'daily' && editDays.length > 0 ? editDays : null,
         lifeArea: editArea,
         color: LIFE_AREA_META[editArea].color,
       });
@@ -281,11 +289,14 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
       await createHabit({
         title: trimmed,
         cadence: chosenCadence,
-        weeklyGoalCount: chosenCadence === 'daily' ? newWeeklyGoal : 1,
+        weeklyGoalCount:
+          chosenCadence !== 'daily' ? 1 : newDays.length > 0 ? newDays.length : newWeeklyGoal,
+        daysOfWeek: chosenCadence === 'daily' && newDays.length > 0 ? newDays : null,
         lifeArea: newArea,
         color: LIFE_AREA_META[newArea].color,
       });
       setNewTitle('');
+      setNewDays([]);
       await onRefresh();
       if (chosenCadence === 'weekly') {
         showToast?.('Weekly habit added! Tick W1–W5 below.');
@@ -425,7 +436,11 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           <option value="monthly">Monthly</option>
           <option value="yearly">Yearly</option>
         </select>
-        {newCadence === 'daily' ? (
+        {newCadence === 'daily' && newDays.length > 0 ? (
+          <div className="hidden sm:block sm:col-span-2 text-[11px] font-bold text-[var(--c-muted)] px-2">
+            Only on picked days
+          </div>
+        ) : newCadence === 'daily' ? (
           <select
             value={newWeeklyGoal}
             onChange={(e) => setNewWeeklyGoal(Number(e.target.value))}
@@ -441,6 +456,16 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
         ) : (
           <div className="sm:col-span-2 text-[11px] font-bold text-[var(--c-muted)] px-2">
             {CADENCE_HINT[newCadence]}
+          </div>
+        )}
+        {newCadence === 'daily' && (
+          <div className="sm:col-span-12 sm:max-w-sm sm:order-last">
+            <HabitDayPicker
+              value={newDays}
+              onChange={setNewDays}
+              label="Only on these days (optional)"
+              compact
+            />
           </div>
         )}
         <select
@@ -969,7 +994,10 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                                   {habit.title}
                                 </p>
                                 <p className="text-[10px] font-semibold text-[var(--c-muted)] tabular-numbers">
-                                  Goal {habit.weeklyGoalCount}d/wk · {rowStats?.doneDays ?? 0}/
+                                  {habit.daysOfWeek?.length
+                                    ? describeHabitDays(habit.daysOfWeek)
+                                    : `Goal ${habit.weeklyGoalCount}d/wk`}{' '}
+                                  · {rowStats?.doneDays ?? 0}/
                                   {rowStats?.goalDays ?? daysInMonth}
                                   {rowStats && rowStats.totalMinutes > 0
                                     ? ` · ${rowStats.totalMinutes}m`
@@ -1023,6 +1051,18 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                             const dStr = `${ymPrefix}-${String(d).padStart(2, '0')}`;
                             const checked = completedLogMap.has(`${habit.id}:${dStr}`);
                             const isToday = dStr === todayStr;
+                            if (!checked && !isHabitDueOn(habit, dStr)) {
+                              return (
+                                <td key={d} className="px-0.5 py-1.5 text-center">
+                                  <span
+                                    role="img"
+                                    aria-label={`${habit.title} is not due on ${dStr}`}
+                                    title="Not due this day"
+                                    className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--c-border)]"
+                                  />
+                                </td>
+                              );
+                            }
                             return (
                               <td key={d} className="px-0.5 py-1.5 text-center">
                                 <button
@@ -1568,6 +1608,14 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
             </div>
 
             {editCadence === 'daily' && (
+              <HabitDayPicker
+                value={editDays}
+                onChange={setEditDays}
+                label="Only on these days (optional)"
+              />
+            )}
+
+            {editCadence === 'daily' && editDays.length === 0 && (
               <label className="block space-y-1">
                 <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
                   Weekly Goal
