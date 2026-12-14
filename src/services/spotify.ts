@@ -962,85 +962,137 @@ interface SpotifyDevice {
   is_active: boolean;
   is_restricted: boolean;
   type: string;
+  supports_volume?: boolean;
+  volume_percent?: number | null;
 }
 
 /** The Spotify app to play on: the active one, else this phone, else any controllable device. */
 export function pickSpotifyAppDevice(devices: readonly SpotifyDevice[]): string | null {
+  return pickDevice(devices)?.id ?? null;
+}
+
+function pickDevice(devices: readonly SpotifyDevice[]): SpotifyDevice | null {
   const usable = devices.filter((d) => d.id && !d.is_restricted);
-  const pick =
+  return (
     usable.find((d) => d.is_active) ??
     usable.find((d) => d.type.toLowerCase() === 'smartphone') ??
-    usable[0];
-  return pick?.id ?? null;
+    usable[0] ??
+    null
+  );
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+
+/** Volume to put back after a muted start; restored on landing, pause, end or error. */
+let pendingVolumeRestore: { token: string; deviceId: string; volume: number } | null = null;
+
+async function restoreSpotifyVolume(): Promise<void> {
+  const pending = pendingVolumeRestore;
+  if (!pending) return;
+  pendingVolumeRestore = null;
+  await spotifyApi(
+    pending.token,
+    `/me/player/volume?volume_percent=${pending.volume}&device_id=${encodeURIComponent(pending.deviceId)}`,
+    { method: 'PUT' }
+  ).catch(() => null);
+}
+
+async function readPlayerState(token: string) {
+  const res = await spotifyApi(token, '/me/player').catch(() => null);
+  if (!res || res.status !== 200) return null;
+  return (await res.json().catch(() => null)) as {
+    is_playing?: boolean;
+    progress_ms?: number;
+    item?: { uri?: string } | null;
+  } | null;
 }
 
 async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<void> {
   const token = await getValidSpotifyAccessToken();
   if (!token) throw new Error('Spotify session expired. Please reconnect.');
 
-  const fail = (msg: string): never => {
+  const fail = async (msg: string): Promise<never> => {
+    await restoreSpotifyVolume();
     options.onError?.(msg);
     throw new Error(msg);
   };
+  const stillMine = () => activeClipOwnerId === options.ownerId;
 
   const devicesRes = await spotifyApi(token, '/me/player/devices').catch(() => null);
   const devices = devicesRes?.ok
     ? (((await devicesRes.json().catch(() => ({}))) as { devices?: SpotifyDevice[] }).devices ?? [])
     : [];
-  const deviceId = pickSpotifyAppDevice(devices);
-  if (!deviceId) fail(OPEN_SPOTIFY_APP_MESSAGE);
-
+  const device = pickDevice(devices);
+  if (!device?.id) return fail(OPEN_SPOTIFY_APP_MESSAGE);
+  const deviceId = device.id;
+  const onDevice = `device_id=${encodeURIComponent(deviceId)}`;
   const startMs = Math.max(0, Math.round(options.startSec * 1000));
-  const res = await spotifyApi(
-    token,
-    `/me/player/play?device_id=${encodeURIComponent(deviceId as string)}`,
-    { method: 'PUT', body: JSON.stringify({ uris: [options.uri], position_ms: startMs }) }
-  ).catch(() => null);
-  if (!res) fail('Could not reach Spotify. Check your connection and try again.');
-  if (res && !res.ok) {
-    if (res.status === 404) fail(OPEN_SPOTIFY_APP_MESSAGE);
-    if (res.status === 403) fail('Spotify Premium is required to play full songs from Chestlist.');
-    fail(`Spotify playback error (${res.status}).`);
+  const startsLater = startMs > 1500;
+
+  // 1. Spotify's phone app ignores the start second when it isn't the active player yet,
+  //    so make it active first, without playing (ADR-038).
+  if (!device.is_active) {
+    await spotifyApi(token, '/me/player', {
+      method: 'PUT',
+      body: JSON.stringify({ device_ids: [deviceId], play: false }),
+    }).catch(() => null);
+    await sleep(600);
+  }
+
+  // 2. Where Spotify allows it, start muted so a jump from 0:00 to the part can't be heard.
+  if (startsLater && device.supports_volume && typeof device.volume_percent === 'number') {
+    pendingVolumeRestore = { token, deviceId, volume: device.volume_percent };
+    await spotifyApi(token, `/me/player/volume?volume_percent=0&${onDevice}`, {
+      method: 'PUT',
+    }).catch(() => null);
+  }
+
+  const res = await spotifyApi(token, `/me/player/play?${onDevice}`, {
+    method: 'PUT',
+    body: JSON.stringify({ uris: [options.uri], position_ms: startMs }),
+  }).catch(() => null);
+  if (!res) return fail('Could not reach Spotify. Check your connection and try again.');
+  if (!res.ok) {
+    if (res.status === 404) return fail(OPEN_SPOTIFY_APP_MESSAGE);
+    if (res.status === 403) return fail('Spotify Premium is required to play full songs from Chestlist.');
+    return fail(`Spotify playback error (${res.status}).`);
   }
   remotePlaybackActive = true;
   options.onProgress(options.startSec);
 
-  // Spotify's phone app often ignores position_ms when it starts a song and plays from 0:00.
-  // Jump to the picked part once the song has started, then check it landed (ADR-038).
-  const seekPath = `/me/player/seek?position_ms=${startMs}&device_id=${encodeURIComponent(
-    deviceId as string
-  )}`;
-  let seeksLeft = startMs > 1500 ? 3 : 0;
-  if (seeksLeft > 0) {
-    seeksLeft -= 1;
-    window.setTimeout(() => {
-      if (activeClipOwnerId !== options.ownerId) return;
-      void spotifyApi(token, seekPath, { method: 'PUT' }).catch(() => null);
-    }, 700);
+  // 3. Make sure it is at the picked part (jump if it started at 0:00), then unmute.
+  let knownSec = options.startSec;
+  if (startsLater) {
+    for (let check = 0; check < 8 && stillMine(); check += 1) {
+      await sleep(check === 0 ? 400 : 350);
+      const state = await readPlayerState(token);
+      if (!state) continue;
+      knownSec = (state.progress_ms ?? 0) / 1000;
+      if (knownSec >= options.startSec - 2) break;
+      if (check % 2 === 0) {
+        await spotifyApi(token, `/me/player/seek?position_ms=${startMs}&${onDevice}`, {
+          method: 'PUT',
+        }).catch(() => null);
+      }
+    }
+    await restoreSpotifyVolume();
+    if (!stillMine()) return;
+    if (knownSec < options.startSec - 2) knownSec = options.startSec;
   }
 
-  // Follow progress: ask Spotify every ~1.5 s, move the bar smoothly in between.
-  let knownSec = options.startSec;
+  // 4. Follow progress: ask Spotify every ~1.5 s, move the bar smoothly in between.
   let knownAt = Date.now();
   let playing = true;
   let ticks = 0;
   let finishing = false;
   activePollTimer = window.setInterval(async () => {
-    if (activeClipOwnerId !== options.ownerId) {
+    if (!stillMine()) {
       clearActivePoll();
       return;
     }
     ticks += 1;
     if (ticks % 6 === 0) {
-      const stateRes = await spotifyApi(token, '/me/player').catch(() => null);
-      const state =
-        stateRes && stateRes.status === 200
-          ? ((await stateRes.json().catch(() => null)) as {
-              is_playing?: boolean;
-              progress_ms?: number;
-              item?: { uri?: string } | null;
-            } | null)
-          : null;
+      const state = await readPlayerState(token);
       if (state) {
         if (state.item?.uri && state.item.uri !== options.uri) {
           // The person changed songs in Spotify: stop following.
@@ -1052,15 +1104,6 @@ async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<vo
         knownSec = (state.progress_ms ?? 0) / 1000;
         knownAt = Date.now();
         playing = Boolean(state.is_playing);
-        // Still well before the picked part (the app ignored the jump): jump again.
-        if (seeksLeft > 0 && knownSec < options.startSec - 3) {
-          seeksLeft -= 1;
-          await spotifyApi(token, seekPath, { method: 'PUT' }).catch(() => null);
-          knownSec = options.startSec;
-          knownAt = Date.now();
-        } else if (knownSec >= options.startSec - 3) {
-          seeksLeft = 0; // landed: stop checking
-        }
       }
     }
     const posSec = playing ? knownSec + (Date.now() - knownAt) / 1000 : knownSec;
@@ -1069,9 +1112,9 @@ async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<vo
     if (playing && !finishing && posSec >= options.endSec - 0.25) {
       finishing = true;
       if (options.loop) {
-        await spotifyApi(token, `/me/player/seek?position_ms=${startMs}`, { method: 'PUT' }).catch(
-          () => null
-        );
+        await spotifyApi(token, `/me/player/seek?position_ms=${startMs}&${onDevice}`, {
+          method: 'PUT',
+        }).catch(() => null);
         knownSec = options.startSec;
         knownAt = Date.now();
         finishing = false;
@@ -1188,6 +1231,7 @@ export async function pauseSpotifyPlayback(ownerId?: string): Promise<void> {
   }
   clearActivePoll();
   activeClipOwnerId = null;
+  await restoreSpotifyVolume();
   if (remotePlaybackActive) {
     remotePlaybackActive = false;
     const token = await getValidSpotifyAccessToken();
