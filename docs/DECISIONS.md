@@ -251,3 +251,13 @@ This log is the permanent record of every product and technical decision. Do not
   2. **Letter to future me:** one per year (`future_letters`, AES-256-GCM). Written during its year (or from December of the year before), replaced freely while sealed, and **the server never returns the text before December 1** of that year (Asia/Manila). From December 1 it is read-only.
   3. **New Year card** on Overview from December 26 to January 14 while the letter isn't written: "Set my goals" (opens Planner → Goals at that year) + the letter, with a confirm step before sealing.
 - **Platform (2026-12-14):** after features are done, the phone UI will be rebuilt in **React Native (Expo)**, reusing the Express API, Supabase and `src/domain` rules (option B).
+
+### ADR-033 — Groq Is the Main AI for Diary Features
+- **Status:** Accepted (2026-12-14)
+- **Context:** Gemini's free quota on the main model runs out, so song picks fell to the lite model, which misread entries (love songs for an OJT relief entry).
+- **Decision:**
+  1. **Groq first** for diary mood reading and song picks (`GROQ_API_KEY`; models `openai/gpt-oss-120b`, then `llama-3.3-70b-versatile`; override with `GROQ_MODELS`). The Groq account has **Zero Data Retention** on and does not train on inputs, so it may read the diary text.
+  2. **Gemini second**, unchanged (main model, then lite).
+  3. The generic OpenAI-compatible backup (`FALLBACK_LLM_*`) keeps the old privacy rule: mood, themes and summary only, never the diary text. Then hand-picked real songs.
+  4. Groq reuses the existing OpenAI-compatible client (`server/services/llmFallback.ts`); `reasoning_effort: "low"` is sent only to gpt-oss models.
+- **Also (song fit, same day):** trending songs no longer appear in or boost "For you" (`TRENDING_BONUS = 0`); the prompt first works out what the entry is about and allows love songs only for romance. `trust proxy` is set so rate limiting sees real client IPs behind Render.

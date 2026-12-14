@@ -5,13 +5,18 @@
  * Cerebras, Mistral, a local Ollama, ...), so switching providers is an `.env` change.
  * Models listed in FALLBACK_LLM_MODELS are tried in order until one returns valid JSON.
  *
- * Privacy rule: callers must never send raw diary text through this path.
+ * The same client also talks to Groq, the main AI for diary features (see config `groqLlm`).
+ *
+ * Privacy rule: raw diary text may only go to Groq (Zero Data Retention, no training).
+ * Callers must never send raw diary text to the generic backup provider.
  */
 
 export interface FallbackLlmConfig {
   baseUrl: string;
   apiKey: string;
   models: string[];
+  /** Short name used in logs, e.g. 'groq' or 'fallback'. */
+  label?: string;
 }
 
 export interface FallbackJsonRequest {
@@ -56,6 +61,27 @@ export function extractJsonObject(raw: string): Record<string, unknown> | null {
   return null;
 }
 
+/** gpt-oss models think before answering; other models reject the reasoning_effort field. */
+export function isReasoningModel(model: string): boolean {
+  return model.startsWith('openai/gpt-oss');
+}
+
+export function buildChatBody(model: string, req: FallbackJsonRequest): Record<string, unknown> {
+  const reasoning = isReasoningModel(model);
+  return {
+    model,
+    temperature: req.temperature ?? 0.3,
+    // Thinking tokens count toward the limit, so reasoning models get extra room.
+    max_tokens: (req.maxTokens ?? 900) + (reasoning ? 1500 : 0),
+    ...(reasoning ? { reasoning_effort: 'low' } : {}),
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: `${req.system}\nReply with a single JSON object only.` },
+      { role: 'user', content: req.user },
+    ],
+  };
+}
+
 async function callOneModel(
   cfg: FallbackLlmConfig,
   model: string,
@@ -72,19 +98,14 @@ async function callOneModel(
       // Optional attribution headers understood by OpenRouter; ignored elsewhere.
       'X-Title': 'Chestlist',
     },
-    body: JSON.stringify({
-      model,
-      temperature: req.temperature ?? 0.3,
-      max_tokens: req.maxTokens ?? 900,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: `${req.system}\nReply with a single JSON object only.` },
-        { role: 'user', content: req.user },
-      ],
-    }),
+    body: JSON.stringify(buildChatBody(model, req)),
   });
   if (!res.ok) {
-    console.warn('[Chestlist][AI][fallback] Provider error:', { model, status: res.status });
+    console.warn('[Chestlist][AI] Provider reply not ok:', {
+      provider: cfg.label ?? 'fallback',
+      model,
+      status: res.status,
+    });
     return null;
   }
   const body = (await res.json()) as {
@@ -114,7 +135,8 @@ export async function generateJsonWithFallbackProvider(
       const json = await callOneModel(cfg, model, req, signal);
       if (json) return { json, model };
     } catch (err) {
-      console.warn('[Chestlist][AI][fallback] Model call failed:', {
+      console.warn('[Chestlist][AI] Provider call failed:', {
+        provider: cfg.label ?? 'fallback',
         model,
         reason: err instanceof Error ? err.name : 'unknown',
       });

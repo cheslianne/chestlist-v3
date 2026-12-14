@@ -14,6 +14,8 @@ const envSchema = z.object({
   FALLBACK_LLM_BASE_URL: z.string().trim().optional().default(''),
   FALLBACK_LLM_API_KEY: z.string().trim().optional().default(''),
   FALLBACK_LLM_MODELS: z.string().trim().optional().default(''),
+  GROQ_API_KEY: z.string().trim().optional().default(''),
+  GROQ_MODELS: z.string().trim().optional().default(''),
   // Optional real listening data for song candidates (free key: last.fm/api/account/create)
   LASTFM_API_KEY: z.string().trim().optional().default(''),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),
@@ -41,7 +43,9 @@ export interface ServerConfig {
   geminiApiKey: string;
   geminiPrimaryModel: string;
   geminiSecondaryModel: string;
-  fallbackLlm: { baseUrl: string; apiKey: string; models: string[] };
+  fallbackLlm: { baseUrl: string; apiKey: string; models: string[]; label?: string };
+  /** Main AI for diary features. Zero Data Retention account, so it may read diary text. */
+  groqLlm: { baseUrl: string; apiKey: string; models: string[]; label?: string };
   lastfmApiKey: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
@@ -73,6 +77,9 @@ function normalizeHexKey(raw: string): string {
   }
   return '';
 }
+
+/** Best song knowledge first; Llama is Groq's own backup if gpt-oss is busy. */
+const DEFAULT_GROQ_MODELS = 'openai/gpt-oss-120b,llama-3.3-70b-versatile';
 
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const parsed = envSchema.parse(env);
@@ -128,9 +135,19 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     geminiPrimaryModel: primaryModel,
     geminiSecondaryModel: secondaryModel,
     fallbackLlm: {
+      label: 'fallback',
       baseUrl: parsed.FALLBACK_LLM_BASE_URL,
       apiKey: parsed.FALLBACK_LLM_API_KEY,
       models: parsed.FALLBACK_LLM_MODELS.split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+    },
+    groqLlm: {
+      label: 'groq',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      apiKey: parsed.GROQ_API_KEY,
+      models: (parsed.GROQ_MODELS || DEFAULT_GROQ_MODELS)
+        .split(',')
         .map((m) => m.trim())
         .filter(Boolean),
     },

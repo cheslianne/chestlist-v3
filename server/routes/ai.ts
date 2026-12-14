@@ -12,7 +12,10 @@ import {
   type LiveTrackHit,
 } from '../../src/domain/songs.ts';
 import { parseLrcLyrics, parsePlainLyrics } from '../../src/domain/lyrics.ts';
-import { generateJsonWithFallbackProvider } from '../services/llmFallback.ts';
+import {
+  generateJsonWithFallbackProvider,
+  isFallbackLlmConfigured,
+} from '../services/llmFallback.ts';
 import { fetchSimilarTracks, fetchTagTopTracks } from '../services/lastfm.ts';
 import { getTrendingPh, type TrendingTrack } from '../services/charts.ts';
 import {
@@ -581,11 +584,58 @@ export function createAiRouter(options: {
       return;
     }
 
+    const notePrompt = parsedBody.data.personalContext
+      ? `User context:\n${parsedBody.data.personalContext}\n\nEntry:\n"${parsedBody.data.content}"`
+      : `Entry:\n"${parsedBody.data.content}"`;
+    const analyzeInstruction =
+      'Read a short diary entry (English, Tagalog, or Taglish). Return JSON with mood (enum), language, energy (low/medium/high), 1-3 short themes (distinguish warm mutual kilig/affection from heartbreak), and one warm concise reflection sentence.';
+
+    const sendAnalysis = (parsed: Record<string, unknown>, usedModel: string) => {
+      console.info('[Chestlist][AI]', {
+        feature: 'analyze_note',
+        model: usedModel,
+        latencyMs: Date.now() - startedAt,
+        status: 'ok',
+      });
+
+      const moodStr = typeof parsed.mood === 'string' ? parsed.mood : '';
+      const langStr = typeof parsed.language === 'string' ? parsed.language : '';
+      const energyStr = typeof parsed.energy === 'string' ? parsed.energy : '';
+
+      res.status(200).json({
+        mood: (ALLOWED_MOODS as readonly string[]).includes(moodStr) ? moodStr : 'Calm',
+        language: ['English', 'Tagalog', 'Taglish'].includes(langStr) ? langStr : 'English',
+        summary: typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 180) : '',
+        energy: ['low', 'medium', 'high'].includes(energyStr) ? energyStr : 'medium',
+        themes: Array.isArray(parsed.themes)
+          ? parsed.themes.filter((t): t is string => typeof t === 'string').slice(0, 3)
+          : [],
+      });
+    };
+
+    // 1. Groq first: Zero Data Retention account, so it may read the entry.
+    if (isFallbackLlmConfigured(config.groqLlm)) {
+      const groq = await generateJsonWithFallbackProvider(config.groqLlm, {
+        system: `${analyzeInstruction}
+Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog or Taglish), "summary" (the reflection sentence), "energy" (low, medium or high), "themes" (array of 1-3 short strings).`,
+        user: notePrompt,
+        temperature: 0.3,
+        maxTokens: 300,
+        timeoutMs: 6000,
+      });
+      if (res.writableEnded) return;
+      if (groq && typeof groq.json.mood === 'string') {
+        sendAnalysis(groq.json, `groq:${groq.model}`);
+        return;
+      }
+    }
+
+    // 2. Gemini as the backup.
     const ai = getAiClient();
     if (!ai) {
       res.status(503).json({
         error: 'missing_api_key',
-        message: 'GEMINI_API_KEY is not configured on the server.',
+        message: 'No AI service is available right now.',
       });
       return;
     }
@@ -607,9 +657,6 @@ export function createAiRouter(options: {
         ai,
         (model, abortSignal) => {
           const thinkingConfig = getFastThinkingConfig(model);
-          const notePrompt = parsedBody.data.personalContext
-            ? `User context:\n${parsedBody.data.personalContext}\n\nEntry:\n"${parsedBody.data.content}"`
-            : `Entry:\n"${parsedBody.data.content}"`;
           return {
             model,
             contents: notePrompt,
@@ -617,8 +664,7 @@ export function createAiRouter(options: {
               abortSignal,
               maxOutputTokens: 220,
               temperature: 0.3,
-              systemInstruction:
-                'Read a short diary entry (English, Tagalog, or Taglish). Return JSON with mood (enum), language, energy (low/medium/high), 1-3 short themes (distinguish warm mutual kilig/affection from heartbreak), and one warm concise reflection sentence.',
+              systemInstruction: analyzeInstruction,
               responseMimeType: 'application/json',
               responseSchema: analyzeSchema,
               ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -647,26 +693,7 @@ export function createAiRouter(options: {
         return;
       }
 
-      console.info('[Chestlist][AI]', {
-        feature: 'analyze_note',
-        model: usedModel,
-        latencyMs: Date.now() - startedAt,
-        status: 'ok',
-      });
-
-      const moodStr = typeof parsed.mood === 'string' ? parsed.mood : '';
-      const langStr = typeof parsed.language === 'string' ? parsed.language : '';
-      const energyStr = typeof parsed.energy === 'string' ? parsed.energy : '';
-
-      res.status(200).json({
-        mood: (ALLOWED_MOODS as readonly string[]).includes(moodStr) ? moodStr : 'Calm',
-        language: ['English', 'Tagalog', 'Taglish'].includes(langStr) ? langStr : 'English',
-        summary: typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 180) : '',
-        energy: ['low', 'medium', 'high'].includes(energyStr) ? energyStr : 'medium',
-        themes: Array.isArray(parsed.themes)
-          ? parsed.themes.filter((t): t is string => typeof t === 'string').slice(0, 3)
-          : [],
-      });
+      sendAnalysis(parsed, usedModel);
     } catch (err) {
       const classified = classifyGeminiError(err);
       console.warn('[Chestlist][AI] Gemini analyze-note failed:', {
@@ -776,7 +803,7 @@ export function createAiRouter(options: {
       payload: {
         songs: CatalogSong[];
         summary: string;
-        source: 'gemini' | 'fallback_ai' | 'curated';
+        source: 'groq' | 'gemini' | 'fallback_ai' | 'curated';
         personalized: boolean;
       };
       expiresAt: number;
@@ -1073,7 +1100,7 @@ export function createAiRouter(options: {
 
     let candidates: SongCandidate[] = [];
     let resolvedSummary = summary?.trim() || '';
-    let source: 'gemini' | 'fallback_ai' | 'curated' = 'curated';
+    let source: 'groq' | 'gemini' | 'fallback_ai' | 'curated' = 'curated';
 
     // 1. Real-world candidates, fetched in parallel (each returns [] fast on failure):
     //    - Last.fm: mood/language tags + songs similar to ones you loved (or play most on Spotify)
@@ -1218,8 +1245,41 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       return out;
     };
 
+    // The full diary prompt, shared by Groq and Gemini (both may read the entry).
+    const diaryPrompt = [
+      content.trim()
+        ? `PRIMARY - Diary entry (match songs specifically to what happened and how the writer feels):\n"${content.trim().slice(0, 1400)}"`
+        : '',
+      ...sharedPromptLines,
+      personalContext ? `Optional background context: ${personalContext}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    // 1. Groq first: stronger free models, Zero Data Retention, no training on the entry.
+    if (isFallbackLlmConfigured(config.groqLlm) && (content.trim().length > 0 || mood)) {
+      const groq = await generateJsonWithFallbackProvider(config.groqLlm, {
+        system: songSystemPrompt,
+        user: diaryPrompt,
+        temperature: 0.4,
+        maxTokens: 1400,
+        timeoutMs: 9000,
+      });
+      if (groq) {
+        candidates = acceptAiSongs(groq.json.songs);
+        if (candidates.length > 0) {
+          source = 'groq';
+          const groqSummary = groq.json.summary;
+          if (!resolvedSummary && typeof groqSummary === 'string' && groqSummary.trim()) {
+            resolvedSummary = groqSummary.trim().slice(0, 180);
+          }
+        }
+      }
+    }
+
+    // 2. Gemini as the backup.
     const ai = getAiClient();
-    if (ai && (content.trim().length > 0 || mood)) {
+    if (candidates.length === 0 && !res.writableEnded && ai && (content.trim().length > 0 || mood)) {
       const songRecSchema = {
         type: Type.OBJECT,
         properties: {
@@ -1241,16 +1301,6 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
         required: ['summary', 'songs'],
       };
 
-      // Gemini already receives the diary text today; keep it as the only provider that does.
-      const geminiPrompt = [
-        content.trim()
-          ? `PRIMARY - Diary entry (match songs specifically to what happened and how the writer feels):\n"${content.trim().slice(0, 1400)}"`
-          : '',
-        ...sharedPromptLines,
-        personalContext ? `Optional background context: ${personalContext}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
 
       try {
         const { response } = await generateWithTimeoutAndFallback(
@@ -1259,7 +1309,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
             const thinkingConfig = getThinkingConfigForModel(model);
             return {
               model,
-              contents: geminiPrompt,
+              contents: diaryPrompt,
               config: {
                 abortSignal,
                 maxOutputTokens: 2400,
@@ -1292,7 +1342,8 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
     }
 
     if (candidates.length === 0 && !res.writableEnded && (summary?.trim() || themes.length > 0 || mood)) {
-      // Privacy: the backup provider only sees mood, themes and the short summary, never the diary text.
+      // 3. Privacy: the generic backup provider only sees mood, themes and the short summary,
+      //    never the diary text.
       const fallbackPrompt = [
         summary?.trim() ? `Entry summary (no raw text shared): ${summary.trim()}` : '',
         ...sharedPromptLines,
@@ -1318,7 +1369,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       }
     }
 
-    // 3. Hand-picked real songs as backup candidates (never invented, so never dropped)
+    // 4. Hand-picked real songs as backup candidates (never invented, so never dropped)
     const curated = pickCuratedRealSongs({
       mood: mood as DiaryMood,
       energy: effectiveEnergy,
@@ -1349,7 +1400,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       });
     }
 
-    // 4. Verify every candidate against iTunes + Deezer in parallel
+    // 5. Verify every candidate against iTunes + Deezer in parallel
     const resolved = await Promise.all(
       candidates.map(async (cand, idx) => {
         const { hit: best, checked } = await resolveTrackDetailed(
@@ -1406,11 +1457,11 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       })
     );
 
-    // 5. Drop AI songs only when a catalog answered and didn't have them (likely invented).
+    // 6. Drop AI songs only when a catalog answered and didn't have them (likely invented).
     //    A lookup that failed or was rate-limited says nothing about the song, so it stays.
     const trustworthy = resolved.filter((r) => r.origin === 'curated' || r.verified || !r.checked);
 
-    // 6. Rank by AI fit + real listening data + your own likes/skips/dislikes, max 2 per artist
+    // 7. Rank by AI fit + real listening data + your own likes/skips/dislikes, max 2 per artist
     const ranked = rankSongs(trustworthy, tasteSignals, {
       limit: FINAL_SONG_COUNT,
       maxPerArtist: 2,
