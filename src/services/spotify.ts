@@ -935,9 +935,142 @@ export interface PlaySpotifyClipOptions {
   onError?: (message: string) => void;
 }
 
+// -----------------------------------------------------------------------------
+// Phones (ADR-038): Chestlist can't make Spotify sound inside the browser there, so it plays
+// the clip in the person's own Spotify app through Spotify Connect and follows its progress.
+// -----------------------------------------------------------------------------
+
+/** Spotify Connect: play happened on the person's Spotify app (not in this page). */
+let remotePlaybackActive = false;
+
+export const OPEN_SPOTIFY_APP_MESSAGE =
+  'Open the Spotify app on this phone once (it can stay in the background), then tap play again.';
+
+async function spotifyApi(token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`https://api.spotify.com/v1${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(init.headers || {}),
+    },
+  });
+}
+
+interface SpotifyDevice {
+  id: string | null;
+  is_active: boolean;
+  is_restricted: boolean;
+  type: string;
+}
+
+/** The Spotify app to play on: the active one, else this phone, else any controllable device. */
+export function pickSpotifyAppDevice(devices: readonly SpotifyDevice[]): string | null {
+  const usable = devices.filter((d) => d.id && !d.is_restricted);
+  const pick =
+    usable.find((d) => d.is_active) ??
+    usable.find((d) => d.type.toLowerCase() === 'smartphone') ??
+    usable[0];
+  return pick?.id ?? null;
+}
+
+async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<void> {
+  const token = await getValidSpotifyAccessToken();
+  if (!token) throw new Error('Spotify session expired. Please reconnect.');
+
+  const fail = (msg: string): never => {
+    options.onError?.(msg);
+    throw new Error(msg);
+  };
+
+  const devicesRes = await spotifyApi(token, '/me/player/devices').catch(() => null);
+  const devices = devicesRes?.ok
+    ? (((await devicesRes.json().catch(() => ({}))) as { devices?: SpotifyDevice[] }).devices ?? [])
+    : [];
+  const deviceId = pickSpotifyAppDevice(devices);
+  if (!deviceId) fail(OPEN_SPOTIFY_APP_MESSAGE);
+
+  const startMs = Math.max(0, Math.round(options.startSec * 1000));
+  const res = await spotifyApi(
+    token,
+    `/me/player/play?device_id=${encodeURIComponent(deviceId as string)}`,
+    { method: 'PUT', body: JSON.stringify({ uris: [options.uri], position_ms: startMs }) }
+  ).catch(() => null);
+  if (!res) fail('Could not reach Spotify. Check your connection and try again.');
+  if (res && !res.ok) {
+    if (res.status === 404) fail(OPEN_SPOTIFY_APP_MESSAGE);
+    if (res.status === 403) fail('Spotify Premium is required to play full songs from Chestlist.');
+    fail(`Spotify playback error (${res.status}).`);
+  }
+  remotePlaybackActive = true;
+  options.onProgress(options.startSec);
+
+  // Follow progress: ask Spotify every ~1.5 s, move the bar smoothly in between.
+  let knownSec = options.startSec;
+  let knownAt = Date.now();
+  let playing = true;
+  let ticks = 0;
+  let finishing = false;
+  activePollTimer = window.setInterval(async () => {
+    if (activeClipOwnerId !== options.ownerId) {
+      clearActivePoll();
+      return;
+    }
+    ticks += 1;
+    if (ticks % 6 === 0) {
+      const stateRes = await spotifyApi(token, '/me/player').catch(() => null);
+      const state =
+        stateRes && stateRes.status === 200
+          ? ((await stateRes.json().catch(() => null)) as {
+              is_playing?: boolean;
+              progress_ms?: number;
+              item?: { uri?: string } | null;
+            } | null)
+          : null;
+      if (state) {
+        if (state.item?.uri && state.item.uri !== options.uri) {
+          // The person changed songs in Spotify: stop following.
+          clearActivePoll();
+          remotePlaybackActive = false;
+          options.onEnded?.();
+          return;
+        }
+        knownSec = (state.progress_ms ?? 0) / 1000;
+        knownAt = Date.now();
+        playing = Boolean(state.is_playing);
+      }
+    }
+    const posSec = playing ? knownSec + (Date.now() - knownAt) / 1000 : knownSec;
+    options.onProgress(posSec);
+
+    if (playing && !finishing && posSec >= options.endSec - 0.25) {
+      finishing = true;
+      if (options.loop) {
+        await spotifyApi(token, `/me/player/seek?position_ms=${startMs}`, { method: 'PUT' }).catch(
+          () => null
+        );
+        knownSec = options.startSec;
+        knownAt = Date.now();
+        finishing = false;
+        options.onProgress(options.startSec);
+      } else {
+        clearActivePoll();
+        await spotifyApi(token, '/me/player/pause', { method: 'PUT' }).catch(() => null);
+        remotePlaybackActive = false;
+        options.onProgress(options.startSec);
+        options.onEnded?.();
+      }
+    }
+  }, 250);
+}
+
 export async function playSpotifyClip(options: PlaySpotifyClipOptions): Promise<void> {
   clearActivePoll();
   activeClipOwnerId = options.ownerId;
+  if (!canStreamSpotifyHere()) {
+    await playClipOnSpotifyApp(options);
+    return;
+  }
 
   const deviceId = await ensureSpotifyPlayerReady();
   const token = await getValidSpotifyAccessToken();
@@ -1032,6 +1165,12 @@ export async function pauseSpotifyPlayback(ownerId?: string): Promise<void> {
   }
   clearActivePoll();
   activeClipOwnerId = null;
+  if (remotePlaybackActive) {
+    remotePlaybackActive = false;
+    const token = await getValidSpotifyAccessToken();
+    if (token) await spotifyApi(token, '/me/player/pause', { method: 'PUT' }).catch(() => null);
+    return;
+  }
   if (sdkPlayer) {
     await sdkPlayer.pause().catch(() => {});
   }

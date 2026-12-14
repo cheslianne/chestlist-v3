@@ -144,9 +144,9 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
   const draggingRef = useRef<boolean>(false);
   const dragOffsetRatioRef = useRef<number>(0);
 
-  const isSpotifyFullSong = Boolean(
-    spotifySession?.isPremium && resolvedSpotifyUri && canStreamSpotifyHere()
-  );
+  const isSpotifyFullSong = Boolean(spotifySession?.isPremium && resolvedSpotifyUri);
+  // On phones the clip plays in the Spotify app (Spotify Connect), not in this page.
+  const playsInSpotifyApp = isSpotifyFullSong && !canStreamSpotifyHere();
   const hasPreview = Boolean(resolvedPreviewUrl) && !audioFailed;
   const canPlayAudio = isSpotifyFullSong || hasPreview;
   const timelineDuration = isSpotifyFullSong ? Math.max(30, fullDurationSec) : previewDuration;
@@ -831,6 +831,12 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
             />
           </div>
         </div>
+
+        {playsInSpotifyApp && !spotifyPlaybackError && (
+          <p className="text-[11px] font-semibold text-[var(--c-muted)] leading-snug">
+            On your phone, the full song plays in your Spotify app from the part you pick.
+          </p>
+        )}
 
         {/* Spotify Playback Error notice if DRM/device error occurs */}
         {spotifyPlaybackError && (

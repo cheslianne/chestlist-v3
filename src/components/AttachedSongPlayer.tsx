@@ -59,9 +59,9 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
   );
   const [spotifyError, setSpotifyError] = useState<string | null>(null);
 
-  const isSpotifyClip = Boolean(
-    spotifySession?.isPremium && resolvedSpotifyUri && canStreamSpotifyHere()
-  );
+  const isSpotifyClip = Boolean(spotifySession?.isPremium && resolvedSpotifyUri);
+  // On phones the clip plays in the Spotify app (Spotify Connect), not in this page.
+  const playsInSpotifyApp = isSpotifyClip && !canStreamSpotifyHere();
   const fullSongDurationSec = Math.max(30, Math.round((song.durationMs || 210000) / 1000));
 
   const initialClipStart =
@@ -534,11 +534,15 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                   {isSpotifyClip
                     ? hasCustomClip
                       ? isPlaying
-                        ? `Spotify Clip (${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? effectiveDuration)})`
+                        ? `${playsInSpotifyApp ? 'In Spotify app' : 'Spotify Clip'} (${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? effectiveDuration)})`
                         : `Spotify Full Song · ${formatSeconds(initialClipStart)}–${formatSeconds(clipEndLimit ?? effectiveDuration)}`
-                      : isPlaying
-                        ? 'Playing Full Track (Spotify)'
-                        : 'Spotify Full Song'
+                      : playsInSpotifyApp
+                        ? isPlaying
+                          ? 'Playing in your Spotify app'
+                          : 'Plays in your Spotify app'
+                        : isPlaying
+                          ? 'Playing Full Track (Spotify)'
+                          : 'Spotify Full Song'
                     : hasRealAudio
                       ? hasCustomClip && clipEndLimit !== null
                         ? isPlaying
