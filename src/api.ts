@@ -5098,6 +5098,73 @@ export async function logDebtPayment(
   return { debt: afterMetrics, isNewlyCompleted };
 }
 
+export interface DebtEditInput {
+  title: string;
+  totalCentavos: number;
+  type: DebtType;
+  dueDate: string;
+  dueTime?: string;
+  remindersEnabled?: boolean;
+  notes?: string;
+}
+
+/** Edits a debt's details; payments stay as they are. The total can't go below what is paid. */
+export async function updateDebt(debtId: string, data: DebtEditInput): Promise<DebtItem> {
+  const userId = await ensureStateLoaded();
+  const raw = state.debts.find((d) => d.id === debtId);
+  if (!raw) throw new UserSafeError(GENERIC_USER_ERROR);
+
+  const title = data.title.trim();
+  if (!title) throw new UserSafeError('Please enter a creditor or debt name.');
+  if (!(data.totalCentavos > 0)) throw new UserSafeError('Enter an amount greater than ₱0.');
+  if (!data.dueDate) throw new UserSafeError('Please select a due date.');
+  const paidCentavos = computeDebtMetrics(raw).paidCentavos;
+  if (data.totalCentavos < paidCentavos) {
+    throw new UserSafeError(
+      `The total can't be less than the ${formatPHP(paidCentavos)} already paid.`
+    );
+  }
+
+  // The creditor followed the old name unless it was set separately; keep that link.
+  const creditor = !raw.creditor || raw.creditor === raw.title ? title : raw.creditor;
+  const next = {
+    title,
+    creditor,
+    type: data.type,
+    totalCentavos: data.totalCentavos,
+    dueDate: data.dueDate,
+    dueTime: data.dueTime || '09:00',
+    remindersEnabled: data.remindersEnabled !== false,
+    notes: data.notes?.trim() || undefined,
+    wasCompleted: paidCentavos >= data.totalCentavos,
+  };
+
+  if (isSupabaseConfigured) {
+    const { error } = await supabase
+      .from('debts')
+      .update({
+        title: next.title,
+        creditor: next.creditor || null,
+        type: next.type,
+        total_centavos: next.totalCentavos,
+        due_date: next.dueDate,
+        due_time: next.dueTime,
+        reminders_enabled: next.remindersEnabled,
+        notes: next.notes || null,
+        was_completed: next.wasCompleted,
+      })
+      .eq('id', debtId)
+      .eq('user_id', userId);
+    if (error && !isMissingTableError(error)) {
+      throwUserSafeError('updateDebt', error);
+    }
+  }
+
+  Object.assign(raw, next);
+  writeFallbackData(userId);
+  return computeDebtMetrics(raw);
+}
+
 export async function archiveDebt(debtId: string): Promise<boolean> {
   const userId = await ensureStateLoaded();
   const raw = state.debts.find((d) => d.id === debtId);

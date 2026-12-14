@@ -24,6 +24,7 @@ import type {
   FinancialHealthOverview,
   SavingsGoal,
 } from '../../types';
+import type { DebtEditInput } from '../../api';
 
 interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -77,6 +78,7 @@ interface FinancesViewProps {
     notes?: string;
   }) => Promise<void>;
   onArchiveDebt: (debtId: string) => Promise<void>;
+  onUpdateDebt: (debtId: string, data: DebtEditInput) => Promise<void>;
   onUnarchiveDebt: (debtId: string) => Promise<void>;
   onDeleteDebtPayment: (debtId: string, paymentId: string) => Promise<void>;
   onAddAccount: (data: {
@@ -125,6 +127,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   onLogDebtPayment,
   onCreateDebt,
   onArchiveDebt,
+  onUpdateDebt,
   onUnarchiveDebt,
   onDeleteDebtPayment,
   onAddAccount,
@@ -271,6 +274,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                 onLogPayment={onLogDebtPayment}
                 onCreateDebt={onCreateDebt}
                 onArchiveDebt={onArchiveDebt}
+                onUpdateDebt={onUpdateDebt}
                 onUnarchiveDebt={onUnarchiveDebt}
                 onDeletePayment={onDeleteDebtPayment}
               />

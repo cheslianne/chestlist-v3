@@ -812,6 +812,12 @@ function ChestlistApp() {
     showToast('New debt added.');
   };
 
+  const handleUpdateDebt = async (debtId: string, data: api.DebtEditInput) => {
+    await api.updateDebt(debtId, data);
+    await reloadData();
+    showToast('Debt updated.');
+  };
+
   const handleArchiveDebt = async (debtId: string) => {
     await api.archiveDebt(debtId);
     await reloadData();
@@ -1239,6 +1245,7 @@ function ChestlistApp() {
                 onLogDebtPayment={handleLogDebtPayment}
                 onCreateDebt={handleCreateDebt}
                 onArchiveDebt={handleArchiveDebt}
+                onUpdateDebt={handleUpdateDebt}
                 onUnarchiveDebt={handleUnarchiveDebt}
                 onDeleteDebtPayment={handleDeleteDebtPayment}
                 onAddAccount={handleAddAccount}

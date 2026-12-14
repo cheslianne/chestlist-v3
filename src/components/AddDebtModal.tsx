@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { DebtType } from '../types';
-import { pesosToCentavos, getManilaDateString, getUserSafeErrorMessage } from '../api';
-import { CreditCard, X, AlertCircle, Bell, Calendar, Clock } from 'lucide-react';
+import { DebtItem, DebtType } from '../types';
+import {
+  pesosToCentavos,
+  getManilaDateString,
+  getUserSafeErrorMessage,
+  formatPHP,
+} from '../api';
+import { CreditCard, X, AlertCircle, Bell, Pencil } from 'lucide-react';
 
 interface AddDebtModalProps {
   isOpen: boolean;
@@ -16,6 +21,20 @@ interface AddDebtModalProps {
     remindersEnabled?: boolean;
     notes?: string;
   }) => Promise<void>;
+  /** When set, the form edits this debt instead of adding one. */
+  debt?: DebtItem | null;
+  onUpdateDebt?: (
+    debtId: string,
+    data: {
+      title: string;
+      totalCentavos: number;
+      type: DebtType;
+      dueDate: string;
+      dueTime?: string;
+      remindersEnabled?: boolean;
+      notes?: string;
+    }
+  ) => Promise<void>;
 }
 
 const DEBT_TYPES: Array<{ id: DebtType; label: string }> = [
@@ -29,14 +48,19 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
   isOpen,
   onClose,
   onCreateDebt,
+  debt = null,
+  onUpdateDebt,
 }) => {
-  const [title, setTitle] = useState('');
-  const [totalAmountStr, setTotalAmountStr] = useState('');
-  const [type, setType] = useState<DebtType>('Pay later');
-  const [dueDate, setDueDate] = useState(() => getManilaDateString());
-  const [dueTime, setDueTime] = useState('09:00');
-  const [remindersEnabled, setRemindersEnabled] = useState(true);
-  const [notes, setNotes] = useState('');
+  const isEdit = Boolean(debt);
+  const [title, setTitle] = useState(debt?.title ?? '');
+  const [totalAmountStr, setTotalAmountStr] = useState(
+    debt ? String(debt.totalCentavos / 100) : ''
+  );
+  const [type, setType] = useState<DebtType>(debt?.type ?? 'Pay later');
+  const [dueDate, setDueDate] = useState(() => debt?.dueDate ?? getManilaDateString());
+  const [dueTime, setDueTime] = useState(debt?.dueTime ?? '09:00');
+  const [remindersEnabled, setRemindersEnabled] = useState(debt?.remindersEnabled ?? true);
+  const [notes, setNotes] = useState(debt?.notes ?? '');
 
   const [errors, setErrors] = useState<{
     title?: string;
@@ -58,6 +82,8 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
     const num = parseFloat(totalAmountStr);
     if (!totalAmountStr.trim() || isNaN(num) || num <= 0) {
       errs.totalAmount = 'Enter an amount greater than ₱0.';
+    } else if (debt && pesosToCentavos(num) < debt.paidCentavos) {
+      errs.totalAmount = `The total can't be less than the ${formatPHP(debt.paidCentavos)} already paid.`;
     }
 
     if (!dueDate) {
@@ -72,7 +98,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
     try {
       setIsSubmitting(true);
       setSubmitError(null);
-      await onCreateDebt({
+      const data = {
         title: title.trim(),
         totalCentavos: pesosToCentavos(parseFloat(totalAmountStr)),
         type,
@@ -80,7 +106,12 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
         dueTime,
         remindersEnabled,
         notes: notes.trim() || undefined,
-      });
+      };
+      if (debt && onUpdateDebt) {
+        await onUpdateDebt(debt.id, data);
+      } else {
+        await onCreateDebt(data);
+      }
       onClose();
     } catch (err) {
       console.error('[Chestlist][AddDebtModal]', err);
@@ -107,13 +138,23 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
-              <CreditCard className="w-5 h-5" strokeWidth={1.75} />
+              {isEdit ? (
+                <Pencil className="w-5 h-5" strokeWidth={1.75} />
+              ) : (
+                <CreditCard className="w-5 h-5" strokeWidth={1.75} />
+              )}
             </div>
             <div>
               <h3 id="add-debt-title" className="text-base font-bold text-[var(--color-text)]">
-                Add Debt or Installment
+                {isEdit ? 'Edit Debt' : 'Add Debt or Installment'}
               </h3>
-              <p className="text-xs text-[var(--color-muted)]">Track obligations, installments, and splits</p>
+              <p className="text-xs text-[var(--color-muted)]">
+                {isEdit
+                  ? `Payments stay as they are${
+                      debt && debt.paidCentavos > 0 ? ` (${formatPHP(debt.paidCentavos)} paid)` : ''
+                    }.`
+                  : 'Track obligations, installments, and splits'}
+              </p>
             </div>
           </div>
 
@@ -350,7 +391,13 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
               disabled={isSubmitting}
               className="chest-button-primary px-5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {isSubmitting ? 'Creating...' : 'Create Debt'}
+              {isSubmitting
+                ? isEdit
+                  ? 'Saving...'
+                  : 'Creating...'
+                : isEdit
+                  ? 'Save Changes'
+                  : 'Create Debt'}
             </button>
           </div>
         </form>

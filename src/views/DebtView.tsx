@@ -11,6 +11,7 @@ import {
   doesAccountMatchChannel,
   filterAccountsByChannel,
   getChannelDisplayLabel,
+  type DebtEditInput,
 } from '../api';
 import { AddDebtModal } from '../components/AddDebtModal';
 import { DebtCompletionModal } from '../components/DebtCompletionModal';
@@ -33,6 +34,7 @@ import {
   TrendingUp,
   Trash2,
   RotateCcw,
+  Pencil,
 } from 'lucide-react';
 
 interface DebtViewProps {
@@ -60,6 +62,10 @@ interface DebtViewProps {
     notes?: string;
   }) => Promise<void>;
   onArchiveDebt: (debtId: string) => Promise<void>;
+  onUpdateDebt: (
+    debtId: string,
+    data: DebtEditInput
+  ) => Promise<void>;
   onUnarchiveDebt: (debtId: string) => Promise<void>;
   onDeletePayment: (debtId: string, paymentId: string) => Promise<void>;
 }
@@ -71,6 +77,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
   onLogPayment,
   onCreateDebt,
   onArchiveDebt,
+  onUpdateDebt,
   onUnarchiveDebt,
   onDeletePayment,
 }) => {
@@ -140,6 +147,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
   // Archived debts section state
   const [isArchivedExpanded, setIsArchivedExpanded] = useState(false);
+  const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
   const [unarchivingDebtId, setUnarchivingDebtId] = useState<string | null>(null);
   const [unarchiveError, setUnarchiveError] = useState<{
     debtId: string;
@@ -603,6 +611,18 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
                         <div className="flex items-center gap-1.5 shrink-0">
                           {renderStatusChip(item)}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingDebt(item);
+                            }}
+                            title={`Edit ${item.title}`}
+                            aria-label={`Edit ${item.title}`}
+                            className="p-1.5 rounded-full text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface)] transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1312,6 +1332,16 @@ export const DebtView: React.FC<DebtViewProps> = ({
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onCreateDebt={onCreateDebt}
+      />
+
+      {/* Edit Debt Modal (same form, filled in) */}
+      <AddDebtModal
+        key={editingDebt?.id ?? 'none'}
+        isOpen={Boolean(editingDebt)}
+        debt={editingDebt}
+        onClose={() => setEditingDebt(null)}
+        onCreateDebt={onCreateDebt}
+        onUpdateDebt={onUpdateDebt}
       />
 
       {/* Debt Completion Celebration Modal */}
