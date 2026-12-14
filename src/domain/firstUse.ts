@@ -2,9 +2,20 @@
  * First-use setup (ADR-040): pure rules for the welcome flow shown the first time
  * Chestlist opens. Zero I/O.
  */
+import type { LifeArea } from '../types';
 import type { ReminderSettings } from './reminders';
 
-export const FIRST_USE_STEPS = ['name', 'budget', 'water', 'reminders', 'done'] as const;
+export const FIRST_USE_STEPS = [
+  'name',
+  'budget',
+  'water',
+  'word',
+  'goals',
+  'habits',
+  'letter',
+  'reminders',
+  'done',
+] as const;
 export type FirstUseStep = (typeof FIRST_USE_STEPS)[number];
 
 export const DEFAULT_WATER_GOAL = 8;
@@ -77,4 +88,33 @@ export function describeReminderSettings(s: ReminderSettings): string[] {
   }
   if (s.sunday) lines.push(`Sunday summary at ${formatClock(s.sundayTime)}`);
   return lines;
+}
+
+/** The year setup plans for: next year during December, otherwise this year. */
+export function planningYear(today: string): number {
+  const year = Number(today.slice(0, 4));
+  return today.slice(5, 7) === '12' ? year + 1 : year;
+}
+
+export interface HabitSuggestion {
+  title: string;
+  lifeArea: LifeArea;
+}
+
+/** Starter daily habits offered in setup; the user can also type their own. */
+export const HABIT_SUGGESTIONS: readonly HabitSuggestion[] = [
+  { title: 'Walk 30 minutes', lifeArea: 'health' },
+  { title: 'Read 10 pages', lifeArea: 'growth' },
+  { title: 'Study 1 hour', lifeArea: 'career' },
+  { title: 'Journal', lifeArea: 'growth' },
+  { title: 'Stretch', lifeArea: 'health' },
+  { title: 'No-spend day', lifeArea: 'finances' },
+  { title: 'Tidy up 10 minutes', lifeArea: 'home' },
+  { title: 'Message someone I love', lifeArea: 'relationships' },
+];
+
+/** Same title ignoring case and extra spaces. */
+export function sameTitle(a: string, b: string): boolean {
+  const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+  return norm(a) === norm(b);
 }

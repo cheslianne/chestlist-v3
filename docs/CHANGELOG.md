@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
-- **First-use setup (`ADR-040`):** a one-minute welcome for name, weekly budget, water goal and reminders; opens once, and again from Menu → Setup guide. New days use the chosen water goal.
+- **First-use setup (`ADR-040`):** a one-minute welcome for name, weekly budget, water goal and reminders; opens once, and again from Menu → Setup guide. Also covers Word of the year, goals, daily habits and the letter to future me, for next year when run in December. New days use the chosen water goal.
 - **Reminders (`ADR-039`):** phone notifications for the morning and night check-ins, water, bills and debts (with the amount) and a Sunday summary; Settings → Reminders to turn them on, pick times and send a test.
 - **Phone audio and "+" quick actions (`ADR-038`):** on phones, full songs and picked parts play in your Spotify app (Spotify's in-browser player is silent there) and never pretend to play without sound; expired preview links refresh once; a "+" button opens Add expense, Daily check-in and Write diary.
 - **Installable app (`ADR-037`):** home-screen icon and full-screen app, shortcuts (Add expense, Daily check-in, Write diary), an Install banner, an offline page, and check-ins that save offline and sync when back online.

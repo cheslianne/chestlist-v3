@@ -6,6 +6,8 @@ import {
   needsFirstUseSetup,
   normalizeWaterGoal,
   parsePesoInput,
+  planningYear,
+  sameTitle,
 } from '../../../src/domain/firstUse';
 import { DEFAULT_REMINDER_SETTINGS } from '../../../src/domain/reminders';
 
@@ -66,5 +68,16 @@ describe('first-use setup rules', () => {
         billDaysBefore: [0, 3, 1],
       })
     ).toEqual(['Bills and debts 3 days before, 1 day before and on the due date']);
+  });
+
+  it('plans for next year during December', () => {
+    expect(planningYear('2026-12-14')).toBe(2027);
+    expect(planningYear('2027-01-01')).toBe(2027);
+    expect(planningYear('2027-11-30')).toBe(2027);
+  });
+
+  it('compares titles ignoring case and spaces', () => {
+    expect(sameTitle('Read 10 pages', '  read  10 PAGES ')).toBe(true);
+    expect(sameTitle('Read', 'Journal')).toBe(false);
   });
 });

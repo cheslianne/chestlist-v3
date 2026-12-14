@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Check, Droplets, Minus, Plus, Send, Sparkles, Wallet } from 'lucide-react';
+import { Bell, Check, Droplets, Minus, Plus, Send, Sparkles, Target, Wallet } from 'lucide-react';
 
 import { StitchButton } from './ui';
 import { cn } from '../lib/cn';
 import * as api from '../api';
 import { getManilaDateString } from '../domain/dates';
+import { LIFE_AREAS_ORDER } from '../domain/goals';
+import { LIFE_AREA_META } from '../domain/planner';
 import {
+  HABIT_SUGGESTIONS,
+  planningYear,
+  sameTitle,
   FIRST_USE_STEPS,
   MAX_WATER_GOAL,
   MIN_WATER_GOAL,
@@ -16,6 +21,10 @@ import {
 } from '../domain/firstUse';
 import { formatPeso } from '../domain/reminders';
 import { saveDailyPlan } from '../services/planner';
+import { createLifeGoal, fetchCompassAndGoals, saveVisionYear } from '../services/compass';
+import { createHabit, deleteHabit, fetchMonthlyHabits } from '../services/habits';
+import { FutureLetterCard } from '../views/planner/FutureLetterCard';
+import type { LifeArea, LifeGoal } from '../types';
 import {
   fetchReminders,
   isThisDeviceOn,
@@ -34,13 +43,44 @@ interface FirstUseSetupProps {
   showToast?: (message: string) => void;
 }
 
-const STEP_TITLES: Record<FirstUseStep, string> = {
-  name: 'Welcome to Chestlist',
-  budget: 'Your weekly budget',
-  water: 'Your water goal',
-  reminders: 'Reminders on this phone',
-  done: "You're all set",
-};
+function stepTitle(step: FirstUseStep, year: number): string {
+  switch (step) {
+    case 'name':
+      return 'Welcome to Chestlist';
+    case 'budget':
+      return 'Your weekly budget';
+    case 'water':
+      return 'Your water goal';
+    case 'word':
+      return `Your word for ${year}`;
+    case 'goals':
+      return `Goals for ${year}`;
+    case 'habits':
+      return 'Daily habits';
+    case 'letter':
+      return 'A letter to future you';
+    case 'reminders':
+      return 'Reminders on this phone';
+    case 'done':
+      return "You're all set";
+  }
+}
+
+interface SetupHabit {
+  id: string;
+  title: string;
+  /** Added during this setup, so it can be taken back here. */
+  fromSetup: boolean;
+}
+
+function habitSummary(habits: SetupHabit[]): string {
+  const added = habits.filter((h) => h.fromSetup).map((h) => h.title);
+  const before = habits.length - added.length;
+  const parts: string[] = [];
+  if (before > 0) parts.push(`You already track ${before} ${before === 1 ? 'habit' : 'habits'}.`);
+  if (added.length > 0) parts.push(`Added now: ${added.join(', ')}.`);
+  return parts.join(' ');
+}
 
 /** First-use setup (ADR-040): name, weekly budget, water goal and reminders, in a minute. */
 export const FirstUseSetup: React.FC<FirstUseSetupProps> = ({ isOpen, ...rest }) => {
@@ -66,6 +106,16 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const support = pushSupport();
+  const [planYear] = useState(() => planningYear(getManilaDateString()));
+  const [word, setWord] = useState('');
+  const [focus, setFocus] = useState('');
+  const [savedVision, setSavedVision] = useState({ word: '', focus: '' });
+  const [goals, setGoals] = useState<LifeGoal[]>([]);
+  const [goalDraft, setGoalDraft] = useState('');
+  const [goalArea, setGoalArea] = useState<LifeArea>('growth');
+  const [habits, setHabits] = useState<SetupHabit[]>([]);
+  const [habitDraft, setHabitDraft] = useState('');
+  const [yearDataError, setYearDataError] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -82,6 +132,26 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
       .catch(() => {
         // Keep the defaults; every step still works.
       });
+    fetchCompassAndGoals(planYear)
+      .then((data) => {
+        if (ignore) return;
+        setGoals(data.goals);
+        setWord(data.visionYear.wordOfYear);
+        setFocus(data.visionYear.yearlyFocus);
+        setSavedVision({ word: data.visionYear.wordOfYear, focus: data.visionYear.yearlyFocus });
+      })
+      .catch(() => !ignore && setYearDataError(true));
+    const today = getManilaDateString();
+    fetchMonthlyHabits(Number(today.slice(0, 4)), Number(today.slice(5, 7)))
+      .then((data) => {
+        if (ignore) return;
+        setHabits(
+          data.habits
+            .filter((h) => !h.isArchived)
+            .map((h) => ({ id: h.id, title: h.title, fromSetup: false }))
+        );
+      })
+      .catch(() => !ignore && setYearDataError(true));
     Promise.all([fetchReminders(), isThisDeviceOn().catch(() => false)])
       .then(([r, on]) => {
         if (ignore) return;
@@ -94,7 +164,61 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [planYear]);
+
+  const addGoal = async (): Promise<boolean> => {
+    const title = goalDraft.replace(/\s+/g, ' ').trim();
+    if (!title) return true;
+    if (goals.some((g) => sameTitle(g.title, title))) {
+      setGoalDraft('');
+      return true;
+    }
+    const goal = await createLifeGoal({
+      title,
+      lifeArea: goalArea,
+      year: planYear,
+      month: null,
+      targetDate: null,
+    });
+    setGoals((list) => [...list, goal]);
+    setGoalDraft('');
+    return true;
+  };
+
+  const addHabit = async (title: string, lifeArea: LifeArea) => {
+    const clean = title.replace(/\s+/g, ' ').trim();
+    if (!clean || habits.some((h) => sameTitle(h.title, clean))) return;
+    const habit = await createHabit({ title: clean, cadence: 'daily', lifeArea });
+    setHabits((list) => [...list, { id: habit.id, title: habit.title, fromSetup: true }]);
+  };
+
+  const runAction = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+    } catch (err) {
+      setMessage({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not save. Please try again.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleSuggestion = (title: string, lifeArea: LifeArea) => {
+    const existing = habits.find((h) => sameTitle(h.title, title));
+    if (existing && !existing.fromSetup) return;
+    void runAction(async () => {
+      if (existing) {
+        await deleteHabit(existing.id);
+        setHabits((list) => list.filter((h) => h.id !== existing.id));
+      } else {
+        await addHabit(title, lifeArea);
+      }
+    });
+  };
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -142,6 +266,23 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
       if (centavos !== savedBudget) {
         const saved = await api.setWeeklyBudget(centavos);
         setSavedBudget(saved);
+      }
+      return true;
+    }
+    if (step === 'word') {
+      const nextWord = word.trim();
+      const nextFocus = focus.trim();
+      if (nextWord !== savedVision.word || nextFocus !== savedVision.focus) {
+        await saveVisionYear(planYear, { wordOfYear: nextWord, yearlyFocus: nextFocus });
+        setSavedVision({ word: nextWord, focus: nextFocus });
+      }
+      return true;
+    }
+    if (step === 'goals') return addGoal();
+    if (step === 'habits') {
+      if (habitDraft.trim()) {
+        await addHabit(habitDraft, 'growth');
+        setHabitDraft('');
       }
       return true;
     }
@@ -262,7 +403,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
               tabIndex={-1}
               className="text-xl font-extrabold text-[var(--c-tertiary)] outline-none"
             >
-              {STEP_TITLES[step]}
+              {stepTitle(step, planYear)}
             </h2>
 
             {step === 'name' && (
@@ -377,6 +518,216 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
               </>
             )}
 
+            {yearDataError && ['word', 'goals', 'habits'].includes(step) && (
+              <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
+                Some of what you already have could not load. You can still add new ones.
+              </p>
+            )}
+
+            {step === 'word' && (
+              <>
+                <p className="text-sm font-medium text-[var(--c-muted)]">
+                  One word to come back to all year, like Steadiness, Brave or Bloom.
+                </p>
+                <label htmlFor="setup-word" className="block space-y-1.5">
+                  <span className="text-sm font-bold text-[var(--c-tertiary)]">
+                    Word of {planYear}
+                  </span>
+                  <input
+                    id="setup-word"
+                    name="word-of-year"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={80}
+                    value={word}
+                    onChange={(e) => setWord(e.target.value)}
+                    className="chest-input w-full px-3 py-2.5 text-base"
+                  />
+                </label>
+                <label htmlFor="setup-focus" className="block space-y-1.5">
+                  <span className="text-sm font-bold text-[var(--c-tertiary)]">
+                    In one sentence, what is {planYear} about? (optional)
+                  </span>
+                  <textarea
+                    id="setup-focus"
+                    name="yearly-focus"
+                    rows={2}
+                    maxLength={260}
+                    value={focus}
+                    onChange={(e) => setFocus(e.target.value)}
+                    className="chest-input w-full px-3 py-2.5 text-base resize-none"
+                  />
+                </label>
+              </>
+            )}
+
+            {step === 'goals' && (
+              <>
+                <p className="text-sm font-medium text-[var(--c-muted)]">
+                  Add a few big goals for {planYear}. You can break them into smaller steps later in
+                  Planner → Goals.
+                </p>
+                {goals.length > 0 && (
+                  <ul className="rounded-[16px] bg-[var(--c-soft)] p-4 space-y-1.5">
+                    {goals.map((g) => (
+                      <li
+                        key={g.id}
+                        className="text-sm font-semibold text-[var(--c-tertiary)] flex gap-2 min-w-0"
+                      >
+                        <Target
+                          className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-primary)]"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{g.title}</span>
+                        <span className="ml-auto shrink-0 text-[11px] font-bold text-[var(--c-muted)]">
+                          {LIFE_AREA_META[g.lifeArea].label}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <label htmlFor="setup-goal" className="block space-y-1.5">
+                  <span className="text-sm font-bold text-[var(--c-tertiary)]">New goal</span>
+                  <input
+                    id="setup-goal"
+                    name="goal"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={140}
+                    placeholder="Save ₱20,000 for an emergency fund"
+                    value={goalDraft}
+                    onChange={(e) => setGoalDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void runAction(addGoal);
+                      }
+                    }}
+                    className="chest-input w-full px-3 py-2.5 text-base"
+                  />
+                </label>
+                <div className="flex items-end gap-2">
+                  <label htmlFor="setup-goal-area" className="block space-y-1.5 flex-1 min-w-0">
+                    <span className="text-sm font-bold text-[var(--c-tertiary)]">Part of life</span>
+                    <select
+                      id="setup-goal-area"
+                      value={goalArea}
+                      onChange={(e) => setGoalArea(e.target.value as LifeArea)}
+                      className="chest-input w-full px-3 py-2.5 text-base"
+                    >
+                      {LIFE_AREAS_ORDER.map((area) => (
+                        <option key={area} value={area}>
+                          {LIFE_AREA_META[area].label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <StitchButton
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void runAction(addGoal)}
+                    disabled={busy || !goalDraft.trim()}
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Add goal</span>
+                  </StitchButton>
+                </div>
+              </>
+            )}
+
+            {step === 'habits' && (
+              <>
+                <p className="text-sm font-medium text-[var(--c-muted)]">
+                  Pick a few small things to do every day. Tap again to remove one you just added.
+                </p>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested habits">
+                  {HABIT_SUGGESTIONS.map((sug) => {
+                    const existing = habits.find((h) => sameTitle(h.title, sug.title));
+                    const tracking = Boolean(existing && !existing.fromSetup);
+                    return (
+                      <button
+                        key={sug.title}
+                        type="button"
+                        aria-pressed={Boolean(existing)}
+                        disabled={busy || tracking}
+                        onClick={() => toggleSuggestion(sug.title, sug.lifeArea)}
+                        className={cn(
+                          'min-h-10 px-3 rounded-full text-xs font-bold border cursor-pointer flex items-center gap-1.5 disabled:cursor-default',
+                          existing
+                            ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
+                            : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border-strong)]',
+                          tracking && 'opacity-70'
+                        )}
+                      >
+                        {existing ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{sug.title}</span>
+                        {tracking && <span className="sr-only">(already tracking)</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-end gap-2">
+                  <label htmlFor="setup-habit" className="block space-y-1.5 flex-1 min-w-0">
+                    <span className="text-sm font-bold text-[var(--c-tertiary)]">
+                      Or type your own
+                    </span>
+                    <input
+                      id="setup-habit"
+                      name="habit"
+                      type="text"
+                      autoComplete="off"
+                      maxLength={140}
+                      placeholder="Pray before bed"
+                      value={habitDraft}
+                      onChange={(e) => setHabitDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void runAction(async () => {
+                            await addHabit(habitDraft, 'growth');
+                            setHabitDraft('');
+                          });
+                        }
+                      }}
+                      className="chest-input w-full px-3 py-2.5 text-base"
+                    />
+                  </label>
+                  <StitchButton
+                    type="button"
+                    variant="secondary"
+                    disabled={busy || !habitDraft.trim()}
+                    onClick={() =>
+                      void runAction(async () => {
+                        await addHabit(habitDraft, 'growth');
+                        setHabitDraft('');
+                      })
+                    }
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <span>Add</span>
+                  </StitchButton>
+                </div>
+                {habits.length > 0 && (
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    {habitSummary(habits)}
+                  </p>
+                )}
+              </>
+            )}
+
+            {step === 'letter' && (
+              <>
+                <p className="text-sm font-medium text-[var(--c-muted)]">
+                  Optional. You can also write it later in Planner → Goals.
+                </p>
+                <FutureLetterCard year={planYear} showToast={showToast} />
+              </>
+            )}
+
             {step === 'reminders' && (
               <>
                 <p className="text-sm font-medium text-[var(--c-muted)]">
@@ -450,6 +801,11 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                       ? `Weekly budget: ${formatPeso(savedBudget)}`
                       : 'Weekly budget: set it later in Finances',
                     `Water goal: ${waterGoal} ${waterGoal === 1 ? 'glass' : 'glasses'} a day`,
+                    savedVision.word
+                      ? `Word of ${planYear}: ${savedVision.word}`
+                      : `Word of ${planYear}: pick one later in Planner → Goals`,
+                    `Goals for ${planYear}: ${goals.length}`,
+                    `Habits you track: ${habits.length}`,
                     deviceOn
                       ? 'Reminders: on for this phone'
                       : 'Reminders: turn them on later in Menu → Reminders',
@@ -509,7 +865,10 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                 ? 'Saving…'
                 : isLast
                   ? 'Start using Chestlist'
-                  : step === 'budget' && budgetText.trim() === ''
+                  : (step === 'budget' && budgetText.trim() === '') ||
+                      (step === 'word' && !word.trim() && !savedVision.word) ||
+                      (step === 'goals' && goals.length === 0 && !goalDraft.trim()) ||
+                      (step === 'habits' && habits.length === 0 && !habitDraft.trim())
                     ? 'Skip for now'
                     : step === 'reminders' && !deviceOn
                       ? 'Not now'
