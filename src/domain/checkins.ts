@@ -82,13 +82,22 @@ export function normalizePriorities(
 }
 
 /** Which check-in the card should show first: morning until noon or until it's done, then night. */
+/** From 5 PM (Manila) the night check-in is the one to do, and Say Hi opens it. */
+export const EVENING_START_HOUR = 17;
+
+export function isEveningHour(manilaHour: number): boolean {
+  return manilaHour >= EVENING_START_HOUR;
+}
+
 export function suggestedCheckinPart(
   checkin: Pick<DailyCheckin, 'morningDoneAt' | 'nightDoneAt'>,
   manilaHour: number
 ): 'morning' | 'night' | 'done' {
   if (checkin.morningDoneAt && checkin.nightDoneAt) return 'done';
   if (!checkin.morningDoneAt && manilaHour < 12) return 'morning';
-  if (!checkin.nightDoneAt) return manilaHour >= 17 || checkin.morningDoneAt ? 'night' : 'morning';
+  if (!checkin.nightDoneAt) {
+    return isEveningHour(manilaHour) || checkin.morningDoneAt ? 'night' : 'morning';
+  }
   return 'done';
 }
 
@@ -470,4 +479,18 @@ export function summarizeTracker(key: GridTrackerKey, days: readonly CheckinGrid
     case 'fastFood':
       return `${count((d) => d.moments.fastFood === true)} days`;
   }
+}
+
+/** Mood labels per date from check-ins, for Mood & Patterns (ADR-034). */
+export function checkinMoodLabelsByDate(
+  checkins: readonly Pick<DailyCheckin, 'logDate' | 'emotions'>[]
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const c of checkins) {
+    const labels = normalizeEmotions(c.emotions)
+      .map((k) => EMOTIONS.find((e) => e.key === k)?.label)
+      .filter((l): l is string => Boolean(l));
+    if (labels.length > 0) out[c.logDate] = labels;
+  }
+  return out;
 }

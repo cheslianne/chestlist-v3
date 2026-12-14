@@ -13,7 +13,7 @@ import {
 
 import { StitchButton, StitchCard } from '../../components/ui';
 import { cn } from '../../lib/cn';
-import { getManilaDateString } from '../../domain/dates';
+import { getManilaDateString, getManilaHour } from '../../domain/dates';
 import {
   EMOTIONS,
   MAX_BOOK_TITLE_LENGTH,
@@ -45,19 +45,17 @@ interface DailyCheckinCardProps {
   /** Called after Chesty Stars were awarded so the companion card can refresh. */
   onStarsAwarded?: () => void;
   onOpenTrackers?: () => void;
+  /** Changes when shared answers change elsewhere (Overview energy, Planner Top 3); reloads. */
+  syncKey?: string;
+  /** Called after any save so Overview, Planner and Energy can show the shared answers. */
+  onSaved?: () => void;
+  /** Increments when Chesty's Say Hi is tapped in the evening: switch to the night part. */
+  openNightSignal?: number;
 }
 
 type Part = 'morning' | 'night';
 
-function manilaHour(): number {
-  return Number(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Manila',
-      hour: 'numeric',
-      hourCycle: 'h23',
-    }).format(new Date())
-  );
-}
+const manilaHour = () => getManilaHour();
 
 /* ---------- small building blocks (top-level, never nested) ---------- */
 
@@ -387,11 +385,14 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
   showToast,
   onStarsAwarded,
   onOpenTrackers,
+  syncKey = '',
+  onSaved,
+  openNightSignal = 0,
 }) => {
   const today = getManilaDateString();
   const isFuture = date > today;
   const [reloadKey, setReloadKey] = useState(0);
-  const requestKey = `${date}|${reloadKey}`;
+  const requestKey = `${date}|${reloadKey}|${syncKey}`;
   const [result, setResult] = useState<{
     key: string;
     data: CheckinDayPayload | null;
@@ -404,6 +405,12 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     setResult({ key: requestKey, data: next, error: null });
   const [part, setPart] = useState<Part>('morning');
   const [editing, setEditing] = useState(false);
+  const [seenNightSignal, setSeenNightSignal] = useState(openNightSignal);
+  if (openNightSignal !== seenNightSignal) {
+    setSeenNightSignal(openNightSignal);
+    setPart('night');
+    setEditing(false);
+  }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [morning, setMorning] = useState<MorningDraft>(() => morningFrom(emptyCheckin(date)));
@@ -412,7 +419,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
   useEffect(() => {
     if (isFuture) return;
     let ignore = false;
-    const key = `${date}|${reloadKey}`;
+    const key = `${date}|${reloadKey}|${syncKey}`;
     fetchCheckinDay(date)
       .then((res) => {
         if (ignore) return;
@@ -434,7 +441,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     return () => {
       ignore = true;
     };
-  }, [date, today, isFuture, reloadKey]);
+  }, [date, today, isFuture, reloadKey, syncKey]);
 
   if (isFuture) return null;
 
@@ -527,6 +534,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           'Your check-in was saved, but a habit tick did not go through. Tick it in Planner → Habits.'
         );
       }
+      onSaved?.();
       if (res.starsAwarded) {
         showToast?.(
           `Night check-in done! Chesty earned +${res.starsAwarded} ★ · ${res.streak.current}-day streak 🔥`
@@ -583,6 +591,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
               key={p}
               type="button"
               role="tab"
+              id={`checkin-tab-${p}`}
               aria-selected={part === p}
               onClick={() => {
                 setPart(p);
@@ -715,6 +724,9 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
             <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
               Top priorities today (up to 3)
             </legend>
+            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              These are your Planner Top 3 for the day, so you only write them once.
+            </p>
             {morning.priorities.map((text, i) => (
               <div key={i}>
                 <label className="sr-only" htmlFor={`priority-${i}`}>
@@ -815,8 +827,12 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
               value={night.positive}
               onChange={(e) => setNight({ ...night, positive: e.target.value })}
               placeholder="Even something small counts"
+              aria-describedby="daily-positive-hint"
               className={cn(inputClass, 'h-auto py-2 resize-none')}
             />
+            <p id="daily-positive-hint" className="text-[11px] font-semibold text-[var(--c-muted)]">
+              Also saved as today&apos;s win in Planner → End of Day.
+            </p>
           </div>
 
           {checkin.priorities.length > 0 && (

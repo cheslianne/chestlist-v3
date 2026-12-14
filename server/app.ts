@@ -218,6 +218,7 @@ export function createApp(options: CreateAppOptions = {}): {
       aiLimiter,
       huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
       rewardStore: phaseFStore,
+      checkinStore,
     })
   );
 

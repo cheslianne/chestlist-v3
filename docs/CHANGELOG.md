@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Diary month shelf (`ADR-035`):** the diary opens to 12 month books (entry count + mood strip) with a year switcher; open a month for a mood-dot calendar and its entries; search covers all years.
+- **One answer, many places (`ADR-034`):** check-in energy = Overview "How charged"; check-in priorities = Planner Top 3; "One good thing" = Planner End-of-Day win; moods are logged only in the night check-in and feed Mood & Patterns; in the evening Chesty's Say Hi opens the night check-in. The Big Vision list on Goals was removed (Life Compass → Ideal Vision covers it).
 - **Groq as the main diary AI (`ADR-033`):** diary mood reading and song suggestions now use Groq first (Zero Data Retention, no training on entries), with Gemini as the backup. Privacy Policy updated.
 - **Letter to future me (`ADR-032`):** Planner → Goals card and a New Year card on Overview (Dec 26 – Jan 14); letters are encrypted and sealed by the server until December 1, then open read-only.
 - **Focus timer labels, Achievements, Cravings (`ADR-031`):** focus sessions tagged Studies / Work / Learning (plus "Add time" for forgotten timers) with matching year grids; Keepsakes → **Achievements** trophy shelf (type, date, https proof link, private note); Finances → **Cravings** (wanted item + price → resisted or bought, year totals). Check-in water now shares the Planner Hydration Tracker count.

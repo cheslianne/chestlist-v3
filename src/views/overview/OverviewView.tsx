@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
   Sparkles,
@@ -29,7 +29,13 @@ import { ChestyClosetModal } from '../../components/ChestyClosetModal';
 import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { FitnessStreakChip } from '../../components/FitnessStreakChip';
 import { checkinCompanion, fetchCompanionDashboard } from '../../services/companion';
-import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
+import {
+  addCalendarDays,
+  getManilaDateString,
+  getManilaHour,
+  getManilaWeekBounds,
+} from '../../domain/dates';
+import { isEveningHour } from '../../domain/checkins';
 import { formatPHP } from '../../domain/money';
 import { computeChecklistProgress } from '../../domain/checklist';
 import { ENERGY_PRESETS, formatSleepDuration } from '../../domain/energy';
@@ -103,6 +109,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onRefreshAll,
   showToast,
 }) => {
+  // Shared answers (ADR-034): the check-in reloads when these change on this page.
+  const checkinSyncKey = [
+    energyData?.dailyLog?.energyLevel ?? '',
+    ...(plannerData?.tasks ?? [])
+      .filter((t) => t.isTopThree && t.scheduledDate === selectedDate)
+      .map((t) => `${t.id}:${t.status}`),
+  ].join('|');
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [addingTask, setAddingTask] = useState(false);
   const [isSundayModalOpen, setIsSundayModalOpen] = useState(false);
@@ -117,7 +130,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
   };
 
+  // In the evening, Say Hi opens tonight's check-in instead of a separate hello (ADR-034).
+  const [nightSignal, setNightSignal] = useState(0);
+  const checkinRef = useRef<HTMLDivElement>(null);
+  const sayHiOpensNight = selectedDate === getManilaDateString() && isEveningHour(getManilaHour());
+  const openNightCheckin = () => {
+    setNightSignal((n) => n + 1);
+    checkinRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    requestAnimationFrame(() => document.getElementById('checkin-tab-night')?.focus());
+  };
+
   const handleChestyCheckin = async () => {
+    if (sayHiOpensNight) {
+      openNightCheckin();
+      return;
+    }
     if (checkingIn) return;
     setCheckingIn(true);
     try {
@@ -135,10 +162,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
   };
 
-  const { weekStart, isSunday } = useMemo(
-    () => getManilaWeekBounds(selectedDate),
-    [selectedDate]
-  );
+  const { weekStart, isSunday } = useMemo(() => getManilaWeekBounds(selectedDate), [selectedDate]);
 
   const weekDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, idx) => {
@@ -228,9 +252,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             onClick={() => setIsSundayModalOpen(true)}
           >
             <CalendarCheck2 className="w-4 h-4" />
-            <span>
-              {plannerData?.sundayResetCompleted ? 'View Weekly Reset' : 'Sunday Reset'}
-            </span>
+            <span>{plannerData?.sundayResetCompleted ? 'View Weekly Reset' : 'Sunday Reset'}</span>
           </StitchButton>
         </div>
       </div>
@@ -245,26 +267,33 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       />
 
       {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
-      <DailyCheckinCard
-        date={selectedDate}
-        habits={(habitsData?.habits ?? [])
-          .filter((h) => h.cadence === 'daily' && !h.isArchived)
-          .map((h) => ({
-            id: h.id,
-            title: h.title,
-            color: h.color,
-            done: (habitsData?.logs ?? []).some(
-              (l) => l.habitId === h.id && l.logDate === habitsData?.todayStr && l.completed
-            ),
-          }))}
-        onToggleHabit={onQuickTickHabit}
-        onAddHabit={onQuickAddHabit}
-        showToast={showToast}
-        onStarsAwarded={() => {
-          void refreshCompanion();
-        }}
-        onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
-      />
+      <div ref={checkinRef} className="scroll-mt-4">
+        <DailyCheckinCard
+          date={selectedDate}
+          openNightSignal={nightSignal}
+          habits={(habitsData?.habits ?? [])
+            .filter((h) => h.cadence === 'daily' && !h.isArchived)
+            .map((h) => ({
+              id: h.id,
+              title: h.title,
+              color: h.color,
+              done: (habitsData?.logs ?? []).some(
+                (l) => l.habitId === h.id && l.logDate === habitsData?.todayStr && l.completed
+              ),
+            }))}
+          onToggleHabit={onQuickTickHabit}
+          onAddHabit={onQuickAddHabit}
+          showToast={showToast}
+          onStarsAwarded={() => {
+            void refreshCompanion();
+          }}
+          onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
+          syncKey={checkinSyncKey}
+          onSaved={() => {
+            void onRefreshAll();
+          }}
+        />
+      </div>
 
       {/* Interactive 7-Day Week Strip (Sunday clearly marked as Reset Day) */}
       <StitchCard className="p-3.5 sm:p-4">
@@ -317,7 +346,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Conditional Sunday Reset Banner */}
       {isSunday && !plannerData?.sundayResetCompleted && (
-        <StitchCard tone="primarySoft" className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <StitchCard
+          tone="primarySoft"
+          className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
           <div className="flex items-start gap-3">
             <StitchMedallion tone="primary" size="md">
               <CalendarCheck2 className="w-5 h-5" />
@@ -327,7 +359,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 Ready for your Sunday Reset?
               </h2>
               <p className="text-xs font-semibold text-[var(--c-muted)] mt-0.5">
-                Carry unfinished tasks cleanly into next week and keep a calm record of your wins. Evening expenses still count through 11:59 PM.
+                Carry unfinished tasks cleanly into next week and keep a calm record of your wins.
+                Evening expenses still count through 11:59 PM.
               </p>
             </div>
           </div>
@@ -513,7 +546,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             ) : (
               <p className="text-xs font-semibold text-[var(--c-muted)]">
-                No time blocks set yet for {selectedDate}. Add one in Planner or let the Energy Day Coach draft a gentle schedule.
+                No time blocks set yet for {selectedDate}. Add one in Planner or let the Energy Day
+                Coach draft a gentle schedule.
               </p>
             )}
           </StitchCard>
@@ -708,9 +742,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <Wallet className="w-4 h-4" />
                 </StitchMedallion>
                 <div>
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                    Money Pulse
-                  </h2>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Money Pulse</h2>
                   <p className="text-[11px] font-semibold text-[var(--c-muted)]">
                     {financialHealth.weekRangeLabel}
                   </p>
@@ -885,7 +917,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     className="flex-1"
                   >
                     <Star className="w-3.5 h-3.5" />
-                    <span>{checkingIn ? 'Checking in...' : 'Say Hi (+5 ★)'}</span>
+                    <span>
+                      {checkingIn
+                        ? 'Checking in...'
+                        : sayHiOpensNight
+                          ? 'Night check-in (+5 ★)'
+                          : 'Say Hi (+5 ★)'}
+                    </span>
                   </StitchButton>
                 )}
 

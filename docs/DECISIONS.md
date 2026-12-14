@@ -261,3 +261,18 @@ This log is the permanent record of every product and technical decision. Do not
   3. The generic OpenAI-compatible backup (`FALLBACK_LLM_*`) keeps the old privacy rule: mood, themes and summary only, never the diary text. Then hand-picked real songs.
   4. Groq reuses the existing OpenAI-compatible client (`server/services/llmFallback.ts`); `reasoning_effort: "low"` is sent only to gpt-oss models.
 - **Also (song fit, same day):** trending songs no longer appear in or boost "For you" (`TRENDING_BONUS = 0`); the prompt first works out what the entry is about and allows love songs only for romance. `trust proxy` is set so rate limiting sees real client IPs behind Render.
+
+### ADR-034 — One Answer, Many Places (Check-in Merges)
+- **Status:** Accepted (2026-12-14)
+- **Context:** The feature audit found the same question asked in two places. Rules live in `src/domain/sharedDay.ts`; the check-in route applies them, and no database change was needed.
+- **Decision:**
+  1. **Energy:** saving check-in energy (1–5) also sets the Overview "How charged" level (1 Rest, 2 → 30%, 3 → 50%, 4–5 → 100%). The check-in shows the Overview level when it was changed later; the 1–5 value is kept when it agrees.
+  2. **Mood:** the night check-in tiles are the only place to log mood. The Energy & Cycle mood picker is removed; Mood & Patterns counts check-in moods, and an older picker mood only counts for days without check-in moods (history kept). Weather and the short note stay.
+  3. **Top 3:** check-in priorities are the Planner tasks starred Top 3 for that day. New priorities create starred tasks, ticking done completes them, and removed ones are unstarred (never deleted).
+  4. **Evening:** "One good thing" fills the Planner End-of-Day win unless the win holds something written in Planner; an empty good thing shows the Planner win. Gratitude stays in Planner.
+  5. **Say Hi:** from 5 PM (Manila) on today's Overview, Chesty's button reads "Night check-in (+5 ★)" and opens the night check-in, which already pays the shared streak.
+  6. **Goals:** the Big Vision list is removed from "Word of the Year & Yearly Focus"; Life Compass → Ideal Vision is the one place for it. Both tables were empty, so nothing was moved.
+
+### ADR-035 — Diary Month Shelf
+- **Status:** Accepted (2026-12-14)
+- **Decision:** the unlocked diary opens to a shelf of 12 month books for a year (January to December, current month ringed), each with its entry count and a strip of up to 12 mood colours. A year switcher lists every year with entries. Opening a book shows a Monday-first calendar with mood dots (tap a day to open its first entry) and that month's entries, newest first. Search or a mood filter shows matching entries from all years. "Write a new entry" stays above the shelf. PIN, encryption and the editor are unchanged. Rules live in `src/domain/diaryShelf.ts`.

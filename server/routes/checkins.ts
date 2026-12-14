@@ -16,7 +16,18 @@ import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
 import { performCalmCheckin } from './companion.ts';
 import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
+import { computeCycleStatus } from '../../src/domain/cycle.ts';
+import { computeDailyFocusCapacityMinutes } from '../../src/domain/energy.ts';
 import { focusMinutesByCategory } from '../../src/domain/focus.ts';
+import {
+  energyNumberToLevel,
+  planTop3Sync,
+  resolveCheckinEnergy,
+  resolvePositive,
+  resolvePriorities,
+  shouldCopyPositiveToWin,
+  top3ForDate,
+} from '../../src/domain/sharedDay.ts';
 import {
   EMOTION_KEYS,
   emptyCheckin,
@@ -34,7 +45,10 @@ import type {
   CheckinAutoValues,
   CheckinDayPayload,
   CheckinYearPayload,
+  DailyCheckin,
   DailyEnergyLog,
+  DailyPlan,
+  PlannerTask,
 } from '../../src/types.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,9 +96,80 @@ function autoFrom(
 }
 
 /** Planner hydration cups for a day, or null when nothing was logged there. */
-async function hydrationFor(lifeStore: LifeStore, userId: string, date: string) {
-  const plan = await lifeStore.getDailyPlan(userId, date).catch(() => null);
+function cupsOf(plan: DailyPlan | null) {
   return plan && plan.hydrationCups > 0 ? plan.hydrationCups : null;
+}
+
+/**
+ * The check-in as it should be shown (ADR-034): energy follows the Overview picker,
+ * priorities follow the Planner Top 3, and an empty good thing shows the Planner win.
+ */
+function presentCheckin(
+  checkin: DailyCheckin,
+  log: DailyEnergyLog | null,
+  plan: DailyPlan | null,
+  tasks: readonly PlannerTask[]
+): DailyCheckin {
+  return {
+    ...checkin,
+    energy: resolveCheckinEnergy(checkin.energy, log?.energyLevel),
+    priorities: resolvePriorities(checkin.priorities, top3ForDate(tasks, checkin.logDate)),
+    positive: resolvePositive(checkin.positive, plan?.eodWin ?? ''),
+  };
+}
+
+/** Makes the day's Planner Top 3 match the check-in priorities. Never deletes a task. */
+async function syncTop3(
+  lifeStore: LifeStore,
+  userId: string,
+  date: string,
+  priorities: DailyCheckin['priorities']
+) {
+  const tasks = await lifeStore.listTasks(userId);
+  const plan = planTop3Sync(priorities, top3ForDate(tasks, date));
+  const now = new Date().toISOString();
+  for (const c of plan.create) {
+    await lifeStore.createTask(userId, {
+      projectId: null,
+      title: c.title,
+      category: 'General',
+      priority: 'high',
+      status: c.done ? 'done' : 'not_started',
+      wasStartedBefore: false,
+      isTopThree: true,
+      scheduledDate: date,
+      dueDate: null,
+      estimatedMinutes: null,
+      completedAt: c.done ? now : null,
+      deferredFromWeek: null,
+    });
+  }
+  for (const u of plan.update) {
+    await lifeStore.updateTask(userId, u.id, {
+      status: u.done ? 'done' : 'not_started',
+      completedAt: u.done ? now : null,
+    });
+  }
+  for (const id of plan.unstar) {
+    await lifeStore.updateTask(userId, id, { isTopThree: false });
+  }
+}
+
+/** Writes the check-in energy to the Overview picker (and its focus capacity). */
+async function syncEnergy(lifeStore: LifeStore, userId: string, date: string, energy: number) {
+  const energyLevel = energyNumberToLevel(energy);
+  const [log, settings, cycleLogs] = await Promise.all([
+    lifeStore.getDailyEnergyLog(userId, date).catch(() => null),
+    lifeStore.getCycleSettings(userId),
+    lifeStore.listCycleLogs(userId),
+  ]);
+  if (log?.energyLevel === energyLevel) return;
+  const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
+    energyLevel,
+    sleepMinutes: log?.sleepMinutes ?? null,
+    cyclePhase: computeCycleStatus(date, settings, cycleLogs).phase,
+  });
+  await lifeStore.upsertDailyEnergyLog(userId, date, { energyLevel, recommendedCapacityMinutes });
 }
 
 export function createCheckinsRouter(options: {
@@ -112,19 +197,20 @@ export function createCheckinsRouter(options: {
     }
     try {
       const userId = req.authUser!.id;
-      const [checkin, log, streak, recent, cups] = await Promise.all([
+      const [checkin, log, streak, recent, plan, tasks] = await Promise.all([
         checkinStore.getCheckin(userId, date),
         lifeStore.getDailyEnergyLog(userId, date).catch(() => null),
         streakOf(userId),
         checkinStore
           .listCheckins(userId, addCalendarDays(date, -120), addCalendarDays(date, -1))
           .catch(() => []),
-        hydrationFor(lifeStore, userId, date),
+        lifeStore.getDailyPlan(userId, date).catch(() => null),
+        lifeStore.listTasks(userId).catch(() => [] as PlannerTask[]),
       ]);
       const lastBookTitle = [...recent].reverse().find((c) => c.bookTitle)?.bookTitle ?? '';
       const payload: CheckinDayPayload = {
-        checkin: checkin ?? emptyCheckin(date),
-        auto: autoFrom(log, cups),
+        checkin: presentCheckin(checkin ?? emptyCheckin(date), log, plan, tasks),
+        auto: autoFrom(log, cupsOf(plan)),
         streak,
         lastBookTitle,
       };
@@ -172,11 +258,32 @@ export function createCheckinsRouter(options: {
         markNightDone: part === 'night',
       });
 
-      // One water count: the check-in's water is the Planner's Hydration Tracker.
+      // One answer, many places (ADR-034). A failed sync never fails the check-in itself.
+      const planPatch: Partial<Pick<DailyPlan, 'hydrationCups' | 'eodWin'>> = {};
+      // Water is the Planner's Hydration Tracker.
       if (typeof rest.waterGlasses === 'number') {
-        await lifeStore
-          .upsertDailyPlan(userId, date, { hydrationCups: Math.min(20, rest.waterGlasses) })
-          .catch(() => null);
+        planPatch.hydrationCups = Math.min(20, rest.waterGlasses);
+      }
+      // "One good thing" fills the Planner End-of-Day win.
+      if (positive !== undefined) {
+        const currentPlan = await lifeStore.getDailyPlan(userId, date).catch(() => null);
+        if (
+          currentPlan &&
+          shouldCopyPositiveToWin(positive, before?.positive ?? '', currentPlan.eodWin)
+        ) {
+          planPatch.eodWin = positive.trim();
+        }
+      }
+      if (Object.keys(planPatch).length > 0) {
+        await lifeStore.upsertDailyPlan(userId, date, planPatch).catch(() => null);
+      }
+      // Energy is the Overview "How charged" picker.
+      if (typeof rest.energy === 'number') {
+        await syncEnergy(lifeStore, userId, date, rest.energy).catch(() => null);
+      }
+      // Priorities are the Planner Top 3 for that day.
+      if (priorities) {
+        await syncTop3(lifeStore, userId, date, saved.priorities).catch(() => null);
       }
 
       // Finishing tonight's check-in for the first time counts as Chesty's daily check-in.
@@ -185,14 +292,15 @@ export function createCheckinsRouter(options: {
         starsAwarded =
           (await performCalmCheckin(phaseFStore, userId).catch(() => null))?.starsAwarded ?? 0;
       }
-      const [log, streak, cups] = await Promise.all([
+      const [log, streak, plan, tasks] = await Promise.all([
         lifeStore.getDailyEnergyLog(userId, date).catch(() => null),
         streakOf(userId),
-        hydrationFor(lifeStore, userId, date),
+        lifeStore.getDailyPlan(userId, date).catch(() => null),
+        lifeStore.listTasks(userId).catch(() => [] as PlannerTask[]),
       ]);
       const payload: CheckinDayPayload = {
-        checkin: saved,
-        auto: autoFrom(log, cups),
+        checkin: presentCheckin(saved, log, plan, tasks),
+        auto: autoFrom(log, cupsOf(plan)),
         streak,
         starsAwarded,
       };
@@ -220,13 +328,14 @@ export function createCheckinsRouter(options: {
       const userId = req.authUser!.id;
       const from = `${year}-01-01`;
       const to = `${year}-12-31`;
-      const [checkins, logs, habits, habitLogs, focusSessions, plans] = await Promise.all([
+      const [checkins, logs, habits, habitLogs, focusSessions, plans, tasks] = await Promise.all([
         checkinStore.listCheckins(userId, from, to),
         lifeStore.listDailyEnergyLogs(userId, from, to).catch(() => [] as DailyEnergyLog[]),
         growthStore?.listHabits(userId, false).catch(() => []) ?? Promise.resolve([]),
         growthStore?.listHabitLogs(userId, from, to).catch(() => []) ?? Promise.resolve([]),
         lifeStore.listFocusSessionsRange(userId, from, to).catch(() => []),
         lifeStore.listDailyPlans(userId, from, to).catch(() => []),
+        lifeStore.listTasks(userId).catch(() => [] as PlannerTask[]),
       ]);
       const cupsByDate = new Map(
         plans.filter((p) => p.hydrationCups > 0).map((p) => [p.planDate, p.hydrationCups])
@@ -249,14 +358,18 @@ export function createCheckinsRouter(options: {
         ...habitsByDate.keys(),
         ...focusByDate.keys(),
         ...cupsByDate.keys(),
+        ...tasks
+          .filter((t) => t.isTopThree && t.scheduledDate?.startsWith(`${year}-`))
+          .map((t) => t.scheduledDate as string),
       ]);
       const checkinByDate = new Map(checkins.map((c) => [c.logDate, c]));
       const days = [...dates].sort().map((d) => {
         const log = logByDate.get(d);
         const base = checkinByDate.get(d) ?? emptyCheckin(d);
         const water = base.waterGlasses ?? cupsByDate.get(d) ?? null;
+        const shown = presentCheckin(base, log ?? null, null, tasks);
         return toGridDay(
-          { ...base, waterGlasses: water },
+          { ...shown, waterGlasses: water },
           {
             sleepMinutes: log?.sleepMinutes ?? null,
             steps: log?.steps ?? null,

@@ -13,6 +13,7 @@ import {
   normalizeEmotions,
   normalizePriorities,
   toGridDay,
+  checkinMoodLabelsByDate,
 } from '../domain/checkins';
 import type { CheckinDayPayload, CheckinYearPayload, DailyCheckin, EmotionKey } from '../types';
 
@@ -129,6 +130,12 @@ function loadDemo(): DemoState {
   const seeded = seededDemo();
   saveDemo(seeded);
   return seeded;
+}
+
+/** Demo mode: check-in mood labels by date, for Mood & Patterns. */
+export function demoCheckinMoodsByDate(from: string, to: string): Record<string, string[]> {
+  const days = Object.values(loadDemo().days).filter((d) => d.logDate >= from && d.logDate <= to);
+  return checkinMoodLabelsByDate(days);
 }
 
 function saveDemo(state: DemoState) {

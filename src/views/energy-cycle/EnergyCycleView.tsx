@@ -33,8 +33,8 @@ import {
   StitchMedallion,
   StitchProgressTrack,
 } from '../../components/ui';
+import { EMOTIONS } from '../../domain/checkins';
 import {
-  CANONICAL_MOODS,
   ENERGY_PRESETS,
   WEATHER_OPTIONS,
   formatSleepDuration,
@@ -62,7 +62,6 @@ import {
 } from '../../services/energyCycle';
 import type {
   AiPatternReport,
-  DiaryMood,
   EnergyCycleSubTab,
   EnergyLevel,
   HealthSyncStatus,
@@ -90,6 +89,8 @@ interface EnergyCycleViewProps {
   plannerTasks: PlannerTask[];
   onRefresh: () => Promise<void>;
   onApplyDayPlanToPlanner: (plan: DayPlanProposal) => Promise<void>;
+  /** Opens the night check-in on Overview, the one place to log moods (ADR-034). */
+  onOpenCheckin?: () => void;
   showToast?: (message: string) => void;
 }
 
@@ -109,6 +110,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   plannerTasks,
   onRefresh,
   onApplyDayPlanToPlanner,
+  onOpenCheckin,
   showToast,
 }) => {
   // Sleep form state synced from server payload
@@ -360,7 +362,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   const [savingCycleLog, setSavingCycleLog] = useState(false);
 
   // Mood & Weather state
-  const [selectedMood, setSelectedMood] = useState<DiaryMood | null>(null);
   const [selectedWeather, setSelectedWeather] = useState<WeatherKind | null>(null);
   const [moodReflection, setMoodReflection] = useState('');
   const [savingMood, setSavingMood] = useState(false);
@@ -390,7 +391,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setBedtime(log?.bedtime || '');
     setWakeTime(log?.wakeTime || '');
     setSleepScore(log?.sleepScore != null ? String(log.sleepScore) : '');
-    setSelectedMood(log?.mood ?? null);
     setSelectedWeather(log?.weather ?? null);
     setMoodReflection(log?.moodReflection ?? '');
     setAvgCycleLength(data.cycleSettings.avgCycleLength);
@@ -565,14 +565,13 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setSavingMood(true);
     try {
       await saveDailyEnergyLog(selectedDate, {
-        mood: selectedMood,
         weather: selectedWeather,
         moodReflection: moodReflection.trim(),
       });
       await onRefresh();
-      showToast?.('Mood & weather check-in saved.');
+      showToast?.('Weather & note saved.');
     } catch (err) {
-      showToast?.(err instanceof Error ? err.message : 'Could not save mood check-in.');
+      showToast?.(err instanceof Error ? err.message : 'Could not save weather & note.');
     } finally {
       setSavingMood(false);
     }
@@ -1710,39 +1709,47 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </StitchMedallion>
                 <div>
                   <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
-                    Mood &amp; Weather Check-In ({selectedDate})
+                    Mood, Weather &amp; Note ({selectedDate})
                   </h2>
                   <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                    One-way privacy: mood here can pre-fill a Private Diary draft, never the reverse.
+                    Moods are logged once, in the night check-in on Overview.
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
-                  Today’s Mood
+                  Moods from your night check-in
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {CANONICAL_MOODS.map((mood) => {
-                    const active = selectedMood === mood;
-                    return (
-                      <button
-                        key={mood}
-                        type="button"
-                        onClick={() => setSelectedMood(mood)}
-                        aria-pressed={active}
-                        className={cn(
-                          'px-3 py-1.5 rounded-full text-xs font-extrabold border transition-colors cursor-pointer',
-                          active
-                            ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
-                            : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
-                        )}
-                      >
-                        {mood}
-                      </button>
-                    );
-                  })}
-                </div>
+                {(data?.todayCheckinMoods ?? []).length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5" aria-label="Moods logged in the night check-in">
+                    {(data?.todayCheckinMoods ?? []).map((label) => {
+                      const emotion = EMOTIONS.find((e) => e.label === label);
+                      return (
+                        <li
+                          key={label}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border border-[var(--c-border)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: emotion?.color ?? 'var(--c-muted)' }}
+                          />
+                          {label}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    No moods logged for {selectedDate} yet.
+                  </p>
+                )}
+                {onOpenCheckin && (
+                  <StitchButton size="sm" variant="secondary" onClick={onOpenCheckin}>
+                    Log moods in the night check-in
+                  </StitchButton>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -1787,7 +1794,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               </label>
 
               <StitchButton size="sm" disabled={savingMood} onClick={() => void handleSaveMoodWeather()}>
-                {savingMood ? 'Saving...' : 'Save Mood & Weather'}
+                {savingMood ? 'Saving...' : 'Save Weather & Note'}
               </StitchButton>
             </StitchCard>
 

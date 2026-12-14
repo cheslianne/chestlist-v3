@@ -1122,6 +1122,7 @@ function ChestlistApp() {
                 plannerTasks={plannerData?.tasks ?? []}
                 onRefresh={() => reloadLifeData(selectedDate)}
                 onApplyDayPlanToPlanner={handleApplyDayPlanToPlanner}
+                onOpenCheckin={() => handleOpenSpace('overview')}
                 showToast={showToast}
               />
             )}

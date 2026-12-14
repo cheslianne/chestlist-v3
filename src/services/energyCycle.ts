@@ -26,6 +26,7 @@ import {
   nextWalkStreakMilestone,
 } from '../domain/fitness';
 import { HUAWEI_MIN_SCOPES, parseHuaweiImport } from '../domain/huawei';
+import { demoCheckinMoodsByDate } from './checkins';
 import type {
   AiPatternReport,
   CycleLog,
@@ -49,6 +50,8 @@ export interface EnergyCycleDashboardPayload {
   cycleCalendar: CycleCalendarDayInfo[];
   recentLogs: DailyEnergyLog[];
   patternStats: PersonalPatternStats;
+  /** Mood labels ticked in this day's night check-in (the only place to log mood). */
+  todayCheckinMoods?: string[];
   latestDayPlan: DayPlanProposal | null;
   latestPatternReport: AiPatternReport | null;
   /** Null when the fitness section could not load; the rest of the dashboard still works. */
@@ -196,6 +199,7 @@ export async function fetchEnergyCycleDashboard(
     const recentLogs = Object.values(state.logs)
       .filter((l) => l.logDate >= fromDate && l.logDate <= date)
       .sort((a, b) => (a.logDate < b.logDate ? 1 : -1));
+    const demoMoods = demoCheckinMoodsByDate(fromDate, date);
     const cycleStatus = computeCycleStatus(date, state.cycleSettings, state.cycleLogs);
     const cycleCalendar = buildCycleCalendarMap(
       Number(yearStr),
@@ -217,7 +221,8 @@ export async function fetchEnergyCycleDashboard(
       cycleLogs: state.cycleLogs,
       cycleCalendar,
       recentLogs,
-      patternStats: computePersonalPatternStats(recentLogs),
+      patternStats: computePersonalPatternStats(recentLogs, demoMoods),
+      todayCheckinMoods: demoMoods[date] ?? [],
       latestDayPlan: state.latestDayPlan,
       latestPatternReport: state.latestPatternReport,
       fitness: buildDemoFitness(state),

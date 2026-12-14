@@ -6,6 +6,8 @@ import type { ServerConfig } from '../config.ts';
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
+import type { CheckinStore } from '../services/checkinStore.ts';
+import { checkinMoodLabelsByDate } from '../../src/domain/checkins.ts';
 import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
 import {
   buildCycleCalendarMap,
@@ -368,8 +370,14 @@ export function createEnergyCycleRouter(options: {
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   /** Chesty Stars ledger for walking-streak milestones (optional). */
   rewardStore?: WalkStreakRewardStore;
+  /** Night check-in moods feed Mood & Patterns (ADR-034). */
+  checkinStore?: CheckinStore;
 }): Router {
-  const { config, store, authJwt, aiLimiter, rewardStore } = options;
+  const { config, store, authJwt, aiLimiter, rewardStore, checkinStore } = options;
+  const checkinMoods = async (userId: string, from: string, to: string) =>
+    checkinStore
+      ? checkinMoodLabelsByDate(await checkinStore.listCheckins(userId, from, to).catch(() => []))
+      : {};
   const extractHuaweiScreenshot =
     options.huaweiScreenshotExtractor ?? createDefaultHuaweiExtractor(config);
 
@@ -393,6 +401,7 @@ export function createEnergyCycleRouter(options: {
         latestDayPlan,
         latestPatternReport,
         fitness,
+        moodsByDate,
       ] = await Promise.all([
         store.getDailyEnergyLog(userId, date),
         store.listDailyEnergyLogs(userId, fromDate, date),
@@ -403,6 +412,7 @@ export function createEnergyCycleRouter(options: {
         // Optional section: a fitness failure (e.g. migration not applied yet) must never
         // take down the rest of Energy & Cycle.
         buildFitnessDashboard(store, userId, undefined, rewardStore).catch(() => null),
+        checkinMoods(userId, fromDate, date),
       ]);
 
       const cycleStatus = computeCycleStatus(date, cycleSettings, cycleLogs);
@@ -418,7 +428,7 @@ export function createEnergyCycleRouter(options: {
         sleepMinutes: dailyLog?.sleepMinutes,
         cyclePhase: cycleStatus.phase,
       });
-      const patternStats = computePersonalPatternStats(recentLogs);
+      const patternStats = computePersonalPatternStats(recentLogs, moodsByDate);
 
       res.json({
         data: {
@@ -432,6 +442,7 @@ export function createEnergyCycleRouter(options: {
           cycleCalendar,
           recentLogs,
           patternStats,
+          todayCheckinMoods: moodsByDate[date] ?? [],
           latestDayPlan: latestDayPlan?.payload ?? null,
           latestPatternReport: latestPatternReport?.payload ?? null,
           fitness,
@@ -1090,13 +1101,14 @@ export function createEnergyCycleRouter(options: {
         const windowEnd = parsed.data.endDate || getManilaDateString();
         const windowStart = addCalendarDays(windowEnd, -(parsed.data.days - 1));
 
-        const [logs, cycleSettings, cycleLogs] = await Promise.all([
+        const [logs, cycleSettings, cycleLogs, moodsByDate] = await Promise.all([
           store.listDailyEnergyLogs(userId, windowStart, windowEnd).catch(() => []),
           store.getCycleSettings(userId).catch(() => DEFAULT_CYCLE_SETTINGS),
           store.listCycleLogs(userId).catch(() => []),
+          checkinMoods(userId, windowStart, windowEnd),
         ]);
 
-        const stats = computePersonalPatternStats(logs);
+        const stats = computePersonalPatternStats(logs, moodsByDate);
         let report: AiPatternReport = {
           windowStart,
           windowEnd,

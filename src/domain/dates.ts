@@ -65,3 +65,14 @@ export function getManilaWeekBounds(dateStr: string): {
     isSunday: dayOfWeek === 0,
   };
 }
+
+/** Hour of day (0–23) in Asia/Manila. */
+export function getManilaHour(date: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Manila',
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(date)
+  );
+}

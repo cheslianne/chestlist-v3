@@ -364,8 +364,14 @@ export interface PersonalPatternStats {
   highlights: string[];
 }
 
+/**
+ * @param checkinMoodsByDate Mood labels ticked in the night check-in, by date (ADR-034).
+ *   They are the day's moods; an older picker mood on the log only counts for days
+ *   without check-in moods, so past history is kept.
+ */
 export function computePersonalPatternStats(
-  logs: readonly EnergyLogSummaryInput[]
+  logs: readonly EnergyLogSummaryInput[],
+  checkinMoodsByDate: Readonly<Record<string, readonly string[]>> = {}
 ): PersonalPatternStats {
   const sleepValues = logs
     .map((l) => l.sleepMinutes)
@@ -382,8 +388,15 @@ export function computePersonalPatternStats(
   let highEnergyDaysCount = 0;
   let restDaysCount = 0;
 
+  const logDates = new Set(logs.map((l) => l.logDate));
+  for (const [date, moods] of Object.entries(checkinMoodsByDate)) {
+    for (const mood of moods) moodCounts[mood] = (moodCounts[mood] || 0) + 1;
+    if (moods.length > 0) logDates.add(date);
+  }
+
   for (const log of logs) {
-    if (log.mood) {
+    const fromCheckin = checkinMoodsByDate[log.logDate]?.length ?? 0;
+    if (log.mood && fromCheckin === 0) {
       moodCounts[log.mood] = (moodCounts[log.mood] || 0) + 1;
     }
     if (log.weather) {
@@ -421,7 +434,7 @@ export function computePersonalPatternStats(
   }
 
   return {
-    daysTracked: logs.length,
+    daysTracked: logDates.size,
     avgSleepMinutes,
     sweetSpotSleepDays,
     moodCounts,
