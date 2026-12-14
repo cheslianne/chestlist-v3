@@ -1638,7 +1638,28 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   const dayGoogle = googleEvents
                     .filter((e) => e.date === date)
                     .sort((a, b) => Number(b.allDay) - Number(a.allDay));
-                  const countGoogle = dayGoogle.length;
+                  const dayBlocksInMonth = (data?.monthBlocks ?? data?.weekBlocks ?? [])
+                    .filter((b) => b.planDate === date)
+                    .sort((a, b) => a.startMinute - b.startMinute);
+                  // One list, activities first, so month and week show the same things.
+                  const monthItems = [
+                    ...dayBlocksInMonth.map((b) => ({
+                      key: `b-${b.id}`,
+                      title: `${formatMinuteOfDay(b.startMinute)} · ${b.title}`,
+                      tooltip: `${formatMinuteOfDay(b.startMinute)}–${formatMinuteOfDay(b.endMinute)} · ${b.title}`,
+                      block: b,
+                      event: null as (typeof dayGoogle)[number] | null,
+                    })),
+                    ...dayGoogle.map((e) => ({
+                      key: `g-${e.id}`,
+                      title: e.title,
+                      tooltip: `${e.title} (${e.calendarName ?? 'Google Calendar'})`,
+                      block: null,
+                      event: e,
+                    })),
+                  ];
+                  const shownItems = monthItems.slice(0, 3);
+                  const hiddenCount = monthItems.length - shownItems.length;
 
                   return (
                     <button
@@ -1673,19 +1694,27 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                             {countTasks} task{countTasks === 1 ? '' : 's'}
                           </span>
                         )}
-                        {dayGoogle.slice(0, 2).map((e) => (
+                        {shownItems.map((item) => (
                           <span
-                            key={e.id}
-                            title={`${e.title} (${e.calendarName ?? 'Google Calendar'})`}
+                            key={item.key}
+                            title={item.tooltip}
                             className="flex items-center gap-1 text-[10px] font-bold text-[var(--c-tertiary)] min-w-0"
                           >
-                            <GoogleEventMark event={e} />
-                            <span className="truncate">{e.title}</span>
+                            {item.event ? (
+                              <GoogleEventMark event={item.event} />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className="w-0.5 h-3 rounded-full shrink-0"
+                                style={{ backgroundColor: item.block?.color ?? 'var(--c-primary)' }}
+                              />
+                            )}
+                            <span className="truncate">{item.title}</span>
                           </span>
                         ))}
-                        {countGoogle > 2 && (
+                        {hiddenCount > 0 && (
                           <span className="block text-[10px] font-extrabold text-[var(--c-muted)]">
-                            +{countGoogle - 2} more
+                            +{hiddenCount} more
                           </span>
                         )}
                         {dayMarkers.length > 0 && (

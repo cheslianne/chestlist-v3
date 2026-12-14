@@ -401,10 +401,13 @@ export function createPlannerRouter(options: {
       const date = DATE_RE.test(rawDate) ? rawDate : getManilaDateString();
       const { weekStart, weekEnd, isSunday } = getManilaWeekBounds(date);
 
-      const [dailyPlan, weekBlocks, tasks, projects, thisWeekReview, focusSessions, calendar] =
+      // Month view shows Planner activities too, not only calendar events.
+      const monthWindow = calendarWindow(date);
+      const [dailyPlan, weekBlocks, monthBlocks, tasks, projects, thisWeekReview, focusSessions, calendar] =
         await Promise.all([
           store.getDailyPlan(userId, date),
           store.listTimeBlocks(userId, weekStart, weekEnd),
+          store.listTimeBlocks(userId, monthWindow.from, monthWindow.to),
           store.listTasks(userId),
           store.listProjects(userId),
           store.getWeeklyReview(userId, weekStart),
@@ -434,6 +437,7 @@ export function createPlannerRouter(options: {
           dailyPlan,
           todayBlocks,
           weekBlocks,
+          monthBlocks,
           tasks,
           queues,
           priorityBuckets,

@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Month view matches week view:** Planner activities (time blocks such as Simbang Gabi) now show in the month calendar too, with the time, alongside calendar events; up to 3 per day, then "+N more".
 - **Wallet stack view:** the card after an open card now starts below it instead of tucking under it.
 - **Account last 4 digits:** typing the account number now fills Last 4 Digits with the last four digits (it took the first four and stopped). The full number is never saved; only the last 4.
 - **Habit grid actions:** edit, archive and delete sit in an aligned Actions column pinned to the right edge of the grid.

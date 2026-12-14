@@ -47,6 +47,8 @@ export interface PlannerDashboardPayload {
   dailyPlan: DailyPlan;
   todayBlocks: TimeBlock[];
   weekBlocks: TimeBlock[];
+  /** Planner activities around the viewed month (month view). */
+  monthBlocks?: TimeBlock[];
   tasks: PlannerTask[];
   queues: ReturnType<typeof categorizeSmartQueues<PlannerTask>>;
   priorityBuckets: Record<TaskPriority, PlannerTask[]>;
@@ -322,6 +324,8 @@ export async function fetchPlannerDashboard(
           : a.startMinute - b.startMinute
       );
     const todayBlocks = sortTimeBlocks(weekBlocks.filter((b) => b.planDate === date));
+    const monthPrefix = date.slice(0, 7);
+    const monthBlocks = state.timeBlocks.filter((b) => b.planDate.startsWith(monthPrefix));
     const review = state.weeklyReviews.find((r) => r.weekStart === weekStart);
     const focusSessions = (state.focusSessions ?? []).filter((s) => s.sessionDate === date);
     const plannedVsActual = computePlannedVsActual(date, todayBlocks, focusSessions);
@@ -335,6 +339,7 @@ export async function fetchPlannerDashboard(
       dailyPlan: state.dailyPlans[date] ?? emptyDailyPlan(date),
       todayBlocks,
       weekBlocks,
+      monthBlocks,
       tasks: state.tasks,
       queues: categorizeSmartQueues(state.tasks, date),
       priorityBuckets: bucketTasksByPriority(state.tasks),
