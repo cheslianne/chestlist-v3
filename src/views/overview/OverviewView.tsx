@@ -605,7 +605,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               }
               return (
                 <div className="flex flex-wrap gap-2">
-                  {dailyHabits.slice(0, 6).map((h) => {
+                  {dailyHabits.map((h) => {
                     const done = (habitsData?.logs ?? []).some(
                       (l) => l.habitId === h.id && l.logDate === todayKey && l.completed
                     );

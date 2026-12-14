@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Fixed
+- **Home habits:** Today's Habit Tree on Home now lists every habit due today (it stopped at 6).
+
 ### Added
 - **Habit actions always visible:** edit, archive and a new delete (with confirmation and an "Archive instead" option) sit next to each habit's name in the grid and lists, instead of past day 31.
 - **Edit debts:** a pencil button on each debt opens the same form filled in (name, total, type, due date and time, reminders, notes). Payments stay as they are; the total can't go below what is already paid.
