@@ -69,6 +69,7 @@ import { requestNightCheckin } from './services/checkins';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { QuickActionsButton } from './components/QuickActionsButton';
 import { RemindersModal } from './components/RemindersModal';
+import { FirstUseSetup } from './components/FirstUseSetup';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -178,6 +179,7 @@ function ChestlistApp() {
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [isAiTasteModalOpen, setIsAiTasteModalOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [isResetConfirmModalOpen, setIsResetConfirmModalOpen] = useState(false);
   const [isResettingData, setIsResettingData] = useState(false);
   const [quickDepositGoalId, setQuickDepositGoalId] = useState<string | undefined>(undefined);
@@ -282,6 +284,16 @@ function ChestlistApp() {
   }, []);
 
   // Load all initial data
+  /** First-use setup (ADR-040): opens once, the first time Chestlist is used. */
+  const openSetupIfNeeded = useCallback(async () => {
+    try {
+      const info = await api.getFirstUseInfo();
+      if (info.needed) setIsSetupOpen(true);
+    } catch {
+      // Setup can still be opened from the menu.
+    }
+  }, []);
+
   const reloadData = useCallback(async () => {
     setLoadError(false);
     try {
@@ -515,6 +527,7 @@ function ChestlistApp() {
             setShowFinanceOnCalendar(session.user.showFinanceOnCalendar);
           }
           await reloadData();
+          await openSetupIfNeeded();
         } else {
           setIsAuthenticated(false);
           setAuthView('landing');
@@ -558,7 +571,7 @@ function ChestlistApp() {
       mounted = false;
       authSubscription?.unsubscribe();
     };
-  }, [reloadData]);
+  }, [reloadData, openSetupIfNeeded]);
 
   const handleAuthSuccess = async (theme?: ThemeName) => {
     if (theme) setCurrentTheme(theme);
@@ -574,6 +587,7 @@ function ChestlistApp() {
     setActiveSpace('overview');
     setIsLoading(true);
     await reloadData();
+    await openSetupIfNeeded();
   };
 
   const handleConfirmLogout = async () => {
@@ -1055,6 +1069,7 @@ function ChestlistApp() {
         onOpenCategoriesModal={() => setIsManageCategoriesOpen(true)}
         onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
         onOpenReminders={() => setIsRemindersOpen(true)}
+        onOpenSetup={() => setIsSetupOpen(true)}
       >
         <InstallAppBanner showToast={showToast} />
         {currentUser && financialHealth && <QuickActionsButton onSelect={runQuickAction} />}
@@ -1337,6 +1352,16 @@ function ChestlistApp() {
         showToast={showToast}
       />
 
+      <FirstUseSetup
+        isOpen={isSetupOpen && Boolean(currentUser)}
+        userName={currentUser?.name ?? ''}
+        onNameSaved={(name) => setCurrentUser((u) => (u ? { ...u, name } : u))}
+        onFinished={() => {
+          setIsSetupOpen(false);
+          void reloadData();
+        }}
+        showToast={showToast}
+      />
       <RemindersModal
         isOpen={isRemindersOpen}
         onClose={() => setIsRemindersOpen(false)}

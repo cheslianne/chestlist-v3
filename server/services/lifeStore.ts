@@ -16,6 +16,7 @@ import type {
   TimeBlock,
   WeeklyReview,
 } from '../../src/types.ts';
+import { DEFAULT_WATER_GOAL, normalizeWaterGoal } from '../../src/domain/firstUse.ts';
 
 export interface StoredHealthSyncToken {
   userId: string;
@@ -216,12 +217,12 @@ const DEFAULT_CYCLE_SETTINGS: CycleSettings = {
   consentAcceptedAt: null,
 };
 
-function createEmptyDailyPlan(planDate: string): DailyPlan {
+function createEmptyDailyPlan(planDate: string, waterGoal = DEFAULT_WATER_GOAL): DailyPlan {
   return {
     id: `draft-${planDate}`,
     planDate,
     affirmation: '',
-    hydrationTarget: 8,
+    hydrationTarget: waterGoal,
     hydrationCups: 0,
     dailyNotes: '',
     eodWin: '',
@@ -921,7 +922,19 @@ export class SupabaseLifeStore implements LifeStore {
       .eq('plan_date', planDate)
       .maybeSingle();
     if (error) throw error;
-    return data ? this.mapDailyPlanRow(data as Record<string, unknown>) : createEmptyDailyPlan(planDate);
+    if (data) return this.mapDailyPlanRow(data as Record<string, unknown>);
+    return createEmptyDailyPlan(planDate, await this.waterGoalFor(userId));
+  }
+
+  /** The daily water goal chosen in first-use setup (ADR-040); 8 if none or unreadable. */
+  private async waterGoalFor(userId: string): Promise<number> {
+    const { data, error } = await this.admin
+      .from('profiles')
+      .select('water_goal_cups')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return DEFAULT_WATER_GOAL;
+    return normalizeWaterGoal((data as Record<string, unknown>).water_goal_cups);
   }
 
   async upsertDailyPlan(
@@ -1655,8 +1668,14 @@ export class InMemoryLifeStore implements LifeStore {
       .map(([, p]) => p);
   }
 
+  /** Water goal per user, standing in for profiles.water_goal_cups in tests. */
+  readonly waterGoals = new Map<string, number>();
+
   async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
-    return this.dailyPlans.get(`${userId}:${planDate}`) ?? createEmptyDailyPlan(planDate);
+    return (
+      this.dailyPlans.get(`${userId}:${planDate}`) ??
+      createEmptyDailyPlan(planDate, normalizeWaterGoal(this.waterGoals.get(userId)))
+    );
   }
 
   async upsertDailyPlan(
@@ -1665,7 +1684,7 @@ export class InMemoryLifeStore implements LifeStore {
     patch: Partial<Omit<DailyPlan, 'id' | 'planDate' | 'updatedAt'>>
   ): Promise<DailyPlan> {
     const key = `${userId}:${planDate}`;
-    const existing = this.dailyPlans.get(key) ?? createEmptyDailyPlan(planDate);
+    const existing = await this.getDailyPlan(userId, planDate);
     const updated: DailyPlan = {
       ...existing,
       ...patch,

@@ -118,3 +118,7 @@ Primary key `(user_id, year)`; `body_ciphertext` (AES-256-GCM), `written_on`, `o
 ## Reminders (ADR-039)
 
 Server-only tables (RLS on, `anon`/`authenticated` revoked): `reminder_settings` (user_id, settings jsonb), `push_subscriptions` (encrypted subscription, endpoint_hash unique, failure_count), `reminder_log` (user_id + reminder_key, sent_at), `app_secrets` (name, value: cron token, encrypted VAPID keys). pg_cron job `chestlist-reminders` runs every 5 minutes. Migration `20261214000800_reminders.sql`.
+
+## First-use setup (ADR-040)
+
+`profiles.setup_completed_at` (timestamptz, null until setup is finished or skipped) and `profiles.water_goal_cups` (smallint, default 8, 1–20). Migration `20261214000900_first_use_setup.sql`.

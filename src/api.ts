@@ -29,6 +29,12 @@ import {
 } from './domain/categoryLearning';
 import { sanitizeWeeklyAllowanceCentavos } from './domain/budget';
 import {
+  DEFAULT_WATER_GOAL,
+  cleanDisplayName,
+  needsFirstUseSetup,
+  normalizeWaterGoal,
+} from './domain/firstUse';
+import {
   CURATED_REAL_SONGS,
   DEFAULT_AI_TASTE_PROFILE,
   buildSpotifySearchUrl,
@@ -1282,10 +1288,16 @@ interface AppState {
   songLanguageSetting: SongLanguage;
   songFeedback: SongFeedbackRecord[];
   aiTasteProfile: AiTasteProfile;
+  /** First-use setup (ADR-040): when setup was finished or skipped; null = not yet. */
+  setupCompletedAt: string | null;
+  /** Daily water goal (glasses) used for new days. */
+  waterGoalCups: number;
 }
 
 function createEmptyState(): AppState {
   return {
+    setupCompletedAt: null,
+    waterGoalCups: DEFAULT_WATER_GOAL,
     weeklyBudgetCentavos: 0,
     expenses: [],
     savingsGoals: [],
@@ -2157,6 +2169,12 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           : fb.aiTasteProfile
       );
 
+      nextState.setupCompletedAt =
+        typeof prof.setup_completed_at === 'string' && prof.setup_completed_at
+          ? prof.setup_completed_at
+          : fb.setupCompletedAt ?? null;
+      nextState.waterGoalCups = normalizeWaterGoal(prof.water_goal_cups ?? fb.waterGoalCups);
+
       nextState.recordedReferenceNumbers = Array.isArray(prof.recorded_reference_numbers)
         ? prof.recorded_reference_numbers
         : fb.recordedReferenceNumbers || [];
@@ -2173,6 +2191,8 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         nextState.pinState = fb.pinState;
       }
     } else {
+      nextState.setupCompletedAt = fb.setupCompletedAt ?? null;
+      nextState.waterGoalCups = normalizeWaterGoal(fb.waterGoalCups);
       if (typeof fb.weeklyBudgetCentavos === 'number') {
         nextState.weeklyBudgetCentavos = fb.weeklyBudgetCentavos;
       }
@@ -4031,6 +4051,47 @@ export async function deleteLearnedRule(ruleId: string): Promise<void> {
       console.warn('[Chestlist][deleteLearnedRule]', error);
     }
   }
+}
+
+// ─── First-use setup (ADR-040) ─────────────────────────────────────────────
+
+export interface FirstUseInfo {
+  needed: boolean;
+  weeklyBudgetCentavos: number;
+  waterGoalCups: number;
+}
+
+export async function getFirstUseInfo(): Promise<FirstUseInfo> {
+  await ensureStateLoaded();
+  return {
+    needed: needsFirstUseSetup(state.setupCompletedAt),
+    weeklyBudgetCentavos: state.weeklyBudgetCentavos,
+    waterGoalCups: state.waterGoalCups,
+  };
+}
+
+/** Saves the name Chestlist uses for you. Returns the cleaned name. */
+export async function saveDisplayName(name: string): Promise<string> {
+  const cleaned = cleanDisplayName(name);
+  if (!cleaned) throw new Error('Please type a name.');
+  const userId = await ensureStateLoaded();
+  await updateProfileFields(userId, { display_name: cleaned });
+  return cleaned;
+}
+
+export async function setWaterGoal(cups: number): Promise<number> {
+  const userId = await ensureStateLoaded();
+  const goal = normalizeWaterGoal(cups);
+  state.waterGoalCups = goal;
+  await updateProfileFields(userId, { water_goal_cups: goal });
+  return goal;
+}
+
+/** Marks setup as finished (or skipped), so it does not open again by itself. */
+export async function completeFirstUseSetup(): Promise<void> {
+  const userId = await ensureStateLoaded();
+  state.setupCompletedAt = new Date().toISOString();
+  await updateProfileFields(userId, { setup_completed_at: state.setupCompletedAt });
 }
 
 export async function setWeeklyBudget(amountCentavos: number): Promise<number> {
@@ -7744,6 +7805,8 @@ function buildSampleAppState(): AppState {
   ];
 
   return {
+    setupCompletedAt: new Date(baseTs).toISOString(),
+    waterGoalCups: DEFAULT_WATER_GOAL,
     weeklyBudgetCentavos: INITIAL_BUDGET_CENTAVOS,
     expenses: sampleExpenses,
     savingsGoals: sampleGoals,

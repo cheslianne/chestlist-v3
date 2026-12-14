@@ -313,3 +313,10 @@ This log is the permanent record of every product and technical decision. Do not
   4. **Devices:** `push_subscriptions` stores each device's subscription encrypted, with a SHA-256 endpoint hash for uniqueness. Devices the push service reports gone (404/410), or that fail 10 times in a row, are removed.
   5. **Screen:** Settings menu → Reminders: turn on or off for this phone (permission asked on tap), switches and times, bill timing chips, and "Send a test". Tapping a notification opens the right screen (`/?open=checkin|water|debts|sunday-reset`).
   6. Logs record counts only. Privacy Policy updated.
+
+### ADR-040 — First-Use Setup
+- **Status:** Accepted (2026-12-14)
+- **Decision:** A 5-step welcome that opens once, the first time an account uses Chestlist: (1) the name Chestlist calls you, (2) weekly budget in pesos (optional; shows the daily amount), (3) daily water goal, 1–20 glasses, (4) reminders: a summary of the current times plus "Turn on for this phone" and "Send a test" (ADR-039), (5) a summary and "Start using Chestlist".
+  1. Each step saves when you tap Next. Budget and reminders can be left for later; "Skip setup" ends it at any step. Either way `profiles.setup_completed_at` is set, so it never opens by itself again. Menu → **Setup guide** opens it again.
+  2. **Water goal** (`profiles.water_goal_cups`, default 8, check 1–20): new days start with it (server `getDailyPlan` reads it when a day has no row yet); setup also updates today. Days already saved keep their own target.
+  3. Rules in `src/domain/firstUse.ts` (name cleanup, peso parsing, water range, clock and reminder summary text). Migration `20261214000900_first_use_setup.sql` adds the two columns; `profiles` keeps its existing row-level security.

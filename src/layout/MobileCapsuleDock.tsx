@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'motion/react';
 import {
+  Compass,
   Eye,
   EyeOff,
   Bell,
@@ -43,6 +44,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
   onOpenCategoriesModal,
   onOpenAiTasteModal,
   onOpenReminders,
+  onOpenSetup,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -188,6 +190,19 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
                 >
                   <Bell className="w-4 h-4 text-[var(--c-primary)]" />
                   <span>Reminders</span>
+                </button>
+              )}
+              {onOpenSetup && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenSetup();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                >
+                  <Compass className="w-4 h-4 text-[var(--c-primary)]" />
+                  <span>Setup guide</span>
                 </button>
               )}
               <button
