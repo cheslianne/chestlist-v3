@@ -145,3 +145,14 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 ## Letter to future me (ADR-032)
 - `GET /api/v1/letters/:year` → `{ year, written, writtenOn, opensOn, isOpen, body, wordCount }`; `body` is `null` until `opensOn` (December 1).
 - `PUT /api/v1/letters/:year` `{ body }` (1–5000 chars) seals/replaces the letter; `409 LETTER_LOCKED` outside the writing window or once open.
+
+## Reminders (ADR-039)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/v1/reminders` | JWT | `{ settings, devices, publicKey }` |
+| PUT | `/api/v1/reminders/settings` | JWT | Saves normalized settings |
+| POST | `/api/v1/reminders/subscribe` | JWT | `{ endpoint, keys: { p256dh, auth }, deviceLabel? }` |
+| POST | `/api/v1/reminders/unsubscribe` | JWT | `{ endpoint }` |
+| POST | `/api/v1/reminders/test` | JWT | Sends a test to the user's devices |
+| POST | `/api/v1/reminders/run` | `X-Cron-Token` | Called by pg_cron every 5 minutes |

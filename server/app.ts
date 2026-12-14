@@ -53,6 +53,13 @@ import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
 import { createCompanionRouter } from './routes/companion.ts';
 import { createCheckinsRouter } from './routes/checkins.ts';
 import { createExtrasRouter } from './routes/extras.ts';
+import { createRemindersRouter } from './routes/reminders.ts';
+import {
+  InMemoryReminderStore,
+  SupabaseReminderStore,
+  type ReminderStore,
+} from './services/reminderStore.ts';
+import { createWebPushSender, type PushSender } from './services/pushSender.ts';
 import { InMemoryExtrasStore, SupabaseExtrasStore, type ExtrasStore } from './services/extrasStore.ts';
 import {
   InMemoryCheckinStore,
@@ -74,6 +81,10 @@ export interface CreateAppOptions {
   phaseFStore?: PhaseFStore;
   checkinStore?: CheckinStore;
   extrasStore?: ExtrasStore;
+  reminderStore?: ReminderStore;
+  pushSender?: PushSender;
+  /** For tests: the reminders clock. */
+  remindersNow?: () => Date;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   huaweiCloudClient?: HuaweiCloudClient;
   verifyToken?: TokenVerifier;
@@ -157,6 +168,13 @@ export function createApp(options: CreateAppOptions = {}): {
       ? new SupabaseCheckinStore(config)
       : new InMemoryCheckinStore());
 
+  const reminderStore: ReminderStore =
+    options.reminderStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseReminderStore(config)
+      : new InMemoryReminderStore());
+  const pushSender: PushSender =
+    options.pushSender ?? createWebPushSender(reminderStore, config);
   const extrasStore: ExtrasStore =
     options.extrasStore ??
     (config.supabaseUrl && config.supabaseServiceRoleKey
@@ -262,6 +280,20 @@ export function createApp(options: CreateAppOptions = {}): {
   app.use(
     '/api/v1/checkins',
     createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, growthStore, authJwt })
+  );
+
+  // Push reminders (ADR-039)
+  app.use(
+    '/api/v1',
+    createRemindersRouter({
+      store: reminderStore,
+      sender: pushSender,
+      checkinStore,
+      lifeStore,
+      phaseFStore,
+      authJwt,
+      now: options.remindersNow,
+    })
   );
 
   // Achievements + cravings vs buys (ADR-031)

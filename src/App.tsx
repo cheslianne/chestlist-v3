@@ -68,6 +68,7 @@ import {
 import { requestNightCheckin } from './services/checkins';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { QuickActionsButton } from './components/QuickActionsButton';
+import { RemindersModal } from './components/RemindersModal';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -176,6 +177,7 @@ function ChestlistApp() {
   const [isAddNoteModalOpen, setIsAddNoteModalOpen] = useState(false);
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [isAiTasteModalOpen, setIsAiTasteModalOpen] = useState(false);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [isResetConfirmModalOpen, setIsResetConfirmModalOpen] = useState(false);
   const [isResettingData, setIsResettingData] = useState(false);
   const [quickDepositGoalId, setQuickDepositGoalId] = useState<string | undefined>(undefined);
@@ -343,13 +345,14 @@ function ChestlistApp() {
 
   // Home-screen shortcuts and the "+" button (ADR-037, ADR-038)
   const runQuickAction = useCallback((target: string) => {
-    const focusWhenReady = (id: string, tries = 40) => {
+    const focusWhenReady = (id: string, tries = 40, click = false) => {
       const el = document.getElementById(id);
       if (el) {
         el.scrollIntoView({ block: 'center' });
         el.focus();
+        if (click) el.click();
       } else if (tries > 0) {
-        window.setTimeout(() => focusWhenReady(id, tries - 1), 150);
+        window.setTimeout(() => focusWhenReady(id, tries - 1, click), 150);
       }
     };
     if (target === 'expense') {
@@ -362,6 +365,15 @@ function ChestlistApp() {
     } else if (target === 'diary') {
       setActiveSpace('keepsakes');
       setKeepsakesSubTab('diary');
+    } else if (target === 'water') {
+      setActiveSpace('planner');
+      setPlannerSubTab('today');
+    } else if (target === 'debts') {
+      setActiveSpace('finances');
+      setFinancesSubTab('debt-wallet');
+    } else if (target === 'sunday-reset') {
+      setActiveSpace('overview');
+      focusWhenReady('sunday-reset-button', 40, true);
     }
   }, []);
 
@@ -1042,6 +1054,7 @@ function ChestlistApp() {
         onToggleAutoReadMoodOnSave={handleToggleAutoReadMoodOnSave}
         onOpenCategoriesModal={() => setIsManageCategoriesOpen(true)}
         onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
+        onOpenReminders={() => setIsRemindersOpen(true)}
       >
         <InstallAppBanner showToast={showToast} />
         {currentUser && financialHealth && <QuickActionsButton onSelect={runQuickAction} />}
@@ -1324,6 +1337,11 @@ function ChestlistApp() {
         showToast={showToast}
       />
 
+      <RemindersModal
+        isOpen={isRemindersOpen}
+        onClose={() => setIsRemindersOpen(false)}
+        showToast={showToast}
+      />
       <AiTasteModal
         isOpen={isAiTasteModalOpen}
         onClose={() => setIsAiTasteModalOpen(false)}

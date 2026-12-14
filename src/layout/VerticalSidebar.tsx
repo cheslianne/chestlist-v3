@@ -72,6 +72,8 @@ export interface ShellControlsProps {
   onToggleAutoReadMoodOnSave: (enabled: boolean) => void;
   onOpenCategoriesModal: () => void;
   onOpenAiTasteModal: () => void;
+  /** Push reminders settings (ADR-039). */
+  onOpenReminders?: () => void;
 }
 
 export function getSpaceIcon(space: PrimarySpace) {
@@ -117,6 +119,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
   onToggleAutoReadMoodOnSave,
   onOpenCategoriesModal,
   onOpenAiTasteModal,
+  onOpenReminders,
   collapsed,
   onToggleCollapse,
 }) => {
@@ -486,6 +489,20 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 <Sparkles className="w-4 h-4 text-[var(--c-primary)]" />
                 <span>Teach Chestlist AI</span>
               </button>
+
+              {onOpenReminders && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    onOpenReminders();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                >
+                  <Bell className="w-4 h-4 text-[var(--c-primary)]" />
+                  <span>Reminders</span>
+                </button>
+              )}
 
               <button
                 type="button"

@@ -248,6 +248,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             />
           )}
           <StitchButton
+            id="sunday-reset-button"
             variant={isSunday && !plannerData?.sundayResetCompleted ? 'primary' : 'secondary'}
             onClick={() => setIsSundayModalOpen(true)}
           >
