@@ -288,7 +288,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   };
 
   const renderHabitActions = (habit: HabitRecord) => (
-    <div className="flex items-center shrink-0">
+    <div className="flex items-center justify-end shrink-0">
       <button
         type="button"
         title="Edit habit"
@@ -988,6 +988,9 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           </th>
                         );
                       })}
+                      <th className="sticky right-0 z-10 bg-[var(--c-card)] px-2 py-2 text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1005,12 +1008,9 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                                 style={{ backgroundColor: habit.color }}
                               />
                               <div className="min-w-0">
-                                <div className="flex items-center gap-1">
-                                  <p className="font-extrabold text-[var(--c-tertiary)] truncate max-w-[120px] sm:max-w-[175px]">
-                                    {habit.title}
-                                  </p>
-                                  {renderHabitActions(habit)}
-                                </div>
+                                <p className="font-extrabold text-[var(--c-tertiary)] truncate max-w-[150px] sm:max-w-[175px]">
+                                  {habit.title}
+                                </p>
                                 <p className="text-[10px] font-semibold text-[var(--c-muted)] tabular-numbers">
                                   {habit.daysOfWeek?.length
                                     ? describeHabitDays(habit.daysOfWeek)
@@ -1103,6 +1103,10 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                               </td>
                             );
                           })}
+
+                          <td className="sticky right-0 z-10 bg-[var(--c-card)] px-1 py-2 text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">
+                            {renderHabitActions(habit)}
+                          </td>
 
                         </tr>
                       );

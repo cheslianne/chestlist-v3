@@ -38,6 +38,8 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   const [nickname, setNickname] = useState('');
   const [type, setType] = useState<AccountType>('Bank');
   const [last4, setLast4] = useState('');
+  // True once the user types in Last 4 Digits; until then it follows the account number.
+  const [last4Touched, setLast4Touched] = useState(false);
   const [accountNumber, setAccountNumber] = useState('');
   const [balanceStr, setBalanceStr] = useState('');
   const [selectedColorIndex, setSelectedColorIndex] = useState(0);
@@ -60,7 +62,6 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         nickname: nickname.trim() || undefined,
         type,
         last4: last4.trim() ? last4.trim().slice(-4) : undefined,
-        accountNumber: accountNumber.trim() || undefined,
         startingBalanceCentavos: pesosToCentavos(num),
         color: chosenColor.bg,
         textColor: chosenColor.text,
@@ -70,6 +71,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       setNickname('');
       setType('Bank');
       setLast4('');
+      setLast4Touched(false);
       setAccountNumber('');
       setBalanceStr('');
       onClose();
@@ -199,40 +201,66 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Account Number & Last 4 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+              <label
+                htmlFor="account-number-input"
+                className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1"
+              >
                 Account or Mobile No.
               </label>
               <input
+                id="account-number-input"
                 type="text"
-                placeholder="e.g. 0917... (masked)"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="e.g. 0917 123 4567"
                 value={accountNumber}
+                aria-describedby="account-number-hint"
                 onChange={(e) => {
-                  setAccountNumber(e.target.value);
-                  if (e.target.value.length >= 4 && !last4) {
-                    setLast4(e.target.value.slice(-4));
+                  const value = e.target.value;
+                  setAccountNumber(value);
+                  if (!last4Touched) {
+                    // Always the LAST four digits typed so far, not the first four.
+                    setLast4(value.replace(/\D/g, '').slice(-4));
                   }
                 }}
                 className="chest-input w-full px-3 py-2 text-sm"
               />
-              <span className="text-[10px] text-[var(--color-muted)] mt-0.5 block">
-                Never enter card numbers or PINs
+              <span
+                id="account-number-hint"
+                className="text-[10px] text-[var(--color-muted)] mt-0.5 block"
+              >
+                Only the last 4 digits are saved. Never enter PINs.
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+              <label
+                htmlFor="account-last4-input"
+                className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1"
+              >
                 Last 4 Digits
               </label>
               <input
+                id="account-last4-input"
                 type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 maxLength={4}
                 placeholder="e.g. 4821"
                 value={last4}
-                onChange={(e) => setLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                aria-describedby="account-last4-hint"
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setLast4(digits);
+                  setLast4Touched(digits.length > 0);
+                }}
                 className="chest-input w-full px-3 py-2 text-sm tabular-numbers"
               />
-              <span className="text-[10px] text-[var(--color-muted)] mt-0.5 block">
-                Shown as •••• 4821 on card
+              <span
+                id="account-last4-hint"
+                className="text-[10px] text-[var(--color-muted)] mt-0.5 block"
+              >
+                Shown as •••• {last4.length === 4 ? last4 : '4821'} on card
               </span>
             </div>
           </div>
