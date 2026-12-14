@@ -737,7 +737,7 @@ export interface AiPatternReport {
   summary: string;
   observations: string[];
   gentleSuggestions: string[];
-  source: 'gemini' | 'deterministic';
+  source: 'groq' | 'gemini' | 'deterministic';
   disclaimer: string;
 }
 

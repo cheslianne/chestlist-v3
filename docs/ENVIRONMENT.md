@@ -45,6 +45,7 @@ Every environment variable MUST be documented here and mirrored (with safe place
 | `GEMINI_MODEL` | Optional | `gemini-3.6-flash` | Main model for expense categorization, mood reading and song picks (`gemini-3.5-flash-lite` is used as the second model) |
 | `GROQ_API_KEY` | Recommended | — | Main AI for diary mood reading and song picks. Turn on Zero Data Retention in the Groq console; this is the only AI provider besides Gemini allowed to read diary text |
 | `GROQ_MODELS` | Optional | `openai/gpt-oss-120b,llama-3.3-70b-versatile` | Comma-separated Groq model IDs, tried in order |
+| `GROQ_VISION_MODEL` | Optional | `qwen/qwen3.8-27b` | Groq model that reads Huawei sleep screenshots |
 | `FALLBACK_LLM_BASE_URL` | Optional | — | Backup AI provider used when Groq and Gemini are missing, out of quota or failing. Any OpenAI-compatible API, e.g. `https://openrouter.ai/api/v1` or `https://api.groq.com/openai/v1` |
 | `FALLBACK_LLM_API_KEY` | Optional | — | API key for the backup provider |
 | `FALLBACK_LLM_MODELS` | Optional | — | Comma-separated model IDs, tried in order. Raw diary text is never sent to this provider, only mood, themes and the short summary |

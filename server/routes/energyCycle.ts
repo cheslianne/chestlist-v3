@@ -3,6 +3,10 @@ import express, { Router, type RequestHandler, type Response } from 'express';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
 import type { ServerConfig } from '../config.ts';
+import {
+  generateJsonWithFallbackProvider,
+  isFallbackLlmConfigured,
+} from '../services/llmFallback.ts';
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
@@ -225,6 +229,70 @@ const patternsBodySchema = z.object({
   endDate: z.string().regex(DATE_RE).optional(),
 });
 
+const SLEEP_SCREENSHOT_PROMPT =
+  'Extract sleep metrics from this Huawei Health sleep screenshot. Return JSON only. If this image is not a sleep summary or sleep hours cannot be read, set readable to false.';
+const SLEEP_SCREENSHOT_INSTRUCTION =
+  'You read a Huawei Health mobile sleep screen screenshot for a personal wellness planner. Extract total sleep in minutes, bedtime (HH:MM 24h or null), wakeTime (HH:MM 24h or null), sleepScore (0-100 or null), sleep stage minutes if visible (deepMin, lightMin, remMin, awakeMin), confidence (0..1), and a short 1-sentence friendly summary. Never provide medical advice.';
+
+/** Cleans one AI reading of a Huawei sleep screenshot; null when it isn't a readable sleep summary. */
+export function normalizeSleepExtraction(
+  parsed: Record<string, unknown>
+): HuaweiSleepProposal | null {
+  if (!parsed.readable || typeof parsed.sleepMinutes !== 'number' || parsed.sleepMinutes <= 0) {
+    return null;
+  }
+
+  const sleepMinutes = Math.max(15, Math.min(1440, Math.round(parsed.sleepMinutes)));
+  const bedtime =
+    typeof parsed.bedtime === 'string' && TIME_RE.test(parsed.bedtime.trim())
+      ? parsed.bedtime.trim()
+      : null;
+  const wakeTime =
+    typeof parsed.wakeTime === 'string' && TIME_RE.test(parsed.wakeTime.trim())
+      ? parsed.wakeTime.trim()
+      : null;
+  const sleepScore =
+    typeof parsed.sleepScore === 'number' && Number.isFinite(parsed.sleepScore)
+      ? Math.max(0, Math.min(100, Math.round(parsed.sleepScore)))
+      : null;
+
+  const stages = {
+    deepMin:
+      typeof parsed.deepMin === 'number' && parsed.deepMin >= 0
+        ? Math.round(parsed.deepMin)
+        : undefined,
+    lightMin:
+      typeof parsed.lightMin === 'number' && parsed.lightMin >= 0
+        ? Math.round(parsed.lightMin)
+        : undefined,
+    remMin:
+      typeof parsed.remMin === 'number' && parsed.remMin >= 0
+        ? Math.round(parsed.remMin)
+        : undefined,
+    awakeMin:
+      typeof parsed.awakeMin === 'number' && parsed.awakeMin >= 0
+        ? Math.round(parsed.awakeMin)
+        : undefined,
+  };
+  const hasStages = Object.values(stages).some((v) => typeof v === 'number');
+
+  return {
+    sleepMinutes,
+    bedtime,
+    wakeTime,
+    sleepScore,
+    sleepStages: hasStages ? stages : null,
+    confidence:
+      typeof parsed.confidence === 'number'
+        ? Math.max(0, Math.min(1, parsed.confidence))
+        : 0.85,
+    summary:
+      typeof parsed.summary === 'string' && parsed.summary.trim()
+        ? parsed.summary.trim().slice(0, 180)
+        : `Detected ${formatSleepDuration(sleepMinutes)} of sleep from your Huawei Health screenshot.`,
+  };
+}
+
 function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExtractor {
   let client: GoogleGenAI | null = null;
   const getClient = () => {
@@ -236,6 +304,27 @@ function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExt
   };
 
   return async (imageBuffer, mimeType) => {
+    // 1. Groq vision first (Zero Data Retention); read in memory, never stored (ADR-036).
+    if (isFallbackLlmConfigured(config.groqLlm) && config.groqVisionModel) {
+      const groq = await generateJsonWithFallbackProvider(
+        { ...config.groqLlm, models: [config.groqVisionModel] },
+        {
+          system: `${SLEEP_SCREENSHOT_INSTRUCTION}
+Keys: "readable" (boolean), "sleepMinutes" (integer), "bedtime" (HH:MM or null), "wakeTime" (HH:MM or null), "sleepScore" (integer or null), "deepMin", "lightMin", "remMin", "awakeMin" (integers or null), "confidence" (0..1), "summary" (string).`,
+          user: SLEEP_SCREENSHOT_PROMPT,
+          imageDataUrl: `data:${mimeType};base64,${imageBuffer.toString('base64')}`,
+          temperature: 0.1,
+          maxTokens: 500,
+          timeoutMs: 15000,
+        }
+      );
+      if (groq) {
+        // A clear "not a sleep screen" answer is final; Gemini would not read it either.
+        return normalizeSleepExtraction(groq.json);
+      }
+    }
+
+    // 2. Gemini as the backup.
     const ai = getClient();
     if (!ai) {
       const err = new Error('GEMINI_API_KEY is not configured for screenshot reading.');
@@ -260,7 +349,7 @@ function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExt
               role: 'user',
               parts: [
                 {
-                  text: 'Extract sleep metrics from this Huawei Health sleep screenshot. Return JSON only. If this image is not a sleep summary or sleep hours cannot be read, set readable to false.',
+                  text: SLEEP_SCREENSHOT_PROMPT,
                 },
                 {
                   inlineData: {
@@ -273,8 +362,7 @@ function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExt
           ],
           config: {
             abortSignal: controller.signal,
-            systemInstruction:
-              'You read a Huawei Health mobile sleep screen screenshot for a personal wellness planner. Extract total sleep in minutes, bedtime (HH:MM 24h or null), wakeTime (HH:MM 24h or null), sleepScore (0-100 or null), sleep stage minutes if visible (deepMin, lightMin, remMin, awakeMin), confidence (0..1), and a short 1-sentence friendly summary. Never provide medical advice.',
+            systemInstruction: SLEEP_SCREENSHOT_INSTRUCTION,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -298,59 +386,7 @@ function createDefaultHuaweiExtractor(config: ServerConfig): HuaweiScreenshotExt
         });
 
         const parsed = JSON.parse((response.text || '{}').trim()) as Record<string, unknown>;
-        if (!parsed.readable || typeof parsed.sleepMinutes !== 'number' || parsed.sleepMinutes <= 0) {
-          return null;
-        }
-
-        const sleepMinutes = Math.max(15, Math.min(1440, Math.round(parsed.sleepMinutes)));
-        const bedtime =
-          typeof parsed.bedtime === 'string' && TIME_RE.test(parsed.bedtime.trim())
-            ? parsed.bedtime.trim()
-            : null;
-        const wakeTime =
-          typeof parsed.wakeTime === 'string' && TIME_RE.test(parsed.wakeTime.trim())
-            ? parsed.wakeTime.trim()
-            : null;
-        const sleepScore =
-          typeof parsed.sleepScore === 'number' && Number.isFinite(parsed.sleepScore)
-            ? Math.max(0, Math.min(100, Math.round(parsed.sleepScore)))
-            : null;
-
-        const stages = {
-          deepMin:
-            typeof parsed.deepMin === 'number' && parsed.deepMin >= 0
-              ? Math.round(parsed.deepMin)
-              : undefined,
-          lightMin:
-            typeof parsed.lightMin === 'number' && parsed.lightMin >= 0
-              ? Math.round(parsed.lightMin)
-              : undefined,
-          remMin:
-            typeof parsed.remMin === 'number' && parsed.remMin >= 0
-              ? Math.round(parsed.remMin)
-              : undefined,
-          awakeMin:
-            typeof parsed.awakeMin === 'number' && parsed.awakeMin >= 0
-              ? Math.round(parsed.awakeMin)
-              : undefined,
-        };
-        const hasStages = Object.values(stages).some((v) => typeof v === 'number');
-
-        return {
-          sleepMinutes,
-          bedtime,
-          wakeTime,
-          sleepScore,
-          sleepStages: hasStages ? stages : null,
-          confidence:
-            typeof parsed.confidence === 'number'
-              ? Math.max(0, Math.min(1, parsed.confidence))
-              : 0.85,
-          summary:
-            typeof parsed.summary === 'string' && parsed.summary.trim()
-              ? parsed.summary.trim().slice(0, 180)
-              : `Detected ${formatSleepDuration(sleepMinutes)} of sleep from your Huawei Health screenshot.`,
-        };
+        return normalizeSleepExtraction(parsed);
       } catch (err) {
         lastError = err;
       } finally {
@@ -994,8 +1030,42 @@ export function createEnergyCycleRouter(options: {
           tasks: openTasks,
         });
 
-        // Enrich warm summary & gentle habit focus via Gemini when API key is configured
-        if (config.geminiApiKey) {
+        // Enrich the warm summary & gentle habit focus: Groq first, Gemini as the backup (ADR-036).
+        const dayPlanSystem =
+          'You are a warm, calm, non-medical daily pacing coach for a student/young adult. Write a concise, reassuring 1-2 sentence day summary and a 1-sentence gentle habit suggestion matched to their sleep and energy budget. Never give medical advice, never shame missed tasks. Return JSON only.';
+        const dayPlanPrompt = JSON.stringify({
+          date,
+          energyContext: proposal.energyContext,
+          recommendedCapacityMinutes: proposal.recommendedCapacityMinutes,
+          suggestedTopTasks: proposal.suggestedTop3TaskIds.map(
+            (id) => openTasks.find((t) => t.id === id)?.title || ''
+          ),
+          deferredCount: proposal.suggestedDeferrals.length,
+        });
+        let refined = false;
+        if (isFallbackLlmConfigured(config.groqLlm)) {
+          const groq = await generateJsonWithFallbackProvider(config.groqLlm, {
+            system: `${dayPlanSystem}\nKeys: "summary" (string), "gentleHabitFocus" (string).`,
+            user: `Personal pacing context:\n${dayPlanPrompt}`,
+            temperature: 0.5,
+            maxTokens: 400,
+            timeoutMs: 8000,
+          });
+          const g = groq?.json;
+          if (g && typeof g.summary === 'string' && g.summary.trim()) {
+            proposal = {
+              ...proposal,
+              summary: g.summary.trim().slice(0, 260),
+              gentleHabitFocus:
+                typeof g.gentleHabitFocus === 'string' && g.gentleHabitFocus.trim()
+                  ? g.gentleHabitFocus.trim().slice(0, 220)
+                  : proposal.gentleHabitFocus,
+              source: 'groq',
+            };
+            refined = true;
+          }
+        }
+        if (!refined && config.geminiApiKey) {
           const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
           const modelsToTry = Array.from(
             new Set([config.geminiPrimaryModel, config.geminiSecondaryModel])
@@ -1131,23 +1201,51 @@ export function createEnergyCycleRouter(options: {
           disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
         };
 
-        if (config.geminiApiKey && logs.length >= 2) {
+        // Groq first, Gemini as the backup (ADR-036). Only aggregated numbers are sent.
+        const summaryInput = {
+          windowDays: parsed.data.days,
+          daysTracked: stats.daysTracked,
+          avgSleepMinutes: stats.avgSleepMinutes,
+          sweetSpotSleepDays: stats.sweetSpotSleepDays,
+          topMood: stats.topMood,
+          topWeather: stats.topWeather,
+          highEnergyDaysCount: stats.highEnergyDaysCount,
+          restDaysCount: stats.restDaysCount,
+          cycleTrackingEnabled: cycleSettings.trackingEnabled,
+          loggedPeriodsCount: cycleSettings.trackingEnabled ? cycleLogs.length : 0,
+        };
+        const patternsSystem =
+          'You summarize personal sleep, energy, and mood pacing patterns warmly in plain English. Never provide medical advice or diagnoses. Return JSON with summary (1-2 sentences), observations (2-3 short bullets), and gentleSuggestions (2 practical planning ideas).';
+        const strings = (v: unknown, max: number) =>
+          Array.isArray(v)
+            ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, max)
+            : null;
+        let refined = false;
+        if (logs.length >= 2 && isFallbackLlmConfigured(config.groqLlm)) {
+          const groq = await generateJsonWithFallbackProvider(config.groqLlm, {
+            system: `${patternsSystem}\nKeys: "summary" (string), "observations" (array of strings), "gentleSuggestions" (array of strings).`,
+            user: `Aggregated wellness rhythm summary:\n${JSON.stringify(summaryInput)}`,
+            temperature: 0.5,
+            maxTokens: 600,
+            timeoutMs: 9000,
+          });
+          const g = groq?.json;
+          if (g && typeof g.summary === 'string' && g.summary.trim()) {
+            report = {
+              ...report,
+              summary: g.summary.trim().slice(0, 260),
+              observations: strings(g.observations, 4) ?? report.observations,
+              gentleSuggestions: strings(g.gentleSuggestions, 3) ?? report.gentleSuggestions,
+              source: 'groq',
+            };
+            refined = true;
+          }
+        }
+        if (!refined && config.geminiApiKey && logs.length >= 2) {
           const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
           const modelsToTry = Array.from(
             new Set([config.geminiPrimaryModel, config.geminiSecondaryModel])
           );
-          const summaryInput = {
-            windowDays: parsed.data.days,
-            daysTracked: stats.daysTracked,
-            avgSleepMinutes: stats.avgSleepMinutes,
-            sweetSpotSleepDays: stats.sweetSpotSleepDays,
-            topMood: stats.topMood,
-            topWeather: stats.topWeather,
-            highEnergyDaysCount: stats.highEnergyDaysCount,
-            restDaysCount: stats.restDaysCount,
-            cycleTrackingEnabled: cycleSettings.trackingEnabled,
-            loggedPeriodsCount: cycleSettings.trackingEnabled ? cycleLogs.length : 0,
-          };
 
           for (const model of modelsToTry) {
             const controller = new AbortController();

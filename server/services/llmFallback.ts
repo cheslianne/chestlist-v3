@@ -26,6 +26,8 @@ export interface FallbackJsonRequest {
   maxTokens?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Optional image as a data URL (vision models only, e.g. Groq qwen/qwen3.8-27b). */
+  imageDataUrl?: string;
 }
 
 export interface FallbackJsonResult {
@@ -66,6 +68,11 @@ export function isReasoningModel(model: string): boolean {
   return model.startsWith('openai/gpt-oss');
 }
 
+/** Qwen models on Groq think out loud unless told to hide it, which would break the JSON. */
+function hidesReasoning(model: string): boolean {
+  return model.startsWith('qwen/');
+}
+
 export function buildChatBody(model: string, req: FallbackJsonRequest): Record<string, unknown> {
   const reasoning = isReasoningModel(model);
   return {
@@ -74,10 +81,19 @@ export function buildChatBody(model: string, req: FallbackJsonRequest): Record<s
     // Thinking tokens count toward the limit, so reasoning models get extra room.
     max_tokens: (req.maxTokens ?? 900) + (reasoning ? 1500 : 0),
     ...(reasoning ? { reasoning_effort: 'low' } : {}),
+    ...(hidesReasoning(model) ? { reasoning_format: 'hidden' } : {}),
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: `${req.system}\nReply with a single JSON object only.` },
-      { role: 'user', content: req.user },
+      {
+        role: 'user',
+        content: req.imageDataUrl
+          ? [
+              { type: 'text', text: req.user },
+              { type: 'image_url', image_url: { url: req.imageDataUrl } },
+            ]
+          : req.user,
+      },
     ],
   };
 }

@@ -81,6 +81,22 @@ export const ENERGY_PRESETS: readonly EnergyPreset[] = [
   },
 ];
 
+/**
+ * Minutes asleep between a bedtime and a wake-up time (HH:MM, 24h), crossing midnight when
+ * needed. Null when either is missing or invalid, or the span is under 15 minutes or over 18 hours.
+ */
+export function sleepMinutesBetween(bedtime: string, wakeTime: string): number | null {
+  const parse = (t: string) => {
+    const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t.trim());
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const bed = parse(bedtime);
+  const wake = parse(wakeTime);
+  if (bed == null || wake == null) return null;
+  const minutes = (wake - bed + 1440) % 1440;
+  return minutes >= 15 && minutes <= 18 * 60 ? minutes : null;
+}
+
 export function formatSleepDuration(sleepMinutes: number | null | undefined): string {
   if (sleepMinutes == null || !Number.isFinite(sleepMinutes) || sleepMinutes <= 0) {
     return 'Not logged';
@@ -220,7 +236,7 @@ export interface DayPlanProposal {
   suggestedTop3TaskIds: string[];
   suggestedDeferrals: SuggestedDeferral[];
   suggestedBlocks: SuggestedTimeBlock[];
-  source: 'gemini' | 'deterministic';
+  source: 'groq' | 'gemini' | 'deterministic';
   disclaimer: string;
 }
 

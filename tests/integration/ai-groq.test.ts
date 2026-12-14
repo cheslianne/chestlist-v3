@@ -162,4 +162,52 @@ describe('Integration: Groq as the main diary AI', () => {
     expect(backupSent).not.toContain('Sir Ramon');
     expect(backupSent).toContain('Relief at work, last OJT month.');
   });
+
+  // A real 1x1 PNG: the server checks the file's magic bytes before reading it.
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  it('reads a Huawei sleep screenshot with the Groq vision model', async () => {
+    const calls = stubProviders({
+      groq: () => ({
+        readable: true,
+        sleepMinutes: 452,
+        bedtime: '23:41',
+        wakeTime: '07:13',
+        sleepScore: 81,
+        deepMin: 90,
+        confidence: 0.92,
+        summary: 'About 7.5 hours of sleep.',
+      }),
+    });
+    const res = await request(app)
+      .post('/api/v1/energy-cycle/import-huawei-screenshot')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({ imageBase64: `data:image/png;base64,${png}` });
+
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body.data)).toContain('452');
+    const sent = calls.find((c) => c.host === 'groq')!.body as unknown as {
+      model: string;
+      reasoning_format?: string;
+      messages: Array<{ content: unknown }>;
+    };
+    expect(sent.model).toBe('qwen/qwen3.8-27b');
+    expect(sent.reasoning_format).toBe('hidden');
+    expect(JSON.stringify(sent.messages[1].content)).toContain('data:image/png;base64,');
+  });
+
+  it('plans the day with Groq first', async () => {
+    stubProviders({
+      groq: () => ({ summary: 'A gentle, steady day.', gentleHabitFocus: 'Drink water first.' }),
+    });
+    const res = await request(app)
+      .post('/api/v1/energy-cycle/day-plan')
+      .set('Authorization', 'Bearer valid-jwt')
+      .send({});
+    expect(res.status).toBe(200);
+    const plan = JSON.stringify(res.body.data);
+    expect(plan).toContain('A gentle, steady day.');
+    expect(plan).toContain('"source":"groq"');
+  });
 });

@@ -16,6 +16,7 @@ const envSchema = z.object({
   FALLBACK_LLM_MODELS: z.string().trim().optional().default(''),
   GROQ_API_KEY: z.string().trim().optional().default(''),
   GROQ_MODELS: z.string().trim().optional().default(''),
+  GROQ_VISION_MODEL: z.string().trim().optional().default(''),
   // Optional real listening data for song candidates (free key: last.fm/api/account/create)
   LASTFM_API_KEY: z.string().trim().optional().default(''),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),
@@ -46,6 +47,8 @@ export interface ServerConfig {
   fallbackLlm: { baseUrl: string; apiKey: string; models: string[]; label?: string };
   /** Main AI for diary features. Zero Data Retention account, so it may read diary text. */
   groqLlm: { baseUrl: string; apiKey: string; models: string[]; label?: string };
+  /** Groq model that reads images (Huawei sleep screenshots). */
+  groqVisionModel: string;
   lastfmApiKey: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
@@ -142,6 +145,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
         .map((m) => m.trim())
         .filter(Boolean),
     },
+    groqVisionModel: parsed.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
     groqLlm: {
       label: 'groq',
       baseUrl: 'https://api.groq.com/openai/v1',

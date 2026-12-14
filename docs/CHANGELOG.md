@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Quick fixes (`ADR-036`):** Plan My Day, pattern insights and Huawei sleep screenshots use Groq first (Gemini backup); bedtime + wake-up fill the sleep hours; the Infinix Auto-Sync card is removed; "Log moods" opens the night check-in.
 - **Diary month shelf (`ADR-035`):** the diary opens to 12 month books (entry count + mood strip) with a year switcher; open a month for a mood-dot calendar and its entries; search covers all years.
 - **One answer, many places (`ADR-034`):** check-in energy = Overview "How charged"; check-in priorities = Planner Top 3; "One good thing" = Planner End-of-Day win; moods are logged only in the night check-in and feed Mood & Patterns; in the evening Chesty's Say Hi opens the night check-in. The Big Vision list on Goals was removed (Life Compass → Ideal Vision covers it).
 - **Groq as the main diary AI (`ADR-033`):** diary mood reading and song suggestions now use Groq first (Zero Data Retention, no training on entries), with Gemini as the backup. Privacy Policy updated.

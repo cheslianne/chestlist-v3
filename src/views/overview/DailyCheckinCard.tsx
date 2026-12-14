@@ -25,7 +25,11 @@ import {
   suggestedCheckinPart,
 } from '../../domain/checkins';
 import { formatSleepDuration } from '../../domain/energy';
-import { fetchCheckinDay, saveCheckin } from '../../services/checkins';
+import {
+  fetchCheckinDay,
+  saveCheckin,
+  takeNightCheckinRequest,
+} from '../../services/checkins';
 import type { CheckinDayPayload, DailyCheckin, EmotionKey } from '../../types';
 
 interface CheckinHabit {
@@ -427,7 +431,14 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         setMorning(morningFrom(res.checkin));
         setNight(nightFrom(res.checkin, res.lastBookTitle, res.auto.hydrationCups));
         const suggested = suggestedCheckinPart(res.checkin, date === today ? manilaHour() : 23);
-        setPart(suggested === 'morning' ? 'morning' : 'night');
+        const nightWanted = takeNightCheckinRequest();
+        setPart(nightWanted || suggested !== 'morning' ? 'night' : 'morning');
+        if (nightWanted) {
+          requestAnimationFrame(() => {
+            document.getElementById('daily-checkin')?.scrollIntoView({ block: 'start' });
+            document.getElementById('checkin-tab-night')?.focus();
+          });
+        }
         setEditing(false);
       })
       .catch((err: unknown) => {

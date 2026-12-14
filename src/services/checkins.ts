@@ -298,3 +298,25 @@ export async function fetchCheckinYear(year: number): Promise<CheckinYearPayload
   }
   return apiRequest<CheckinYearPayload>(`/year?year=${year}`);
 }
+
+// "Log moods" elsewhere in the app opens tonight's check-in on Overview (ADR-036).
+const NIGHT_REQUEST_KEY = 'chestlist_open_night_checkin';
+
+export function requestNightCheckin(): void {
+  try {
+    sessionStorage.setItem(NIGHT_REQUEST_KEY, '1');
+  } catch {
+    // ignore: the check-in still opens on its usual part
+  }
+}
+
+/** True once after requestNightCheckin(); clears the request. */
+export function takeNightCheckinRequest(): boolean {
+  try {
+    const wanted = sessionStorage.getItem(NIGHT_REQUEST_KEY) === '1';
+    if (wanted) sessionStorage.removeItem(NIGHT_REQUEST_KEY);
+    return wanted;
+  } catch {
+    return false;
+  }
+}

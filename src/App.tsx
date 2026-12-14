@@ -65,6 +65,7 @@ import {
   awardCompanionMilestone,
   fetchCompanionDashboard,
 } from './services/companion';
+import { requestNightCheckin } from './services/checkins';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -1122,7 +1123,10 @@ function ChestlistApp() {
                 plannerTasks={plannerData?.tasks ?? []}
                 onRefresh={() => reloadLifeData(selectedDate)}
                 onApplyDayPlanToPlanner={handleApplyDayPlanToPlanner}
-                onOpenCheckin={() => handleOpenSpace('overview')}
+                onOpenCheckin={() => {
+                  requestNightCheckin();
+                  handleOpenSpace('overview');
+                }}
                 showToast={showToast}
               />
             )}

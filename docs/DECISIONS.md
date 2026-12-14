@@ -276,3 +276,12 @@ This log is the permanent record of every product and technical decision. Do not
 ### ADR-035 — Diary Month Shelf
 - **Status:** Accepted (2026-12-14)
 - **Decision:** the unlocked diary opens to a shelf of 12 month books for a year (January to December, current month ringed), each with its entry count and a strip of up to 12 mood colours. A year switcher lists every year with entries. Opening a book shows a Monday-first calendar with mood dots (tap a day to open its first entry) and that month's entries, newest first. Search or a mood filter shows matching entries from all years. "Write a new entry" stays above the shelf. PIN, encryption and the editor are unchanged. Rules live in `src/domain/diaryShelf.ts`.
+
+### ADR-036 — Groq for Plan My Day, Patterns and Sleep Screenshots; Tier 2 Card Removed
+- **Status:** Accepted (2026-12-14)
+- **Decision:**
+  1. Plan My Day and pattern insights ask Groq first (same text models as ADR-033), then Gemini, then the deterministic plan. Only aggregated numbers are sent.
+  2. Huawei sleep screenshots are read by Groq's vision model (`GROQ_VISION_MODEL`, default `qwen/qwen3.8-27b`, `reasoning_format: hidden`, JSON mode), then Gemini. Images stay in memory and are never stored; the generic backup provider never receives them.
+  3. Bedtime + wake-up fill in the sleep hours (`sleepMinutesBetween`, crosses midnight, 15 min–18 h).
+  4. The Tier 2 "Infinix Android Auto-Sync" card is removed from Energy & Cycle: Huawei Health on non-Huawei Android shares no data that MacroDroid/Tasker could read. The webhook endpoint stays but is unused. Automatic sync goes through Health Service Kit (Tier 3) once Huawei approves the developer application.
+  5. "Log moods in the night check-in" opens Overview on the night part (one-time session flag).

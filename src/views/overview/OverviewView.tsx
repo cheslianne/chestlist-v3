@@ -267,7 +267,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       />
 
       {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
-      <div ref={checkinRef} className="scroll-mt-4">
+      <div ref={checkinRef} id="daily-checkin" className="scroll-mt-4">
         <DailyCheckinCard
           date={selectedDate}
           openNightSignal={nightSignal}

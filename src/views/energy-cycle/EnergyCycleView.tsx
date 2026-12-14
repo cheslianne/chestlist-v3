@@ -15,9 +15,7 @@ import {
   Heart,
   Clock,
   Info,
-  Smartphone,
   Copy,
-  KeyRound,
   ChevronDown,
   ChevronUp,
   Cloud,
@@ -38,6 +36,7 @@ import {
   ENERGY_PRESETS,
   WEATHER_OPTIONS,
   formatSleepDuration,
+  sleepMinutesBetween,
   type DayPlanProposal,
 } from '../../domain/energy';
 import { CYCLE_NON_MEDICAL_DISCLAIMER } from '../../domain/cycle';
@@ -45,15 +44,12 @@ import { formatMinuteOfDay } from '../../domain/planner';
 import {
   deleteCycleLog,
   disconnectHuaweiCloud,
-  fetchHealthSyncStatus,
   fetchHuaweiCloudStatus,
   generateEnergyDayPlan,
   generateEnergyPatternReport,
-  generateHealthSyncToken,
   importHuaweiHealthExportJson,
   importHuaweiHealthScreenshot,
   requestHuaweiAuthUrl,
-  revokeHealthSyncToken,
   saveCycleLog,
   saveDailyEnergyLog,
   triggerHuaweiCloudSync,
@@ -64,7 +60,6 @@ import type {
   AiPatternReport,
   EnergyCycleSubTab,
   EnergyLevel,
-  HealthSyncStatus,
   HuaweiIntegrationStatus,
   HuaweiSleepProposal,
   PlannerTask,
@@ -196,59 +191,12 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     await runHuaweiExportImport(pendingExportFiles, exportPassword);
   };
 
-  // Tier 2 Infinix Android Health Sync Webhook state (ADR-018)
-  const [syncPanelOpen, setSyncPanelOpen] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<HealthSyncStatus | null>(null);
-  const [freshSyncToken, setFreshSyncToken] = useState<string | null>(null);
-  const [loadingSync, setLoadingSync] = useState(false);
-
-  const handleToggleSyncPanel = async () => {
-    const nextOpen = !syncPanelOpen;
-    setSyncPanelOpen(nextOpen);
-    if (nextOpen && !syncStatus) {
-      setLoadingSync(true);
-      try {
-        const status = await fetchHealthSyncStatus();
-        setSyncStatus(status);
-      } catch {
-        showToast?.('Could not check Android sync status right now.');
-      } finally {
-        setLoadingSync(false);
-      }
-    }
-  };
-
-  const handleGenerateSyncToken = async () => {
-    setLoadingSync(true);
-    try {
-      const res = await generateHealthSyncToken();
-      setFreshSyncToken(res.token);
-      setSyncStatus({
-        configured: true,
-        tokenPrefix: res.tokenPrefix,
-        lastSyncedAt: res.lastSyncedAt,
-        webhookPath: res.webhookPath,
-      });
-      showToast?.('Personal Android sync token generated. Copy it into MacroDroid or Tasker.');
-    } catch {
-      showToast?.('Could not generate a sync token right now.');
-    } finally {
-      setLoadingSync(false);
-    }
-  };
-
-  const handleRevokeSyncToken = async () => {
-    setLoadingSync(true);
-    try {
-      const res = await revokeHealthSyncToken();
-      setFreshSyncToken(null);
-      setSyncStatus(res);
-      showToast?.('Android sync token revoked.');
-    } catch {
-      showToast?.('Could not revoke your sync token right now.');
-    } finally {
-      setLoadingSync(false);
-    }
+  // Bedtime + wake-up fill in the sleep hours, so they are never typed twice.
+  const fillSleepFromTimes = (bed: string, wake: string) => {
+    const minutes = sleepMinutesBetween(bed, wake);
+    if (minutes == null) return;
+    setSleepHours(String(Math.floor(minutes / 60)));
+    setSleepMins(String(minutes % 60));
   };
 
   const copyTextSafe = async (text: string, label: string) => {
@@ -966,7 +914,10 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <input
                       type="time"
                       value={bedtime}
-                      onChange={(e) => setBedtime(e.target.value)}
+                      onChange={(e) => {
+                        setBedtime(e.target.value);
+                        fillSleepFromTimes(e.target.value, wakeTime);
+                      }}
                       className="w-full min-w-[120px] chest-input px-2.5 py-2 text-xs tabular-numbers"
                     />
                   </label>
@@ -975,7 +926,10 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <input
                       type="time"
                       value={wakeTime}
-                      onChange={(e) => setWakeTime(e.target.value)}
+                      onChange={(e) => {
+                        setWakeTime(e.target.value);
+                        fillSleepFromTimes(bedtime, e.target.value);
+                      }}
                       className="w-full min-w-[120px] chest-input px-2.5 py-2 text-xs tabular-numbers"
                     />
                   </label>
@@ -1019,7 +973,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </h2>
                     {dayPlan && (
                       <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
-                        {dayPlan.source === 'gemini' ? 'Gemini AI' : 'Smart Pacing'}
+                        {dayPlan.source === 'deterministic' ? 'Smart Pacing' : 'AI coach'}
                       </span>
                     )}
                   </div>
@@ -1374,153 +1328,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       ))}
                     </div>
                   )}
-                </div>
-              </div>
-            )}
-          </StitchCard>
-
-          {/* Row 3: Tier 2 Infinix Android Auto-Sync (MacroDroid / Tasker Webhook — ADR-018) */}
-          <StitchCard className="space-y-4">
-            <button
-              type="button"
-              onClick={() => void handleToggleSyncPanel()}
-              aria-expanded={syncPanelOpen}
-              className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <StitchMedallion tone="secondary" size="md">
-                  <Smartphone className="w-5 h-5" />
-                </StitchMedallion>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                      Infinix Android Auto-Sync (Optional)
-                    </h2>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
-                      MacroDroid / Tasker
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Send morning sleep &amp; step totals automatically from your Huawei watch + Android phone via a private token.
-                  </p>
-                </div>
-              </div>
-              {syncPanelOpen ? (
-                <ChevronUp className="w-5 h-5 text-[var(--c-muted)] shrink-0" />
-              ) : (
-                <ChevronDown className="w-5 h-5 text-[var(--c-muted)] shrink-0" />
-              )}
-            </button>
-
-            {syncPanelOpen && (
-              <div className="pt-3 border-t border-[var(--c-border)] space-y-4">
-                <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                        <KeyRound className="w-3.5 h-3.5 text-[var(--c-primary)]" />
-                        <span>
-                          {syncStatus?.configured
-                            ? `Active Sync Token (${syncStatus.tokenPrefix})`
-                            : 'No sync token active yet'}
-                        </span>
-                      </p>
-                      <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                        {syncStatus?.lastSyncedAt
-                          ? `Last synced: ${new Date(syncStatus.lastSyncedAt).toLocaleString()}`
-                          : 'Stored only as a one-way SHA-256 hash — revoke anytime with one tap.'}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StitchButton
-                        type="button"
-                        size="sm"
-                        disabled={loadingSync}
-                        onClick={() => void handleGenerateSyncToken()}
-                      >
-                        {loadingSync
-                          ? 'Working...'
-                          : syncStatus?.configured
-                            ? 'Rotate Token'
-                            : 'Generate Sync Token'}
-                      </StitchButton>
-                      {syncStatus?.configured && (
-                        <StitchButton
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={loadingSync}
-                          onClick={() => void handleRevokeSyncToken()}
-                        >
-                          Revoke
-                        </StitchButton>
-                      )}
-                    </div>
-                  </div>
-
-                  {freshSyncToken && (
-                    <div className="rounded-[12px] bg-[var(--c-primary-soft)] border border-[var(--c-primary-btn)] p-3 space-y-2">
-                      <p className="text-[11px] font-extrabold text-[var(--c-primary)]">
-                        Save this token now — for your privacy it is only shown once!
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <code className="flex-1 text-[11px] font-bold bg-[var(--c-card-pure)] text-[var(--c-tertiary)] px-2.5 py-1.5 rounded-[8px] border border-[var(--c-border)] overflow-x-auto">
-                          {freshSyncToken}
-                        </code>
-                        <StitchButton
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void copyTextSafe(freshSyncToken, 'Sync token')}
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy</span>
-                        </StitchButton>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Copy-Paste MacroDroid / Tasker Setup Guide */}
-                <div className="rounded-[16px] bg-[var(--c-soft)]/60 border border-[var(--c-border)] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
-                      Quick Setup for MacroDroid / Tasker (HTTP POST)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyTextSafe(
-                          `${typeof window !== 'undefined' ? window.location.origin : ''}${syncStatus?.webhookPath || '/api/v1/energy-cycle/health-sync'}`,
-                          'Webhook URL'
-                        )
-                      }
-                      className="text-[11px] font-extrabold text-[var(--c-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy URL</span>
-                    </button>
-                  </div>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)] leading-relaxed">
-                    1. Send a <code className="font-bold text-[var(--c-tertiary)]">POST</code> request to{' '}
-                    <code className="font-bold text-[var(--c-tertiary)]">
-                      {syncStatus?.webhookPath || '/api/v1/energy-cycle/health-sync'}
-                    </code>{' '}
-                    with header{' '}
-                    <code className="font-bold text-[var(--c-tertiary)]">X-Health-Sync-Token</code>.
-                    <br />
-                    2. Use this JSON body after Huawei Health syncs each morning:
-                  </p>
-                  <pre className="text-[11px] font-semibold bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border border-[var(--c-border)] rounded-[12px] p-3 overflow-x-auto">
-{`{
-  "sleepMinutes": 450,
-  "bedtime": "23:10",
-  "wakeTime": "06:40",
-  "sleepScore": 84,
-  "steps": 6200
-}`}
-                  </pre>
                 </div>
               </div>
             )}
