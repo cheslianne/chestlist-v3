@@ -19,6 +19,7 @@ import {
   getSpotifySession,
   pauseSpotifyPlayback,
   playSpotifyClip,
+  canStreamSpotifyHere,
   resolveSpotifyTrack,
   subscribeSpotifySession,
   type SpotifySession,
@@ -143,7 +144,9 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
   const draggingRef = useRef<boolean>(false);
   const dragOffsetRatioRef = useRef<number>(0);
 
-  const isSpotifyFullSong = Boolean(spotifySession?.isPremium && resolvedSpotifyUri);
+  const isSpotifyFullSong = Boolean(
+    spotifySession?.isPremium && resolvedSpotifyUri && canStreamSpotifyHere()
+  );
   const hasPreview = Boolean(resolvedPreviewUrl) && !audioFailed;
   const canPlayAudio = isSpotifyFullSong || hasPreview;
   const timelineDuration = isSpotifyFullSong ? Math.max(30, fullDurationSec) : previewDuration;

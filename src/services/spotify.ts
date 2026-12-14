@@ -119,6 +119,18 @@ export function saveManualSpotifyClientId(clientId: string): void {
   }
 }
 
+/**
+ * Spotify's web player (Web Playback SDK) needs browser copy protection that Android Chrome
+ * and installed web apps often lack: it reports playing but makes no sound. On phones Chestlist
+ * plays the 30-second preview instead, and "Open full" plays the whole song in the Spotify app.
+ */
+export function canStreamSpotifyHere(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (uaData && typeof uaData.mobile === 'boolean') return !uaData.mobile;
+  return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
 export function getSpotifySession(): SpotifySession | null {
   if (typeof window === 'undefined') return null;
   try {

@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Phone audio and "+" quick actions (`ADR-038`):** songs play the 30-second preview on phones (Spotify's web player is silent there) and never pretend to play without sound; expired preview links refresh once; a "+" button opens Add expense, Daily check-in and Write diary.
 - **Installable app (`ADR-037`):** home-screen icon and full-screen app, shortcuts (Add expense, Daily check-in, Write diary), an Install banner, an offline page, and check-ins that save offline and sync when back online.
 - **Quick fixes (`ADR-036`):** Plan My Day, pattern insights and Huawei sleep screenshots use Groq first (Gemini backup); bedtime + wake-up fill the sleep hours; the Infinix Auto-Sync card is removed; "Log moods" opens the night check-in.
 - **Diary month shelf (`ADR-035`):** the diary opens to 12 month books (entry count + mood strip) with a year switcher; open a month for a mood-dot calendar and its entries; search covers all years.

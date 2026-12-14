@@ -294,3 +294,12 @@ This log is the permanent record of every product and technical decision. Do not
   2. A hand-written service worker (`public/sw.js`, registered in production only) caches **only the app's own files**: hashed `/assets` cache-first (max 80), pages network-first with the saved shell as the offline fallback, small public files stale-while-revalidate. It never caches `/api`, auth, integrations or any personal data. `sw.js` and the manifest are served `Cache-Control: no-cache`; CSP adds `worker-src` and `manifest-src 'self'`.
   3. **Offline check-ins — a narrow exception to ADR-011.** The last 3 days of check-ins are kept on the device (`chestlist_checkin_offline_v1`) so the card opens offline; saves made offline are applied locally (`applyCheckinPatch`, shared with demo mode) and queued, then sent in order when back online or on the next app start. A queued save is dropped only when the server answers 400/409/422; offline, signed-out or 5xx keep it. The key is removed on log out. Diary and money data never go offline. Privacy Policy updated.
   4. An "Install Chestlist" banner appears only when the browser offers installing, and can be hidden for good.
+
+### ADR-038 — Phone Audio and the Quick Actions Button
+- **Status:** Accepted (2026-12-14)
+- **Context:** On her Infinix (Android Chrome, installed app) songs "played" with no sound, and the launcher shows no app shortcuts on long-press.
+- **Decision:**
+  1. Spotify's Web Playback SDK is used only where it can make sound: `canStreamSpotifyHere()` is false on phones (User-Agent Client Hints `mobile`, else the user agent). Android Chrome often fails its copy-protection (EME) step and reports playing while silent. Phones play the 30-second preview; "Open full" plays the whole song in the Spotify app.
+  2. The saved-song player no longer runs a pretend timer when there is no audio: the play button is disabled and reads "No preview · tap Open full".
+  3. An expired saved preview link is refreshed once (`fetchSongPreview`) and playback resumes; only a second failure marks it unavailable.
+  4. A floating "+" button (above the mobile dock, bottom-right on desktop) offers Add expense, Daily check-in and Write diary, sharing `runQuickAction` with the `?open=` shortcuts. It closes on Escape or a tap outside and moves focus to the first action.
