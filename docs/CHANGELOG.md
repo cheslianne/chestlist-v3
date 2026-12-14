@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Wallet stack view:** the card after an open card now starts below it instead of tucking under it.
 - **Account last 4 digits:** typing the account number now fills Last 4 Digits with the last four digits (it took the first four and stopped). The full number is never saved; only the last 4.
 - **Habit grid actions:** edit, archive and delete sit in an aligned Actions column pinned to the right edge of the grid.
 - **Home habits:** Today's Habit Tree on Home now lists every habit due today (it stopped at 6).
