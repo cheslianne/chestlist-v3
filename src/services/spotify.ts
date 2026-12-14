@@ -1005,6 +1005,20 @@ async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<vo
   remotePlaybackActive = true;
   options.onProgress(options.startSec);
 
+  // Spotify's phone app often ignores position_ms when it starts a song and plays from 0:00.
+  // Jump to the picked part once the song has started, then check it landed (ADR-038).
+  const seekPath = `/me/player/seek?position_ms=${startMs}&device_id=${encodeURIComponent(
+    deviceId as string
+  )}`;
+  let seeksLeft = startMs > 1500 ? 3 : 0;
+  if (seeksLeft > 0) {
+    seeksLeft -= 1;
+    window.setTimeout(() => {
+      if (activeClipOwnerId !== options.ownerId) return;
+      void spotifyApi(token, seekPath, { method: 'PUT' }).catch(() => null);
+    }, 700);
+  }
+
   // Follow progress: ask Spotify every ~1.5 s, move the bar smoothly in between.
   let knownSec = options.startSec;
   let knownAt = Date.now();
@@ -1038,6 +1052,15 @@ async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<vo
         knownSec = (state.progress_ms ?? 0) / 1000;
         knownAt = Date.now();
         playing = Boolean(state.is_playing);
+        // Still well before the picked part (the app ignored the jump): jump again.
+        if (seeksLeft > 0 && knownSec < options.startSec - 3) {
+          seeksLeft -= 1;
+          await spotifyApi(token, seekPath, { method: 'PUT' }).catch(() => null);
+          knownSec = options.startSec;
+          knownAt = Date.now();
+        } else if (knownSec >= options.startSec - 3) {
+          seeksLeft = 0; // landed: stop checking
+        }
       }
     }
     const posSec = playing ? knownSec + (Date.now() - knownAt) / 1000 : knownSec;

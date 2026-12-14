@@ -43,6 +43,7 @@ describe('playing a picked part on a phone (Spotify Connect)', () => {
     vi.stubGlobal('window', {
       localStorage,
       setInterval: globalThis.setInterval,
+      setTimeout: globalThis.setTimeout,
       clearInterval: globalThis.clearInterval,
       dispatchEvent: () => true,
     });
@@ -98,10 +99,54 @@ describe('playing a picked part on a phone (Spotify Connect)', () => {
     expect(play.path).toContain('device_id=phone-1');
     expect(play.body).toEqual({ uris: ['spotify:track:abc'], position_ms: 62000 });
 
-    await vi.advanceTimersByTimeAsync(2500);
+    await vi.advanceTimersByTimeAsync(3500);
+    // The phone app may ignore position_ms, so Chestlist also jumps to the picked part.
+    expect(
+      calls.some(
+        (c) => c.method === 'PUT' && c.path.startsWith('/me/player/seek?position_ms=62000')
+      )
+    ).toBe(true);
     expect(ended).toBe(true);
     expect(calls.some((c) => c.path === '/me/player/pause' && c.method === 'PUT')).toBe(true);
     expect(Math.max(...progress)).toBeGreaterThanOrEqual(63.7);
+  });
+
+  it('jumps again when Spotify reports it is still near 0:00', async () => {
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      const path = url.replace('https://api.spotify.com/v1', '');
+      calls.push({ method: init.method ?? 'GET', path });
+      if (path === '/me/player/devices') {
+        return new Response(
+          JSON.stringify({
+            devices: [{ id: 'phone-1', is_active: true, is_restricted: false, type: 'Smartphone' }],
+          }),
+          { status: 200 }
+        );
+      }
+      if (path === '/me/player') {
+        return new Response(
+          JSON.stringify({
+            is_playing: true,
+            progress_ms: 2000,
+            item: { uri: 'spotify:track:abc' },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(null, { status: 204 });
+    });
+    await playSpotifyClip({
+      ownerId: 'o',
+      uri: 'spotify:track:abc',
+      startSec: 90,
+      endSec: 120,
+      loop: false,
+      onProgress: () => undefined,
+    });
+    await vi.advanceTimersByTimeAsync(4000);
+    const seeks = calls.filter((c) => c.path.startsWith('/me/player/seek?position_ms=90000'));
+    expect(seeks.length).toBeGreaterThanOrEqual(2);
+    await pauseSpotifyPlayback('o');
   });
 
   it('asks to open the Spotify app when no device is available', async () => {
