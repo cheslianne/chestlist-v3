@@ -70,6 +70,7 @@
   <li>Data is stored with Supabase (database and sign-in) and the app runs on Render. Both are service providers that store data for Chestlist only.</li>
   <li>All traffic uses HTTPS. Sensitive data (diary text, health data, calendar data and connection tokens) is encrypted at rest.</li>
   <li>Only you can see your data after you sign in. Server logs record counts and status only, never your entries, events or tokens.</li>
+  <li>So daily check-ins work without a connection, the check-ins from your last 3 days (and any saved while offline, until they sync) are kept on your own device. They are removed when you log out. Diary entries and money data are never kept on the device.</li>
   <li>Chestlist does not sell data and does not show ads.</li>
 </ul>
 </div>

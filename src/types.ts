@@ -1094,6 +1094,10 @@ export interface CheckinDayPayload {
   starsAwarded?: number;
   /** Most recent book title from an earlier day, to pre-fill "Currently reading". */
   lastBookTitle?: string;
+  /** No connection: this is the copy kept on the device (ADR-037). */
+  offline?: boolean;
+  /** This save waits on the device and syncs when back online. */
+  queued?: boolean;
 }
 
 /** One compact day for the year grids: no free text. */

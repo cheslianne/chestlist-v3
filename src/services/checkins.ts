@@ -8,18 +8,17 @@ import { isDevDemoModeEnabled } from '../lib/demoMode';
 import { addCalendarDays, getManilaDateString } from '../domain/dates';
 import { focusMinutesByCategory } from '../domain/focus';
 import {
-  EMOTION_KEYS,
+  applyCheckinPatch,
   emptyCheckin,
-  normalizeEmotions,
-  normalizePriorities,
   toGridDay,
   checkinMoodLabelsByDate,
 } from '../domain/checkins';
+import type { CheckinPatch } from '../domain/checkins';
 import type { CheckinDayPayload, CheckinYearPayload, DailyCheckin, EmotionKey } from '../types';
 
 export type CheckinPart = 'morning' | 'night' | 'edit';
 
-export interface CheckinSaveInput {
+export interface CheckinSaveInput extends CheckinPatch {
   date?: string;
   part: CheckinPart;
   sleepQuality?: number | null;
@@ -63,9 +62,21 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     payload = {};
   }
   if (!res.ok || !payload.data) {
-    throw new Error(payload.error?.message || 'Could not reach your check-in right now.');
+    throw new CheckinApiError(
+      payload.error?.message || 'Could not reach your check-in right now.',
+      res.status
+    );
   }
   return payload.data;
+}
+
+class CheckinApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -174,7 +185,14 @@ export async function fetchCheckinDay(date: string): Promise<CheckinDayPayload> 
       streak: { current: state.streak.current, best: state.streak.best },
     };
   }
-  return apiRequest<CheckinDayPayload>(`/day?date=${encodeURIComponent(date)}`);
+  try {
+    const res = await apiRequest<CheckinDayPayload>(`/day?date=${encodeURIComponent(date)}`);
+    rememberOfflineDay(res);
+    return res;
+  } catch (err) {
+    if (!isNetworkFailure(err)) throw err;
+    return { ...offlineDay(date), offline: true };
+  }
 }
 
 export async function saveCheckin(input: CheckinSaveInput): Promise<CheckinDayPayload> {
@@ -184,28 +202,7 @@ export async function saveCheckin(input: CheckinSaveInput): Promise<CheckinDayPa
     const date = input.date ?? today;
     const current = state.days[date] ?? emptyCheckin(date);
     const now = new Date().toISOString();
-    const next: DailyCheckin = {
-      ...current,
-      ...(input.sleepQuality !== undefined ? { sleepQuality: input.sleepQuality } : {}),
-      ...(input.energy !== undefined ? { energy: input.energy } : {}),
-      ...(input.priorities ? { priorities: normalizePriorities(input.priorities) } : {}),
-      ...(input.emotions
-        ? { emotions: normalizeEmotions(input.emotions.filter((e) => EMOTION_KEYS.includes(e))) }
-        : {}),
-      ...(input.criedCount !== undefined ? { criedCount: input.criedCount } : {}),
-      ...(input.positive !== undefined ? { positive: input.positive.trim() } : {}),
-      ...(input.song !== undefined ? { song: input.song } : {}),
-      ...(input.waterGlasses !== undefined ? { waterGlasses: input.waterGlasses } : {}),
-      ...(input.screenTimeMinutes !== undefined
-        ? { screenTimeMinutes: input.screenTimeMinutes }
-        : {}),
-      ...(input.bookTitle !== undefined ? { bookTitle: input.bookTitle.trim() } : {}),
-      habits: { ...current.habits, ...(input.habits ?? {}) },
-      moments: { ...current.moments, ...(input.moments ?? {}) },
-      morningDoneAt: current.morningDoneAt ?? (input.part === 'morning' ? now : null),
-      nightDoneAt: current.nightDoneAt ?? (input.part === 'night' ? now : null),
-      updatedAt: now,
-    };
+    const next: DailyCheckin = applyCheckinPatch(current, input, now);
     let starsAwarded = 0;
     if (input.part === 'night' && date === today && !current.nightDoneAt) {
       const continued = state.streak.last === addCalendarDays(today, -1);
@@ -228,7 +225,18 @@ export async function saveCheckin(input: CheckinSaveInput): Promise<CheckinDayPa
       starsAwarded,
     };
   }
-  return apiRequest<CheckinDayPayload>('/day', { method: 'PUT', body: JSON.stringify(input) });
+  const date = input.date ?? getManilaDateString();
+  try {
+    const res = await apiRequest<CheckinDayPayload>('/day', {
+      method: 'PUT',
+      body: JSON.stringify({ ...input, date }),
+    });
+    rememberOfflineDay(res);
+    return res;
+  } catch (err) {
+    if (!isNetworkFailure(err)) throw err;
+    return queueOfflineSave({ ...input, date });
+  }
 }
 
 export async function fetchCheckinYear(year: number): Promise<CheckinYearPayload> {
@@ -319,4 +327,118 @@ export function takeNightCheckinRequest(): boolean {
   } catch {
     return false;
   }
+}
+
+// -----------------------------------------------------------------------------
+// Offline check-ins (ADR-037). The last few days are kept on this device so the card
+// opens without a connection; saves made offline wait in a queue and are sent in order
+// once the phone is back online. Diary and money never work offline.
+// -----------------------------------------------------------------------------
+
+/** Also cleared on log out (src/api.ts). */
+export const OFFLINE_CHECKINS_KEY = 'chestlist_checkin_offline_v1';
+export const CHECKINS_SYNCED_EVENT = 'chestlist:checkins-synced';
+const OFFLINE_DAYS_KEPT = 3;
+
+interface OfflineState {
+  days: Record<string, CheckinDayPayload>;
+  queue: (CheckinSaveInput & { date: string })[];
+}
+
+function loadOffline(): OfflineState {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OFFLINE_CHECKINS_KEY) ?? 'null');
+    if (parsed && typeof parsed === 'object') {
+      return { days: parsed.days ?? {}, queue: Array.isArray(parsed.queue) ? parsed.queue : [] };
+    }
+  } catch {
+    // fall through
+  }
+  return { days: {}, queue: [] };
+}
+
+function saveOffline(state: OfflineState) {
+  const keep = Object.keys(state.days).sort().slice(-OFFLINE_DAYS_KEPT);
+  const days = Object.fromEntries(keep.map((d) => [d, state.days[d]]));
+  try {
+    localStorage.setItem(OFFLINE_CHECKINS_KEY, JSON.stringify({ days, queue: state.queue }));
+  } catch {
+    // storage full or blocked: offline saving just isn't available
+  }
+}
+
+function isNetworkFailure(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return err instanceof TypeError; // fetch() rejects with TypeError when there is no connection
+}
+
+function rememberOfflineDay(res: CheckinDayPayload) {
+  const state = loadOffline();
+  // A newer queued save for this day stays on top of the server copy until it syncs.
+  if (state.queue.some((q) => q.date === res.checkin.logDate)) return;
+  const { starsAwarded: _stars, offline: _o, queued: _q, ...rest } = res;
+  state.days[res.checkin.logDate] = rest;
+  saveOffline(state);
+}
+
+function offlineDay(date: string): CheckinDayPayload {
+  return (
+    loadOffline().days[date] ?? {
+      checkin: emptyCheckin(date),
+      auto: { sleepMinutes: null, deepSleepMinutes: null, steps: null, hydrationCups: null },
+      streak: { current: 0, best: 0 },
+    }
+  );
+}
+
+function queueOfflineSave(input: CheckinSaveInput & { date: string }): CheckinDayPayload {
+  const state = loadOffline();
+  const base = state.days[input.date] ?? offlineDay(input.date);
+  const next: CheckinDayPayload = {
+    ...base,
+    checkin: applyCheckinPatch(base.checkin, input, new Date().toISOString()),
+  };
+  state.days[input.date] = next;
+  state.queue.push(input);
+  saveOffline(state);
+  return { ...next, starsAwarded: 0, offline: true, queued: true };
+}
+
+export function pendingOfflineCheckins(): number {
+  return loadOffline().queue.length;
+}
+
+let flushing = false;
+
+/** Sends queued offline saves in order. Returns how many were sent. */
+export async function flushOfflineCheckins(): Promise<number> {
+  if (flushing || (await shouldUseDevDemoStore()) || !(await getBearerToken())) return 0;
+  flushing = true;
+  let sent = 0;
+  try {
+    for (;;) {
+      const state = loadOffline();
+      const next = state.queue[0];
+      if (!next) break;
+      try {
+        await apiRequest<CheckinDayPayload>('/day', { method: 'PUT', body: JSON.stringify(next) });
+      } catch (err) {
+        // Drop a save only when the server says the save itself is invalid; anything else
+        // (offline, signed out, server waking up) keeps it for the next try.
+        const invalid = err instanceof CheckinApiError && [400, 409, 422].includes(err.status);
+        if (!invalid) break;
+      }
+      const after = loadOffline();
+      after.queue = after.queue.slice(1);
+      delete after.days[next.date]; // the server copy is fetched fresh next time
+      saveOffline(after);
+      sent += 1;
+    }
+  } finally {
+    flushing = false;
+  }
+  if (sent > 0 && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(CHECKINS_SYNCED_EVENT, { detail: { sent } }));
+  }
+  return sent;
 }

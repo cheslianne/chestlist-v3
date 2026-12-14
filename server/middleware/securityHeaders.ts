@@ -29,6 +29,8 @@ export function applySecurityMiddleware(app: Express, config: ServerConfig): voi
                 'https://*.spotify.com',
                 'wss://*.spotify.com',
               ],
+              workerSrc: ["'self'"],
+              manifestSrc: ["'self'"],
               frameAncestors: ["'none'"],
               objectSrc: ["'none'"],
               baseUri: ["'self'"],

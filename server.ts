@@ -24,7 +24,20 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     // extensions: /privacy and /terms serve privacy.html and terms.html (static, no JS needed)
-    app.use(express.static(distDir, { extensions: ['html'] }));
+    app.use(
+      express.static(distDir, {
+        extensions: ['html'],
+        setHeaders: (res, filePath) => {
+          // The service worker and manifest must always be re-checked so updates reach phones.
+          if (/(sw\.js|manifest\.webmanifest)$/.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+          if (filePath.endsWith('.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json');
+          }
+        },
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });

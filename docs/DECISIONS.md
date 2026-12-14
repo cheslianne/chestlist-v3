@@ -285,3 +285,12 @@ This log is the permanent record of every product and technical decision. Do not
   3. Bedtime + wake-up fill in the sleep hours (`sleepMinutesBetween`, crosses midnight, 15 min–18 h).
   4. The Tier 2 "Infinix Android Auto-Sync" card is removed from Energy & Cycle: Huawei Health on non-Huawei Android shares no data that MacroDroid/Tasker could read. The webhook endpoint stays but is unused. Automatic sync goes through Health Service Kit (Tier 3) once Huawei approves the developer application.
   5. "Log moods in the night check-in" opens Overview on the night part (one-time session flag).
+
+### ADR-037 — Installable Web App, Shortcuts and Offline Check-ins
+- **Status:** Accepted (2026-12-14)
+- **Context:** Chestlist must work like an app on an Android phone by January 1 without a native build (the React Native app moves to 2027).
+- **Decision:**
+  1. `public/manifest.webmanifest` (standalone, terracotta theme, 192/512/maskable icons) and three home-screen shortcuts: `/?open=expense` (Finances → Budget, focuses the amount), `/?open=checkin`, `/?open=diary`.
+  2. A hand-written service worker (`public/sw.js`, registered in production only) caches **only the app's own files**: hashed `/assets` cache-first (max 80), pages network-first with the saved shell as the offline fallback, small public files stale-while-revalidate. It never caches `/api`, auth, integrations or any personal data. `sw.js` and the manifest are served `Cache-Control: no-cache`; CSP adds `worker-src` and `manifest-src 'self'`.
+  3. **Offline check-ins — a narrow exception to ADR-011.** The last 3 days of check-ins are kept on the device (`chestlist_checkin_offline_v1`) so the card opens offline; saves made offline are applied locally (`applyCheckinPatch`, shared with demo mode) and queued, then sent in order when back online or on the next app start. A queued save is dropped only when the server answers 400/409/422; offline, signed-out or 5xx keep it. The key is removed on log out. Diary and money data never go offline. Privacy Policy updated.
+  4. An "Install Chestlist" banner appears only when the browser offers installing, and can be hidden for good.

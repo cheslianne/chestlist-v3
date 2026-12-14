@@ -66,6 +66,7 @@ import {
   fetchCompanionDashboard,
 } from './services/companion';
 import { requestNightCheckin } from './services/checkins';
+import { InstallAppBanner } from './components/InstallAppBanner';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -338,6 +339,45 @@ function ChestlistApp() {
     habitsMonth,
     goalsYear,
   ]);
+
+  // Home-screen shortcuts (ADR-037): ?open=expense | checkin | diary
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get('open');
+    if (!target) return;
+    params.delete('open');
+    params.delete('source');
+    const cleanQuery = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`
+    );
+    const focusWhenReady = (id: string, tries = 40) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        el.focus();
+      } else if (tries > 0) {
+        window.setTimeout(() => focusWhenReady(id, tries - 1), 150);
+      }
+    };
+    const timer = window.setTimeout(() => {
+      if (target === 'expense') {
+        setActiveSpace('finances');
+        setFinancesSubTab('budget');
+        focusWhenReady('expense-amount');
+      } else if (target === 'checkin') {
+        setActiveSpace('overview');
+        focusWhenReady('daily-checkin');
+      } else if (target === 'diary') {
+        setActiveSpace('keepsakes');
+        setKeepsakesSubTab('diary');
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Handle Huawei Health OAuth return (?huawei=connected)
   useEffect(() => {
@@ -999,6 +1039,7 @@ function ChestlistApp() {
         onOpenCategoriesModal={() => setIsManageCategoriesOpen(true)}
         onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
       >
+        <InstallAppBanner showToast={showToast} />
         {isLoading ? (
           <div className="flex flex-col items-center justify-center min-h-[55vh] text-[var(--c-muted)]">
             <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--c-primary)]" />

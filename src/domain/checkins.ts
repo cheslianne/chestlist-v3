@@ -494,3 +494,44 @@ export function checkinMoodLabelsByDate(
   }
   return out;
 }
+
+/** The fields a check-in save may change (the server route accepts the same shape). */
+export interface CheckinPatch {
+  part: 'morning' | 'night' | 'edit';
+  sleepQuality?: number | null;
+  energy?: number | null;
+  priorities?: { text: string; done?: boolean }[];
+  emotions?: EmotionKey[];
+  criedCount?: number | null;
+  positive?: string;
+  song?: { title: string; artist: string } | null;
+  waterGlasses?: number | null;
+  screenTimeMinutes?: number | null;
+  habits?: Partial<DailyCheckin['habits']>;
+  bookTitle?: string;
+  moments?: Partial<DailyCheckin['moments']>;
+}
+
+/** Applies a save to a check-in, as the server would. Used by demo mode and offline saves. */
+export function applyCheckinPatch(current: DailyCheckin, input: CheckinPatch, now: string): DailyCheckin {
+  return {
+    ...current,
+    ...(input.sleepQuality !== undefined ? { sleepQuality: input.sleepQuality } : {}),
+    ...(input.energy !== undefined ? { energy: input.energy } : {}),
+    ...(input.priorities ? { priorities: normalizePriorities(input.priorities) } : {}),
+    ...(input.emotions
+      ? { emotions: normalizeEmotions(input.emotions.filter((e) => EMOTION_KEYS.includes(e))) }
+      : {}),
+    ...(input.criedCount !== undefined ? { criedCount: input.criedCount } : {}),
+    ...(input.positive !== undefined ? { positive: input.positive.trim() } : {}),
+    ...(input.song !== undefined ? { song: input.song } : {}),
+    ...(input.waterGlasses !== undefined ? { waterGlasses: input.waterGlasses } : {}),
+    ...(input.screenTimeMinutes !== undefined ? { screenTimeMinutes: input.screenTimeMinutes } : {}),
+    ...(input.bookTitle !== undefined ? { bookTitle: input.bookTitle.trim() } : {}),
+    habits: { ...current.habits, ...(input.habits ?? {}) },
+    moments: { ...current.moments, ...(input.moments ?? {}) },
+    morningDoneAt: current.morningDoneAt ?? (input.part === 'morning' ? now : null),
+    nightDoneAt: current.nightDoneAt ?? (input.part === 'night' ? now : null),
+    updatedAt: now,
+  };
+}

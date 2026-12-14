@@ -8423,6 +8423,12 @@ export async function updateUserTheme(theme: ThemeName): Promise<void> {
 
 export async function logOut(): Promise<void> {
   await lockNotesSession();
+  // Offline check-in copies stay on a device only while signed in (ADR-037).
+  try {
+    localStorage.removeItem('chestlist_checkin_offline_v1');
+  } catch {
+    // ignore
+  }
   if (isSupabaseConfigured) {
     try {
       const { error } = await supabase.auth.signOut();

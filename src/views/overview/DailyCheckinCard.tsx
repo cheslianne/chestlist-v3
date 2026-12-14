@@ -26,6 +26,7 @@ import {
 } from '../../domain/checkins';
 import { formatSleepDuration } from '../../domain/energy';
 import {
+  CHECKINS_SYNCED_EVENT,
   fetchCheckinDay,
   saveCheckin,
   takeNightCheckinRequest,
@@ -396,6 +397,12 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
   const today = getManilaDateString();
   const isFuture = date > today;
   const [reloadKey, setReloadKey] = useState(0);
+  // Saves made offline reach the server later; show the server's copy once they do.
+  useEffect(() => {
+    const onSynced = () => setReloadKey((k) => k + 1);
+    window.addEventListener(CHECKINS_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(CHECKINS_SYNCED_EVENT, onSynced);
+  }, []);
   const requestKey = `${date}|${reloadKey}|${syncKey}`;
   const [result, setResult] = useState<{
     key: string;
@@ -545,8 +552,10 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           'Your check-in was saved, but a habit tick did not go through. Tick it in Planner → Habits.'
         );
       }
-      onSaved?.();
-      if (res.starsAwarded) {
+      if (!res.queued) onSaved?.();
+      if (res.queued) {
+        showToast?.("Saved on this phone. It will sync when you're back online.");
+      } else if (res.starsAwarded) {
         showToast?.(
           `Night check-in done! Chesty earned +${res.starsAwarded} ★ · ${res.streak.current}-day streak 🔥`
         );
@@ -574,6 +583,11 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           <p className="text-[11px] font-semibold text-[var(--c-muted)]">
             A minute a day for your trackers and your year-end Wrapped.
           </p>
+          {data?.offline && (
+            <p role="status" className="text-[11px] font-bold text-[var(--c-primary)] mt-1">
+              You&apos;re offline. Check-ins save on this phone and sync when you&apos;re back online.
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {data && data.streak.current > 0 && (
