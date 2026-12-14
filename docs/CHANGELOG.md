@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Habit actions always visible:** edit, archive and a new delete (with confirmation and an "Archive instead" option) sit next to each habit's name in the grid and lists, instead of past day 31.
 - **Edit debts:** a pencil button on each debt opens the same form filled in (name, total, type, due date and time, reminders, notes). Payments stay as they are; the total can't go below what is already paid.
 - **Habit pick days (`ADR-041`):** daily habits can be set to only some weekdays (e.g. Sundays); they show, count and keep streaks on those days only.
 - **First-use setup (`ADR-040`):** a one-minute welcome for name, weekly budget, water goal and reminders; opens once, and again from Menu → Setup guide. Also covers Word of the year, goals, daily habits and the letter to future me, for next year when run in December. New days use the chosen water goal.

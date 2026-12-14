@@ -146,6 +146,8 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   const [editCadence, setEditCadence] = useState<HabitCadence>('daily');
   const [editWeeklyGoal, setEditWeeklyGoal] = useState(5);
   const [editDays, setEditDays] = useState<number[]>([]);
+  const [deletingHabit, setDeletingHabit] = useState<HabitRecord | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const [editArea, setEditArea] = useState<LifeArea>('growth');
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -268,6 +270,54 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
       setSavingEdit(false);
     }
   };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingHabit || deletingBusy) return;
+    setDeletingBusy(true);
+    try {
+      await deleteHabit(deletingHabit.id);
+      setDeletingHabit(null);
+      await onRefresh();
+      showToast?.('Habit deleted.');
+      window.setTimeout(() => document.getElementById('daily-habit-grid-title')?.focus(), 0);
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : 'Could not delete habit.');
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
+  const renderHabitActions = (habit: HabitRecord) => (
+    <div className="flex items-center shrink-0">
+      <button
+        type="button"
+        title="Edit habit"
+        aria-label={`Edit ${habit.title}`}
+        onClick={() => openEditHabit(habit)}
+        className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+      >
+        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        title="Archive habit"
+        aria-label={`Archive ${habit.title}`}
+        onClick={() => void handleArchiveHabit(habit.id)}
+        className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+      >
+        <Archive className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        title="Delete habit"
+        aria-label={`Delete ${habit.title}`}
+        onClick={() => setDeletingHabit(habit)}
+        className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
+      >
+        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  );
 
   const handleArchiveHabit = async (habitId: string) => {
     try {
@@ -534,26 +584,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     {h.title}
                   </p>
                 </div>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <button
-                    type="button"
-                    title="Edit habit"
-                    aria-label={`Edit ${h.title}`}
-                    onClick={() => openEditHabit(h)}
-                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Archive habit"
-                    aria-label={`Archive ${h.title}`}
-                    onClick={() => void handleArchiveHabit(h.id)}
-                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                  >
-                    <Archive className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {renderHabitActions(h)}
               </div>
               <div className="flex items-center gap-1.5">
                 {weeklyDates.map((wd, idx) => {
@@ -649,26 +680,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     {h.title}
                   </span>
                 </button>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <button
-                    type="button"
-                    title="Edit habit"
-                    aria-label={`Edit ${h.title}`}
-                    onClick={() => openEditHabit(h)}
-                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Archive habit"
-                    aria-label={`Archive ${h.title}`}
-                    onClick={() => void handleArchiveHabit(h.id)}
-                    className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                  >
-                    <Archive className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {renderHabitActions(h)}
               </li>
             );
           })}
@@ -928,7 +940,11 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           <StitchCard className="space-y-3 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                <h3
+                  id="daily-habit-grid-title"
+                  tabIndex={-1}
+                  className="text-base font-extrabold text-[var(--c-tertiary)] outline-none"
+                >
                   {MONTH_LABELS_SHORT[month - 1]} {year} Daily Habit Grid ({activeDailyHabits.length}/15)
                 </h3>
                 <p className="text-[11px] font-semibold text-[var(--c-muted)]">
@@ -972,7 +988,6 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           </th>
                         );
                       })}
-                      <th className="px-2 py-2 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -990,9 +1005,12 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                                 style={{ backgroundColor: habit.color }}
                               />
                               <div className="min-w-0">
-                                <p className="font-extrabold text-[var(--c-tertiary)] truncate max-w-[175px]">
-                                  {habit.title}
-                                </p>
+                                <div className="flex items-center gap-1">
+                                  <p className="font-extrabold text-[var(--c-tertiary)] truncate max-w-[120px] sm:max-w-[175px]">
+                                    {habit.title}
+                                  </p>
+                                  {renderHabitActions(habit)}
+                                </div>
                                 <p className="text-[10px] font-semibold text-[var(--c-muted)] tabular-numbers">
                                   {habit.daysOfWeek?.length
                                     ? describeHabitDays(habit.daysOfWeek)
@@ -1086,28 +1104,6 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                             );
                           })}
 
-                          <td className="px-2 py-2 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-0.5">
-                              <button
-                                type="button"
-                                title="Edit habit"
-                                aria-label={`Edit ${habit.title}`}
-                                onClick={() => openEditHabit(habit)}
-                                className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Archive habit"
-                                aria-label={`Archive ${habit.title}`}
-                                onClick={() => void handleArchiveHabit(habit.id)}
-                                className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
-                              >
-                                <Archive className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
                         </tr>
                       );
                     })}
@@ -1529,12 +1525,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     </StitchButton>
                     <button
                       type="button"
-                      onClick={() =>
-                        void deleteHabit(h.id).then(() => {
-                          void onRefresh();
-                          showToast?.('Habit removed permanently.');
-                        })
-                      }
+                      onClick={() => setDeletingHabit(h)}
                       aria-label={`Delete ${h.title}`}
                       className="p-2 rounded-[10px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
                     >
@@ -1652,6 +1643,58 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               </StitchButton>
             </div>
           </form>
+        </StitchDialogContent>
+      </StitchDialog>
+
+      {/* Delete Habit confirmation */}
+      <StitchDialog
+        open={Boolean(deletingHabit)}
+        onOpenChange={(open) => {
+          if (!open && !deletingBusy) setDeletingHabit(null);
+        }}
+      >
+        <StitchDialogContent className="w-[min(92vw,420px)]">
+          <StitchDialogTitle className="text-lg font-extrabold text-[var(--c-tertiary)]">
+            Delete “{deletingHabit?.title}”?
+          </StitchDialogTitle>
+          <StitchDialogDescription className="text-xs font-semibold text-[var(--c-muted)] mt-1">
+            Its ticks and streak are deleted too, and this can&apos;t be undone.
+            {deletingHabit && !deletingHabit.isArchived
+              ? ' To keep its history, archive it instead.'
+              : ''}
+          </StitchDialogDescription>
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+            <StitchButton
+              variant="outlined"
+              size="sm"
+              disabled={deletingBusy}
+              onClick={() => setDeletingHabit(null)}
+            >
+              Cancel
+            </StitchButton>
+            {deletingHabit && !deletingHabit.isArchived && (
+              <StitchButton
+                variant="secondary"
+                size="sm"
+                disabled={deletingBusy}
+                onClick={() => {
+                  const id = deletingHabit.id;
+                  setDeletingHabit(null);
+                  void handleArchiveHabit(id);
+                }}
+              >
+                Archive instead
+              </StitchButton>
+            )}
+            <StitchButton
+              size="sm"
+              disabled={deletingBusy}
+              onClick={() => void handleConfirmDelete()}
+              className="bg-[var(--c-alert)] hover:bg-[var(--c-alert)] text-white"
+            >
+              {deletingBusy ? 'Deleting…' : 'Delete'}
+            </StitchButton>
+          </div>
         </StitchDialogContent>
       </StitchDialog>
     </div>
