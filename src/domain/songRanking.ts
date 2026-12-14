@@ -50,7 +50,8 @@ const SKIP_WEIGHT = 0.25;
 const TOP_LISTENED_ARTIST_WEIGHT = 1.2;
 const OTHER_LISTENED_ARTIST_WEIGHT = 0.45;
 const TOP_TRACK_ARTIST_WEIGHT = 0.3;
-const TRENDING_BONUS = 0.8;
+/** Trending no longer boosts diary matches (it pulled love songs into unrelated entries). */
+const TRENDING_BONUS = 0;
 
 /** Lowercase primary artist without "feat." guests, so "IV of Spades ft. X" == "IV of Spades". */
 export function artistKey(artist: string): string {

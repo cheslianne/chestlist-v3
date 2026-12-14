@@ -94,6 +94,9 @@ export function createApp(options: CreateAppOptions = {}): {
 } {
   const config = options.config ?? loadServerConfig();
   const app = express();
+  // Render sits in front as one proxy hop; without this every visitor looks like the same IP
+  // and the rate limiter logs ERR_ERL_UNEXPECTED_X_FORWARDED_FOR on each request.
+  app.set('trust proxy', 1);
 
   applySecurityMiddleware(app, config);
 

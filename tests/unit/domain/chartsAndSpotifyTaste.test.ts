@@ -97,12 +97,12 @@ describe('Spotify listening taste', () => {
     expect(rankSongs(songs, signals).map((s) => s.title)).toEqual(['Best', 'Paraluman', 'Next']);
   });
 
-  it('gives trending songs a small boost', () => {
+  it('does not let trending outrank a better diary match', () => {
     const signals = buildTasteSignals({ mood: 'Happy' });
     const songs = [
       { title: 'A', artist: 'X', origin: 'ai' as const, aiRank: 0 },
       { title: 'B', artist: 'Y', origin: 'ai' as const, aiRank: 1, isTrending: true },
     ];
-    expect(rankSongs(songs, signals)[0].title).toBe('B');
+    expect(rankSongs(songs, signals)[0].title).toBe('A');
   });
 });

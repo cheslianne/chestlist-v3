@@ -1136,11 +1136,8 @@ export function createAiRouter(options: {
       `Detected Mood: ${mood} | Energy: ${effectiveEnergy}${language ? ` | Entry language: ${language}` : ''}`,
       themes.length > 0 ? `Detected Themes: ${themes.join(', ')}` : '',
       `Music scope: ${langInstruction}`,
-      trending.length > 0
-        ? `Trending in the Philippines this week (popular songs; include ones that genuinely fit, never force them):\n${trending
-            .map((t) => `${t.title} - ${t.artist}`)
-            .join('\n')}`
-        : '',
+      // Trending songs are NOT offered here: popularity pulled love songs into unrelated entries.
+      // They have their own "Trending in PH" tab.
       listeningTaste && (listeningTaste.topArtists.length > 0 || listeningTaste.topTracks.length > 0)
         ? `What this user actually plays on Spotify lately (taste hint, secondary to the entry): artists ${listeningTaste.topArtists
             .slice(0, 10)
@@ -1177,7 +1174,8 @@ export function createAiRouter(options: {
 
     const songSystemPrompt = `You are a careful music curator. Recommend exactly ${AI_CANDIDATE_COUNT} REAL, widely-streamed studio songs for a private diary entry, ordered from BEST fit to weakest.
 Rules:
-1. The entry's specific story and feelings come first. A song fits only if its actual lyrics and emotional arc match (sweet missing/kilig -> warm affectionate songs, NOT breakup songs; burnout -> gentle grounding songs; celebration -> genuinely joyful songs).
+0. First work out what the entry is ABOUT (work/OJT, school, family, friends, romance, health, money, self) and the exact feeling. Use love songs ONLY when the entry is about romance or someone the writer loves; never just because the mood is happy or sweet.
+1. The entry's specific story and feelings come first. A song fits only if its actual lyrics and emotional arc match: relief or a kind boss/teacher -> songs about relief, gratitude, breathing easy; finishing a chapter or milestone -> songs about growth, pride, moving forward; burnout -> gentle grounding songs; celebration -> genuinely joyful songs; missing someone you love -> warm affectionate songs, NOT breakup songs.
 2. Only name songs you are certain exist, with the exact official title and primary artist as listed on Apple Music/Deezer. If unsure a song exists, leave it out. No covers, karaoke, remixes or invented titles.
 3. Taste hints are tie-breakers only. At most 2 songs per artist.
 4. Follow the Music scope strictly.
