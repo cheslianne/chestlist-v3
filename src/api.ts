@@ -1550,6 +1550,13 @@ function mapTransactionRow(row: any, fallbackTx?: AccountTransaction): AccountTr
   };
 }
 
+/** Postgres foreign-key failure on transactions.subcategory_id. */
+function isSubcategoryLinkError(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(
+    error && error.code === '23503' && String(error.message || '').includes('subcategory')
+  );
+}
+
 async function insertTransactionRow(
   userId: string,
   tx: AccountTransaction,
@@ -1613,6 +1620,12 @@ async function insertTransactionRow(
   let { error } = await supabase.from('transactions').insert(extendedPayload);
   if (error && isMissingColumnError(error)) {
     ({ error } = await supabase.from('transactions').insert(basePayload));
+  }
+  if (error && isSubcategoryLinkError(error) && extendedPayload.subcategory_id) {
+    // The subcategory is not in the database: keep the expense, drop only that link.
+    ({ error } = await supabase
+      .from('transactions')
+      .insert({ ...extendedPayload, subcategory_id: null }));
   }
   if (error) {
     console.error('[Chestlist][insertTransactionRow]', error);
