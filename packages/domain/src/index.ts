@@ -4,4 +4,6 @@ export * from './dates.ts';
 export * from './budget.ts';
 export * from './savings.ts';
 export * from './debt.ts';
+export * from './debtChannels.ts';
+export * from './smsParser.ts';
 export * from './financeContracts.ts';

@@ -37,6 +37,8 @@ import type { DayPlanProposal } from '@chestlist/domain/energy';
 import type { YearlyHabitDashboard } from '@chestlist/domain/habits';
 import { useDiscreteMode } from './hooks/useDiscreteMode';
 import { useColorMode } from './hooks/useColorMode';
+import { useQueryClient } from '@tanstack/react-query';
+import { financeKeys, useFinanceSnapshot } from './hooks/useFinances';
 import {
   autoSyncHuaweiHealth,
   fetchEnergyCycleDashboard,
@@ -173,6 +175,9 @@ function ChestlistApp() {
     currentUser?.colorMode,
     currentUser?.iconPackTree
   );
+
+  const queryClient = useQueryClient();
+  useFinanceSnapshot(isAuthenticated && isSupabaseConfigured);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -364,6 +369,7 @@ function ChestlistApp() {
       // First load: show the page once the money data is in; Planner, Habits, Goals and Chesty
       // fill their cards as they arrive. Reloads after a save still wait, so callers see fresh data.
       if (!firstLoadRef.current) await lifeReloads;
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
     } catch (err) {
       console.error('[Chestlist][reloadData]', err);
       setLoadError(true);
@@ -382,6 +388,7 @@ function ChestlistApp() {
     habitsYear,
     habitsMonth,
     goalsYear,
+    queryClient,
   ]);
 
   // Home-screen shortcuts and the "+" button (ADR-037, ADR-038)
@@ -622,6 +629,7 @@ function ChestlistApp() {
   const handleConfirmLogout = async () => {
     try {
       await api.logOut();
+      queryClient.clear();
       setIsAuthenticated(false);
       setCurrentUser(null);
       setActiveSpace('overview');
