@@ -177,3 +177,12 @@ This log is the permanent record of every product and technical decision. Do not
   5. **UI & Motion Library Stack:** Use **`shadcn/ui`** (Radix UI accessible primitives) + **`Animate UI`** (open-source copy-paste animated components & icons powered by our existing `motion` `^12.23.24` dependency) + `lucide-react` inside Stitch circular medallions. Skip GSAP (redundant) and UI Lora (freemium/React Native).
   6. **Compact Optional Focus Timer:** Retain a minimal, unobtrusive Focus Timer (`Start / Pause / Reset`) tucked inside `Planner → Today` (Phase D).
 
+### ADR-026 — Render-Safe Phased Full-Stack TypeScript Modernization (Compiled Server, Strict Core, PL/pgSQL RPCs, & Hono/Monorepo Roadmap)
+- **Date:** 2026-12-14
+- **Status:** Accepted (Extends `ADR-001` & `ADR-012`)
+- **Context:** Chestlist (`chestlist-v3`) is deployed live on **Render** as a single same-origin service (`npm ci && npm run build` → `npm start`). Auditing the stack surfaced four concrete gaps: uncompiled production execution (`node server.ts`), disabled `strict` mode in `tsconfig.json`, client-side Finance mutations in `src/api.ts` lacking atomic SQL transactions, and third-party `.claude/skills/` scripts skewing GitHub's language bar with Python/Shell.
+- **Decision:** Keep full-stack TypeScript (no polyglot rewrite overhead) and execute modernization in Render-safe, zero-downtime phases:
+  1. **Phase 1 (Implemented):** Add compiled ESM server bundling (`dist-server/server.mjs` via `esbuild` wired directly into `npm run build` / `npm start` for zero Render dashboard disruption), multi-stage `Dockerfile` + `render.yaml` Blueprint, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready` + `/api/openapi.json`, atomic `SECURITY INVOKER` PL/pgSQL Finance RPCs (`20261214000100_atomic_finance_rpcs.sql`), `.gitattributes` (`linguist-vendored` on `.claude/**`), pruned/bespoke Chestlist UI/UX skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
+  2. **Phase 2 (Queued Next):** Restructure into `npm workspaces` (`packages/domain`, `apps/api`, `apps/web`), migrate Express 4 → **Hono** (end-to-end typed RPC `hc<AppType>` + Zod OpenAPI), move Finance routes onto `/api/v1/finances` invoking the PL/pgSQL RPCs, adopt **TanStack Query** in `apps/web`, and retire the remaining `src/api.ts` monolith + browser `localStorage` fallback while keeping root `npm run build` / `npm start` Render-compatible.
+
+

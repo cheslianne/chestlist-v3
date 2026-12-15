@@ -25,6 +25,9 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Strict Typecheck (server, domain, services, tests)
+        run: npm run typecheck:strict
+
       - name: Lint
         run: npm run lint
 

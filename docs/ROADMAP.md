@@ -76,6 +76,13 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
+## PLATFORM MODERNIZATION (`ADR-026` — Render-Safe Phased Rollout)
+
+- **Phase 1 (COMPLETED ✅):** Compiled ESM server bundle (`dist-server/server.mjs`), Render Blueprint (`render.yaml`) & multi-stage `Dockerfile`, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready`, `/api/openapi.json`, atomic PL/pgSQL Finance RPCs (`20261214000100_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
+- **Phase 2 (QUEUED):** `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`), Express 4 → **Hono** (end-to-end typed RPC `hc<AppType>` + Zod OpenAPI), `/api/v1/finances` backed by the PL/pgSQL RPCs, **TanStack Query** in `apps/web`, full-repo strict TS, and retiring the remaining `src/api.ts` monolith + browser `localStorage` fallback while preserving Render's root build/start contract.
+
+---
+
 ## DEFERRED — Future Recommendations (Not in Active Scope)
 
 - **Detailed Workout Logs** (exercises, sets, weight, reps) and **Meal & Calorie Logs** (`ADR-019` — explicitly deferred by user).

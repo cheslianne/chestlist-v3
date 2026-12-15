@@ -1,0 +1,15 @@
+.git
+.gitignore
+.claude
+.github
+node_modules
+dist
+dist-server
+coverage
+docs
+tests
+*.md
+.env*
+!.env.example
+.DS_Store
+*.log

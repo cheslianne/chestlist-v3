@@ -146,12 +146,12 @@ function expandWeeklyDates(
 ): string[] {
   if (!rruleRaw) return [baseDate];
 
-  const parts = Object.fromEntries(
+  const parts: Record<string, string> = Object.fromEntries(
     rruleRaw
       .toUpperCase()
       .split(';')
       .map((kv) => kv.split('='))
-      .filter((pair) => pair.length === 2)
+      .filter((pair): pair is [string, string] => pair.length === 2)
   );
 
   if (parts.FREQ !== 'WEEKLY') {
@@ -160,7 +160,7 @@ function expandWeeklyDates(
 
   const byDays = (parts.BYDAY || '')
     .split(',')
-    .map((code) => ICS_DAY_TO_JS_WEEKDAY[code.replace(/[^A-Z]/g, '')])
+    .map((code: string) => ICS_DAY_TO_JS_WEEKDAY[code.replace(/[^A-Z]/g, '')])
     .filter((d): d is number => typeof d === 'number');
 
   const targetWeekdays = byDays.length > 0 ? byDays : [getWeekdayOfDate(baseDate)];

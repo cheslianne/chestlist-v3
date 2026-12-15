@@ -47,6 +47,8 @@ import { createBookshelfRouter } from './routes/bookshelf.ts';
 import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
 import { createCompanionRouter } from './routes/companion.ts';
 import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
+import { createHealthRouter, type DatabaseReadinessCheck } from './routes/health.ts';
+import { createOpenApiRouter } from './routes/openapi.ts';
 
 export interface CreateAppOptions {
   config?: ServerConfig;
@@ -59,6 +61,7 @@ export interface CreateAppOptions {
   huaweiCloudClient?: HuaweiCloudClient;
   verifyToken?: TokenVerifier;
   verifyPassword?: PasswordVerifier;
+  checkDatabase?: DatabaseReadinessCheck;
   enableRateLimits?: boolean;
   enforceAiAuth?: boolean;
   nowFn?: () => number;
@@ -136,17 +139,8 @@ export function createApp(options: CreateAppOptions = {}): {
   app.use(createSpotifyAuthRouter(config));
 
   app.use('/api', apiLimiter);
-
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
-      geminiConfigured: Boolean(config.geminiApiKey),
-      supabaseServerConfigured: Boolean(config.supabaseUrl && config.supabaseServiceRoleKey),
-      huaweiOAuthConfigured: Boolean(config.huaweiClientId && config.huaweiClientSecret),
-      model: config.geminiPrimaryModel,
-      fallbackModel: config.geminiSecondaryModel,
-    });
-  });
+  app.use(createHealthRouter({ config, checkDatabase: options.checkDatabase }));
+  app.use(createOpenApiRouter());
 
   // Require JWT on AI endpoints in production or whenever Supabase auth is configured (allow local Dev Demo Mode when explicitly enabled)
   const devDemoEnabled = !config.isProd && process.env.VITE_ENABLE_DEMO_MODE === 'true';

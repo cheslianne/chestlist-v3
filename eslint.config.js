@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'docs/**'],
+    ignores: ['dist/**', 'dist-server/**', 'node_modules/**', 'docs/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

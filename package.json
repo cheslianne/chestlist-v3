@@ -3,13 +3,18 @@
   "private": true,
   "version": "4.0.0-alpha.1",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
-    "build": "tsc --noEmit && vite build",
+    "start": "node dist-server/server.mjs",
+    "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --target=node22 --outfile=dist-server/server.mjs",
+    "build": "tsc --noEmit && vite build && npm run build:server",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist dist-server server.js",
     "typecheck": "tsc --noEmit",
+    "typecheck:strict": "tsc -p tsconfig.strict.json --noEmit",
     "lint": "eslint src/domain src/services src/lib/photoCompress.ts src/components/ui src/components/HabitTreeIllustration.tsx src/components/CompactFocusTimer.tsx src/components/ChestyIllustration.tsx src/components/ChestyClosetModal.tsx src/layout src/hooks src/views/overview src/views/planner src/views/energy-cycle src/views/finances src/views/keepsakes server tests",
     "format:check": "prettier --check \"src/domain/**/*.ts\" \"src/services/**/*.ts\" \"src/components/ui/**/*.tsx\" \"src/layout/**/*.{ts,tsx}\" \"src/hooks/**/*.ts\" \"server/**/*.ts\" \"tests/**/*.ts\"",
     "test": "vitest run tests/unit",
