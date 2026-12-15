@@ -5,6 +5,8 @@
 -- Adds them as system rows (user_id null) with the same ids the app uses, under the
 -- existing system category of the same key. Readable by everyone through the existing
 -- "Users can read system and own subcategories" policy; no one can edit them.
+-- Also: system categories stored icon names ("Utensils", "Bus"), which screens showed
+-- as words before the label ("Utensils Food"). They become the app's emoji.
 -- =============================================================================
 
 insert into public.subcategories (id, category_id, user_id, key, label, sort_order, is_archived)
@@ -78,3 +80,13 @@ from (values
 ) as v(cat_key, id, sub_key, label, sort_order)
 join public.categories c on c.key = v.cat_key and c.user_id is null
 on conflict (id) do nothing;
+
+update public.categories c
+set icon = v.emoji
+from (values
+    ('food', '🍽️'), ('social_life', '🎉'), ('pets', '🐾'), ('transport', '🚌'),
+    ('culture', '🎬'), ('household', '🏠'), ('apparel', '👕'), ('beauty', '✨'),
+    ('health', '💊'), ('education', '📚'), ('bills', '💡'), ('gift', '🎁'),
+    ('others', '📦')
+) as v(cat_key, emoji)
+where c.user_id is null and c.key = v.cat_key and c.icon ~ '^[A-Za-z][A-Za-z0-9]*$';

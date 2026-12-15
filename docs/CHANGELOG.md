@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Category names showed an icon word** ("Utensils Food", "Bus Transport", "MoreHorizontal Others"): system categories stored icon names instead of emoji. The same migration sets their emoji, and the app shows the built-in emoji for any stored icon name.
 - **Adding an expense failed ("Something went wrong")** when a built-in subcategory was picked (e.g. Food › Beverages): those subcategories existed only in app code, so the database rejected the link. Migration `20261215000100_system_subcategories.sql` adds the 65 built-in subcategories as system rows with the same ids; if a subcategory link still fails, the expense is saved without it.
 - **Month view matches week view:** Planner activities (time blocks such as Simbang Gabi) now show in the month calendar too, with the time, alongside calendar events; up to 3 per day, then "+N more".
 - **Wallet stack view:** the card after an open card now starts below it instead of tucking under it.

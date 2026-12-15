@@ -311,6 +311,17 @@ const DEFAULT_CATEGORY_SEEDS: DefaultCategorySeed[] = [
   },
 ];
 
+/**
+ * Category icons are emoji. Older system rows stored icon names ("Utensils", "Bus"),
+ * which screens printed as words before the label; use the built-in emoji instead.
+ */
+export function categoryIconForDisplay(icon: unknown, key?: string | null): string {
+  const value = typeof icon === 'string' ? icon.trim() : '';
+  if (value && !/^[A-Za-z][A-Za-z0-9]*$/.test(value)) return value;
+  const seed = DEFAULT_CATEGORY_SEEDS.find((c) => c.key === (key ?? '').toLowerCase());
+  return seed?.icon ?? '📦';
+}
+
 export function buildDefaultCategories(): ExpenseCategory[] {
   return DEFAULT_CATEGORY_SEEDS.map((seed, idx) => ({
     id: seed.id,
@@ -2106,7 +2117,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           userId: c.user_id || null,
           key: c.key,
           label: c.label,
-          icon: c.icon || '📦',
+          icon: categoryIconForDisplay(c.icon, c.key),
           color: c.color || '#D3D3D8',
           textColor: '#3A2E33',
           sortOrder: typeof c.sort_order === 'number' ? c.sort_order : idx,
@@ -2871,10 +2882,11 @@ function mergeWithDefaultCategories(stored: ExpenseCategory[]): ExpenseCategory[
     if (!item || !item.id) continue;
     byId.set(item.id, {
       ...item,
+      icon: categoryIconForDisplay(item.icon, item.key),
       textColor: '#3A2E33',
       subcategories: Array.isArray(item.subcategories) ? item.subcategories : [],
     });
-    if (item.key) byKey.set(item.key.toLowerCase(), item);
+    if (item.key) byKey.set(item.key.toLowerCase(), byId.get(item.id)!);
   }
 
   const merged: ExpenseCategory[] = [];
