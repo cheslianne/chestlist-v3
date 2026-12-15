@@ -38,7 +38,7 @@ interface Envelope<T> {
 
 async function unwrapResponse<T>(res: Response): Promise<T> {
   const payload = (await res.json()) as Envelope<T>;
-  if (!res.ok || payload.error || payload.data === null) {
+  if (!res.ok || payload.error || payload.data == null) {
     throw new FinanceRpcError(
       payload.error?.code ?? 'REQUEST_FAILED',
       payload.error?.message ?? 'Could not complete finance request.',

@@ -21,8 +21,9 @@ export class FinanceDomainError extends Error {
     | 'OVERPAYMENT_NOT_ALLOWED'
     | 'INVALID_AMOUNT'
     | 'CONFLICT'
+    | 'RPC_NOT_DEPLOYED'
     | 'DATABASE_ERROR';
-  readonly status: 400 | 404 | 409 | 422 | 500;
+  readonly status: 400 | 404 | 409 | 422 | 500 | 501;
 
   constructor(
     code: FinanceDomainError['code'],
@@ -692,6 +693,17 @@ function mapPgError(error: { message?: string; code?: string }): FinanceDomainEr
       'INVALID_AMOUNT',
       'Amount must be greater than zero centavos.',
       422
+    );
+  }
+  if (
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    msg.includes('Could not find the function')
+  ) {
+    return new FinanceDomainError(
+      'RPC_NOT_DEPLOYED',
+      'Atomic finance SQL migration is not deployed on this database yet.',
+      501
     );
   }
   if (error.code === '23505') {

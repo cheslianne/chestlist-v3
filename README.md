@@ -29,10 +29,10 @@ Chestlist brings **money, time, habits, energy/sleep/cycle rhythm, long-term goa
 ```text
 chestlist-v3/
 ├── packages/domain/   # @chestlist/domain — Pure zero-I/O TS calculators, types & shared Zod contracts (strict: true)
-├── apps/api/          # @chestlist/api    — Hono + Zod typed RPC (/api/v1/finances, /api/docs, /api/health/ready) + BFF routers -> dist/server.mjs
+├── apps/api/          # @chestlist/api    — Hono v4 + Zod typed RPC (7 core domains, /api/docs, /api/health/ready) + Express strangler bridge -> dist/server.mjs
 ├── apps/web/          # @chestlist/web    — React 19 + Vite 8 + Tailwind v4 + TanStack Query + Hono hc<AppType> SPA
 ├── supabase/          # Versioned PostgreSQL 15+ migrations, strict RLS policies & SECURITY INVOKER PL/pgSQL ACID RPCs
-└── tests/             # 42+ unit suites + 25 integration suites (Hono app.request & Supertest)
+└── tests/             # 43+ unit suites + 25 integration suites (Hono app.request & Supertest)
 ```
 
 ```mermaid
@@ -69,9 +69,9 @@ flowchart TD
 | **Monorepo** | `npm workspaces` (`@chestlist/domain`, `@chestlist/api`, `@chestlist/web`), Strict TypeScript (`tsconfig.strict.json`) | Physical dependency boundaries between pure domain logic, backend secrets, and browser UI |
 | **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, **TanStack Query**, **Hono Typed RPC (`hc<AppType>`)**, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 5-space SPA with 5 Stitch Light + 5 Warm Dark themes, WCAG 2.1 AA contrast tokens, PWA support, and EXIF-stripping WebP compression |
 | **Domain Core** | Pure TypeScript (`packages/domain/src/*`), Zod 4 schemas, ESLint import boundary guard | 100% pure zero-I/O calculators for PHP integer centavos, weekly rollovers (`Asia/Manila`), cycle phases, habit streaks, `.ics` parsing, and shared API contracts |
-| **Backend / BFF** | Node.js 22, **Hono (`@hono/node-server`, `@hono/zod-validator`)**, Express strangler bridge, `esbuild` bundle (`apps/api/dist/server.mjs`), Helmet CSP, `express-rate-limit`, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Same-origin BFF isolating all server-only secrets, JWT verification, ACID `/api/v1/finances` RPCs, Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges, Web Push, and `/api/health/ready` |
+| **Backend / BFF** | Node.js 22, **Hono (`@hono/node-server`, `@hono/zod-validator`, `hono/body-limit`)**, Express strangler bridge, `esbuild` bundle (`apps/api/dist/server.mjs`), Helmet CSP, `express-rate-limit`, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Same-origin BFF isolating all server-only secrets, JWT verification, 7 native Hono v4 domains (ACID `/api/v1/finances`, companion, habits, compass/vision, check-ins, achievements/cravings/letters, reminders), Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges, Web Push, and `/api/health/ready` |
 | **Database & Storage** | Supabase PostgreSQL 15+, 24 versioned SQL migrations, `SECURITY INVOKER` PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic ledger transfers & overpayment-guarded debt payments (`FOR UPDATE` locks) |
-| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 67 test suites (320+ automated tests), strict core typecheck, production build gate |
+| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 68 test suites (320+ automated tests), strict core typecheck, production build gate |
 
 ---
 
@@ -104,11 +104,11 @@ The server listens on `http://localhost:3000` (serving both the Vite SPA and `/a
 ### Verification Commands
 ```bash
 npm run typecheck          # Full repository TypeScript check
-npm run typecheck:strict   # Strict mode (strict: true) across server/, src/domain/, src/services/
+npm run typecheck:strict   # Strict mode (strict: true) across packages/domain, apps/api, web services, tests
 npm run lint               # ESLint + pure domain boundary enforcement
-npm run test               # 20 unit test suites (domain math, crypto, PIN)
-npm run test:integration   # End-to-end API, auth, PIN lockout, encryption & isolation tests
-npm run build              # Production Vite SPA (dist/) + compiled Node server (dist-server/server.mjs)
+npm run test               # 43 unit test suites (domain math, SMS parser, crypto, PIN)
+npm run test:integration   # 25 integration suites (Hono app.request, Supertest, auth, PIN lockout, encryption & isolation)
+npm run build              # Production Vite SPA (dist/) + compiled Node server (apps/api/dist/server.mjs)
 ```
 
 ---

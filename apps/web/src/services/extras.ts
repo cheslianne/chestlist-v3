@@ -4,6 +4,7 @@
 
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { getAuthHeaders, rpcClient, unwrapRpcEnvelope } from '../lib/rpc';
 import { getManilaDateString } from '@chestlist/domain/dates';
 import {
   canWriteLetterFor,
@@ -36,26 +37,6 @@ async function getBearerToken(): Promise<string | null> {
 
 async function isDemoMode(): Promise<boolean> {
   return isDevDemoModeEnabled() && !(await getBearerToken());
-}
-
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getBearerToken();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`/api/v1${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: { ...headers, ...(init.headers || {}) },
-  });
-  let payload: { data?: T | null; error?: { message?: string } | null } = {};
-  try {
-    payload = (await res.json()) as typeof payload;
-  } catch {
-    payload = {};
-  }
-  if (!res.ok || !payload.data)
-    throw new Error(payload.error?.message || 'Something went wrong. Please try again.');
-  return payload.data;
 }
 
 // ---------------- demo store ----------------
@@ -110,7 +91,10 @@ export async function listAchievements(): Promise<Achievement[]> {
   if (await isDemoMode()) {
     return [...loadDemo().achievements].sort((a, b) => b.achievedOn.localeCompare(a.achievedOn));
   }
-  return (await api<{ achievements: Achievement[] }>('/achievements')).achievements;
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.achievements.$get(undefined, { headers });
+  const data = await unwrapRpcEnvelope<{ achievements: Achievement[] }>(res);
+  return data.achievements;
 }
 
 export async function saveAchievement(draft: AchievementDraft, id?: string): Promise<Achievement> {
@@ -128,14 +112,12 @@ export async function saveAchievement(draft: AchievementDraft, id?: string): Pro
     saveDemo(s);
     return saved;
   }
-  const res = await api<{ achievement: Achievement }>(
-    id ? `/achievements/${id}` : '/achievements',
-    {
-      method: id ? 'PUT' : 'POST',
-      body: JSON.stringify(draft),
-    }
-  );
-  return res.achievement;
+  const headers = await getAuthHeaders();
+  const res = id
+    ? await rpcClient.api.v1.achievements[':id'].$put({ param: { id }, json: draft }, { headers })
+    : await rpcClient.api.v1.achievements.$post({ json: draft }, { headers });
+  const data = await unwrapRpcEnvelope<{ achievement: Achievement }>(res);
+  return data.achievement;
 }
 
 export async function removeAchievement(id: string): Promise<void> {
@@ -145,7 +127,9 @@ export async function removeAchievement(id: string): Promise<void> {
     saveDemo(s);
     return;
   }
-  await api(`/achievements/${id}`, { method: 'DELETE' });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.achievements[':id'].$delete({ param: { id } }, { headers });
+  await unwrapRpcEnvelope<{ deleted: boolean }>(res);
 }
 
 // ---------------- Cravings ----------------
@@ -161,7 +145,9 @@ export async function listCravings(
       totals: computeCravingTotals(all, year),
     };
   }
-  return api(`/cravings?year=${year}`);
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.cravings.$get({ query: { year: String(year) } }, { headers });
+  return unwrapRpcEnvelope<{ cravings: Craving[]; totals: CravingTotals }>(res);
 }
 
 export async function addCraving(item: string, price: number): Promise<Craving> {
@@ -180,12 +166,10 @@ export async function addCraving(item: string, price: number): Promise<Craving> 
     saveDemo(s);
     return c;
   }
-  return (
-    await api<{ craving: Craving }>('/cravings', {
-      method: 'POST',
-      body: JSON.stringify({ item, price }),
-    })
-  ).craving;
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.cravings.$post({ json: { item, price } }, { headers });
+  const data = await unwrapRpcEnvelope<{ craving: Craving }>(res);
+  return data.craving;
 }
 
 export async function decideCraving(id: string, status: CravingStatus): Promise<Craving> {
@@ -198,12 +182,13 @@ export async function decideCraving(id: string, status: CravingStatus): Promise<
     saveDemo(s);
     return s.cravings.find((c) => c.id === id)!;
   }
-  return (
-    await api<{ craving: Craving }>(`/cravings/${id}/decision`, {
-      method: 'PUT',
-      body: JSON.stringify({ status }),
-    })
-  ).craving;
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.cravings[':id'].decision.$put(
+    { param: { id }, json: { status } },
+    { headers }
+  );
+  const data = await unwrapRpcEnvelope<{ craving: Craving }>(res);
+  return data.craving;
 }
 
 export async function removeCraving(id: string): Promise<void> {
@@ -213,7 +198,9 @@ export async function removeCraving(id: string): Promise<void> {
     saveDemo(s);
     return;
   }
-  await api(`/cravings/${id}`, { method: 'DELETE' });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.cravings[':id'].$delete({ param: { id } }, { headers });
+  await unwrapRpcEnvelope<{ deleted: boolean }>(res);
 }
 
 // ---------------- Letter to future me (ADR-032) ----------------
@@ -239,7 +226,12 @@ export async function fetchLetter(year: number): Promise<FutureLetterStatus> {
       wordCount: l && isOpen ? countWords(l.body) : null,
     };
   }
-  return api<FutureLetterStatus>(`/letters/${year}`);
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.letters[':year'].$get(
+    { param: { year: String(year) } },
+    { headers }
+  );
+  return unwrapRpcEnvelope<FutureLetterStatus>(res);
 }
 
 export async function sealLetter(year: number, body: string): Promise<FutureLetterStatus> {
@@ -256,8 +248,10 @@ export async function sealLetter(year: number, body: string): Promise<FutureLett
     localStorage.setItem(DEMO_LETTER_KEY, JSON.stringify(letters));
     return fetchLetter(year);
   }
-  return api<FutureLetterStatus>(`/letters/${year}`, {
-    method: 'PUT',
-    body: JSON.stringify({ body }),
-  });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.letters[':year'].$put(
+    { param: { year: String(year) }, json: { body } },
+    { headers }
+  );
+  return unwrapRpcEnvelope<FutureLetterStatus>(res);
 }

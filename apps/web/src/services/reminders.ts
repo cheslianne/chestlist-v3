@@ -4,6 +4,7 @@
  */
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { getAuthHeaders, rpcClient, unwrapRpcEnvelope } from '../lib/rpc';
 import {
   DEFAULT_REMINDER_SETTINGS,
   normalizeReminderSettings,
@@ -30,27 +31,6 @@ async function isDemo(): Promise<boolean> {
   return isDevDemoModeEnabled() && !(await token());
 }
 
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const t = await token();
-  const res = await fetch(`/api/v1/reminders${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(t ? { Authorization: `Bearer ${t}` } : {}),
-      ...(init.headers || {}),
-    },
-  });
-  const payload = (await res.json().catch(() => ({}))) as {
-    data?: T;
-    error?: { message?: string } | null;
-  };
-  if (!res.ok || !payload.data) {
-    throw new Error(payload.error?.message || 'Could not reach reminders right now.');
-  }
-  return payload.data;
-}
-
 export async function fetchReminders(): Promise<RemindersInfo> {
   if (await isDemo()) {
     let saved: unknown;
@@ -66,7 +46,9 @@ export async function fetchReminders(): Promise<RemindersInfo> {
       demo: true,
     };
   }
-  return api<RemindersInfo>('');
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.reminders.$get(undefined, { headers });
+  return unwrapRpcEnvelope<RemindersInfo>(res, 'Could not reach reminders right now.');
 }
 
 export async function saveReminderSettings(settings: ReminderSettings): Promise<ReminderSettings> {
@@ -79,11 +61,16 @@ export async function saveReminderSettings(settings: ReminderSettings): Promise<
     }
     return clean;
   }
-  const res = await api<{ settings: ReminderSettings }>('/settings', {
-    method: 'PUT',
-    body: JSON.stringify(clean),
-  });
-  return res.settings;
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.reminders.settings.$put(
+    { json: clean as unknown as Record<string, unknown> },
+    { headers }
+  );
+  const data = await unwrapRpcEnvelope<{ settings: ReminderSettings }>(
+    res,
+    'Could not reach reminders right now.'
+  );
+  return data.settings;
 }
 
 /** What this phone/browser supports and has allowed. */
@@ -151,23 +138,40 @@ export async function turnOnThisDevice(publicKey: string): Promise<void> {
       applicationServerKey: keyBytes(publicKey) as BufferSource,
     }));
   const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
-  await api('/subscribe', {
-    method: 'POST',
-    body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys, deviceLabel: deviceLabel() }),
-  });
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+    throw new Error('This device could not be added.');
+  }
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.reminders.subscribe.$post(
+    {
+      json: {
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+        deviceLabel: deviceLabel(),
+      },
+    },
+    { headers }
+  );
+  await unwrapRpcEnvelope<{ ok: boolean }>(res, 'Could not reach reminders right now.');
 }
 
 export async function turnOffThisDevice(): Promise<void> {
   const reg = await registration();
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
-  await api('/unsubscribe', {
-    method: 'POST',
-    body: JSON.stringify({ endpoint: sub.endpoint }),
-  }).catch(() => undefined);
+  const headers = await getAuthHeaders();
+  await rpcClient.api.v1.reminders.unsubscribe
+    .$post({ json: { endpoint: sub.endpoint } }, { headers })
+    .then((res) => unwrapRpcEnvelope<{ ok: boolean }>(res))
+    .catch(() => undefined);
   await sub.unsubscribe().catch(() => undefined);
 }
 
 export async function sendTestReminder(): Promise<{ devices: number; delivered: number }> {
-  return api('/test', { method: 'POST', body: '{}' });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.reminders.test.$post(undefined, { headers });
+  return unwrapRpcEnvelope<{ devices: number; delivered: number }>(
+    res,
+    'Could not reach reminders right now.'
+  );
 }

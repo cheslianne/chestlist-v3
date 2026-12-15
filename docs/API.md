@@ -1,9 +1,9 @@
 # API Contracts
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-15
 
-Single source of truth for Express HTTP endpoints and atomic database operations.
+Single source of truth for Hono v4 + Express strangler HTTP endpoints and atomic database operations.
 
 ---
 
@@ -25,12 +25,13 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 
 ---
 
-## 2. Live v3 Endpoints (`server.ts` — Harden with JWT + Rate Limit in P0)
+## 2. Live Hono v4 Core & Legacy Strangler Endpoints (`apps/api/src/`)
 
 - **`GET /api/health`** (Public, Hono): `{ ok, runtime, geminiConfigured, supabaseServerConfigured, huaweiOAuthConfigured, model, fallbackModel }`
 - **`GET /api/health/ready`** (Public, Hono): Verifies authenticated 2xx Supabase PostgREST reachability and required production encryption configuration (`200 ready` / `503 degraded`).
 - **`GET /api/openapi.json`** & **`GET /api/docs`** (Public, Hono): OpenAPI 3.1.0 machine-readable contract and interactive Scalar API Explorer.
 - **`/api/v1/finances/*`** (JWT, Hono + Zod + Typed RPC `hc<AppType>`): `GET /snapshot`, `POST /accounts`, `POST /accounts/:id/balance` (`adjust_account_balance_atomic`), `POST /transactions`, `DELETE /transactions/:id`, `PUT /budget`, `POST /goals`, `POST /goals/:id/deposits` (`record_goal_deposit_atomic`), `POST /debts`, `POST /debts/:id/payments` (`record_debt_payment_atomic` enforcing `R-17`).
+- **`/api/v1/companion/*`**, **`/api/v1/habits/*`**, **`/api/v1/compass/*` & `/api/v1/vision/:year`**, **`/api/v1/checkins/*`**, **`/api/v1/achievements/*` & `/api/v1/cravings/*` & `/api/v1/letters/:year`**, and **`/api/v1/reminders/*`** (Hono v4 + Zod + `64 KB` `bodyLimit` + Typed RPC `hc<AppType>`): Migrated off Express in Phase 2B with full backward-compatible envelopes and `X-Cron-Token` protection on `POST /api/v1/reminders/run`.
 - **`POST /api/categorize-expense`** (JWT, `30/min`, daily cap `50`): Gemini structured JSON classification against user's active category/subcategory list (never invents keys).
 - **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Low-latency Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection (minimal thinking + `220`-token cap, optionally adapted with user's `personalContext`). Called directly on Express `/api/analyze-note` to avoid cold-start Edge Function round-trips.
 - **`POST /api/recommend-songs`** (JWT, `15/min`): Accepts `songLanguagePreference` (`All`/`Mixed` wide Global Mix, `OPM`, `Western`/English, `Korean`, `Chinese`, `Japanese`), `tasteProfile`, `likedSongs`, `dislikedSongs`, and `excludeTitles`; recommends 6 real multilingual studio songs matching emotional subtext + personal taste via low-latency Gemini AI (minimal thinking + 2-minute response cache + 24-hour track resolution cache + parallel `1.8s` Apple iTunes & Deezer lookups filtering out karaoke/covers/lullabies) with real album art, playable 30-second audio `previewUrl`, and `externalUrl`.

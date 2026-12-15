@@ -17,8 +17,15 @@ export function buildOpenApiSpec() {
     ],
     tags: [
       { name: 'Health', description: 'Liveness and readiness probes' },
-      { name: 'Finances', description: 'Hono + Zod ACID ledger, wallets, savings goals, and debt payments (PL/pgSQL RPCs)' },
-      { name: 'AI', description: 'Gemini/Groq expense categorization, diary mood reading, and song discovery' },
+      {
+        name: 'Finances',
+        description:
+          'Hono + Zod ACID ledger, wallets, savings goals, and debt payments (PL/pgSQL RPCs)',
+      },
+      {
+        name: 'AI',
+        description: 'Gemini/Groq expense categorization, diary mood reading, and song discovery',
+      },
       { name: 'Diary', description: 'Server PIN-locked AES-256-GCM encrypted diary (ADR-006)' },
       {
         name: 'Planner',
@@ -275,9 +282,65 @@ export function buildOpenApiSpec() {
         get: {
           tags: ['Companion'],
           summary:
-            'Fetch Chesty companion evolution state, append-only Stars balance, and closet inventory',
+            'Fetch Chesty companion evolution state, append-only Stars balance, and closet inventory (Hono RPC)',
           security: [{ bearerAuth: [] }],
           responses: { '200': { description: 'Companion state' } },
+        },
+      },
+      '/api/v1/compass/goals': {
+        get: {
+          tags: ['Habits & Compass'],
+          summary: 'Fetch 6-Area Life Compass items, yearly goals, and Word of the Year (Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Compass and goals payload' } },
+        },
+      },
+      '/api/v1/checkins/day': {
+        get: {
+          tags: ['Planner'],
+          summary: 'Fetch daily morning/night check-in, auto-synced metrics, and streak (Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Daily check-in payload' } },
+        },
+        put: {
+          tags: ['Planner'],
+          summary:
+            'Save morning, night, or edited daily check-in with Planner/Energy sync (Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Saved daily check-in payload' } },
+        },
+      },
+      '/api/v1/achievements': {
+        get: {
+          tags: ['Companion'],
+          summary: 'List personal achievement shelf items (Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Achievements list' } },
+        },
+      },
+      '/api/v1/cravings': {
+        get: {
+          tags: ['Finances'],
+          summary: 'List cravings vs buys with annual resisted/bought totals (Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Cravings list and totals' } },
+        },
+      },
+      '/api/v1/letters/{year}': {
+        get: {
+          tags: ['Companion'],
+          summary: 'Check or read sealed letter to future self (body opens Dec 1, Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Future letter status' } },
+        },
+      },
+      '/api/v1/reminders': {
+        get: {
+          tags: ['Integrations'],
+          summary:
+            'Fetch Web Push reminder settings, VAPID public key, and subscribed device count (Hono RPC)',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: 'Reminders configuration' } },
         },
       },
       '/api/v1/finances/snapshot': {
@@ -295,25 +358,37 @@ export function buildOpenApiSpec() {
       '/api/v1/finances/accounts': {
         post: {
           tags: ['Finances'],
-          summary: 'Create a manual wallet account (bank, ewallet, digital_bank, cash_stash; last4 max)',
+          summary:
+            'Create a manual wallet account (bank, ewallet, digital_bank, cash_stash; last4 max)',
           security: [{ bearerAuth: [] }],
-          responses: { '201': { description: 'Account created' }, '400': { description: 'Validation error' } },
+          responses: {
+            '201': { description: 'Account created' },
+            '400': { description: 'Validation error' },
+          },
         },
       },
       '/api/v1/finances/accounts/{id}/balance': {
         post: {
           tags: ['Finances'],
-          summary: 'Atomically confirm or adjust account balance via adjust_account_balance_atomic RPC (R-2)',
+          summary:
+            'Atomically confirm or adjust account balance via adjust_account_balance_atomic RPC (R-2)',
           security: [{ bearerAuth: [] }],
-          responses: { '200': { description: 'Adjusted balance delta' }, '404': { description: 'Account not found' } },
+          responses: {
+            '200': { description: 'Adjusted balance delta' },
+            '404': { description: 'Account not found' },
+          },
         },
       },
       '/api/v1/finances/transactions': {
         post: {
           tags: ['Finances'],
-          summary: 'Record an integer-centavo transaction with optional Idempotency-Key deduplication',
+          summary:
+            'Record an integer-centavo transaction with optional Idempotency-Key deduplication',
           security: [{ bearerAuth: [] }],
-          responses: { '201': { description: 'Transaction created' }, '400': { description: 'Validation error' } },
+          responses: {
+            '201': { description: 'Transaction created' },
+            '400': { description: 'Validation error' },
+          },
         },
       },
       '/api/v1/finances/budget': {
@@ -330,7 +405,10 @@ export function buildOpenApiSpec() {
           summary:
             'Record an atomic Alkansya savings deposit via record_goal_deposit_atomic RPC (with cross-account transfer & idempotency)',
           security: [{ bearerAuth: [] }],
-          responses: { '201': { description: 'Deposit recorded' }, '404': { description: 'Goal not found' } },
+          responses: {
+            '201': { description: 'Deposit recorded' },
+            '404': { description: 'Goal not found' },
+          },
         },
       },
       '/api/v1/finances/debts/{id}/payments': {

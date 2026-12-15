@@ -276,11 +276,27 @@ describe('Integration: Hono /api/v1/finances RPC, ACID Ledger, Transfers & Idemp
     expect(adjBody.data.adjustmentTransactionId).toBeTruthy();
   });
 
-  it('serves interactive Scalar OpenAPI documentation at /api/docs', async () => {
-    const { app } = setupFinanceTestApp();
+  it('serves interactive Scalar OpenAPI documentation at /api/docs and enforces 64KB JSON bodyLimit on Hono routes', async () => {
+    const { app, honoApp } = setupFinanceTestApp();
     const res = await request(app).get('/api/docs');
     expect(res.status).toBe(200);
     expect(res.text).toContain('/api/openapi.json');
     expect(res.text).toContain('@scalar/api-reference');
+
+    const oversizedPayload = JSON.stringify({
+      name: 'Oversized',
+      type: 'ewallet',
+      nickname: 'x'.repeat(70 * 1024),
+    });
+    const tooBig = await honoApp.request('/api/v1/finances/accounts', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer token-user-a',
+        'Content-Type': 'application/json',
+      },
+      body: oversizedPayload,
+    });
+    expect(tooBig.status).toBe(413);
+    expect((await tooBig.json()).error.code).toBe('PAYLOAD_TOO_LARGE');
   });
 });

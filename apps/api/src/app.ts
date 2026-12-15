@@ -1,5 +1,6 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
+import { getRequestListener } from '@hono/node-server';
 import { loadServerConfig, type ServerConfig } from './config.ts';
 import { applySecurityMiddleware } from './middleware/securityHeaders.ts';
 import { createRateLimiters } from './middleware/rateLimit.ts';
@@ -14,11 +15,7 @@ import {
   SupabaseNotesStore,
   type NotesSecurityStore,
 } from './services/notesStore.ts';
-import {
-  InMemoryLifeStore,
-  SupabaseLifeStore,
-  type LifeStore,
-} from './services/lifeStore.ts';
+import { InMemoryLifeStore, SupabaseLifeStore, type LifeStore } from './services/lifeStore.ts';
 import {
   InMemoryGrowthStore,
   SupabaseGrowthStore,
@@ -34,47 +31,45 @@ import {
   SupabasePhaseFStore,
   type PhaseFStore,
 } from './services/phaseFStore.ts';
-import { createNotesRouter, type PasswordVerifier } from './routes/notes.ts';
-import { createAiRouter } from './routes/ai.ts';
-import {
-  createEnergyCycleRouter,
-  type HuaweiScreenshotExtractor,
-} from './routes/energyCycle.ts';
-import { createPlannerRouter } from './routes/planner.ts';
-import type { CalendarFeedFetcher } from './services/calendarFeed.ts';
-import {
-  liveGoogleCalendarClient,
-  type GoogleCalendarApiClient,
-} from './services/googleCalendarApi.ts';
-import { createHabitsRouter } from './routes/habits.ts';
-import { createCompassRouter } from './routes/compass.ts';
-import { createBookshelfRouter } from './routes/bookshelf.ts';
-import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
-import { createCompanionRouter } from './routes/companion.ts';
-import { createCheckinsRouter } from './routes/checkins.ts';
-import { createExtrasRouter } from './routes/extras.ts';
-import { createRemindersRouter } from './routes/reminders.ts';
 import {
   InMemoryReminderStore,
   SupabaseReminderStore,
   type ReminderStore,
 } from './services/reminderStore.ts';
 import { createWebPushSender, type PushSender } from './services/pushSender.ts';
-import { InMemoryExtrasStore, SupabaseExtrasStore, type ExtrasStore } from './services/extrasStore.ts';
+import {
+  InMemoryExtrasStore,
+  SupabaseExtrasStore,
+  type ExtrasStore,
+} from './services/extrasStore.ts';
 import {
   InMemoryCheckinStore,
   SupabaseCheckinStore,
   type CheckinStore,
 } from './services/checkinStore.ts';
-import { getRequestListener } from '@hono/node-server';
-import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
-import type { DatabaseReadinessCheck } from './routes/health.ts';
-import { createHonoApp, type HonoAppType } from './hono/app.ts';
 import {
   InMemoryFinanceStore,
   SupabaseFinanceStore,
   type FinanceStore,
 } from './services/financeStore.ts';
+import type { CalendarFeedFetcher } from './services/calendarFeed.ts';
+import {
+  liveGoogleCalendarClient,
+  type GoogleCalendarApiClient,
+} from './services/googleCalendarApi.ts';
+import { createNotesRouter, type PasswordVerifier } from './routes/notes.ts';
+import { createAiRouter } from './routes/ai.ts';
+import { createEnergyCycleRouter, type HuaweiScreenshotExtractor } from './routes/energyCycle.ts';
+import { createPlannerRouter } from './routes/planner.ts';
+import { createBookshelfRouter } from './routes/bookshelf.ts';
+import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
+import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
+import {
+  createHonoApp,
+  isHonoOwnedPath,
+  type DatabaseReadinessCheck,
+  type HonoAppType,
+} from './hono/app.ts';
 
 export interface CreateAppOptions {
   /** Google Calendar iCal downloader (tests inject a fake; defaults to calendar.google.com). */
@@ -123,8 +118,8 @@ export function createApp(options: CreateAppOptions = {}): {
 
   applySecurityMiddleware(app, config);
 
-  // Enforce strict 64kb JSON limit everywhere except dedicated upload routes and Hono-owned routes
-  // (Hono reads the raw request stream directly through @hono/zod-validator).
+  // Enforce strict 64kb JSON limit on Express routes; skip dedicated upload routes and Hono-owned
+  // routes (Hono enforces its own 64kb bodyLimit and parses the raw stream via @hono/zod-validator).
   const standardJsonParser = express.json({ limit: '64kb' });
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (
@@ -132,7 +127,7 @@ export function createApp(options: CreateAppOptions = {}): {
       req.path === '/api/v1/energy-cycle/import-huawei-json' ||
       req.path === '/api/v1/planner/import-ics' ||
       req.path === '/api/v1/bookshelf/photos' ||
-      req.path.startsWith('/api/v1/finances')
+      isHonoOwnedPath(req.path)
     ) {
       next();
       return;
@@ -187,8 +182,7 @@ export function createApp(options: CreateAppOptions = {}): {
     (config.supabaseUrl && config.supabaseServiceRoleKey
       ? new SupabaseReminderStore(config)
       : new InMemoryReminderStore());
-  const pushSender: PushSender =
-    options.pushSender ?? createWebPushSender(reminderStore, config);
+  const pushSender: PushSender = options.pushSender ?? createWebPushSender(reminderStore, config);
   const extrasStore: ExtrasStore =
     options.extrasStore ??
     (config.supabaseUrl && config.supabaseServiceRoleKey
@@ -207,8 +201,16 @@ export function createApp(options: CreateAppOptions = {}): {
   const honoApp = createHonoApp({
     config,
     financeStore,
+    phaseFStore,
+    extrasStore,
+    reminderStore,
+    pushSender,
+    checkinStore,
+    lifeStore,
+    growthStore,
     verifyToken,
     checkDatabase: options.checkDatabase,
+    remindersNow: options.remindersNow,
   });
   const honoHandler = getRequestListener(honoApp.fetch);
 
@@ -217,16 +219,10 @@ export function createApp(options: CreateAppOptions = {}): {
 
   app.use('/api', apiLimiter);
 
-  // Route Hono-owned endpoints (Health, Readiness, OpenAPI 3.1, Scalar Docs, & typed /api/v1/finances RPC)
+  // Route Hono-owned endpoints (Health, Readiness, OpenAPI 3.1, Scalar Docs, Finances, Companion,
+  // Habits, Compass/Vision, Daily Check-ins, Achievements/Cravings/Letters, & Reminders)
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (
-      req.path === '/api/health' ||
-      req.path === '/api/health/ready' ||
-      req.path === '/api/openapi.json' ||
-      req.path === '/api/docs' ||
-      req.path === '/api/v1/finances' ||
-      req.path.startsWith('/api/v1/finances/')
-    ) {
+    if (isHonoOwnedPath(req.path)) {
       if (req.path === '/api/docs') {
         res.setHeader(
           'Content-Security-Policy',
@@ -239,7 +235,7 @@ export function createApp(options: CreateAppOptions = {}): {
     next();
   });
 
-  // Require JWT on AI endpoints in production or whenever Supabase auth is configured (allow local Dev Demo Mode when explicitly enabled)
+  // Legacy Express strangler routers (to be retired in Phase 2C): AI, Notes, Energy/Cycle, Bookshelf, Huawei, Planner
   const devDemoEnabled = !config.isProd && process.env.VITE_ENABLE_DEMO_MODE === 'true';
   const shouldProtectAi =
     options.enforceAiAuth ??
@@ -280,15 +276,6 @@ export function createApp(options: CreateAppOptions = {}): {
   );
 
   app.use(
-    '/api/v1/habits',
-    createHabitsRouter({
-      growthStore,
-      lifeStore,
-      authJwt,
-    })
-  );
-
-  app.use(
     '/api/v1/bookshelf',
     createBookshelfRouter({
       store: bookshelfStore,
@@ -304,45 +291,6 @@ export function createApp(options: CreateAppOptions = {}): {
       lifeStore,
       authJwt,
       huaweiClient: options.huaweiCloudClient,
-    })
-  );
-
-  app.use(
-    '/api/v1/companion',
-    createCompanionRouter({
-      store: phaseFStore,
-      authJwt,
-    })
-  );
-
-  // Daily check-ins + year grids (ADR-030)
-  app.use(
-    '/api/v1/checkins',
-    createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, growthStore, authJwt })
-  );
-
-  // Push reminders (ADR-039)
-  app.use(
-    '/api/v1',
-    createRemindersRouter({
-      store: reminderStore,
-      sender: pushSender,
-      checkinStore,
-      lifeStore,
-      phaseFStore,
-      authJwt,
-      now: options.remindersNow,
-    })
-  );
-
-  // Achievements + cravings vs buys (ADR-031)
-  app.use('/api/v1', createExtrasRouter({ store: extrasStore, authJwt }));
-
-  app.use(
-    '/api/v1',
-    createCompassRouter({
-      growthStore,
-      authJwt,
     })
   );
 
@@ -382,4 +330,3 @@ export function createApp(options: CreateAppOptions = {}): {
     phaseFStore,
   };
 }
-

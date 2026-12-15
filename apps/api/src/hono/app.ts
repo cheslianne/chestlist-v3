@@ -1,16 +1,68 @@
 import { Hono } from 'hono';
 import type { ServerConfig } from '../config.ts';
 import type { TokenVerifier } from '../middleware/authJwt.ts';
-import type { DatabaseReadinessCheck } from '../routes/health.ts';
 import { buildOpenApiSpec } from '../routes/openapi.ts';
+import type { CheckinStore } from '../services/checkinStore.ts';
+import type { ExtrasStore } from '../services/extrasStore.ts';
 import type { FinanceStore } from '../services/financeStore.ts';
+import type { GrowthStore } from '../services/growthStore.ts';
+import type { LifeStore } from '../services/lifeStore.ts';
+import type { PhaseFStore } from '../services/phaseFStore.ts';
+import type { PushSender } from '../services/pushSender.ts';
+import type { ReminderStore } from '../services/reminderStore.ts';
+import { createJsonBodyLimitMiddleware } from './middleware.ts';
+import { createHonoCheckinsRouter } from './routes/checkins.ts';
+import { createHonoCompanionRouter } from './routes/companion.ts';
+import { createHonoCompassRouter } from './routes/compass.ts';
+import { createHonoExtrasRouter } from './routes/extras.ts';
 import { createHonoFinancesRouter } from './routes/finances.ts';
+import { createHonoHabitsRouter } from './routes/habits.ts';
+import { createHonoRemindersRouter } from './routes/reminders.ts';
+
+export type DatabaseReadinessCheck = () => Promise<boolean>;
 
 export interface CreateHonoAppOptions {
   config: ServerConfig;
   financeStore: FinanceStore;
+  phaseFStore: PhaseFStore;
+  extrasStore: ExtrasStore;
+  reminderStore: ReminderStore;
+  pushSender: PushSender;
+  checkinStore: CheckinStore;
+  lifeStore: LifeStore;
+  growthStore: GrowthStore;
   verifyToken: TokenVerifier;
   checkDatabase?: DatabaseReadinessCheck;
+  remindersNow?: () => Date;
+}
+
+const HONO_EXACT_PATHS = new Set([
+  '/api/health',
+  '/api/health/ready',
+  '/api/openapi.json',
+  '/api/docs',
+]);
+
+const HONO_V1_PREFIXES = [
+  '/api/v1/finances',
+  '/api/v1/companion',
+  '/api/v1/reminders',
+  '/api/v1/habits',
+  '/api/v1/checkins',
+  '/api/v1/achievements',
+  '/api/v1/cravings',
+  '/api/v1/letters',
+  '/api/v1/compass',
+  '/api/v1/vision',
+] as const;
+
+/**
+ * Single source of truth for routing requests to Hono v4 and bypassing Express's
+ * JSON body parser so Hono owns stream parsing, body limits, and Zod validation.
+ */
+export function isHonoOwnedPath(reqPath: string): boolean {
+  if (HONO_EXACT_PATHS.has(reqPath)) return true;
+  return HONO_V1_PREFIXES.some((prefix) => reqPath === prefix || reqPath.startsWith(`${prefix}/`));
 }
 
 function createDefaultDatabaseCheck(config: ServerConfig): DatabaseReadinessCheck {
@@ -60,12 +112,46 @@ const SCALAR_DOCS_HTML = `<!doctype html>
 </html>`;
 
 export function createHonoApp(options: CreateHonoAppOptions) {
-  const { config, financeStore, verifyToken } = options;
+  const {
+    config,
+    financeStore,
+    phaseFStore,
+    extrasStore,
+    reminderStore,
+    pushSender,
+    checkinStore,
+    lifeStore,
+    growthStore,
+    verifyToken,
+    remindersNow,
+  } = options;
   const verifyDb = options.checkDatabase ?? createDefaultDatabaseCheck(config);
   const openApiSpec = buildOpenApiSpec();
+
   const financesRouter = createHonoFinancesRouter({ store: financeStore, verifyToken });
+  const companionRouter = createHonoCompanionRouter({ store: phaseFStore, verifyToken });
+  const extrasRouter = createHonoExtrasRouter({ store: extrasStore, verifyToken });
+  const remindersRouter = createHonoRemindersRouter({
+    store: reminderStore,
+    sender: pushSender,
+    checkinStore,
+    lifeStore,
+    phaseFStore,
+    verifyToken,
+    now: remindersNow,
+  });
+  const habitsRouter = createHonoHabitsRouter({ growthStore, lifeStore, verifyToken });
+  const compassRouter = createHonoCompassRouter({ growthStore, verifyToken });
+  const checkinsRouter = createHonoCheckinsRouter({
+    checkinStore,
+    lifeStore,
+    phaseFStore,
+    growthStore,
+    verifyToken,
+  });
 
   const app = new Hono()
+    .use('/api/v1/*', createJsonBodyLimitMiddleware(64 * 1024))
     .get('/api/health', (c) => {
       return c.json({
         ok: true,
@@ -118,7 +204,13 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     .get('/api/docs', (c) => {
       return c.html(SCALAR_DOCS_HTML);
     })
-    .route('/api/v1/finances', financesRouter);
+    .route('/api/v1/finances', financesRouter)
+    .route('/api/v1/companion', companionRouter)
+    .route('/api/v1/reminders', remindersRouter)
+    .route('/api/v1/habits', habitsRouter)
+    .route('/api/v1/checkins', checkinsRouter)
+    .route('/api/v1', extrasRouter)
+    .route('/api/v1', compassRouter);
 
   return app;
 }
