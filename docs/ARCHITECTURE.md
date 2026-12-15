@@ -111,8 +111,9 @@ flowchart TD
 
 ### Flow E — Sign-In Data Load
 1. `api.getSession()` → `loadUserData` starts every Supabase table read at once (accounts, transactions, goals, deposits, debts, payments, checklist) and then maps them in order; categories still resolve first so expenses map correctly. The reads used to run one section after another, adding a round trip to Sydney for each.
-2. `reloadData` starts the Planner/Energy, Habits, Goals and Chesty reloads together with the finance reads. During the first load only, a repeated reload of the same data shares the request already running (sign-in used to fetch each of these twice); later reloads always fetch fresh.
+2. `reloadData` starts the Planner/Energy, Habits, Goals and Chesty reloads together with the finance reads. On the first load the page shows as soon as the finance reads finish; those cards say "Loading…" until their data arrives. Reloads after a save still wait for everything. During the first load only, a repeated reload of the same data shares the request already running (sign-in used to fetch each of these twice); later reloads always fetch fresh.
 3. The keep-awake pg_cron job (`20261213000100`) pings `/api/health` every 10 minutes, so slow first loads come from the reads above, not from Render sleeping.
+4. Google Calendar sync (`fetchGoogleCalendarSnapshot`) reads up to 6 calendars at a time and merges them in calendar order (primary first). Read one by one, 25 calendars took 6–12 s, and `/planner/dashboard` waits up to 5 s for a stale feed to refresh.
 
 ---
 

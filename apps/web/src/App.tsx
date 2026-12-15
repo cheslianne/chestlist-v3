@@ -366,14 +366,18 @@ function ChestlistApp() {
       setChecklist(checklistData);
       setDiaryEntries(diaryData);
       setAutoReadMoodOnSave(api.getAutoReadMoodOnSaveSetting());
-      await lifeReloads;
+      // First load: show the page once the money data is in; Planner, Habits, Goals and Chesty
+      // fill their cards as they arrive. Reloads after a save still wait, so callers see fresh data.
+      if (!firstLoadRef.current) await lifeReloads;
       void queryClient.invalidateQueries({ queryKey: financeKeys.all });
     } catch (err) {
       console.error('[Chestlist][reloadData]', err);
       setLoadError(true);
     } finally {
-      firstLoadRef.current = false;
       setIsLoading(false);
+      void lifeReloads.finally(() => {
+        firstLoadRef.current = false;
+      });
     }
   }, [
     reloadLifeData,
