@@ -46,12 +46,8 @@ interface FileHits {
 }
 
 const bridged = bridgedClasses();
-const isBridged = (cls: string) => {
-  const base = cls.replace(/^(?:[a-z-]+:)+/, '');
-  if (bridged.has(base)) return true;
-  // The status-tint bridge matches prefixes such as `text-emerald-6`; grays use exact classes.
-  return false;
-};
+// The bridge selectors match exact class names, so `hover:bg-slate-100` is not covered by `.bg-slate-100`.
+const isBridged = (cls: string) => bridged.has(cls);
 
 const results: FileHits[] = [];
 for (const file of walk(WEB_SRC)) {

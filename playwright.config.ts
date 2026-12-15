@@ -14,6 +14,7 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   timeout: 60_000,
   reporter: [['list'], ['html', { outputFolder: 'test-results/e2e-html', open: 'never' }]],
+  globalSetup: './tests/e2e/support/clearResults.ts',
   globalTeardown: './tests/e2e/support/writeReport.ts',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
