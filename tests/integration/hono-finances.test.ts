@@ -300,9 +300,11 @@ describe('Integration: Hono /api/v1/finances RPC, ACID Ledger, Transfers & Idemp
     expect((await tooBig.json()).error.code).toBe('PAYLOAD_TOO_LARGE');
   });
 
-  it('supports 0 weekly budget cap, trailing slashes, single JWT verification on compass, empty JSON patches, and JSON envelopes on malformed JSON', async () => {
+  it('supports 0 weekly budget cap, trailing slashes, single JWT verification on compass and extras, empty JSON patches, and JSON envelopes on malformed JSON', async () => {
     let verifyCount = 0;
     const { app } = createApp({
+      config: loadServerConfig({ NODE_ENV: 'test' }),
+      financeStore: new InMemoryFinanceStore(),
       enableRateLimits: false,
       verifyToken: async (token) => {
         verifyCount += 1;
@@ -324,11 +326,24 @@ describe('Integration: Hono /api/v1/finances RPC, ACID Ledger, Transfers & Idemp
     const withSlash = await request(app).get('/api/v1/checkins/day/').set(auth);
     expect(withSlash.status).toBe(200);
 
-    // 3. Compass verifies bearer token exactly once (no Extras wildcard double-verify)
+    // 3. Compass and Extras base paths verify bearer token exactly once (no overlapping auth middleware)
     verifyCount = 0;
     const compassRes = await request(app).get('/api/v1/compass/items').set(auth);
     expect(compassRes.status).toBe(200);
     expect(verifyCount).toBe(1);
+
+    verifyCount = 0;
+    const achievementsRes = await request(app).get('/api/v1/achievements').set(auth);
+    expect(achievementsRes.status).toBe(200);
+    expect(verifyCount).toBe(1);
+
+    verifyCount = 0;
+    const cravingsRes = await request(app).get('/api/v1/cravings').set(auth);
+    expect(cravingsRes.status).toBe(200);
+    expect(verifyCount).toBe(1);
+
+    expect((await request(app).get('/api/v1/achievements')).status).toBe(401);
+    expect((await request(app).get('/api/v1/cravings')).status).toBe(401);
 
     // 4. Zero-byte JSON body on optional PATCH reaches schema as {}
     const emptyPatch = await request(app)

@@ -149,7 +149,8 @@ export function createHonoApp(options: CreateHonoAppOptions) {
 
   const { apiLimiter, aiLimiter, pinLimiter } = createHonoRateLimiters(
     options.enableRateLimits ?? config.nodeEnv !== 'test',
-    config.isProd
+    config.isProd,
+    config.trustProxy
   );
 
   const devDemoEnabled = !config.isProd && process.env.VITE_ENABLE_DEMO_MODE === 'true';

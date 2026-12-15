@@ -7,3 +7,4 @@ export * from './debt.ts';
 export * from './debtChannels.ts';
 export * from './smsParser.ts';
 export * from './financeContracts.ts';
+export * from './financeMappers.ts';

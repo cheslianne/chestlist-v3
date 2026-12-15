@@ -33,11 +33,15 @@ const envSchema = z.object({
   GOOGLE_CALENDAR_CLIENT_ID: z.string().trim().optional().default(''),
   GOOGLE_CALENDAR_CLIENT_SECRET: z.string().trim().optional().default(''),
   GOOGLE_CALENDAR_REDIRECT_URI: z.string().trim().optional().default(''),
+  // Reverse-proxy trust (auto-enabled on Render via RENDER=true, or explicitly via TRUST_PROXY=true)
+  TRUST_PROXY: z.string().trim().optional().default(''),
+  RENDER: z.string().trim().optional().default(''),
 });
 
 export interface ServerConfig {
   nodeEnv: 'development' | 'test' | 'production';
   isProd: boolean;
+  trustProxy: boolean;
   port: number;
   appUrl: string;
   allowedOrigins: string[];
@@ -128,9 +132,16 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     parsed.HUAWEI_REDIRECT_URI ||
     `${parsed.APP_URL.replace(/\/+$/, '')}/api/v1/integrations/huawei/callback`;
 
+  const trustProxyRaw = parsed.TRUST_PROXY.toLowerCase();
+  const trustProxy =
+    trustProxyRaw === 'true' ||
+    trustProxyRaw === '1' ||
+    (trustProxyRaw === '' && parsed.RENDER.toLowerCase() === 'true');
+
   return {
     nodeEnv: parsed.NODE_ENV,
     isProd,
+    trustProxy,
     port: parsed.PORT,
     appUrl: parsed.APP_URL,
     allowedOrigins,

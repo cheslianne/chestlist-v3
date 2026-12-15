@@ -56,23 +56,40 @@ function makeIdempotencyKey(provided?: string): string {
   return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+async function resolveAuthHeaders(
+  accessToken?: string,
+  extra: Record<string, string> = {}
+): Promise<Record<string, string>> {
+  if (accessToken) {
+    return {
+      ...extra,
+      Authorization: `Bearer ${accessToken}`,
+    };
+  }
+  return getAuthHeaders(extra);
+}
+
 export async function fetchFinanceSnapshot(): Promise<FinanceSnapshotDto> {
   const headers = await getAuthHeaders();
   const res = await rpcClient.api.v1.finances.snapshot.$get(undefined, { headers });
   return unwrapResponse<FinanceSnapshotDto>(res);
 }
 
-export async function createFinanceAccount(input: CreateAccountInput): Promise<FinanceAccountDto> {
-  const headers = await getAuthHeaders();
+export async function createFinanceAccount(
+  input: CreateAccountInput,
+  accessToken?: string
+): Promise<FinanceAccountDto> {
+  const headers = await resolveAuthHeaders(accessToken);
   const res = await rpcClient.api.v1.finances.accounts.$post({ json: input }, { headers });
   return unwrapResponse<FinanceAccountDto>(res);
 }
 
 export async function adjustFinanceAccountBalance(
   accountId: string,
-  input: AdjustAccountBalanceInput
+  input: AdjustAccountBalanceInput,
+  accessToken?: string
 ): Promise<AdjustBalanceResultDto> {
-  const headers = await getAuthHeaders();
+  const headers = await resolveAuthHeaders(accessToken);
   const res = await rpcClient.api.v1.finances.accounts[':id'].balance.$post(
     { param: { id: accountId }, json: input },
     { headers }
@@ -82,9 +99,10 @@ export async function adjustFinanceAccountBalance(
 
 export async function createFinanceTransaction(
   input: CreateTransactionInput,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  accessToken?: string
 ): Promise<FinanceTransactionDto> {
-  const headers = await getAuthHeaders({
+  const headers = await resolveAuthHeaders(accessToken, {
     'Idempotency-Key': makeIdempotencyKey(idempotencyKey ?? input.externalRef),
   });
   const res = await rpcClient.api.v1.finances.transactions.$post({ json: input }, { headers });
@@ -92,9 +110,10 @@ export async function createFinanceTransaction(
 }
 
 export async function deleteFinanceTransaction(
-  transactionId: string
+  transactionId: string,
+  accessToken?: string
 ): Promise<{ deleted: boolean; id: string }> {
-  const headers = await getAuthHeaders();
+  const headers = await resolveAuthHeaders(accessToken);
   const res = await rpcClient.api.v1.finances.transactions[':id'].$delete(
     { param: { id: transactionId } },
     { headers }
@@ -103,9 +122,10 @@ export async function deleteFinanceTransaction(
 }
 
 export async function updateFinanceWeeklyBudget(
-  weeklyBudgetCentavos: number
+  weeklyBudgetCentavos: number,
+  accessToken?: string
 ): Promise<{ weeklyBudgetCentavos: number }> {
-  const headers = await getAuthHeaders();
+  const headers = await resolveAuthHeaders(accessToken);
   const res = await rpcClient.api.v1.finances.budget.$put(
     { json: { weeklyBudgetCentavos } },
     { headers }
@@ -113,8 +133,11 @@ export async function updateFinanceWeeklyBudget(
   return unwrapResponse<{ weeklyBudgetCentavos: number }>(res);
 }
 
-export async function createFinanceGoal(input: CreateSavingsGoalInput): Promise<FinanceGoalDto> {
-  const headers = await getAuthHeaders();
+export async function createFinanceGoal(
+  input: CreateSavingsGoalInput,
+  accessToken?: string
+): Promise<FinanceGoalDto> {
+  const headers = await resolveAuthHeaders(accessToken);
   const res = await rpcClient.api.v1.finances.goals.$post({ json: input }, { headers });
   return unwrapResponse<FinanceGoalDto>(res);
 }
@@ -122,9 +145,10 @@ export async function createFinanceGoal(input: CreateSavingsGoalInput): Promise<
 export async function recordFinanceGoalDeposit(
   goalId: string,
   input: RecordGoalDepositInput,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  accessToken?: string
 ): Promise<GoalDepositResultDto> {
-  const headers = await getAuthHeaders({
+  const headers = await resolveAuthHeaders(accessToken, {
     'Idempotency-Key': makeIdempotencyKey(idempotencyKey ?? input.externalRef),
   });
   const res = await rpcClient.api.v1.finances.goals[':id'].deposits.$post(
@@ -134,8 +158,11 @@ export async function recordFinanceGoalDeposit(
   return unwrapResponse<GoalDepositResultDto>(res);
 }
 
-export async function createFinanceDebt(input: CreateDebtInput): Promise<FinanceDebtDto> {
-  const headers = await getAuthHeaders();
+export async function createFinanceDebt(
+  input: CreateDebtInput,
+  accessToken?: string
+): Promise<FinanceDebtDto> {
+  const headers = await resolveAuthHeaders(accessToken);
   const res = await rpcClient.api.v1.finances.debts.$post({ json: input }, { headers });
   return unwrapResponse<FinanceDebtDto>(res);
 }
@@ -143,9 +170,10 @@ export async function createFinanceDebt(input: CreateDebtInput): Promise<Finance
 export async function recordFinanceDebtPayment(
   debtId: string,
   input: RecordDebtPaymentInput,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  accessToken?: string
 ): Promise<DebtPaymentResultDto> {
-  const headers = await getAuthHeaders({
+  const headers = await resolveAuthHeaders(accessToken, {
     'Idempotency-Key': makeIdempotencyKey(idempotencyKey ?? input.externalRef),
   });
   const res = await rpcClient.api.v1.finances.debts[':id'].payments.$post(
