@@ -29,17 +29,17 @@ Chestlist brings **money, time, habits, energy/sleep/cycle rhythm, long-term goa
 ```text
 chestlist-v3/
 ├── packages/domain/   # @chestlist/domain — Pure zero-I/O TS calculators, types & shared Zod contracts (strict: true)
-├── apps/api/          # @chestlist/api    — Hono v4 + Zod typed RPC (7 core domains, /api/docs, /api/health/ready) + Express strangler bridge -> dist/server.mjs
+├── apps/api/          # @chestlist/api    — 100% Hono v4 + Zod typed RPC server (all 14 domains, /api/docs, /api/health/ready) -> dist/server.mjs
 ├── apps/web/          # @chestlist/web    — React 19 + Vite 8 + Tailwind v4 + TanStack Query + Hono hc<AppType> SPA
 ├── supabase/          # Versioned PostgreSQL 15+ migrations, strict RLS policies & SECURITY INVOKER PL/pgSQL ACID RPCs
-└── tests/             # 43+ unit suites + 25 integration suites (Hono app.request & Supertest)
+└── tests/             # 43 unit suites + 26 integration suites (Hono app.request & Supertest)
 ```
 
 ```mermaid
 flowchart TD
     User["User (Desktop 1440 / Tablet 834 / Mobile 390)"]
     SPA["@chestlist/web — React 19 + Vite 8 + Tailwind v4 + TanStack Query\n(5 Stitch Themes · Light + Warm Dark · Typed Hono hc<AppType> RPC)"]
-    API["@chestlist/api — Node.js 22 Hono + BFF Server (apps/api/dist/server.mjs)\n(JWT Verify · Zod · Rate Limits · Helmet CSP · OpenAPI 3.1 · Scalar /api/docs)"]
+    API["@chestlist/api — Node.js 22 100% Native Hono v4 Server (apps/api/dist/server.mjs)\n(JWT Verify · Zod · Rate Limits · Security/CSP · OpenAPI 3.1 · Scalar /api/docs)"]
     Domain["@chestlist/domain — Pure Zero-I/O TypeScript Core\nInteger Centavos · Cycle · Energy · Habits · ICS · Songs · Zod Contracts"]
     SupaAuth["Supabase Auth (Email, Google, Apple)"]
     SupaDB["Supabase PostgreSQL 15+\nStrict Per-User RLS · SECURITY INVOKER PL/pgSQL ACID RPCs"]
@@ -66,19 +66,19 @@ flowchart TD
 
 | Layer | Technologies | Engineering Purpose |
 |---|---|---|
-| **Monorepo** | `npm workspaces` (`@chestlist/domain`, `@chestlist/api`, `@chestlist/web`), Strict TypeScript (`tsconfig.strict.json`) | Physical dependency boundaries between pure domain logic, backend secrets, and browser UI |
+| **Monorepo** | `npm workspaces` (`@chestlist/domain`, `@chestlist/api`, `@chestlist/web`), Strict TypeScript (`tsconfig.strict.json`, repo-wide `strictNullChecks`) | Physical dependency boundaries between pure domain logic, backend secrets, and browser UI |
 | **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, **TanStack Query**, **Hono Typed RPC (`hc<AppType>`)**, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 5-space SPA with 5 Stitch Light + 5 Warm Dark themes, WCAG 2.1 AA contrast tokens, PWA support, and EXIF-stripping WebP compression |
 | **Domain Core** | Pure TypeScript (`packages/domain/src/*`), Zod 4 schemas, ESLint import boundary guard | 100% pure zero-I/O calculators for PHP integer centavos, weekly rollovers (`Asia/Manila`), cycle phases, habit streaks, `.ics` parsing, and shared API contracts |
-| **Backend / BFF** | Node.js 22, **Hono (`@hono/node-server`, `@hono/zod-validator`, `hono/body-limit`)**, Express strangler bridge, `esbuild` bundle (`apps/api/dist/server.mjs`), Helmet CSP, `express-rate-limit`, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Same-origin BFF isolating all server-only secrets, JWT verification, 7 native Hono v4 domains (ACID `/api/v1/finances`, companion, habits, compass/vision, check-ins, achievements/cravings/letters, reminders), Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges, Web Push, and `/api/health/ready` |
+| **Backend / BFF** | Node.js 22, **100% Hono v4** (`@hono/node-server`, `@hono/zod-validator`, `hono/cookie`, `hono/body-limit`), native Node HTTP SPA server, `esbuild` bundle (`apps/api/dist/server.mjs`), native CSP/CORS & proxy-aware draft-7 rate limiting, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Zero-Express same-origin BFF isolating all server-only secrets, JWT verification, ACID `/api/v1/finances` RPCs, Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges (Spotify PKCE, Huawei, Google Calendar), Web Push, and `/api/health/ready` |
 | **Database & Storage** | Supabase PostgreSQL 15+, 24 versioned SQL migrations, `SECURITY INVOKER` PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic ledger transfers & overpayment-guarded debt payments (`FOR UPDATE` locks) |
-| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 68 test suites (320+ automated tests), strict core typecheck, production build gate |
+| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 69 test suites (326+ automated tests), strict core typecheck, production build gate |
 
 ---
 
 ## Security & Privacy Architecture (RA 10173 Aligned)
 
 - **Zero Bank Logins or OTP Storage:** You add accounts manually (`last4` max) and Chestlist computes totals from real ledger records. We never ask for bank credentials, MPINs, or OTPs.
-- **Defense-in-Depth Isolation:** Every `public.*` user table enforces PostgreSQL RLS alongside Express JWT verification (`req.authUser.id` derived strictly from verified tokens, stripping spoofed `user_id` fields).
+- **Defense-in-Depth Isolation:** Every `public.*` user table enforces PostgreSQL RLS alongside Hono JWT verification (`c.get('auth').userId` derived strictly from verified tokens, never trusting client `user_id` fields).
 - **Server-Only Diary Security (`ADR-006`):** 4-digit Diary PINs are hashed with Node `scrypt` in service-role-only `notes_security`, protected by 5-attempt escalating lockouts (`60s` → `300s` → `900s`), 10-minute sliding `HttpOnly` unlock cookies, and server-side **AES-256-GCM** encryption (`diary_entries.body_ciphertext`).
 - **One-Way Privacy & RA 10173 SPI (`ADR-020`, `ADR-021`):** Menstrual cycle and biometric sleep logs require explicit opt-in consent, encrypt notes/tokens at rest, process Huawei screenshots strictly in RAM (immediately discarded), and never leak locked Diary entries or moods back to unlocked views.
 - **Media Hygiene (`ADR-017`):** Bookshelf photos are compressed client-side to WebP (`<= 500 KB`), stripped of EXIF GPS metadata, capped at 5 photos/day, and served via expiring signed URLs from a private bucket.
@@ -103,11 +103,11 @@ The server listens on `http://localhost:3000` (serving both the Vite SPA and `/a
 
 ### Verification Commands
 ```bash
-npm run typecheck          # Full repository TypeScript check
+npm run typecheck          # Full repository TypeScript check (strictNullChecks: true)
 npm run typecheck:strict   # Strict mode (strict: true) across packages/domain, apps/api, web services, tests
 npm run lint               # ESLint + pure domain boundary enforcement
 npm run test               # 43 unit test suites (domain math, SMS parser, crypto, PIN)
-npm run test:integration   # 25 integration suites (Hono app.request, Supertest, auth, PIN lockout, encryption & isolation)
+npm run test:integration   # 26 integration suites (Hono app.request, Supertest, auth, PIN lockout, encryption, CORS & rate limits)
 npm run build              # Production Vite SPA (dist/) + compiled Node server (apps/api/dist/server.mjs)
 ```
 
