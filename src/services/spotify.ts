@@ -3,7 +3,11 @@ import {
   getPrimarySpotifyArtist,
   getSpotifyRedirectUri,
   isLocalhostAlias,
+  mergeListeningTaste,
+  parseSpotifyTopArtists,
+  parseSpotifyTracks,
   pickBestSpotifyTrack,
+  type ListeningTaste,
   type ResolvedSpotifyTrack,
   type SpotifyTrackCandidate,
 } from '../domain/spotify';
@@ -115,6 +119,18 @@ export function saveManualSpotifyClientId(clientId: string): void {
   }
 }
 
+/**
+ * Spotify's web player (Web Playback SDK) needs browser copy protection that Android Chrome
+ * and installed web apps often lack: it reports playing but makes no sound. On phones Chestlist
+ * plays the 30-second preview instead, and "Open full" plays the whole song in the Spotify app.
+ */
+export function canStreamSpotifyHere(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (uaData && typeof uaData.mobile === 'boolean') return !uaData.mobile;
+  return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
 export function getSpotifySession(): SpotifySession | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -138,6 +154,11 @@ export function getSpotifySession(): SpotifySession | null {
 function writeSpotifySession(session: SpotifySession | null): void {
   if (typeof window === 'undefined') return;
   try {
+    const previous = getSpotifySession();
+    // A new login (or logout) may change granted permissions: refetch listening taste.
+    if (!session || !previous || previous.refreshToken !== session.refreshToken) {
+      window.localStorage.removeItem('chestlist_spotify_taste_v1');
+    }
     if (session) {
       window.localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(session));
     } else {
@@ -618,6 +639,87 @@ export async function getValidSpotifyAccessToken(): Promise<string | null> {
 }
 
 // ============================================================================
+// Listening Taste (top + recent plays) for personalized diary song suggestions
+// ============================================================================
+
+const STORAGE_TASTE_KEY = 'chestlist_spotify_taste_v1';
+const TASTE_TTL_MS = 12 * 60 * 60 * 1000;
+
+interface CachedTaste {
+  taste: ListeningTaste | null;
+  needsReconnect: boolean;
+  fetchedAt: number;
+}
+
+function readCachedTaste(): CachedTaste | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_TASTE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedTaste;
+    return Date.now() - parsed.fetchedAt < TASTE_TTL_MS ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedTaste(value: CachedTaste | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value) window.localStorage.setItem(STORAGE_TASTE_KEY, JSON.stringify(value));
+    else window.localStorage.removeItem(STORAGE_TASTE_KEY);
+  } catch {
+    // storage unavailable: just refetch next time
+  }
+}
+
+/** True when Spotify is connected but was approved before listening access was added. */
+export function spotifyTasteNeedsReconnect(): boolean {
+  return Boolean(getSpotifySession() && readCachedTaste()?.needsReconnect);
+}
+
+/**
+ * Your top artists, top tracks and recent plays (names only), refreshed at most every 12h.
+ * Returns null when Spotify isn't connected or access wasn't granted. Never throws.
+ */
+export async function getSpotifyListeningTaste(): Promise<ListeningTaste | null> {
+  if (!getSpotifySession()) return null;
+  const cached = readCachedTaste();
+  if (cached) return cached.taste;
+
+  const token = await getValidSpotifyAccessToken();
+  if (!token) return null;
+  const get = (path: string) =>
+    fetch(`https://api.spotify.com/v1${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(4000),
+    });
+
+  try {
+    const [artistsRes, tracksRes, recentRes] = await Promise.all([
+      get('/me/top/artists?time_range=medium_term&limit=20'),
+      get('/me/top/tracks?time_range=short_term&limit=20'),
+      get('/me/player/recently-played?limit=20'),
+    ]);
+    if ([artistsRes, tracksRes, recentRes].some((r) => r.status === 401 || r.status === 403)) {
+      // Connected before listening access existed: ask to reconnect, don't retry for 12h.
+      writeCachedTaste({ taste: null, needsReconnect: true, fetchedAt: Date.now() });
+      return null;
+    }
+    const taste = mergeListeningTaste(
+      artistsRes.ok ? parseSpotifyTopArtists(await artistsRes.json()) : [],
+      tracksRes.ok ? parseSpotifyTracks(await tracksRes.json()) : [],
+      recentRes.ok ? parseSpotifyTracks(await recentRes.json()) : []
+    );
+    const usable = taste.topArtists.length > 0 || taste.topTracks.length > 0 ? taste : null;
+    writeCachedTaste({ taste: usable, needsReconnect: false, fetchedAt: Date.now() });
+    return usable;
+  } catch {
+    return null;
+  }
+}
+
+// ============================================================================
 // Spotify Catalog Resolution (Full Track URI + Exact Duration + Crisp Artwork)
 // ============================================================================
 
@@ -833,9 +935,208 @@ export interface PlaySpotifyClipOptions {
   onError?: (message: string) => void;
 }
 
+// -----------------------------------------------------------------------------
+// Phones (ADR-038): Chestlist can't make Spotify sound inside the browser there, so it plays
+// the clip in the person's own Spotify app through Spotify Connect and follows its progress.
+// -----------------------------------------------------------------------------
+
+/** Spotify Connect: play happened on the person's Spotify app (not in this page). */
+let remotePlaybackActive = false;
+
+export const OPEN_SPOTIFY_APP_MESSAGE =
+  'Open the Spotify app on this phone once (it can stay in the background), then tap play again.';
+
+async function spotifyApi(token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`https://api.spotify.com/v1${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(init.headers || {}),
+    },
+  });
+}
+
+interface SpotifyDevice {
+  id: string | null;
+  is_active: boolean;
+  is_restricted: boolean;
+  type: string;
+  supports_volume?: boolean;
+  volume_percent?: number | null;
+}
+
+/** The Spotify app to play on: the active one, else this phone, else any controllable device. */
+export function pickSpotifyAppDevice(devices: readonly SpotifyDevice[]): string | null {
+  return pickDevice(devices)?.id ?? null;
+}
+
+function pickDevice(devices: readonly SpotifyDevice[]): SpotifyDevice | null {
+  const usable = devices.filter((d) => d.id && !d.is_restricted);
+  return (
+    usable.find((d) => d.is_active) ??
+    usable.find((d) => d.type.toLowerCase() === 'smartphone') ??
+    usable[0] ??
+    null
+  );
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+
+/** Volume to put back after a muted start; restored on landing, pause, end or error. */
+let pendingVolumeRestore: { token: string; deviceId: string; volume: number } | null = null;
+
+async function restoreSpotifyVolume(): Promise<void> {
+  const pending = pendingVolumeRestore;
+  if (!pending) return;
+  pendingVolumeRestore = null;
+  await spotifyApi(
+    pending.token,
+    `/me/player/volume?volume_percent=${pending.volume}&device_id=${encodeURIComponent(pending.deviceId)}`,
+    { method: 'PUT' }
+  ).catch(() => null);
+}
+
+async function readPlayerState(token: string) {
+  const res = await spotifyApi(token, '/me/player').catch(() => null);
+  if (!res || res.status !== 200) return null;
+  return (await res.json().catch(() => null)) as {
+    is_playing?: boolean;
+    progress_ms?: number;
+    item?: { uri?: string } | null;
+  } | null;
+}
+
+async function playClipOnSpotifyApp(options: PlaySpotifyClipOptions): Promise<void> {
+  const token = await getValidSpotifyAccessToken();
+  if (!token) throw new Error('Spotify session expired. Please reconnect.');
+
+  const fail = async (msg: string): Promise<never> => {
+    await restoreSpotifyVolume();
+    options.onError?.(msg);
+    throw new Error(msg);
+  };
+  const stillMine = () => activeClipOwnerId === options.ownerId;
+
+  const devicesRes = await spotifyApi(token, '/me/player/devices').catch(() => null);
+  const devices = devicesRes?.ok
+    ? (((await devicesRes.json().catch(() => ({}))) as { devices?: SpotifyDevice[] }).devices ?? [])
+    : [];
+  const device = pickDevice(devices);
+  if (!device?.id) return fail(OPEN_SPOTIFY_APP_MESSAGE);
+  const deviceId = device.id;
+  const onDevice = `device_id=${encodeURIComponent(deviceId)}`;
+  const startMs = Math.max(0, Math.round(options.startSec * 1000));
+  const startsLater = startMs > 1500;
+
+  // 1. Spotify's phone app ignores the start second when it isn't the active player yet,
+  //    so make it active first, without playing (ADR-038).
+  if (!device.is_active) {
+    await spotifyApi(token, '/me/player', {
+      method: 'PUT',
+      body: JSON.stringify({ device_ids: [deviceId], play: false }),
+    }).catch(() => null);
+    await sleep(600);
+  }
+
+  // 2. Where Spotify allows it, start muted so a jump from 0:00 to the part can't be heard.
+  if (startsLater && device.supports_volume && typeof device.volume_percent === 'number') {
+    pendingVolumeRestore = { token, deviceId, volume: device.volume_percent };
+    await spotifyApi(token, `/me/player/volume?volume_percent=0&${onDevice}`, {
+      method: 'PUT',
+    }).catch(() => null);
+  }
+
+  const res = await spotifyApi(token, `/me/player/play?${onDevice}`, {
+    method: 'PUT',
+    body: JSON.stringify({ uris: [options.uri], position_ms: startMs }),
+  }).catch(() => null);
+  if (!res) return fail('Could not reach Spotify. Check your connection and try again.');
+  if (!res.ok) {
+    if (res.status === 404) return fail(OPEN_SPOTIFY_APP_MESSAGE);
+    if (res.status === 403) return fail('Spotify Premium is required to play full songs from Chestlist.');
+    return fail(`Spotify playback error (${res.status}).`);
+  }
+  remotePlaybackActive = true;
+  options.onProgress(options.startSec);
+
+  // 3. Make sure it is at the picked part (jump if it started at 0:00), then unmute.
+  let knownSec = options.startSec;
+  if (startsLater) {
+    for (let check = 0; check < 8 && stillMine(); check += 1) {
+      await sleep(check === 0 ? 400 : 350);
+      const state = await readPlayerState(token);
+      if (!state) continue;
+      knownSec = (state.progress_ms ?? 0) / 1000;
+      if (knownSec >= options.startSec - 2) break;
+      if (check % 2 === 0) {
+        await spotifyApi(token, `/me/player/seek?position_ms=${startMs}&${onDevice}`, {
+          method: 'PUT',
+        }).catch(() => null);
+      }
+    }
+    await restoreSpotifyVolume();
+    if (!stillMine()) return;
+    if (knownSec < options.startSec - 2) knownSec = options.startSec;
+  }
+
+  // 4. Follow progress: ask Spotify every ~1.5 s, move the bar smoothly in between.
+  let knownAt = Date.now();
+  let playing = true;
+  let ticks = 0;
+  let finishing = false;
+  activePollTimer = window.setInterval(async () => {
+    if (!stillMine()) {
+      clearActivePoll();
+      return;
+    }
+    ticks += 1;
+    if (ticks % 6 === 0) {
+      const state = await readPlayerState(token);
+      if (state) {
+        if (state.item?.uri && state.item.uri !== options.uri) {
+          // The person changed songs in Spotify: stop following.
+          clearActivePoll();
+          remotePlaybackActive = false;
+          options.onEnded?.();
+          return;
+        }
+        knownSec = (state.progress_ms ?? 0) / 1000;
+        knownAt = Date.now();
+        playing = Boolean(state.is_playing);
+      }
+    }
+    const posSec = playing ? knownSec + (Date.now() - knownAt) / 1000 : knownSec;
+    options.onProgress(posSec);
+
+    if (playing && !finishing && posSec >= options.endSec - 0.25) {
+      finishing = true;
+      if (options.loop) {
+        await spotifyApi(token, `/me/player/seek?position_ms=${startMs}&${onDevice}`, {
+          method: 'PUT',
+        }).catch(() => null);
+        knownSec = options.startSec;
+        knownAt = Date.now();
+        finishing = false;
+        options.onProgress(options.startSec);
+      } else {
+        clearActivePoll();
+        await spotifyApi(token, '/me/player/pause', { method: 'PUT' }).catch(() => null);
+        remotePlaybackActive = false;
+        options.onProgress(options.startSec);
+        options.onEnded?.();
+      }
+    }
+  }, 250);
+}
+
 export async function playSpotifyClip(options: PlaySpotifyClipOptions): Promise<void> {
   clearActivePoll();
   activeClipOwnerId = options.ownerId;
+  if (!canStreamSpotifyHere()) {
+    await playClipOnSpotifyApp(options);
+    return;
+  }
 
   const deviceId = await ensureSpotifyPlayerReady();
   const token = await getValidSpotifyAccessToken();
@@ -930,6 +1231,13 @@ export async function pauseSpotifyPlayback(ownerId?: string): Promise<void> {
   }
   clearActivePoll();
   activeClipOwnerId = null;
+  await restoreSpotifyVolume();
+  if (remotePlaybackActive) {
+    remotePlaybackActive = false;
+    const token = await getValidSpotifyAccessToken();
+    if (token) await spotifyApi(token, '/me/player/pause', { method: 'PUT' }).catch(() => null);
+    return;
+  }
   if (sdkPlayer) {
     await sdkPlayer.pause().catch(() => {});
   }

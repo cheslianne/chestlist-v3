@@ -8,6 +8,7 @@ import {
   type HabitTreeInfo,
   type MonthlyHabitAnalytics,
   type YearlyHabitDashboard,
+  normalizeDaysOfWeek,
 } from '../domain/habits';
 import type {
   HabitCadence,
@@ -58,6 +59,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Drink 8 glasses of water',
       cadence: 'daily',
       weeklyGoalCount: 7,
+      daysOfWeek: null,
       lifeArea: 'health',
       icon: 'droplets',
       color: '#2C5E5A',
@@ -70,6 +72,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: '30m focused study review',
       cadence: 'daily',
       weeklyGoalCount: 5,
+      daysOfWeek: null,
       lifeArea: 'career',
       icon: 'book',
       color: '#B85D43',
@@ -82,6 +85,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Log daily expenses in Chestlist',
       cadence: 'daily',
       weeklyGoalCount: 6,
+      daysOfWeek: null,
       lifeArea: 'finances',
       icon: 'wallet',
       color: '#C26D1F',
@@ -94,6 +98,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: '10m evening stretch & wind-down',
       cadence: 'daily',
       weeklyGoalCount: 5,
+      daysOfWeek: null,
       lifeArea: 'health',
       icon: 'moon',
       color: '#6D8C54',
@@ -106,6 +111,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Read 10 pages before bed',
       cadence: 'daily',
       weeklyGoalCount: 4,
+      daysOfWeek: null,
       lifeArea: 'growth',
       icon: 'sparkles',
       color: '#C45B76',
@@ -119,6 +125,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Sunday Reset & desk tidy',
       cadence: 'weekly',
       weeklyGoalCount: 1,
+      daysOfWeek: null,
       lifeArea: 'home',
       icon: 'home',
       color: '#B85D43',
@@ -131,6 +138,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Alkansya weekly transfer',
       cadence: 'weekly',
       weeklyGoalCount: 1,
+      daysOfWeek: null,
       lifeArea: 'finances',
       icon: 'piggy',
       color: '#2C5E5A',
@@ -144,6 +152,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Review monthly budget & subscriptions',
       cadence: 'monthly',
       weeklyGoalCount: 1,
+      daysOfWeek: null,
       lifeArea: 'finances',
       icon: 'wallet',
       color: '#2C5E5A',
@@ -156,6 +165,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Catch up with close friends',
       cadence: 'monthly',
       weeklyGoalCount: 1,
+      daysOfWeek: null,
       lifeArea: 'relationships',
       icon: 'heart',
       color: '#C45B76',
@@ -169,6 +179,7 @@ function createInitialDemoHabits(): DemoHabitsState {
       title: 'Finish 12 books this year',
       cadence: 'yearly',
       weeklyGoalCount: 1,
+      daysOfWeek: null,
       lifeArea: 'growth',
       icon: 'book',
       color: '#6D8C54',
@@ -340,6 +351,8 @@ export async function createHabit(input: {
   title: string;
   cadence: HabitCadence;
   weeklyGoalCount?: number;
+  /** Daily habits: due weekdays (0 = Sunday); null or omitted = every day (ADR-041). */
+  daysOfWeek?: number[] | null;
   lifeArea?: LifeArea;
   color?: string;
 }): Promise<HabitRecord> {
@@ -349,6 +362,8 @@ export async function createHabit(input: {
       id: `demo-hab-${Date.now()}`,
       title: input.title.trim(),
       cadence: input.cadence,
+      daysOfWeek:
+        input.cadence === 'daily' ? normalizeDaysOfWeek(input.daysOfWeek ?? null) : null,
       weeklyGoalCount: input.weeklyGoalCount ?? 5,
       lifeArea: input.lifeArea ?? 'growth',
       icon: 'sprout',
@@ -371,13 +386,22 @@ export async function createHabit(input: {
 
 export async function updateHabit(
   habitId: string,
-  patch: Partial<Pick<HabitRecord, 'title' | 'cadence' | 'weeklyGoalCount' | 'lifeArea' | 'color' | 'isArchived'>>
+  patch: Partial<
+    Pick<
+      HabitRecord,
+      'title' | 'cadence' | 'weeklyGoalCount' | 'daysOfWeek' | 'lifeArea' | 'color' | 'isArchived'
+    >
+  >
 ): Promise<HabitRecord> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemoHabitsState();
     const idx = state.habits.findIndex((h) => h.id === habitId);
     if (idx < 0) throw new Error('Habit not found.');
-    state.habits[idx] = { ...state.habits[idx], ...patch };
+    const next = { ...state.habits[idx], ...patch };
+    next.daysOfWeek =
+      next.cadence === 'daily' ? normalizeDaysOfWeek(next.daysOfWeek ?? null) : null;
+    if (next.daysOfWeek) next.weeklyGoalCount = next.daysOfWeek.length;
+    state.habits[idx] = next;
     saveDemoHabitsState(state);
     return state.habits[idx];
   }

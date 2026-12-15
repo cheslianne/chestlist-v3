@@ -1,18 +1,22 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ServerConfig } from '../config.ts';
+import type { StoredCalendarFeed } from './calendarFeed.ts';
 import { decryptText, encryptText, isEncryptedPayload } from './crypto.ts';
 import type {
   CycleLog,
   CycleSettings,
   DailyEnergyLog,
   DailyPlan,
+  FitnessActivity,
+  FitnessSettings,
   FocusSessionRecord,
   PlannerProject,
   PlannerTask,
   TimeBlock,
   WeeklyReview,
 } from '../../src/types.ts';
+import { DEFAULT_WATER_GOAL, normalizeWaterGoal } from '../../src/domain/firstUse.ts';
 
 export interface StoredHealthSyncToken {
   userId: string;
@@ -32,6 +36,48 @@ export interface StoredAiInsight {
   createdAt: string;
 }
 
+export type DailyEnergyLogPatch = Partial<Omit<DailyEnergyLog, 'id' | 'logDate' | 'updatedAt'>>;
+
+export interface DailyEnergyLogBulkEntry {
+  logDate: string;
+  patch: DailyEnergyLogPatch;
+}
+
+export interface StepHistoryDay {
+  date: string;
+  steps: number | null;
+}
+
+const DEFAULT_FITNESS_SETTINGS: FitnessSettings = { dailyStepGoal: 5000 };
+const BULK_UPSERT_CHUNK = 200;
+
+/** Shared merge rule: a patch field set to `undefined` keeps the existing value. */
+function mergeEnergyLog(
+  logDate: string,
+  existing: DailyEnergyLog | null | undefined,
+  patch: DailyEnergyLogPatch
+): Omit<DailyEnergyLog, 'id' | 'updatedAt'> {
+  const pick = <K extends keyof DailyEnergyLogPatch>(key: K, fallback: DailyEnergyLog[K]) =>
+    (patch[key] !== undefined ? patch[key] : (existing?.[key] ?? fallback)) as DailyEnergyLog[K];
+  return {
+    logDate,
+    sleepMinutes: pick('sleepMinutes', null),
+    bedtime: pick('bedtime', null),
+    wakeTime: pick('wakeTime', null),
+    sleepScore: pick('sleepScore', null),
+    sleepStages: pick('sleepStages', null),
+    restingHr: pick('restingHr', null),
+    stressScore: pick('stressScore', null),
+    steps: pick('steps', null),
+    energyLevel: pick('energyLevel', null),
+    recommendedCapacityMinutes: pick('recommendedCapacityMinutes', null),
+    mood: pick('mood', null),
+    weather: pick('weather', null),
+    moodReflection: pick('moodReflection', ''),
+    source: patch.source ?? existing?.source ?? 'manual',
+  };
+}
+
 export interface LifeStore {
   // Energy & Cycle (RA 10173 SPI)
   getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null>;
@@ -45,6 +91,21 @@ export interface LifeStore {
     logDate: string,
     patch: Partial<Omit<DailyEnergyLog, 'id' | 'logDate' | 'updatedAt'>>
   ): Promise<DailyEnergyLog>;
+
+  /** Bulk import path (Huawei export): merges each patch into any existing row for that date. */
+  upsertDailyEnergyLogsBulk(userId: string, entries: DailyEnergyLogBulkEntry[]): Promise<number>;
+  listStepHistory(userId: string, fromDate: string, toDate: string): Promise<StepHistoryDay[]>;
+
+  // Google Calendar iCal feed (ADR-028) — server-only, link & events encrypted at rest
+  getCalendarFeed(userId: string): Promise<StoredCalendarFeed | null>;
+  saveCalendarFeed(userId: string, feed: StoredCalendarFeed): Promise<StoredCalendarFeed>;
+  deleteCalendarFeed(userId: string): Promise<void>;
+
+  // Fitness streak (ADR-027) — server-only tables
+  listFitnessActivities(userId: string, fromDate: string, toDate: string): Promise<FitnessActivity[]>;
+  upsertFitnessActivities(userId: string, items: Array<Omit<FitnessActivity, 'id'>>): Promise<number>;
+  getFitnessSettings(userId: string): Promise<FitnessSettings>;
+  upsertFitnessSettings(userId: string, settings: FitnessSettings): Promise<FitnessSettings>;
 
   getCycleSettings(userId: string): Promise<CycleSettings>;
   upsertCycleSettings(userId: string, settings: CycleSettings): Promise<CycleSettings>;
@@ -106,6 +167,8 @@ export interface LifeStore {
   deleteTask(userId: string, taskId: string): Promise<boolean>;
 
   getDailyPlan(userId: string, planDate: string): Promise<DailyPlan>;
+  /** Saved daily plans between two dates (inclusive); days without a row are omitted. */
+  listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]>;
   upsertDailyPlan(
     userId: string,
     planDate: string,
@@ -127,6 +190,12 @@ export interface LifeStore {
 
   // Focus Sessions (Compact Optional Focus Timer — ADR-015)
   listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]>;
+  /** All focus sessions between two dates (inclusive), for year grids and Wrapped. */
+  listFocusSessionsRange(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FocusSessionRecord[]>;
   createFocusSession(
     userId: string,
     input: Omit<FocusSessionRecord, 'id'>
@@ -148,12 +217,12 @@ const DEFAULT_CYCLE_SETTINGS: CycleSettings = {
   consentAcceptedAt: null,
 };
 
-function createEmptyDailyPlan(planDate: string): DailyPlan {
+function createEmptyDailyPlan(planDate: string, waterGoal = DEFAULT_WATER_GOAL): DailyPlan {
   return {
     id: `draft-${planDate}`,
     planDate,
     affirmation: '',
-    hydrationTarget: 8,
+    hydrationTarget: waterGoal,
     hydrationCups: 0,
     dailyNotes: '',
     eodWin: '',
@@ -277,6 +346,209 @@ export class SupabaseLifeStore implements LifeStore {
       .single();
     if (error) throw error;
     return this.mapEnergyRow(data as Record<string, unknown>);
+  }
+
+  async getCalendarFeed(userId: string): Promise<StoredCalendarFeed | null> {
+    const { data, error } = await this.admin
+      .from('calendar_feeds')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    let events: StoredCalendarFeed['events'] = [];
+    let calendars: StoredCalendarFeed['calendars'] = [];
+    try {
+      const decoded: unknown = data.events_ciphertext
+        ? JSON.parse(decryptText(String(data.events_ciphertext), this.encryptionKey))
+        : [];
+      // ADR-028 rows hold an events array; ADR-029 rows hold { events, calendars }.
+      if (Array.isArray(decoded)) {
+        events = decoded as StoredCalendarFeed['events'];
+      } else if (decoded && typeof decoded === 'object') {
+        const obj = decoded as { events?: unknown; calendars?: unknown };
+        events = Array.isArray(obj.events) ? (obj.events as StoredCalendarFeed['events']) : [];
+        calendars = Array.isArray(obj.calendars)
+          ? (obj.calendars as StoredCalendarFeed['calendars'])
+          : [];
+      }
+    } catch {
+      events = [];
+    }
+    return {
+      provider: data.provider === 'google_api' ? 'google_api' : 'google_ical',
+      calendars,
+      url: decryptText(String(data.url_ciphertext), this.encryptionKey),
+      calendarName: data.calendar_name ? String(data.calendar_name) : null,
+      events,
+      lastSyncedAt: data.last_synced_at ? String(data.last_synced_at) : null,
+      lastAttemptAt: data.last_attempt_at ? String(data.last_attempt_at) : null,
+      lastError: data.last_error ? String(data.last_error) : null,
+    };
+  }
+
+  async saveCalendarFeed(userId: string, feed: StoredCalendarFeed): Promise<StoredCalendarFeed> {
+    const { error } = await this.admin.from('calendar_feeds').upsert(
+      {
+        user_id: userId,
+        provider: feed.provider ?? 'google_ical',
+        url_ciphertext: encryptText(feed.url, this.encryptionKey),
+        events_ciphertext: encryptText(
+          JSON.stringify(
+            feed.provider === 'google_api'
+              ? { events: feed.events, calendars: feed.calendars ?? [] }
+              : feed.events
+          ),
+          this.encryptionKey
+        ),
+        event_count: feed.events.length,
+        calendar_name: feed.calendarName,
+        last_synced_at: feed.lastSyncedAt,
+        last_attempt_at: feed.lastAttemptAt ?? feed.lastSyncedAt,
+        last_error: feed.lastError,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    );
+    if (error) throw error;
+    return { ...feed };
+  }
+
+  async deleteCalendarFeed(userId: string): Promise<void> {
+    const { error } = await this.admin.from('calendar_feeds').delete().eq('user_id', userId);
+    if (error) throw error;
+  }
+
+  async upsertDailyEnergyLogsBulk(
+    userId: string,
+    entries: DailyEnergyLogBulkEntry[]
+  ): Promise<number> {
+    if (entries.length === 0) return 0;
+    const dates = entries.map((e) => e.logDate).sort();
+    const existing = await this.listDailyEnergyLogs(userId, dates[0], dates[dates.length - 1]);
+    const existingByDate = new Map(existing.map((log) => [log.logDate, log]));
+    const now = new Date().toISOString();
+    const rows = entries.map(({ logDate, patch }) => {
+      const m = mergeEnergyLog(logDate, existingByDate.get(logDate), patch);
+      return {
+        user_id: userId,
+        log_date: logDate,
+        sleep_minutes: m.sleepMinutes,
+        bedtime: m.bedtime,
+        wake_time: m.wakeTime,
+        sleep_score: m.sleepScore,
+        sleep_stages: m.sleepStages,
+        resting_hr: m.restingHr,
+        stress_score: m.stressScore,
+        steps: m.steps,
+        energy_level: m.energyLevel,
+        recommended_capacity_minutes: m.recommendedCapacityMinutes,
+        mood: m.mood,
+        weather: m.weather,
+        mood_reflection: m.moodReflection,
+        source: m.source,
+        updated_at: now,
+      };
+    });
+    for (let i = 0; i < rows.length; i += BULK_UPSERT_CHUNK) {
+      const { error } = await this.admin
+        .from('daily_energy_logs')
+        .upsert(rows.slice(i, i + BULK_UPSERT_CHUNK), { onConflict: 'user_id,log_date' });
+      if (error) throw error;
+    }
+    return rows.length;
+  }
+
+  async listStepHistory(userId: string, fromDate: string, toDate: string): Promise<StepHistoryDay[]> {
+    const { data, error } = await this.admin
+      .from('daily_energy_logs')
+      .select('log_date, steps')
+      .eq('user_id', userId)
+      .gte('log_date', fromDate)
+      .lte('log_date', toDate)
+      .not('steps', 'is', null);
+    if (error) throw error;
+    return (data || []).map((row) => ({
+      date: String(row.log_date),
+      steps: row.steps != null ? Number(row.steps) : null,
+    }));
+  }
+
+  private mapFitnessActivityRow(row: Record<string, unknown>): FitnessActivity {
+    return {
+      id: String(row.id),
+      externalId: String(row.external_id),
+      activityDate: String(row.activity_date),
+      kind: row.kind as FitnessActivity['kind'],
+      startAt: String(row.start_at),
+      durationMinutes: Number(row.duration_minutes),
+      distanceMeters: row.distance_meters != null ? Number(row.distance_meters) : null,
+      steps: row.steps != null ? Number(row.steps) : null,
+      source: row.source as FitnessActivity['source'],
+    };
+  }
+
+  async listFitnessActivities(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FitnessActivity[]> {
+    const { data, error } = await this.admin
+      .from('fitness_activities')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('activity_date', fromDate)
+      .lte('activity_date', toDate)
+      .order('start_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapFitnessActivityRow(row as Record<string, unknown>));
+  }
+
+  async upsertFitnessActivities(
+    userId: string,
+    items: Array<Omit<FitnessActivity, 'id'>>
+  ): Promise<number> {
+    const rows = items.map((a) => ({
+      user_id: userId,
+      external_id: a.externalId,
+      activity_date: a.activityDate,
+      kind: a.kind,
+      start_at: a.startAt,
+      duration_minutes: a.durationMinutes,
+      distance_meters: a.distanceMeters,
+      steps: a.steps,
+      source: a.source,
+    }));
+    for (let i = 0; i < rows.length; i += BULK_UPSERT_CHUNK) {
+      const { error } = await this.admin
+        .from('fitness_activities')
+        .upsert(rows.slice(i, i + BULK_UPSERT_CHUNK), { onConflict: 'user_id,external_id' });
+      if (error) throw error;
+    }
+    return rows.length;
+  }
+
+  async getFitnessSettings(userId: string): Promise<FitnessSettings> {
+    const { data, error } = await this.admin
+      .from('fitness_settings')
+      .select('daily_step_goal')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? { dailyStepGoal: Number(data.daily_step_goal) } : { ...DEFAULT_FITNESS_SETTINGS };
+  }
+
+  async upsertFitnessSettings(userId: string, settings: FitnessSettings): Promise<FitnessSettings> {
+    const { data, error } = await this.admin
+      .from('fitness_settings')
+      .upsert(
+        { user_id: userId, daily_step_goal: settings.dailyStepGoal, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      )
+      .select('daily_step_goal')
+      .single();
+    if (error) throw error;
+    return { dailyStepGoal: Number(data.daily_step_goal) };
   }
 
   async getCycleSettings(userId: string): Promise<CycleSettings> {
@@ -631,6 +903,17 @@ export class SupabaseLifeStore implements LifeStore {
     };
   }
 
+  async listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]> {
+    const { data, error } = await this.admin
+      .from('daily_plans')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('plan_date', fromDate)
+      .lte('plan_date', toDate);
+    if (error) throw error;
+    return (data || []).map((row) => this.mapDailyPlanRow(row as Record<string, unknown>));
+  }
+
   async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
     const { data, error } = await this.admin
       .from('daily_plans')
@@ -639,7 +922,19 @@ export class SupabaseLifeStore implements LifeStore {
       .eq('plan_date', planDate)
       .maybeSingle();
     if (error) throw error;
-    return data ? this.mapDailyPlanRow(data as Record<string, unknown>) : createEmptyDailyPlan(planDate);
+    if (data) return this.mapDailyPlanRow(data as Record<string, unknown>);
+    return createEmptyDailyPlan(planDate, await this.waterGoalFor(userId));
+  }
+
+  /** The daily water goal chosen in first-use setup (ADR-040); 8 if none or unreadable. */
+  private async waterGoalFor(userId: string): Promise<number> {
+    const { data, error } = await this.admin
+      .from('profiles')
+      .select('water_goal_cups')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return DEFAULT_WATER_GOAL;
+    return normalizeWaterGoal((data as Record<string, unknown>).water_goal_cups);
   }
 
   async upsertDailyPlan(
@@ -814,6 +1109,10 @@ export class SupabaseLifeStore implements LifeStore {
       timeBlockId: row.time_block_id ? String(row.time_block_id) : null,
       taskId: row.task_id ? String(row.task_id) : null,
       label: String(row.label || 'Focus block'),
+      category:
+        row.category === 'studies' || row.category === 'work' || row.category === 'learning'
+          ? row.category
+          : null,
       durationSeconds: Number(row.duration_seconds || 0),
       startedAt: String(row.started_at || row.created_at || new Date().toISOString()),
       endedAt: String(row.ended_at || row.created_at || new Date().toISOString()),
@@ -831,6 +1130,22 @@ export class SupabaseLifeStore implements LifeStore {
     return (data || []).map((row) => this.mapFocusSessionRow(row as Record<string, unknown>));
   }
 
+  async listFocusSessionsRange(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FocusSessionRecord[]> {
+    const { data, error } = await this.admin
+      .from('focus_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('session_date', fromDate)
+      .lte('session_date', toDate)
+      .order('session_date', { ascending: true });
+    if (error) throw error;
+    return (data || []).map((row) => this.mapFocusSessionRow(row as Record<string, unknown>));
+  }
+
   async createFocusSession(
     userId: string,
     input: Omit<FocusSessionRecord, 'id'>
@@ -843,6 +1158,7 @@ export class SupabaseLifeStore implements LifeStore {
         time_block_id: input.timeBlockId,
         task_id: input.taskId,
         label: input.label,
+        category: input.category ?? null,
         duration_seconds: input.durationSeconds,
         started_at: input.startedAt,
         ended_at: input.endedAt,
@@ -1102,6 +1418,74 @@ export class InMemoryLifeStore implements LifeStore {
     return updated;
   }
 
+  private readonly fitnessActivities = new Map<string, FitnessActivity[]>();
+  private readonly fitnessSettings = new Map<string, FitnessSettings>();
+
+  private readonly calendarFeeds = new Map<string, string>(); // encrypted JSON, like the DB
+
+  async getCalendarFeed(userId: string): Promise<StoredCalendarFeed | null> {
+    const raw = this.calendarFeeds.get(userId);
+    return raw ? (JSON.parse(decryptText(raw, this.encryptionKey)) as StoredCalendarFeed) : null;
+  }
+
+  async saveCalendarFeed(userId: string, feed: StoredCalendarFeed): Promise<StoredCalendarFeed> {
+    this.calendarFeeds.set(userId, encryptText(JSON.stringify(feed), this.encryptionKey));
+    return { ...feed };
+  }
+
+  async deleteCalendarFeed(userId: string): Promise<void> {
+    this.calendarFeeds.delete(userId);
+  }
+
+  async upsertDailyEnergyLogsBulk(
+    userId: string,
+    entries: DailyEnergyLogBulkEntry[]
+  ): Promise<number> {
+    for (const { logDate, patch } of entries) {
+      await this.upsertDailyEnergyLog(userId, logDate, patch);
+    }
+    return entries.length;
+  }
+
+  async listStepHistory(userId: string, fromDate: string, toDate: string): Promise<StepHistoryDay[]> {
+    const logs = await this.listDailyEnergyLogs(userId, fromDate, toDate);
+    return logs.filter((l) => l.steps != null).map((l) => ({ date: l.logDate, steps: l.steps }));
+  }
+
+  async listFitnessActivities(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FitnessActivity[]> {
+    return (this.fitnessActivities.get(userId) ?? [])
+      .filter((a) => a.activityDate >= fromDate && a.activityDate <= toDate)
+      .sort((a, b) => (a.startAt < b.startAt ? 1 : -1));
+  }
+
+  async upsertFitnessActivities(
+    userId: string,
+    items: Array<Omit<FitnessActivity, 'id'>>
+  ): Promise<number> {
+    const list = this.fitnessActivities.get(userId) ?? [];
+    for (const item of items) {
+      const idx = list.findIndex((a) => a.externalId === item.externalId);
+      if (idx >= 0) list[idx] = { ...list[idx], ...item };
+      else list.push({ id: crypto.randomUUID(), ...item });
+    }
+    this.fitnessActivities.set(userId, list);
+    return items.length;
+  }
+
+  async getFitnessSettings(userId: string): Promise<FitnessSettings> {
+    return this.fitnessSettings.get(userId) ?? { ...DEFAULT_FITNESS_SETTINGS };
+  }
+
+  async upsertFitnessSettings(userId: string, settings: FitnessSettings): Promise<FitnessSettings> {
+    const saved = { ...settings };
+    this.fitnessSettings.set(userId, saved);
+    return saved;
+  }
+
   async getCycleSettings(userId: string): Promise<CycleSettings> {
     return this.cycleSettings.get(userId) ?? { ...DEFAULT_CYCLE_SETTINGS };
   }
@@ -1278,8 +1662,20 @@ export class InMemoryLifeStore implements LifeStore {
     return true;
   }
 
+  async listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]> {
+    return [...this.dailyPlans.entries()]
+      .filter(([k, p]) => k.startsWith(`${userId}:`) && p.planDate >= fromDate && p.planDate <= toDate)
+      .map(([, p]) => p);
+  }
+
+  /** Water goal per user, standing in for profiles.water_goal_cups in tests. */
+  readonly waterGoals = new Map<string, number>();
+
   async getDailyPlan(userId: string, planDate: string): Promise<DailyPlan> {
-    return this.dailyPlans.get(`${userId}:${planDate}`) ?? createEmptyDailyPlan(planDate);
+    return (
+      this.dailyPlans.get(`${userId}:${planDate}`) ??
+      createEmptyDailyPlan(planDate, normalizeWaterGoal(this.waterGoals.get(userId)))
+    );
   }
 
   async upsertDailyPlan(
@@ -1288,7 +1684,7 @@ export class InMemoryLifeStore implements LifeStore {
     patch: Partial<Omit<DailyPlan, 'id' | 'planDate' | 'updatedAt'>>
   ): Promise<DailyPlan> {
     const key = `${userId}:${planDate}`;
-    const existing = this.dailyPlans.get(key) ?? createEmptyDailyPlan(planDate);
+    const existing = await this.getDailyPlan(userId, planDate);
     const updated: DailyPlan = {
       ...existing,
       ...patch,
@@ -1405,6 +1801,15 @@ export class InMemoryLifeStore implements LifeStore {
   async listFocusSessions(userId: string, sessionDate: string): Promise<FocusSessionRecord[]> {
     const list = this.focusSessions.get(userId) ?? [];
     return list.filter((s) => s.sessionDate === sessionDate);
+  }
+
+  async listFocusSessionsRange(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FocusSessionRecord[]> {
+    const list = this.focusSessions.get(userId) ?? [];
+    return list.filter((s) => s.sessionDate >= fromDate && s.sessionDate <= toDate);
   }
 
   async createFocusSession(

@@ -19,12 +19,21 @@ import {
   type PersonalPatternStats,
   type SleepQualityGuide,
 } from '../domain/energy';
-import { HUAWEI_MIN_SCOPES, parseHuaweiHealthExportJson } from '../domain/huawei';
+import {
+  clampDailyStepGoal,
+  computeFitnessStreak,
+  DEFAULT_DAILY_STEP_GOAL,
+  nextWalkStreakMilestone,
+} from '../domain/fitness';
+import { HUAWEI_MIN_SCOPES, parseHuaweiImport } from '../domain/huawei';
+import { demoCheckinMoodsByDate } from './checkins';
 import type {
   AiPatternReport,
   CycleLog,
   CycleSettings,
   DailyEnergyLog,
+  FitnessActivity,
+  FitnessDashboard,
   HuaweiIntegrationStatus,
   HuaweiSleepProposal,
   PlannerTask,
@@ -41,9 +50,21 @@ export interface EnergyCycleDashboardPayload {
   cycleCalendar: CycleCalendarDayInfo[];
   recentLogs: DailyEnergyLog[];
   patternStats: PersonalPatternStats;
+  /** Mood labels ticked in this day's night check-in (the only place to log mood). */
+  todayCheckinMoods?: string[];
   latestDayPlan: DayPlanProposal | null;
   latestPatternReport: AiPatternReport | null;
+  /** Null when the fitness section could not load; the rest of the dashboard still works. */
+  fitness: FitnessDashboard | null;
   disclaimer: string;
+}
+
+export interface HuaweiImportResponse {
+  importedCount: number;
+  activitiesImported: number;
+  latestDate: string | null;
+  earliestDate: string | null;
+  dates: string[];
 }
 
 const DEMO_STORAGE_KEY = 'chestlist_dev_demo_energy_cycle_v1';
@@ -54,6 +75,28 @@ interface DemoEnergyState {
   cycleLogs: CycleLog[];
   latestDayPlan: DayPlanProposal | null;
   latestPatternReport: AiPatternReport | null;
+  fitnessActivities?: FitnessActivity[];
+  dailyStepGoal?: number;
+}
+
+function buildDemoFitness(state: DemoEnergyState): FitnessDashboard {
+  const settings = { dailyStepGoal: state.dailyStepGoal ?? DEFAULT_DAILY_STEP_GOAL };
+  const activities = [...(state.fitnessActivities ?? [])].sort((a, b) =>
+    a.startAt < b.startAt ? 1 : -1
+  );
+  const streak = computeFitnessStreak({
+    today: getManilaDateString(),
+    goalSteps: settings.dailyStepGoal,
+    days: Object.values(state.logs).map((l) => ({ date: l.logDate, steps: l.steps })),
+    activityDates: activities.map((a) => a.activityDate),
+  });
+  return {
+    settings,
+    streak,
+    recentActivities: activities.slice(0, 5),
+    nextMilestone: nextWalkStreakMilestone(streak.currentStreak),
+    newRewards: [],
+  };
 }
 
 async function getBearerToken(): Promise<string | null> {
@@ -156,6 +199,7 @@ export async function fetchEnergyCycleDashboard(
     const recentLogs = Object.values(state.logs)
       .filter((l) => l.logDate >= fromDate && l.logDate <= date)
       .sort((a, b) => (a.logDate < b.logDate ? 1 : -1));
+    const demoMoods = demoCheckinMoodsByDate(fromDate, date);
     const cycleStatus = computeCycleStatus(date, state.cycleSettings, state.cycleLogs);
     const cycleCalendar = buildCycleCalendarMap(
       Number(yearStr),
@@ -177,9 +221,11 @@ export async function fetchEnergyCycleDashboard(
       cycleLogs: state.cycleLogs,
       cycleCalendar,
       recentLogs,
-      patternStats: computePersonalPatternStats(recentLogs),
+      patternStats: computePersonalPatternStats(recentLogs, demoMoods),
+      todayCheckinMoods: demoMoods[date] ?? [],
       latestDayPlan: state.latestDayPlan,
       latestPatternReport: state.latestPatternReport,
+      fitness: buildDemoFitness(state),
       disclaimer: CYCLE_NON_MEDICAL_DISCLAIMER,
     };
   }
@@ -359,16 +405,14 @@ export async function importHuaweiHealthScreenshot(
   });
 }
 
-export async function importHuaweiHealthExportJson(exportData: unknown): Promise<{
-  importedCount: number;
-  latestDate: string | null;
-  dates: string[];
-}> {
+export async function importHuaweiHealthExportJson(
+  exportData: unknown
+): Promise<HuaweiImportResponse> {
   if (await shouldUseDevDemoStore()) {
-    const parsedDays = parseHuaweiHealthExportJson(exportData);
-    if (parsedDays.length === 0) {
+    const { days: parsedDays, activities } = parseHuaweiImport(exportData);
+    if (parsedDays.length === 0 && activities.length === 0) {
       throw new Error(
-        'No sleep, step, heart rate, or stress entries found in that JSON file. Upload a Health detail JSON file from Huawei Privacy Center.'
+        'No steps, sleep, heart rate, stress, or workouts found. Choose the HUAWEI_HEALTH ZIP from your Huawei data download.'
       );
     }
     const state = loadDemoState();
@@ -407,17 +451,52 @@ export async function importHuaweiHealthExportJson(exportData: unknown): Promise
       dates.push(day.logDate);
     }
 
+    const byExternalId = new Map(
+      (state.fitnessActivities ?? []).map((a) => [a.externalId, a] as const)
+    );
+    for (const a of activities) {
+      byExternalId.set(a.externalId, {
+        id: byExternalId.get(a.externalId)?.id ?? `demo-activity-${a.externalId}`,
+        externalId: a.externalId,
+        activityDate: a.date,
+        kind: a.kind,
+        startAt: a.startAt,
+        durationMinutes: a.durationMinutes,
+        distanceMeters: a.distanceMeters,
+        steps: a.steps,
+        source: 'huawei_export',
+      });
+    }
+    state.fitnessActivities = [...byExternalId.values()];
+
     saveDemoState(state);
+    const sorted = [...dates].sort();
     return {
       importedCount: dates.length,
-      latestDate: dates[0] ?? null,
-      dates,
+      activitiesImported: activities.length,
+      latestDate: sorted[sorted.length - 1] ?? null,
+      earliestDate: sorted[0] ?? null,
+      dates: sorted.reverse(),
     };
   }
 
   return apiRequest('/import-huawei-json', {
     method: 'POST',
     body: JSON.stringify({ exportData }),
+  });
+}
+
+export async function updateFitnessStepGoal(dailyStepGoal: number): Promise<FitnessDashboard> {
+  const goal = clampDailyStepGoal(dailyStepGoal);
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoState();
+    state.dailyStepGoal = goal;
+    saveDemoState(state);
+    return buildDemoFitness(state);
+  }
+  return apiRequest<FitnessDashboard>('/fitness/settings', {
+    method: 'PUT',
+    body: JSON.stringify({ dailyStepGoal: goal }),
   });
 }
 
@@ -747,12 +826,25 @@ export async function requestHuaweiAuthUrl(): Promise<{
   }>('/auth-url');
 }
 
-export async function triggerHuaweiCloudSync(date?: string): Promise<{
+export interface HuaweiCloudSyncResult {
   synced: boolean;
+  /** True when an automatic sync was skipped because one ran in the last 15 minutes. */
+  skipped?: boolean;
+  syncedDates: string[];
+  activitiesSynced?: number;
+  fromDate?: string;
   logDate: string;
-  source: string;
-  recommendedCapacityMinutes: number;
-}> {
+  source?: string;
+}
+
+/**
+ * Syncs from Huawei Health up to `date` (default today). Without `days`, the server catches up
+ * from the last sync (or the newest imported day), covering at least 3 and at most 30 days.
+ */
+export async function triggerHuaweiCloudSync(
+  date?: string,
+  options: { days?: number; auto?: boolean } = {}
+): Promise<HuaweiCloudSyncResult> {
   const targetDate = date || getManilaDateString();
 
   if (await shouldUseDevDemoStore()) {
@@ -800,16 +892,33 @@ export async function triggerHuaweiCloudSync(date?: string): Promise<{
 
     return {
       synced: true,
+      syncedDates: [targetDate],
       logDate: targetDate,
       source: 'huawei_api',
-      recommendedCapacityMinutes,
     };
   }
 
-  return huaweiApiRequest('/sync', {
+  return huaweiApiRequest<HuaweiCloudSyncResult>('/sync', {
     method: 'POST',
-    body: JSON.stringify({ date: targetDate }),
+    body: JSON.stringify({ date: targetDate, days: options.days, auto: options.auto }),
   });
+}
+
+/**
+ * Background sync when Chestlist opens: quietly catches up from Huawei Health if the
+ * account is connected. The server skips it when a sync ran in the last 15 minutes. Never throws;
+ * returns how many days were updated so the caller knows whether to refresh.
+ */
+export async function autoSyncHuaweiHealth(): Promise<number> {
+  try {
+    if (await shouldUseDevDemoStore()) return 0;
+    const status = await fetchHuaweiCloudStatus();
+    if (!status.oauthConfigured || status.status !== 'connected') return 0;
+    const res = await triggerHuaweiCloudSync(undefined, { auto: true });
+    return res.skipped ? 0 : res.syncedDates.length + (res.activitiesSynced ?? 0);
+  } catch {
+    return 0;
+  }
 }
 
 export async function disconnectHuaweiCloud(): Promise<HuaweiIntegrationStatus> {

@@ -1,6 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  Cake,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   Star,
   CheckCircle2,
@@ -27,7 +30,7 @@ import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { BibleVerseCard } from '../../components/BibleVerseCard';
 import { ChecklistTab } from '../../components/ChecklistTab';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
-import { addCalendarDays, getManilaWeekBounds } from '../../domain/dates';
+import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '../../domain/dates';
 import { formatPHP } from '../../domain/money';
 import { MAX_ICS_BYTES } from '../../domain/ics';
 import type { YearlyHabitDashboard } from '../../domain/habits';
@@ -56,6 +59,7 @@ import type { CompassGoalsPayload } from '../../services/compass';
 import type {
   ChecklistItem,
   DebtItem,
+  ExternalCalendarEvent,
   IcsPreviewEvent,
   LifeArea,
   PlannerSubTab,
@@ -64,8 +68,44 @@ import type {
   TreeIconPack,
 } from '../../types';
 import { HabitsSubView } from './HabitsSubView';
+import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
 import { cn } from '../../lib/cn';
+
+/** Same day in the month `delta` months away, clamped to that month's length (Jan 31 → Feb 28). */
+function shiftMonth(date: string, delta: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const index = y * 12 + (m - 1) + delta;
+  const ny = Math.floor(index / 12);
+  const nm = (index % 12) + 1;
+  const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+}
+
+const formatUtcDate = (date: string, opts: Intl.DateTimeFormatOptions) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+
+/** Dot colour for a Google event: its calendar's colour from Google, else the theme accent. */
+const googleColor = (e: ExternalCalendarEvent): string => e.color ?? 'var(--c-secondary)';
+
+/** Small leading mark: a cake for birthdays, a colour dot for everything else. */
+const GoogleEventMark: React.FC<{ event: ExternalCalendarEvent }> = ({ event }) =>
+  event.kind === 'birthday' ? (
+    <Cake className="inline w-3 h-3 shrink-0 -mt-0.5" style={{ color: googleColor(event) }} aria-label="Birthday" />
+  ) : (
+    <span
+      aria-hidden="true"
+      className="inline-block w-2 h-2 rounded-full shrink-0"
+      style={{ backgroundColor: googleColor(event) }}
+    />
+  );
+
+/** Time label for a read-only Google Calendar event on one day. */
+function googleEventTime(e: ExternalCalendarEvent): string {
+  if (e.allDay) return 'All day';
+  if (e.startMinute != null) return formatMinuteOfDay(e.startMinute);
+  return e.endMinute != null ? `Until ${formatMinuteOfDay(e.endMinute)}` : 'All day';
+}
 
 interface PlannerViewProps {
   activeSubTab: PlannerSubTab;
@@ -181,6 +221,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [eodGratitude, setEodGratitude] = useState('');
   const [eodTomorrowPlan, setEodTomorrowPlan] = useState('');
   const [savingDailyPlan, setSavingDailyPlan] = useState(false);
+
+  // Google Calendar connection panel (read-only feed, ADR-028)
+  const [googlePanelOpen, setGooglePanelOpen] = useState(false);
+  const googleEvents = data?.googleEvents ?? [];
+  const googleConnected = Boolean(data?.googleCalendar?.connected);
 
   // Calendar sub-view state
   const [calendarMode, setCalendarMode] = useState<'week' | 'month'>('week');
@@ -923,6 +968,43 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   </div>
                 </form>
 
+                {googleEvents.some((e) => e.date === selectedDate) && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                      <CalendarDays className="w-3 h-3 text-[var(--c-secondary)]" />
+                      From Google Calendar
+                    </p>
+                    {googleEvents
+                      .filter((e) => e.date === selectedDate)
+                      .map((e) => (
+                        <div
+                          key={e.id}
+                          className="rounded-[12px] px-3 py-2 bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 flex items-center justify-between gap-2"
+                          style={{ borderLeft: `4px solid ${googleColor(e)}` }}
+                        >
+                          <span className="text-xs font-bold text-[var(--c-tertiary)] truncate flex items-center gap-1.5 min-w-0">
+                            <GoogleEventMark event={e} />
+                            <span className="truncate">
+                              {e.title}
+                              {e.location && (
+                                <span className="font-semibold text-[var(--c-muted)]"> · {e.location}</span>
+                              )}
+                              {e.calendarName && (
+                                <span className="font-semibold text-[var(--c-muted)]"> · {e.calendarName}</span>
+                              )}
+                            </span>
+                          </span>
+                          <span className="text-[11px] font-extrabold tabular-numbers text-[var(--c-secondary)] shrink-0">
+                            {googleEventTime(e)}
+                            {e.startMinute != null && e.endMinute != null
+                              ? `–${formatMinuteOfDay(e.endMinute)}`
+                              : ''}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
                 {(data?.todayBlocks ?? []).length === 0 ? (
                   <p className="text-xs font-semibold text-[var(--c-muted)] py-2 text-center">
                     No blocks scheduled yet for {selectedDate}.
@@ -1256,6 +1338,17 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 <span>Show Debt &amp; Savings deadlines</span>
               </label>
 
+              <StitchButton
+                type="button"
+                size="sm"
+                variant={googleConnected ? 'outlined' : 'secondary'}
+                aria-expanded={googlePanelOpen}
+                onClick={() => setGooglePanelOpen((open) => !open)}
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>{googleConnected ? 'Google Calendar ✓' : 'Connect Google Calendar'}</span>
+              </StitchButton>
+
               <input
                 ref={icsInputRef}
                 type="file"
@@ -1276,6 +1369,15 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               </StitchButton>
             </div>
           </div>
+
+          {googlePanelOpen && (
+            <GoogleCalendarCard
+              status={data?.googleCalendar}
+              onChanged={onRefreshPlanner}
+              onClose={() => setGooglePanelOpen(false)}
+              showToast={showToast}
+            />
+          )}
 
           {/* .ics Calendar Import Preview & Confirmation Card (ADR-022) */}
           {icsError && (
@@ -1362,6 +1464,56 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             </StitchCard>
           )}
 
+          {/* Week / month navigation */}
+          {(() => {
+            const today = getManilaDateString();
+            const isWeek = calendarMode === 'week';
+            const label = isWeek
+              ? `${formatUtcDate(weekDates[0], { month: 'short', day: 'numeric' })} – ${formatUtcDate(
+                  weekDates[6],
+                  { month: 'short', day: 'numeric', year: 'numeric' }
+                )}`
+              : formatUtcDate(selectedDate, { month: 'long', year: 'numeric' });
+            const step = (dir: -1 | 1) =>
+              onSelectDate(isWeek ? addCalendarDays(selectedDate, dir * 7) : shiftMonth(selectedDate, dir));
+            const showingToday = isWeek
+              ? weekDates.includes(today)
+              : selectedDate.slice(0, 7) === today.slice(0, 7);
+            return (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => step(-1)}
+                    aria-label={isWeek ? 'Previous week' : 'Previous month'}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    aria-label={isWeek ? 'Next week' : 'Next month'}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <h2
+                    className="ml-1.5 text-lg font-extrabold text-[var(--c-tertiary)]"
+                    aria-live="polite"
+                  >
+                    {label}
+                  </h2>
+                </div>
+                {!showingToday && (
+                  <StitchButton size="sm" variant="outlined" onClick={() => onSelectDate(today)}>
+                    Today
+                  </StitchButton>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Weekly or Monthly Calendar View */}
           {calendarMode === 'week' ? (
             <div className="grid grid-cols-1 md:grid-cols-7 gap-2.5">
@@ -1372,6 +1524,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   (t) => t.scheduledDate === d && t.status !== 'done'
                 );
                 const dayMarkers = financeMarkers.filter((m) => m.date === d);
+                const dayGoogle = googleEvents.filter((e) => e.date === d);
                 const isSelected = d === selectedDate;
 
                 return (
@@ -1434,7 +1587,22 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         </button>
                       ))}
 
-                      {dayBlocks.length === 0 && dayTasks.length === 0 && dayMarkers.length === 0 && (
+                      {dayGoogle.map((e) => (
+                        <div
+                          key={e.id}
+                          title={`${e.title}${e.location ? ` · ${e.location}` : ''} (${e.calendarName ?? 'Google Calendar'})`}
+                          className="rounded-[9px] px-2 py-1 text-[10px] font-bold bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 text-[var(--c-tertiary)] truncate"
+                          style={{ borderLeft: `3px solid ${googleColor(e)}` }}
+                        >
+                          <span className="mr-1"><GoogleEventMark event={e} /></span>
+                          {e.allDay ? e.title : `${googleEventTime(e)} · ${e.title}`}
+                        </div>
+                      ))}
+
+                      {dayBlocks.length === 0 &&
+                        dayTasks.length === 0 &&
+                        dayMarkers.length === 0 &&
+                        dayGoogle.length === 0 && (
                         <p className="text-[10px] font-semibold text-[var(--c-muted)] italic">
                           Open day
                         </p>
@@ -1447,9 +1615,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           ) : (
             <StitchCard className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                  Month View ({monthGrid.year}-{String(monthGrid.month).padStart(2, '0')})
-                </h2>
+                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Month View</h2>
                 <span className="text-xs font-bold text-[var(--c-muted)]">
                   Click any day to open it in Today
                 </span>
@@ -1469,6 +1635,31 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     (t) => t.scheduledDate === date && t.status !== 'done'
                   ).length;
                   const dayMarkers = financeMarkers.filter((m) => m.date === date);
+                  const dayGoogle = googleEvents
+                    .filter((e) => e.date === date)
+                    .sort((a, b) => Number(b.allDay) - Number(a.allDay));
+                  const dayBlocksInMonth = (data?.monthBlocks ?? data?.weekBlocks ?? [])
+                    .filter((b) => b.planDate === date)
+                    .sort((a, b) => a.startMinute - b.startMinute);
+                  // One list, activities first, so month and week show the same things.
+                  const monthItems = [
+                    ...dayBlocksInMonth.map((b) => ({
+                      key: `b-${b.id}`,
+                      title: `${formatMinuteOfDay(b.startMinute)} · ${b.title}`,
+                      tooltip: `${formatMinuteOfDay(b.startMinute)}–${formatMinuteOfDay(b.endMinute)} · ${b.title}`,
+                      block: b,
+                      event: null as (typeof dayGoogle)[number] | null,
+                    })),
+                    ...dayGoogle.map((e) => ({
+                      key: `g-${e.id}`,
+                      title: e.title,
+                      tooltip: `${e.title} (${e.calendarName ?? 'Google Calendar'})`,
+                      block: null,
+                      event: e,
+                    })),
+                  ];
+                  const shownItems = monthItems.slice(0, 3);
+                  const hiddenCount = monthItems.length - shownItems.length;
 
                   return (
                     <button
@@ -1501,6 +1692,29 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         {countTasks > 0 && (
                           <span className="block text-[10px] font-extrabold text-[var(--c-primary)]">
                             {countTasks} task{countTasks === 1 ? '' : 's'}
+                          </span>
+                        )}
+                        {shownItems.map((item) => (
+                          <span
+                            key={item.key}
+                            title={item.tooltip}
+                            className="flex items-center gap-1 text-[10px] font-bold text-[var(--c-tertiary)] min-w-0"
+                          >
+                            {item.event ? (
+                              <GoogleEventMark event={item.event} />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className="w-0.5 h-3 rounded-full shrink-0"
+                                style={{ backgroundColor: item.block?.color ?? 'var(--c-primary)' }}
+                              />
+                            )}
+                            <span className="truncate">{item.title}</span>
+                          </span>
+                        ))}
+                        {hiddenCount > 0 && (
+                          <span className="block text-[10px] font-extrabold text-[var(--c-muted)]">
+                            +{hiddenCount} more
                           </span>
                         )}
                         {dayMarkers.length > 0 && (

@@ -13,7 +13,10 @@ import {
 } from '../domain/planner';
 import type {
   DailyPlan,
+  ExternalCalendarEvent,
+  FocusCategory,
   FocusSessionRecord,
+  GoogleCalendarStatus,
   IcsPreviewEvent,
   PlannedVsActualReport,
   PlannerProject,
@@ -44,12 +47,18 @@ export interface PlannerDashboardPayload {
   dailyPlan: DailyPlan;
   todayBlocks: TimeBlock[];
   weekBlocks: TimeBlock[];
+  /** Planner activities around the viewed month (month view). */
+  monthBlocks?: TimeBlock[];
   tasks: PlannerTask[];
   queues: ReturnType<typeof categorizeSmartQueues<PlannerTask>>;
   priorityBuckets: Record<TaskPriority, PlannerTask[]>;
   projects: ProjectWithProgress[];
   focusSessions: FocusSessionRecord[];
   plannedVsActual: PlannedVsActualReport;
+  /** Connected Google Calendar (read-only, ADR-028). */
+  googleCalendar?: GoogleCalendarStatus;
+  /** Google events around the viewed month, split per day. */
+  googleEvents?: ExternalCalendarEvent[];
 }
 
 export interface IcsImportPreviewPayload {
@@ -315,6 +324,8 @@ export async function fetchPlannerDashboard(
           : a.startMinute - b.startMinute
       );
     const todayBlocks = sortTimeBlocks(weekBlocks.filter((b) => b.planDate === date));
+    const monthPrefix = date.slice(0, 7);
+    const monthBlocks = state.timeBlocks.filter((b) => b.planDate.startsWith(monthPrefix));
     const review = state.weeklyReviews.find((r) => r.weekStart === weekStart);
     const focusSessions = (state.focusSessions ?? []).filter((s) => s.sessionDate === date);
     const plannedVsActual = computePlannedVsActual(date, todayBlocks, focusSessions);
@@ -328,6 +339,7 @@ export async function fetchPlannerDashboard(
       dailyPlan: state.dailyPlans[date] ?? emptyDailyPlan(date),
       todayBlocks,
       weekBlocks,
+      monthBlocks,
       tasks: state.tasks,
       queues: categorizeSmartQueues(state.tasks, date),
       priorityBuckets: bucketTasksByPriority(state.tasks),
@@ -337,6 +349,8 @@ export async function fetchPlannerDashboard(
       })),
       focusSessions,
       plannedVsActual,
+      googleCalendar: DEMO_GOOGLE_STATUS,
+      googleEvents: [],
     };
   }
 
@@ -688,6 +702,7 @@ export async function logFocusSession(input: {
   timeBlockId?: string | null;
   taskId?: string | null;
   label: string;
+  category?: FocusCategory | null;
   durationSeconds: number;
   startedAt?: string;
   endedAt?: string;
@@ -704,6 +719,7 @@ export async function logFocusSession(input: {
       timeBlockId: input.timeBlockId ?? null,
       taskId: input.taskId ?? null,
       label: input.label.trim() || 'Focus block',
+      category: input.category ?? null,
       durationSeconds: Math.max(1, Math.round(input.durationSeconds)),
       startedAt,
       endedAt,
@@ -833,4 +849,43 @@ export async function commitIcsImport(input: {
       color,
     }),
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Google Calendar (read-only: Google sign-in ADR-029, or iCal link ADR-028)
+// ---------------------------------------------------------------------------------------------
+
+const DEMO_GOOGLE_STATUS: GoogleCalendarStatus = {
+  connected: false,
+  calendarName: null,
+  lastSyncedAt: null,
+  lastError: null,
+  eventCount: 0,
+};
+
+const DEMO_GOOGLE_MESSAGE = 'Google Calendar can be connected after signing in to your real account.';
+
+export async function connectGoogleCalendar(url: string): Promise<GoogleCalendarStatus> {
+  if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
+  return apiRequest<GoogleCalendarStatus>('/planner/google-calendar', {
+    method: 'PUT',
+    body: JSON.stringify({ url }),
+  });
+}
+
+/** Google sign-in page for the read-only Calendar API connection (ADR-029). */
+export async function getGoogleCalendarAuthUrl(): Promise<string> {
+  if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
+  const res = await apiRequest<{ authUrl: string }>('/planner/google-calendar/auth-url');
+  return res.authUrl;
+}
+
+export async function refreshGoogleCalendar(): Promise<GoogleCalendarStatus> {
+  if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
+  return apiRequest<GoogleCalendarStatus>('/planner/google-calendar/sync', { method: 'POST' });
+}
+
+export async function disconnectGoogleCalendar(): Promise<GoogleCalendarStatus> {
+  if (await shouldUseDevDemoStore()) return DEMO_GOOGLE_STATUS;
+  return apiRequest<GoogleCalendarStatus>('/planner/google-calendar', { method: 'DELETE' });
 }

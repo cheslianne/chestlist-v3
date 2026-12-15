@@ -13,12 +13,13 @@ import {
   VolumeX,
 } from 'lucide-react';
 import * as api from '../api';
-import { formatLyricTimestamp } from '../domain/lyrics';
+import { findChorusStartSec, formatLyricTimestamp } from '../domain/lyrics';
 import { buildSpotifySearchUrl } from '../domain/songs';
 import {
   getSpotifySession,
   pauseSpotifyPlayback,
   playSpotifyClip,
+  canStreamSpotifyHere,
   resolveSpotifyTrack,
   subscribeSpotifySession,
   type SpotifySession,
@@ -144,6 +145,8 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
   const dragOffsetRatioRef = useRef<number>(0);
 
   const isSpotifyFullSong = Boolean(spotifySession?.isPremium && resolvedSpotifyUri);
+  // On phones the clip plays in the Spotify app (Spotify Connect), not in this page.
+  const playsInSpotifyApp = isSpotifyFullSong && !canStreamSpotifyHere();
   const hasPreview = Boolean(resolvedPreviewUrl) && !audioFailed;
   const canPlayAudio = isSpotifyFullSong || hasPreview;
   const timelineDuration = isSpotifyFullSong ? Math.max(30, fullDurationSec) : previewDuration;
@@ -241,6 +244,24 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
       active = false;
     };
   }, [song.title, song.artist, song.album]);
+
+  // Like Instagram, start a newly picked full song at its chorus (once, before you touch the scrubber).
+  // 30s previews are skipped: stores already cut previews around the hook.
+  const chorusSec = useMemo(() => findChorusStartSec(syncedLines), [syncedLines]);
+  const [chorusApplied, setChorusApplied] = useState<boolean>(false);
+  if (
+    !chorusApplied &&
+    chorusSec !== null &&
+    isSpotifyFullSong &&
+    !isPlaying &&
+    typeof song.clipStartSec !== 'number' &&
+    clipStartSec === 0
+  ) {
+    const start = Math.max(0, Math.min(maxStartSec, chorusSec));
+    setChorusApplied(true);
+    setClipStartSec(start);
+    setCurrentSec(start);
+  }
 
   // Clean up both HTML5 audio and Spotify playback on unmount
   useEffect(() => {
@@ -810,6 +831,12 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
             />
           </div>
         </div>
+
+        {playsInSpotifyApp && !spotifyPlaybackError && (
+          <p className="text-[11px] font-semibold text-[var(--c-muted)] leading-snug">
+            On your phone, the full song plays in your Spotify app from the part you pick.
+          </p>
+        )}
 
         {/* Spotify Playback Error notice if DRM/device error occurs */}
         {spotifyPlaybackError && (

@@ -76,9 +76,9 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
-## PLATFORM MODERNIZATION (`ADR-026` — Render-Safe Phased Rollout)
+## PLATFORM MODERNIZATION (`ADR-043` — Render-Safe Phased Rollout)
 
-- **Phase 1 (COMPLETED ✅):** Compiled ESM server bundle (`dist-server/server.mjs`), Render Blueprint (`render.yaml`) & multi-stage `Dockerfile`, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready`, `/api/openapi.json`, atomic PL/pgSQL Finance RPCs (`20261214000100_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
+- **Phase 1 (COMPLETED ✅):** Compiled ESM server bundle (`dist-server/server.mjs`), Render Blueprint (`render.yaml`) & multi-stage `Dockerfile`, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready`, `/api/openapi.json`, atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
 - **Phase 2 (QUEUED):** `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`), Express 4 → **Hono** (end-to-end typed RPC `hc<AppType>` + Zod OpenAPI), `/api/v1/finances` backed by the PL/pgSQL RPCs, **TanStack Query** in `apps/web`, full-repo strict TS, and retiring the remaining `src/api.ts` monolith + browser `localStorage` fallback while preserving Render's root build/start contract.
 
 ---
@@ -100,7 +100,7 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 - On-device SMS inbox scanning permissions.
 - Wallet transit/ticket/loyalty passes or camera receipt OCR.
 - Background audio, lofi radio, vinyl static, or ambient chimes.
-- Spotify user-library OAuth linking.
+- ~~Spotify user-library OAuth linking.~~ Superseded by `ADR-026` (2026-12-12): read-only Spotify listening taste (top items + recent plays) for song suggestions. Spotify playlist/library writes remain not planned.
 - Global Quick Capture (`Cmd+K`) modal/bar or Mobile "More" overflow drawer (`ADR-025`).
 - Separate Vision Board tab or Overview Focus Timer (`ADR-025`).
 - Medical/clinical diagnosis or contraception claims.

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ENABLED_OAUTH_PROVIDERS } from '../lib/authProviders';
 import { ThemeName, SpendingStyle, AccountType, SignUpInput } from '../types';
 import { ChestIcon } from '../components/Navbar';
 import { STITCH_THEMES } from '../lib/themes';
@@ -331,10 +332,11 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
               </p>
             </div>
 
-            {!api.isLocalAuthMode && (
+            {!api.isLocalAuthMode && ENABLED_OAUTH_PROVIDERS.length > 0 && (
               <>
                 {/* Google and Apple Fast-Sign-In Buttons */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className={`grid gap-3 ${ENABLED_OAUTH_PROVIDERS.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {ENABLED_OAUTH_PROVIDERS.includes('google') && (
                   <button
                     type="button"
                     onClick={() => handleSocialSignIn('google')}
@@ -360,6 +362,9 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     </svg>
                     <span>Google</span>
                   </button>
+                  )}
+
+                  {ENABLED_OAUTH_PROVIDERS.includes('apple') && (
 
                   <button
                     type="button"
@@ -371,6 +376,8 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     </svg>
                     <span>Apple</span>
                   </button>
+
+                  )}
                 </div>
 
                 <div className="relative flex items-center justify-center">

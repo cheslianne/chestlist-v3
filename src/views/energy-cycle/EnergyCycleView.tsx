@@ -15,9 +15,7 @@ import {
   Heart,
   Clock,
   Info,
-  Smartphone,
   Copy,
-  KeyRound,
   ChevronDown,
   ChevronUp,
   Cloud,
@@ -33,11 +31,12 @@ import {
   StitchMedallion,
   StitchProgressTrack,
 } from '../../components/ui';
+import { EMOTIONS } from '../../domain/checkins';
 import {
-  CANONICAL_MOODS,
   ENERGY_PRESETS,
   WEATHER_OPTIONS,
   formatSleepDuration,
+  sleepMinutesBetween,
   type DayPlanProposal,
 } from '../../domain/energy';
 import { CYCLE_NON_MEDICAL_DISCLAIMER } from '../../domain/cycle';
@@ -45,15 +44,12 @@ import { formatMinuteOfDay } from '../../domain/planner';
 import {
   deleteCycleLog,
   disconnectHuaweiCloud,
-  fetchHealthSyncStatus,
   fetchHuaweiCloudStatus,
   generateEnergyDayPlan,
   generateEnergyPatternReport,
-  generateHealthSyncToken,
   importHuaweiHealthExportJson,
   importHuaweiHealthScreenshot,
   requestHuaweiAuthUrl,
-  revokeHealthSyncToken,
   saveCycleLog,
   saveDailyEnergyLog,
   triggerHuaweiCloudSync,
@@ -62,16 +58,22 @@ import {
 } from '../../services/energyCycle';
 import type {
   AiPatternReport,
-  DiaryMood,
   EnergyCycleSubTab,
   EnergyLevel,
-  HealthSyncStatus,
   HuaweiIntegrationStatus,
   HuaweiSleepProposal,
   PlannerTask,
   WeatherKind,
 } from '../../types';
 import { cn } from '../../lib/cn';
+import {
+  HuaweiExportPasswordError,
+  isZipFile,
+  readHuaweiExportFiles,
+  type HuaweiExportProgress,
+} from '../../lib/huaweiExportReader';
+import { FitnessStreakCard } from './FitnessStreakCard';
+import { TrackersView } from './TrackersView';
 
 interface EnergyCycleViewProps {
   activeSubTab: EnergyCycleSubTab;
@@ -82,6 +84,8 @@ interface EnergyCycleViewProps {
   plannerTasks: PlannerTask[];
   onRefresh: () => Promise<void>;
   onApplyDayPlanToPlanner: (plan: DayPlanProposal) => Promise<void>;
+  /** Opens the night check-in on Overview, the one place to log moods (ADR-034). */
+  onOpenCheckin?: () => void;
   showToast?: (message: string) => void;
 }
 
@@ -101,6 +105,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   plannerTasks,
   onRefresh,
   onApplyDayPlanToPlanner,
+  onOpenCheckin,
   showToast,
 }) => {
   // Sleep form state synced from server payload
@@ -116,95 +121,82 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const [importingJson, setImportingJson] = useState(false);
 
-  const handleJsonExportSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setScreenshotError('Please upload a Huawei JSON export smaller than 5 MB.');
-      return;
-    }
+  // Huawei "Request your data" ZIP: decrypted & summarized on this device; only a small daily
+  // summary is uploaded (ADR-027). Loose JSON files from an unzipped export also work.
+  const [pendingExportFiles, setPendingExportFiles] = useState<File[] | null>(null);
+  const [exportPassword, setExportPassword] = useState('');
+  const [exportProgress, setExportProgress] = useState<HuaweiExportProgress | null>(null);
 
+  const runHuaweiExportImport = async (files: File[], password?: string) => {
     setImportingJson(true);
     setScreenshotError(null);
+    setExportProgress(null);
     try {
-      const text = await file.text();
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        setScreenshotError(
-          'That file is not valid JSON. Unzip your Huawei Privacy Center download first and select one of the .json files inside.'
-        );
-        return;
+      const summary = await readHuaweiExportFiles(files, { password, onProgress: setExportProgress });
+      let payload: unknown = summary;
+      if (summary.days.length === 0 && summary.activities.length === 0) {
+        // Not a raw Huawei export: let the server try a hand-made daily-summary JSON instead.
+        const jsonFile = files.find((f) => !isZipFile(f));
+        if (!jsonFile) {
+          throw new Error('No steps, sleep, or workouts were found in that Huawei export.');
+        }
+        try {
+          payload = JSON.parse(await jsonFile.text());
+        } catch {
+          throw new Error('That file is not valid JSON. Choose the HUAWEI_HEALTH ZIP instead.');
+        }
       }
-      const res = await importHuaweiHealthExportJson(parsed);
+      const res = await importHuaweiHealthExportJson(payload);
+      setPendingExportFiles(null);
+      setExportPassword('');
       await onRefresh();
+      const walks = res.activitiesImported ?? 0;
       showToast?.(
-        `Imported ${res.importedCount} day${res.importedCount === 1 ? '' : 's'} of Huawei Health data!`
+        `Imported ${res.importedCount} day${res.importedCount === 1 ? '' : 's'}` +
+          (walks > 0 ? ` and ${walks} workout${walks === 1 ? '' : 's'}` : '') +
+          ' from Huawei Health!'
       );
     } catch (err) {
-      setScreenshotError(
-        err instanceof Error ? err.message : 'Could not import that Huawei JSON export.'
-      );
+      if (err instanceof HuaweiExportPasswordError) {
+        setPendingExportFiles(files);
+        setScreenshotError(err.message);
+      } else {
+        setScreenshotError(
+          err instanceof Error ? err.message : 'Could not import that Huawei Health export.'
+        );
+      }
     } finally {
       setImportingJson(false);
+      setExportProgress(null);
     }
   };
 
-  // Tier 2 Infinix Android Health Sync Webhook state (ADR-018)
-  const [syncPanelOpen, setSyncPanelOpen] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<HealthSyncStatus | null>(null);
-  const [freshSyncToken, setFreshSyncToken] = useState<string | null>(null);
-  const [loadingSync, setLoadingSync] = useState(false);
-
-  const handleToggleSyncPanel = async () => {
-    const nextOpen = !syncPanelOpen;
-    setSyncPanelOpen(nextOpen);
-    if (nextOpen && !syncStatus) {
-      setLoadingSync(true);
-      try {
-        const status = await fetchHealthSyncStatus();
-        setSyncStatus(status);
-      } catch {
-        showToast?.('Could not check Android sync status right now.');
-      } finally {
-        setLoadingSync(false);
-      }
+  const handleJsonExportSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    setScreenshotError(null);
+    if (files.some(isZipFile)) {
+      // Huawei always encrypts the export; ask for the password before reading it.
+      setPendingExportFiles(files);
+      setExportPassword('');
+      return;
     }
+    await runHuaweiExportImport(files);
   };
 
-  const handleGenerateSyncToken = async () => {
-    setLoadingSync(true);
-    try {
-      const res = await generateHealthSyncToken();
-      setFreshSyncToken(res.token);
-      setSyncStatus({
-        configured: true,
-        tokenPrefix: res.tokenPrefix,
-        lastSyncedAt: res.lastSyncedAt,
-        webhookPath: res.webhookPath,
-      });
-      showToast?.('Personal Android sync token generated. Copy it into MacroDroid or Tasker.');
-    } catch {
-      showToast?.('Could not generate a sync token right now.');
-    } finally {
-      setLoadingSync(false);
-    }
+  const handleSubmitExportPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingExportFiles || !exportPassword) return;
+    await runHuaweiExportImport(pendingExportFiles, exportPassword);
   };
 
-  const handleRevokeSyncToken = async () => {
-    setLoadingSync(true);
-    try {
-      const res = await revokeHealthSyncToken();
-      setFreshSyncToken(null);
-      setSyncStatus(res);
-      showToast?.('Android sync token revoked.');
-    } catch {
-      showToast?.('Could not revoke your sync token right now.');
-    } finally {
-      setLoadingSync(false);
-    }
+  // Bedtime + wake-up fill in the sleep hours, so they are never typed twice.
+  const fillSleepFromTimes = (bed: string, wake: string) => {
+    const minutes = sleepMinutesBetween(bed, wake);
+    if (minutes == null) return;
+    setSleepHours(String(Math.floor(minutes / 60)));
+    setSleepMins(String(minutes % 60));
   };
 
   const copyTextSafe = async (text: string, label: string) => {
@@ -249,7 +241,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
       const res = await requestHuaweiAuthUrl();
       if (res.demoConnected && res.status) {
         setHuaweiCloudStatus(res.status);
-        showToast?.('Huawei Health connected! Tap Sync Now to pull sample watch sleep & steps.');
+        showToast?.('Huawei Health connected! Tap Sync now to pull sample watch sleep & steps.');
       } else if (res.authUrl) {
         window.location.assign(res.authUrl);
       }
@@ -266,11 +258,19 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setHuaweiCloudSyncing(true);
     setHuaweiCloudError(null);
     try {
-      const res = await triggerHuaweiCloudSync(selectedDate);
+      const res = await triggerHuaweiCloudSync();
       const updatedStatus = await fetchHuaweiCloudStatus().catch(() => huaweiCloudStatus);
       if (updatedStatus) setHuaweiCloudStatus(updatedStatus);
       await onRefresh();
-      showToast?.(`Synced Huawei Health data for ${res.logDate}!`);
+      const count = res.syncedDates.length;
+      const walks = res.activitiesSynced ?? 0;
+      showToast?.(
+        count > 0 || walks > 0
+          ? `Synced ${count} day${count === 1 ? '' : 's'}` +
+              (walks > 0 ? ` and ${walks} workout${walks === 1 ? '' : 's'}` : '') +
+              ' from Huawei Health!'
+          : 'Huawei Health is connected, but it had no new data yet.'
+      );
     } catch (err) {
       setHuaweiCloudError(
         err instanceof Error ? err.message : 'Could not pull Huawei Health data right now.'
@@ -310,7 +310,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   const [savingCycleLog, setSavingCycleLog] = useState(false);
 
   // Mood & Weather state
-  const [selectedMood, setSelectedMood] = useState<DiaryMood | null>(null);
   const [selectedWeather, setSelectedWeather] = useState<WeatherKind | null>(null);
   const [moodReflection, setMoodReflection] = useState('');
   const [savingMood, setSavingMood] = useState(false);
@@ -340,7 +339,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setBedtime(log?.bedtime || '');
     setWakeTime(log?.wakeTime || '');
     setSleepScore(log?.sleepScore != null ? String(log.sleepScore) : '');
-    setSelectedMood(log?.mood ?? null);
     setSelectedWeather(log?.weather ?? null);
     setMoodReflection(log?.moodReflection ?? '');
     setAvgCycleLength(data.cycleSettings.avgCycleLength);
@@ -515,14 +513,13 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     setSavingMood(true);
     try {
       await saveDailyEnergyLog(selectedDate, {
-        mood: selectedMood,
         weather: selectedWeather,
         moodReflection: moodReflection.trim(),
       });
       await onRefresh();
-      showToast?.('Mood & weather check-in saved.');
+      showToast?.('Weather & note saved.');
     } catch (err) {
-      showToast?.(err instanceof Error ? err.message : 'Could not save mood check-in.');
+      showToast?.(err instanceof Error ? err.message : 'Could not save weather & note.');
     } finally {
       setSavingMood(false);
     }
@@ -603,6 +600,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
           items={[
             { value: 'dashboard', label: 'Dashboard' },
             { value: 'mood-patterns', label: 'Mood & Patterns' },
+            { value: 'trackers', label: 'Trackers' },
           ]}
         />
       </div>
@@ -613,7 +611,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
         <span>{CYCLE_NON_MEDICAL_DISCLAIMER}</span>
       </div>
 
-      {activeSubTab === 'dashboard' ? (
+      {activeSubTab === 'trackers' ? (
+        <TrackersView />
+      ) : activeSubTab === 'dashboard' ? (
         <div className="space-y-6">
           {/* Row 1: Energy Scrubber + Sleep & Huawei Import */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -681,7 +681,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       Sleep Log &amp; Huawei Health Import
                     </h2>
                     <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                      Enter hours manually, upload a Huawei sleep screenshot, or import your Huawei JSON export
+                      Enter hours manually, upload a Huawei sleep screenshot, or import your Huawei data export (ZIP)
                     </p>
                   </div>
                 </div>
@@ -697,7 +697,8 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   <input
                     ref={jsonInputRef}
                     type="file"
-                    accept=".json,application/json"
+                    accept=".zip,.json,application/zip,application/json"
+                    multiple
                     onChange={(e) => void handleJsonExportSelected(e)}
                     className="hidden"
                   />
@@ -728,17 +729,69 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     {importingJson ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Importing...</span>
+                        <span>
+                          {exportProgress && exportProgress.total > 0
+                            ? `Reading ${exportProgress.done}/${exportProgress.total}...`
+                            : 'Importing...'}
+                        </span>
                       </>
                     ) : (
                       <>
                         <FileJson className="w-4 h-4 shrink-0" />
-                        <span>Huawei JSON</span>
+                        <span>Huawei Export</span>
                       </>
                     )}
                   </StitchButton>
                 </div>
               </div>
+
+              {pendingExportFiles && (
+                <form
+                  onSubmit={(e) => void handleSubmitExportPassword(e)}
+                  className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-3.5 space-y-2.5"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                      Enter your Huawei export password
+                    </p>
+                    <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                      It's the password you set when you requested your data. The ZIP is opened on
+                      this device and only a small daily summary of steps, sleep, and workouts is
+                      uploaded.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor="huawei-export-password">
+                      Huawei export password
+                    </label>
+                    <input
+                      id="huawei-export-password"
+                      type="password"
+                      autoComplete="off"
+                      value={exportPassword}
+                      onChange={(e) => setExportPassword(e.target.value)}
+                      disabled={importingJson}
+                      className="h-9 flex-1 min-w-[160px] rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card)] px-3 text-sm font-semibold text-[var(--c-tertiary)]"
+                      autoFocus
+                    />
+                    <StitchButton type="submit" size="sm" disabled={importingJson || !exportPassword}>
+                      {importingJson ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Import'}
+                    </StitchButton>
+                    <StitchButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={importingJson}
+                      onClick={() => {
+                        setPendingExportFiles(null);
+                        setExportPassword('');
+                        setScreenshotError(null);
+                      }}
+                    >
+                      Cancel
+                    </StitchButton>
+                  </div>
+                </form>
+              )}
 
               {/* Color-Coded Sleep Quality Banner */}
               <div
@@ -861,7 +914,10 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <input
                       type="time"
                       value={bedtime}
-                      onChange={(e) => setBedtime(e.target.value)}
+                      onChange={(e) => {
+                        setBedtime(e.target.value);
+                        fillSleepFromTimes(e.target.value, wakeTime);
+                      }}
                       className="w-full min-w-[120px] chest-input px-2.5 py-2 text-xs tabular-numbers"
                     />
                   </label>
@@ -870,7 +926,10 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <input
                       type="time"
                       value={wakeTime}
-                      onChange={(e) => setWakeTime(e.target.value)}
+                      onChange={(e) => {
+                        setWakeTime(e.target.value);
+                        fillSleepFromTimes(bedtime, e.target.value);
+                      }}
                       className="w-full min-w-[120px] chest-input px-2.5 py-2 text-xs tabular-numbers"
                     />
                   </label>
@@ -885,11 +944,20 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
                 <span>
-                  Screenshots are read strictly in memory and discarded immediately — never stored. JSON files come from Huawei Health → Me → Profile Picture → Privacy Center → Request Your Data → Health.
+                  Screenshots are read strictly in memory and discarded immediately — never stored. Get the export ZIP from Huawei Health → Me → Profile Picture → Privacy Center → Request Your Data → Health; it's opened on this device and only a daily summary is uploaded.
                 </span>
               </p>
             </StitchCard>
           </div>
+
+          {/* Row 1a: Walking Streak 🔥 (ADR-027) */}
+          {data && (
+            <FitnessStreakCard
+              fitness={data.fitness ?? null}
+              onChanged={onRefresh}
+              showToast={showToast}
+            />
+          )}
 
           {/* Row 1b: AI Day Recommendation (Energy Day Coach right on Dashboard!) */}
           <StitchCard className="space-y-4">
@@ -905,7 +973,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </h2>
                     {dayPlan && (
                       <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
-                        {dayPlan.source === 'gemini' ? 'Gemini AI' : 'Smart Pacing'}
+                        {dayPlan.source === 'deterministic' ? 'Smart Pacing' : 'AI coach'}
                       </span>
                     )}
                   </div>
@@ -1265,153 +1333,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
             )}
           </StitchCard>
 
-          {/* Row 3: Tier 2 Infinix Android Auto-Sync (MacroDroid / Tasker Webhook — ADR-018) */}
-          <StitchCard className="space-y-4">
-            <button
-              type="button"
-              onClick={() => void handleToggleSyncPanel()}
-              aria-expanded={syncPanelOpen}
-              className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <StitchMedallion tone="secondary" size="md">
-                  <Smartphone className="w-5 h-5" />
-                </StitchMedallion>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                      Infinix Android Auto-Sync (Optional)
-                    </h2>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
-                      MacroDroid / Tasker
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Send morning sleep &amp; step totals automatically from your Huawei watch + Android phone via a private token.
-                  </p>
-                </div>
-              </div>
-              {syncPanelOpen ? (
-                <ChevronUp className="w-5 h-5 text-[var(--c-muted)] shrink-0" />
-              ) : (
-                <ChevronDown className="w-5 h-5 text-[var(--c-muted)] shrink-0" />
-              )}
-            </button>
-
-            {syncPanelOpen && (
-              <div className="pt-3 border-t border-[var(--c-border)] space-y-4">
-                <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                        <KeyRound className="w-3.5 h-3.5 text-[var(--c-primary)]" />
-                        <span>
-                          {syncStatus?.configured
-                            ? `Active Sync Token (${syncStatus.tokenPrefix})`
-                            : 'No sync token active yet'}
-                        </span>
-                      </p>
-                      <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                        {syncStatus?.lastSyncedAt
-                          ? `Last synced: ${new Date(syncStatus.lastSyncedAt).toLocaleString()}`
-                          : 'Stored only as a one-way SHA-256 hash — revoke anytime with one tap.'}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StitchButton
-                        type="button"
-                        size="sm"
-                        disabled={loadingSync}
-                        onClick={() => void handleGenerateSyncToken()}
-                      >
-                        {loadingSync
-                          ? 'Working...'
-                          : syncStatus?.configured
-                            ? 'Rotate Token'
-                            : 'Generate Sync Token'}
-                      </StitchButton>
-                      {syncStatus?.configured && (
-                        <StitchButton
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={loadingSync}
-                          onClick={() => void handleRevokeSyncToken()}
-                        >
-                          Revoke
-                        </StitchButton>
-                      )}
-                    </div>
-                  </div>
-
-                  {freshSyncToken && (
-                    <div className="rounded-[12px] bg-[var(--c-primary-soft)] border border-[var(--c-primary-btn)] p-3 space-y-2">
-                      <p className="text-[11px] font-extrabold text-[var(--c-primary)]">
-                        Save this token now — for your privacy it is only shown once!
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <code className="flex-1 text-[11px] font-bold bg-[var(--c-card-pure)] text-[var(--c-tertiary)] px-2.5 py-1.5 rounded-[8px] border border-[var(--c-border)] overflow-x-auto">
-                          {freshSyncToken}
-                        </code>
-                        <StitchButton
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void copyTextSafe(freshSyncToken, 'Sync token')}
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy</span>
-                        </StitchButton>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Copy-Paste MacroDroid / Tasker Setup Guide */}
-                <div className="rounded-[16px] bg-[var(--c-soft)]/60 border border-[var(--c-border)] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
-                      Quick Setup for MacroDroid / Tasker (HTTP POST)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyTextSafe(
-                          `${typeof window !== 'undefined' ? window.location.origin : ''}${syncStatus?.webhookPath || '/api/v1/energy-cycle/health-sync'}`,
-                          'Webhook URL'
-                        )
-                      }
-                      className="text-[11px] font-extrabold text-[var(--c-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy URL</span>
-                    </button>
-                  </div>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)] leading-relaxed">
-                    1. Send a <code className="font-bold text-[var(--c-tertiary)]">POST</code> request to{' '}
-                    <code className="font-bold text-[var(--c-tertiary)]">
-                      {syncStatus?.webhookPath || '/api/v1/energy-cycle/health-sync'}
-                    </code>{' '}
-                    with header{' '}
-                    <code className="font-bold text-[var(--c-tertiary)]">X-Health-Sync-Token</code>.
-                    <br />
-                    2. Use this JSON body after Huawei Health syncs each morning:
-                  </p>
-                  <pre className="text-[11px] font-semibold bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border border-[var(--c-border)] rounded-[12px] p-3 overflow-x-auto">
-{`{
-  "sleepMinutes": 450,
-  "bedtime": "23:10",
-  "wakeTime": "06:40",
-  "sleepScore": 84,
-  "steps": 6200
-}`}
-                  </pre>
-                </div>
-              </div>
-            )}
-          </StitchCard>
-
           {/* Row 5: Tier 3 Direct Huawei Health Kit Cloud OAuth (ADR-018, ADR-020) */}
           <StitchCard className="space-y-4">
             <button
@@ -1447,7 +1368,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </span>
                   </div>
                   <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Pull sleep, steps, heart rate &amp; stress straight from Huawei Health Cloud with encrypted OAuth tokens.
+                    Once connected, steps, sleep, resting heart rate, stress &amp; recorded walks sync automatically each time you open Chestlist, catching up on any days you missed.
                   </p>
                 </div>
               </div>
@@ -1495,7 +1416,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                           <RefreshCw
                             className={cn('w-3.5 h-3.5', huaweiCloudSyncing && 'animate-spin')}
                           />
-                          <span>{huaweiCloudSyncing ? 'Syncing...' : `Sync ${selectedDate}`}</span>
+                          <span>{huaweiCloudSyncing ? 'Syncing...' : 'Sync now'}</span>
                         </StitchButton>
                         <StitchButton
                           type="button"
@@ -1595,39 +1516,47 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </StitchMedallion>
                 <div>
                   <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
-                    Mood &amp; Weather Check-In ({selectedDate})
+                    Mood, Weather &amp; Note ({selectedDate})
                   </h2>
                   <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                    One-way privacy: mood here can pre-fill a Private Diary draft, never the reverse.
+                    Moods are logged once, in the night check-in on Overview.
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
-                  Today’s Mood
+                  Moods from your night check-in
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {CANONICAL_MOODS.map((mood) => {
-                    const active = selectedMood === mood;
-                    return (
-                      <button
-                        key={mood}
-                        type="button"
-                        onClick={() => setSelectedMood(mood)}
-                        aria-pressed={active}
-                        className={cn(
-                          'px-3 py-1.5 rounded-full text-xs font-extrabold border transition-colors cursor-pointer',
-                          active
-                            ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
-                            : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
-                        )}
-                      >
-                        {mood}
-                      </button>
-                    );
-                  })}
-                </div>
+                {(data?.todayCheckinMoods ?? []).length > 0 ? (
+                  <ul className="flex flex-wrap gap-1.5" aria-label="Moods logged in the night check-in">
+                    {(data?.todayCheckinMoods ?? []).map((label) => {
+                      const emotion = EMOTIONS.find((e) => e.label === label);
+                      return (
+                        <li
+                          key={label}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border border-[var(--c-border)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: emotion?.color ?? 'var(--c-muted)' }}
+                          />
+                          {label}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="text-xs font-semibold text-[var(--c-muted)]">
+                    No moods logged for {selectedDate} yet.
+                  </p>
+                )}
+                {onOpenCheckin && (
+                  <StitchButton size="sm" variant="secondary" onClick={onOpenCheckin}>
+                    Log moods in the night check-in
+                  </StitchButton>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -1672,7 +1601,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               </label>
 
               <StitchButton size="sm" disabled={savingMood} onClick={() => void handleSaveMoodWeather()}>
-                {savingMood ? 'Saving...' : 'Save Mood & Weather'}
+                {savingMood ? 'Saving...' : 'Save Weather & Note'}
               </StitchButton>
             </StitchCard>
 

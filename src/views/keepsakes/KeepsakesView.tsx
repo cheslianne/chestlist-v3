@@ -5,6 +5,7 @@ import {
   StitchMedallion,
 } from '../../components/ui';
 import { NotesView } from '../NotesView';
+import { AchievementsView } from './AchievementsView';
 import { BookshelfSubView } from './BookshelfSubView';
 import type {
   ChecklistItem,
@@ -60,7 +61,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
               Keepsakes
             </h1>
             <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
-              Your PIN-locked Private Diary and unlocked Monthly Photo Bookshelf
+              Your PIN-locked Private Diary, Monthly Photo Bookshelf and Achievements
             </p>
           </div>
         </div>
@@ -77,6 +78,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
               badge: <Lock className="w-3 h-3 text-[var(--c-primary)]" />,
             },
             { value: 'bookshelf', label: 'Bookshelf' },
+            { value: 'achievements', label: 'Achievements' },
           ]}
         />
       </div>
@@ -109,6 +111,8 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
             showToast={showToast}
           />
         </div>
+      ) : activeSubTab === 'achievements' ? (
+        <AchievementsView showToast={showToast} />
       ) : (
         /* Unlocked Monthly Photo Bookshelf (Phase E — NO Diary PIN!) */
         <BookshelfSubView showToast={showToast} />

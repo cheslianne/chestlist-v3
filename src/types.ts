@@ -54,7 +54,7 @@ export interface ExpenseCategorizationResult {
   categoryConfidence: number;
   subcategoryConfidence: number;
   newSubcategorySuggestion: string | null;
-  source: 'learned_rule' | 'cache' | 'ai' | 'none';
+  source: 'learned_rule' | 'history' | 'cache' | 'ai' | 'none';
   needsManualPicker: boolean;
   aiFailed?: boolean;
   errorCode?: string;
@@ -484,9 +484,9 @@ export interface SignUpResult {
 
 export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
 export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals';
-export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns';
-export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet';
-export type KeepsakesSubTab = 'diary' | 'bookshelf';
+export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns' | 'trackers';
+export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet' | 'cravings';
+export type KeepsakesSubTab = 'diary' | 'bookshelf' | 'achievements';
 
 export type EnergyLevel = 'rest' | '30' | '50' | '100';
 export type WeatherKind = 'Sunny' | 'Partly Cloudy' | 'Cloudy' | 'Rainy' | 'Stormy' | 'Breezy';
@@ -521,6 +521,98 @@ export interface DailyEnergyLog {
   moodReflection: string;
   source: 'manual' | 'huawei_screenshot' | 'webhook' | 'huawei_api';
   updatedAt: string;
+}
+
+export type FitnessActivityKind = 'walk' | 'run' | 'hike' | 'cycle' | 'other';
+
+/** A recorded workout (walk, run, hike, ride). GPS tracks are never stored. */
+export interface FitnessActivity {
+  id: string;
+  externalId: string;
+  activityDate: string; // YYYY-MM-DD (Asia/Manila)
+  kind: FitnessActivityKind;
+  startAt: string; // ISO timestamp
+  durationMinutes: number;
+  distanceMeters: number | null;
+  steps: number | null;
+  source: 'huawei_export' | 'huawei_api' | 'manual';
+}
+
+export interface FitnessSettings {
+  dailyStepGoal: number;
+}
+
+export interface FitnessWeekDay {
+  date: string;
+  steps: number | null;
+  activityCount: number;
+  done: boolean;
+}
+
+export interface FitnessStreakSummary {
+  goalSteps: number;
+  currentStreak: number;
+  bestStreak: number;
+  todaySteps: number | null;
+  todayDone: boolean;
+  streakAtRisk: boolean;
+  /** First day of the current streak run (null when there is no current streak). */
+  currentStreakStartDate: string | null;
+  lastActiveDate: string | null;
+  last7Days: FitnessWeekDay[];
+}
+
+export interface WalkStreakMilestone {
+  days: number;
+  stars: number;
+}
+
+export interface FitnessDashboard {
+  settings: FitnessSettings;
+  streak: FitnessStreakSummary;
+  recentActivities: FitnessActivity[];
+  /** Next Chesty Stars milestone for the current streak (null after the last one). */
+  nextMilestone: WalkStreakMilestone | null;
+  /** Milestones whose Stars were just awarded by this request (for a celebration toast). */
+  newRewards: WalkStreakMilestone[];
+}
+
+/** A read-only event from a connected Google Calendar feed, split per Asia/Manila day. */
+export interface ExternalCalendarEvent {
+  id: string;
+  title: string;
+  location: string | null;
+  date: string; // YYYY-MM-DD
+  allDay: boolean;
+  /** Minutes from midnight; null when the event started on an earlier day or is all-day. */
+  startMinute: number | null;
+  /** Minutes from midnight; null when the event continues past this day or is all-day. */
+  endMinute: number | null;
+  /** Source calendar (Google Calendar API), e.g. "Holidays in the Philippines". */
+  calendarName?: string | null;
+  /** Source calendar colour from Google, e.g. "#0b8043". */
+  color?: string | null;
+  kind?: 'event' | 'birthday';
+}
+
+export interface GoogleCalendarSource {
+  name: string;
+  color: string | null;
+}
+
+export interface GoogleCalendarStatus {
+  connected: boolean;
+  calendarName: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  eventCount: number;
+  /** 'api' = signed in with Google (all calendars, birthdays); 'ical' = one secret link. */
+  method?: 'api' | 'ical' | null;
+  /** Server has Google OAuth credentials, so "Connect with Google" is available. */
+  apiConfigured?: boolean;
+  /** Google signed Chestlist out (e.g. access removed); reconnect to resume syncing. */
+  needsReconnect?: boolean;
+  calendars?: GoogleCalendarSource[];
 }
 
 export interface CycleSettings {
@@ -645,7 +737,7 @@ export interface AiPatternReport {
   summary: string;
   observations: string[];
   gentleSuggestions: string[];
-  source: 'gemini' | 'deterministic';
+  source: 'groq' | 'gemini' | 'deterministic';
   disclaimer: string;
 }
 
@@ -667,6 +759,8 @@ export interface HabitRecord {
   title: string;
   cadence: HabitCadence;
   weeklyGoalCount: number;
+  /** Daily habits only: due weekdays, 0 = Sunday … 6 = Saturday; null = every day (ADR-041). */
+  daysOfWeek: number[] | null;
   lifeArea: LifeArea;
   icon: string;
   color: string;
@@ -747,12 +841,17 @@ export interface VisionBoardYear {
 export type ColorMode = 'light' | 'dark';
 export type TreeIconPack = 'botanical' | 'sakura' | 'pine';
 
+/** Focus timer labels (ADR-031): what the time was for. */
+export type FocusCategory = 'studies' | 'work' | 'learning';
+
 export interface FocusSessionRecord {
   id: string;
   sessionDate: string; // YYYY-MM-DD
   timeBlockId: string | null;
   taskId: string | null;
   label: string;
+  /** null for sessions logged before labels existed. */
+  category?: FocusCategory | null;
   durationSeconds: number;
   startedAt: string;
   endedAt: string;
@@ -873,6 +972,7 @@ export type RewardEventKind =
   | 'sunday_reset'
   | 'savings_deposit'
   | 'closet_unlock'
+  | 'walk_streak'
   | 'bonus';
 
 export interface ChestyStageInfo {
@@ -929,3 +1029,152 @@ export interface CompanionDashboardPayload {
 
 
 
+
+// =============================================================================
+// Daily check-ins (morning + night) — Trackers & Wrapped (ADR-030)
+// =============================================================================
+
+export type EmotionKey =
+  | 'excited'
+  | 'happy'
+  | 'sad'
+  | 'stressed'
+  | 'nervous'
+  | 'annoyed'
+  | 'bored'
+  | 'tired'
+  | 'productive'
+  | 'unwell'
+  | 'normal';
+
+export interface CheckinPriority {
+  text: string;
+  done: boolean;
+}
+
+export interface CheckinSong {
+  title: string;
+  artist: string;
+}
+
+export interface DailyCheckin {
+  logDate: string; // YYYY-MM-DD (Asia/Manila)
+  // Morning
+  sleepQuality: number | null; // 1–5
+  energy: number | null; // 1–5
+  priorities: CheckinPriority[]; // up to 3
+  // Night
+  emotions: EmotionKey[]; // moods ticked (0–3)
+  criedCount: number | null; // null = not answered, 0 = didn't cry
+  positive: string;
+  song: CheckinSong | null;
+  waterGlasses: number | null;
+  screenTimeMinutes: number | null;
+  habits: { studied: boolean | null; prayed: boolean | null; read: boolean | null };
+  bookTitle: string;
+  moments: { friends: boolean | null; newPlace: boolean | null; fastFood: boolean | null };
+  morningDoneAt: string | null;
+  nightDoneAt: string | null;
+  updatedAt: string | null;
+}
+
+/** Values Chestlist already knows for a day (from Huawei Health), shown beside the check-in. */
+export interface CheckinAutoValues {
+  sleepMinutes: number | null;
+  deepSleepMinutes: number | null;
+  steps: number | null;
+  /** Cups from the Planner's Hydration Tracker (shared with the check-in's water). */
+  hydrationCups: number | null;
+}
+
+export interface CheckinDayPayload {
+  checkin: DailyCheckin;
+  auto: CheckinAutoValues;
+  /** Chesty's daily check-in streak (shared with the companion). */
+  streak: { current: number; best: number };
+  /** Stars just awarded by this save (night check-in), else 0. */
+  starsAwarded?: number;
+  /** Most recent book title from an earlier day, to pre-fill "Currently reading". */
+  lastBookTitle?: string;
+  /** No connection: this is the copy kept on the device (ADR-037). */
+  offline?: boolean;
+  /** This save waits on the device and syncs when back online. */
+  queued?: boolean;
+}
+
+/** One compact day for the year grids: no free text. */
+export interface CheckinGridDay {
+  logDate: string;
+  sleepQuality: number | null;
+  energy: number | null;
+  emotions: EmotionKey[];
+  criedCount: number | null;
+  waterGlasses: number | null;
+  screenTimeMinutes: number | null;
+  habits: DailyCheckin['habits'];
+  moments: DailyCheckin['moments'];
+  prioritiesTotal: number;
+  prioritiesDone: number;
+  sleepMinutes: number | null;
+  steps: number | null;
+  /** Planner habits ticked that day (habit ids). */
+  habitsDone: string[];
+  /** Focus timer minutes by label that day. */
+  focus: { studies: number; work: number; learning: number };
+}
+
+export interface CheckinYearPayload {
+  year: number;
+  days: CheckinGridDay[];
+  /** Planner daily habits, for one year grid each. */
+  habits: { id: string; title: string; color: string }[];
+}
+
+// =============================================================================
+// Achievements + Cravings vs actual buys (ADR-031)
+// =============================================================================
+
+export type AchievementKind = 'certificate' | 'course' | 'milestone' | 'award' | 'other';
+
+export interface Achievement {
+  id: string;
+  title: string;
+  kind: AchievementKind;
+  achievedOn: string; // YYYY-MM-DD
+  proofUrl: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export type CravingStatus = 'waiting' | 'bought' | 'resisted';
+
+export interface Craving {
+  id: string;
+  item: string;
+  price: number;
+  wantedOn: string; // YYYY-MM-DD
+  status: CravingStatus;
+  decidedOn: string | null;
+  createdAt: string;
+}
+
+export interface CravingTotals {
+  year: number;
+  boughtCount: number;
+  boughtTotal: number;
+  resistedCount: number;
+  resistedTotal: number;
+  waitingCount: number;
+}
+
+// Letter to future me (ADR-032)
+export interface FutureLetterStatus {
+  year: number;
+  written: boolean;
+  writtenOn: string | null;
+  opensOn: string; // YYYY-MM-DD (December 1 of the year)
+  isOpen: boolean;
+  /** Only present once the letter is open (on/after opensOn). */
+  body: string | null;
+  wordCount: number | null;
+}

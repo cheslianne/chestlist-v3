@@ -29,16 +29,26 @@ Provision **three private buckets** (never public!) with strict per-user `storag
 ### 3.1 CI Workflow (`.github/workflows/ci.yml` — Add in Phase A)
 Every PR & push to `main` runs: `npm ci` → `typecheck` → `lint` → `format:check` → `test` (unit) → `test:integration` (including `100%` RLS isolation) → `build` → `npm audit --audit-level=high --omit=dev`.
 
-### 3.2 Fixing `.github/workflows/keep-alive.yml`
-Replace the broken 2-line raw `curl` in `.github/workflows/keep-alive.yml` with a valid GitHub Actions cron pinging `/api/health/ready` every 5 days whenever running on Supabase free tier.
+### 3.2 Supabase Keep-Alive (`.github/workflows/keep-alive.yml`)
+Runs every 3 days and reads one row from `public.categories` so a Free-plan Supabase project is never paused for inactivity. Needs two GitHub Actions repository secrets: `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the public anon key). Without them the job skips itself and logs why.
 
-### 3.3 Production Cron Jobs (`X-Jobs-Secret`)
-- **Weekly Rollover & Sunday Reset Auto-Close:** Hourly at `:01` (finalizes Finance week cutoff when user's local timezone crosses Monday `00:00` after Sunday Reset Day, persisting `weekly_reviews` & opening next week's budget idempotently).
-- **Debt Reminder Scan:** Hourly at `:05` (evaluates `09:00` local time, deduplicated via `dedupe_key`).
-- **Huawei Health Periodic Sync *(Phase F)*:** Every 4 hours (refreshes expiring tokens & pulls latest sleep/activity summaries for connected users).
-- **Storage & Account Cleanup:** Hourly at `:30` (purges expired `exports > 15m`; daily purges `profiles.deleted_at > 30 days` across Postgres and all 3 Storage buckets).
+### 3.3 Scheduled Jobs: Not Required for the Current Feature Set (verified 2026-12-12)
+Earlier drafts planned four `X-Jobs-Secret` cron jobs. None exist in the code, and none are needed today:
+- **Weekly budget week & Sunday Reset:** the current week is computed from the date whenever the app loads (Sunday `23:59:59 Asia/Manila` cutoff), and the `weekly_reviews` snapshot is written when the user finishes Sunday Reset (`POST` in `server/routes/planner.ts`). Nothing has to "close" a week in the background.
+- **Debt reminders:** shown in-app when the user opens Chestlist (due today, or within 3 days). There are no push or email reminders yet; those arrive with the deferred PWA + Web Push item.
+- **Storage cleanup:** only the private `memories` bucket is used. There are no `exports` or `vision` buckets to purge.
+- **Huawei periodic sync:** no cron needed. The app syncs the last 3 days each time it opens (server-side 15-minute cooldown). Huawei OAuth stays disabled until `HUAWEI_CLIENT_ID`, `HUAWEI_CLIENT_SECRET`, `HUAWEI_REDIRECT_URI` (`https://chestlist.onrender.com/api/v1/integrations/huawei/callback`) and `HEALTH_TOKEN_ENCRYPTION_KEY` are set on Render.
+- **Google Calendar sign-in (ADR-029):** in Google Cloud Console enable the Google Calendar API, add the scopes `calendar.calendarlist.readonly` and `calendar.events.readonly`, add the redirect URI `https://chestlist.onrender.com/api/v1/integrations/google-calendar/callback` to the Web client, and publish the app ("In production"). On Render set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` (`GOOGLE_CALENDAR_REDIRECT_URI` is optional; it defaults to `APP_URL` + the path above). Without them, Planner offers only the iCal link.
+Add a job only when a feature needs background work (e.g. push reminders or self-service account deletion).
 
----
+### 3.4 Live Environment (2026-12-12)
+- **Host:** Render free web service `chestlist` (Singapore), deploys `main` automatically. Build `npm ci --include=dev && npm run build`, start `npm start`, health check `GET /api/health`. Settings mirror `render.yaml`.
+- **Auto-deploy:** requires Render's GitHub access to `cheslianne/chestlist-v3` (Account Settings -> Git Deployment Credentials). If a push is not picked up, trigger a manual deploy from the Render dashboard.
+- **URL:** `https://chestlist.onrender.com`
+- **Keep-awake:** a Supabase `pg_cron` job (`keep-render-awake`, migration `20261213000100`) calls `/api/health` via `pg_net` every 10 minutes, so the free Render service does not sleep and the Free-plan Supabase project stays active. (A GitHub Actions schedule was tried first but never ran.) Check it with `select * from net._http_response order by id desc limit 5;`.
+- **Database:** Supabase Free project `chestlist` (`cguarejtamdaeceyvfoh`), all migrations in `supabase/migrations/` applied.
+- **Why Render:** Railway's Free plan allows one project after the trial, which is kept for eSaka. `railway.json` remains for reference only.
+- Social sign-in buttons are hidden unless listed in `VITE_ENABLED_OAUTH_PROVIDERS` (e.g. `google`) **and** enabled in Supabase -> Authentication -> Sign In / Providers.
 
 ## 4. Deploy & Rollback Runbook
 

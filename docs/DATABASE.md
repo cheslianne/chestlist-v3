@@ -63,6 +63,9 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 - **`public.cycle_logs`** *(SPI)*: `id PK`, `user_id FK`, `period_start_date date NOT NULL`, `period_end_date date`, `notes_ciphertext text` *(AES-256-GCM encrypted if entered)*, `created_at`. Unique `(user_id, period_start_date)`.
 - **`public.health_sync_tokens`** *(Phase D — Service-Role ONLY, Zero Client RLS)*: `user_id PK`, `token_hash text UNIQUE` (SHA-256 hash of personal MacroDroid/Tasker webhook token), `token_prefix text`, `last_synced_at timestamptz`, `created_at`, `revoked_at`.
 - **`public.health_integrations`** *(Phase F — Service-Role ONLY, Zero Client RLS)*: `id PK`, `user_id FK`, `provider text CHECK (provider IN ('huawei_health','webhook'))`, `status` (`connected`/`reconnect_required`/`disconnected`), `access_token_ciphertext text`, `refresh_token_ciphertext text`, `token_expires_at timestamptz`, `scopes text[]`, `last_synced_at timestamptz`, `created_at`, `updated_at`. Unique `(user_id, provider)`.
+- **`public.calendar_feeds`** *(ADR-028 — Service-Role ONLY)*: `user_id PK`, `provider text DEFAULT 'google_ical'`, `url_ciphertext text NOT NULL` (AES-256-GCM secret iCal link), `events_ciphertext text` (AES-256-GCM JSON of events in the sync window), `event_count`, `calendar_name`, `last_synced_at`, `last_attempt_at`, `last_error`, `created_at`, `updated_at`. *ADR-029:* `provider` may also be `'google_api'`; then `url_ciphertext` holds the encrypted Google refresh token and `events_ciphertext` holds `{ events, calendars }` (migration `20261214000300_google_calendar_api.sql`).
+- **`public.fitness_activities`** *(ADR-027 — Service-Role ONLY)*: `id PK`, `user_id FK`, `activity_date date`, `kind text CHECK (kind IN ('walk','run','hike','cycle','other'))`, `start_at timestamptz`, `duration_minutes integer CHECK (1..1440)`, `distance_meters integer`, `steps integer`, `source text CHECK (source IN ('huawei_export','huawei_api','manual'))`, `external_id text`, `created_at`. Unique `(user_id, external_id)`. No GPS tracks are stored.
+- **`public.fitness_settings`** *(ADR-027 — Service-Role ONLY)*: `user_id PK`, `daily_step_goal integer DEFAULT 5000 CHECK (1000..50000)`, `updated_at`.
 - **`public.ai_energy_insights`**: `id PK`, `user_id FK`, `kind` (`day_plan`/`pattern_report`), `window_start date`, `window_end date`, `payload jsonb`, `applied boolean DEFAULT false`, `created_at`.
 
 ### 3.6 Compass: Life Compass, 6-Area Goals & Vision Board *(Phase C)*
@@ -99,5 +102,28 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 ## 5. Key Indexes & Migration Rules
 
 - **Core Indexes:** `(user_id, occurred_at DESC)` on `transactions`, partial unique `(user_id, external_ref)` on `transactions`, `(user_id, scheduled_date)` & `(user_id, status)` on `tasks`, `(user_id, plan_date)` on `time_blocks`, `(habit_id, log_date)` on `habit_logs`, `(user_id, log_date DESC)` on `daily_energy_logs`, `(user_id, period_start_date DESC)` on `cycle_logs`, `(user_id, memory_date)` on `memory_days`, `(user_id, week_start)` on `weekly_reviews` and `budgets`.
-- **Atomic PL/pgSQL Finance RPCs (`20261214000100_atomic_finance_rpcs.sql`):** `SECURITY INVOKER` + locked `search_path` + `FOR UPDATE` row-locked ACID functions (`compute_account_balance_centavos`, `record_goal_deposit_atomic`, `record_debt_payment_atomic` enforcing `R-17` overpayment prevention, `adjust_account_balance_atomic`) preserving strict PostgreSQL RLS.
+- **Atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`):** `SECURITY INVOKER` + locked `search_path` + `FOR UPDATE` row-locked ACID functions (`compute_account_balance_centavos`, `record_goal_deposit_atomic`, `record_debt_payment_atomic` enforcing `R-17` overpayment prevention, `adjust_account_balance_atomic`) preserving strict PostgreSQL RLS.
 - **Migration Rules:** Forward-only timestamped SQL under `supabase/migrations/`; every new table enables RLS in the same file; expand-first before dropping columns; verified against CI Postgres + RLS isolation test suite before merge.
+
+### `daily_checkins` (ADR-030, migration `20261214000400_daily_checkins.sql`)
+One row per `(user_id, log_date)`. Columns: `sleep_quality`, `energy` (1–5); `emotions text[]` (≤3 of the 11 mood keys); `cried_count`; `water_glasses`; `screen_time_minutes`; `habit_studied|prayed|read`; `moment_friends|new_place|fast_food`; `priorities_total|done`; `private_ciphertext` (AES-256-GCM JSON: priorities, positive, song, bookTitle); `morning_done_at`, `night_done_at`, timestamps. RLS on, no anon/authenticated access (server-only).
+
+### ADR-031 (migrations `20261214000500_focus_categories.sql`, `20261214000600_achievements_cravings.sql`)
+- `focus_sessions.category` text null, check in (`studies`, `work`, `learning`).
+- `achievements`: `title`, `kind`, `achieved_on`, `proof_url` (https, server-checked), `note_ciphertext` (AES-256-GCM). Server-only.
+- `cravings`: `item`, `price numeric(12,2)`, `wanted_on`, `status` (`waiting`|`bought`|`resisted`), `decided_on` (null only while waiting). Server-only.
+
+### `future_letters` (ADR-032, migration `20261214000700_future_letters.sql`)
+Primary key `(user_id, year)`; `body_ciphertext` (AES-256-GCM), `written_on`, `opens_on` (December 1). Server-only.
+
+## Reminders (ADR-039)
+
+Server-only tables (RLS on, `anon`/`authenticated` revoked): `reminder_settings` (user_id, settings jsonb), `push_subscriptions` (encrypted subscription, endpoint_hash unique, failure_count), `reminder_log` (user_id + reminder_key, sent_at), `app_secrets` (name, value: cron token, encrypted VAPID keys). pg_cron job `chestlist-reminders` runs every 5 minutes. Migration `20261214000800_reminders.sql`.
+
+## First-use setup (ADR-040)
+
+`profiles.setup_completed_at` (timestamptz, null until setup is finished or skipped) and `profiles.water_goal_cups` (smallint, default 8, 1–20). Migration `20261214000900_first_use_setup.sql`.
+
+## Habit pick days (ADR-041)
+
+`habits.days_of_week smallint[]`: due weekdays for daily habits (0 = Sunday); null = every day. Migration `20261214001000_habit_days.sql`.

@@ -38,6 +38,7 @@ import type { YearlyHabitDashboard } from './domain/habits';
 import { useDiscreteMode } from './hooks/useDiscreteMode';
 import { useColorMode } from './hooks/useColorMode';
 import {
+  autoSyncHuaweiHealth,
   fetchEnergyCycleDashboard,
   saveDailyEnergyLog,
   type EnergyCycleDashboardPayload,
@@ -53,6 +54,7 @@ import {
   fetchMonthlyHabits,
   fetchYearlyHabits,
   tickHabit,
+  createHabit,
   type MonthlyHabitsPayload,
 } from './services/habits';
 import {
@@ -63,6 +65,11 @@ import {
   awardCompanionMilestone,
   fetchCompanionDashboard,
 } from './services/companion';
+import { requestNightCheckin } from './services/checkins';
+import { InstallAppBanner } from './components/InstallAppBanner';
+import { QuickActionsButton } from './components/QuickActionsButton';
+import { RemindersModal } from './components/RemindersModal';
+import { FirstUseSetup } from './components/FirstUseSetup';
 import { AppShell } from './layout/AppShell';
 import { OverviewView } from './views/overview/OverviewView';
 import { PlannerView } from './views/planner/PlannerView';
@@ -171,6 +178,8 @@ function ChestlistApp() {
   const [isAddNoteModalOpen, setIsAddNoteModalOpen] = useState(false);
   const [isManageCategoriesOpen, setIsManageCategoriesOpen] = useState(false);
   const [isAiTasteModalOpen, setIsAiTasteModalOpen] = useState(false);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [isResetConfirmModalOpen, setIsResetConfirmModalOpen] = useState(false);
   const [isResettingData, setIsResettingData] = useState(false);
   const [quickDepositGoalId, setQuickDepositGoalId] = useState<string | undefined>(undefined);
@@ -275,6 +284,16 @@ function ChestlistApp() {
   }, []);
 
   // Load all initial data
+  /** First-use setup (ADR-040): opens once, the first time Chestlist is used. */
+  const openSetupIfNeeded = useCallback(async () => {
+    try {
+      const info = await api.getFirstUseInfo();
+      if (info.needed) setIsSetupOpen(true);
+    } catch {
+      // Setup can still be opened from the menu.
+    }
+  }, []);
+
   const reloadData = useCallback(async () => {
     setLoadError(false);
     try {
@@ -336,6 +355,58 @@ function ChestlistApp() {
     goalsYear,
   ]);
 
+  // Home-screen shortcuts and the "+" button (ADR-037, ADR-038)
+  const runQuickAction = useCallback((target: string) => {
+    const focusWhenReady = (id: string, tries = 40, click = false) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        el.focus();
+        if (click) el.click();
+      } else if (tries > 0) {
+        window.setTimeout(() => focusWhenReady(id, tries - 1, click), 150);
+      }
+    };
+    if (target === 'expense') {
+      setActiveSpace('finances');
+      setFinancesSubTab('budget');
+      focusWhenReady('expense-amount');
+    } else if (target === 'checkin') {
+      setActiveSpace('overview');
+      focusWhenReady('daily-checkin');
+    } else if (target === 'diary') {
+      setActiveSpace('keepsakes');
+      setKeepsakesSubTab('diary');
+    } else if (target === 'water') {
+      setActiveSpace('planner');
+      setPlannerSubTab('today');
+    } else if (target === 'debts') {
+      setActiveSpace('finances');
+      setFinancesSubTab('debt-wallet');
+    } else if (target === 'sunday-reset') {
+      setActiveSpace('overview');
+      focusWhenReady('sunday-reset-button', 40, true);
+    }
+  }, []);
+
+  // ?open=expense | checkin | diary
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get('open');
+    if (!target) return;
+    params.delete('open');
+    params.delete('source');
+    const cleanQuery = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`
+    );
+    const timer = window.setTimeout(() => runQuickAction(target), 0);
+    return () => window.clearTimeout(timer);
+  }, [runQuickAction]);
+
   // Handle Huawei Health OAuth return (?huawei=connected)
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -348,7 +419,33 @@ function ChestlistApp() {
     const timer = window.setTimeout(() => {
       setActiveSpace('energy-cycle');
       setEnergySubTab('dashboard');
-      showToast('Huawei Health connected! You can sync your watch data anytime.');
+      showToast('Huawei Health connected! Your watch data now syncs automatically.');
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [showToast]);
+
+  // Handle Google Calendar sign-in return (?calendar=connected|cancelled|expired|missing_access|error)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('calendar');
+    if (!result) return;
+    params.delete('calendar');
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+    const messages: Record<string, string> = {
+      connected: 'Google Calendar connected! Your events, birthdays and holidays now show in Planner.',
+      cancelled: 'Google Calendar was not connected.',
+      expired: 'That Google sign-in link expired. Please try connecting again.',
+      missing_access:
+        'Chestlist needs both calendar permissions. Connect again and tick both boxes on the Google screen.',
+      error: 'Could not finish connecting Google Calendar. Please try again.',
+    };
+    const timer = window.setTimeout(() => {
+      setActiveSpace('planner');
+      setPlannerSubTab('calendar');
+      showToast(messages[result] ?? messages.error);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [showToast]);
@@ -358,6 +455,47 @@ function ChestlistApp() {
     if (!isAuthenticated) return;
     void reloadLifeData(selectedDate);
   }, [isAuthenticated, selectedDate, reloadLifeData]);
+
+  // Celebrate walking-streak milestones (Stars are awarded server-side, once per streak run)
+  const celebratedRewardsRef = useRef<string>('');
+  useEffect(() => {
+    const rewards = energyData?.fitness?.newRewards ?? [];
+    if (rewards.length === 0) return;
+    const key = rewards.map((r) => r.days).join(',');
+    if (celebratedRewardsRef.current === key) return;
+    celebratedRewardsRef.current = key;
+    const top = rewards[rewards.length - 1];
+    const stars = rewards.reduce((sum, r) => sum + r.stars, 0);
+    showToast(`🔥 ${top.days}-day walking streak! Chesty earned ${stars} ★`);
+    void reloadCompanion();
+  }, [energyData, showToast, reloadCompanion]);
+
+  // Automatic Huawei Health sync: on sign-in and whenever Chestlist comes back into view.
+  // The server skips it if a sync ran in the last 15 minutes, so this stays cheap.
+  const selectedDateRef = useRef(selectedDate);
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let running = false;
+    const runAutoSync = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const updatedDays = await autoSyncHuaweiHealth();
+        if (updatedDays > 0) await reloadLifeData(selectedDateRef.current);
+      } finally {
+        running = false;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void runAutoSync();
+    };
+    void runAutoSync();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [isAuthenticated, reloadLifeData]);
 
   // Refresh Phase C Habits when month/year changes
   useEffect(() => {
@@ -389,6 +527,7 @@ function ChestlistApp() {
             setShowFinanceOnCalendar(session.user.showFinanceOnCalendar);
           }
           await reloadData();
+          await openSetupIfNeeded();
         } else {
           setIsAuthenticated(false);
           setAuthView('landing');
@@ -432,7 +571,7 @@ function ChestlistApp() {
       mounted = false;
       authSubscription?.unsubscribe();
     };
-  }, [reloadData]);
+  }, [reloadData, openSetupIfNeeded]);
 
   const handleAuthSuccess = async (theme?: ThemeName) => {
     if (theme) setCurrentTheme(theme);
@@ -448,6 +587,7 @@ function ChestlistApp() {
     setActiveSpace('overview');
     setIsLoading(true);
     await reloadData();
+    await openSetupIfNeeded();
   };
 
   const handleConfirmLogout = async () => {
@@ -670,6 +810,12 @@ function ChestlistApp() {
     await api.createDebt(data);
     await reloadData();
     showToast('New debt added.');
+  };
+
+  const handleUpdateDebt = async (debtId: string, data: api.DebtEditInput) => {
+    await api.updateDebt(debtId, data);
+    await reloadData();
+    showToast('Debt updated.');
   };
 
   const handleArchiveDebt = async (debtId: string) => {
@@ -928,7 +1074,11 @@ function ChestlistApp() {
         onToggleAutoReadMoodOnSave={handleToggleAutoReadMoodOnSave}
         onOpenCategoriesModal={() => setIsManageCategoriesOpen(true)}
         onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
+        onOpenReminders={() => setIsRemindersOpen(true)}
+        onOpenSetup={() => setIsSetupOpen(true)}
       >
+        <InstallAppBanner showToast={showToast} />
+        {currentUser && financialHealth && <QuickActionsButton onSelect={runQuickAction} />}
         {isLoading ? (
           <div className="flex flex-col items-center justify-center min-h-[55vh] text-[var(--c-muted)]">
             <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--c-primary)]" />
@@ -975,6 +1125,12 @@ function ChestlistApp() {
                 onQuickAddTask={handleQuickAddTask}
                 onToggleTaskDone={handleToggleTaskDone}
                 onQuickSetEnergy={handleQuickSetEnergy}
+                onOpenGoalsForYear={setGoalsYear}
+                onQuickAddHabit={async (title) => {
+                  await createHabit({ title, cadence: 'daily' });
+                  await reloadHabits(habitsYear, habitsMonth);
+                  showToast(`Added "${title}" to your daily habits.`);
+                }}
                 onQuickTickHabit={async (habitId, currentlyDone) => {
                   const targetDay = habitsData?.todayStr ?? selectedDate;
                   const res = await tickHabit(habitId, {
@@ -1047,6 +1203,10 @@ function ChestlistApp() {
                 plannerTasks={plannerData?.tasks ?? []}
                 onRefresh={() => reloadLifeData(selectedDate)}
                 onApplyDayPlanToPlanner={handleApplyDayPlanToPlanner}
+                onOpenCheckin={() => {
+                  requestNightCheckin();
+                  handleOpenSpace('overview');
+                }}
                 showToast={showToast}
               />
             )}
@@ -1085,6 +1245,7 @@ function ChestlistApp() {
                 onLogDebtPayment={handleLogDebtPayment}
                 onCreateDebt={handleCreateDebt}
                 onArchiveDebt={handleArchiveDebt}
+                onUpdateDebt={handleUpdateDebt}
                 onUnarchiveDebt={handleUnarchiveDebt}
                 onDeleteDebtPayment={handleDeleteDebtPayment}
                 onAddAccount={handleAddAccount}
@@ -1198,6 +1359,21 @@ function ChestlistApp() {
         showToast={showToast}
       />
 
+      <FirstUseSetup
+        isOpen={isSetupOpen && Boolean(currentUser)}
+        userName={currentUser?.name ?? ''}
+        onNameSaved={(name) => setCurrentUser((u) => (u ? { ...u, name } : u))}
+        onFinished={() => {
+          setIsSetupOpen(false);
+          void reloadData();
+        }}
+        showToast={showToast}
+      />
+      <RemindersModal
+        isOpen={isRemindersOpen}
+        onClose={() => setIsRemindersOpen(false)}
+        showToast={showToast}
+      />
       <AiTasteModal
         isOpen={isAiTasteModalOpen}
         onClose={() => setIsAiTasteModalOpen(false)}

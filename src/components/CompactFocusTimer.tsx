@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Timer, Play, Pause, RotateCcw, CheckCircle2, Trash2 } from 'lucide-react';
+import { Timer, Play, Pause, RotateCcw, CheckCircle2, Trash2, Plus } from 'lucide-react';
 import { StitchButton, StitchCard, StitchProgressTrack } from './ui';
 import {
+  FOCUS_CATEGORIES,
   FOCUS_TIMER_PRESETS,
+  focusCategoryLabel,
   formatFocusMinutes,
   formatTimerClock,
   MIN_LOGGABLE_FOCUS_SECONDS,
 } from '../domain/focus';
 import { deleteFocusSession, logFocusSession } from '../services/planner';
 import type {
+  FocusCategory,
   FocusSessionRecord,
   PlannedVsActualReport,
   PlannerTask,
@@ -45,6 +48,10 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
   const [saving, setSaving] = useState<boolean>(false);
   const [linkedRef, setLinkedRef] = useState<string>(''); // "block:<id>" | "task:<id>" | ""
   const [justCompleted, setJustCompleted] = useState<boolean>(false);
+  const [category, setCategory] = useState<FocusCategory>('studies');
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualMinutes, setManualMinutes] = useState('');
+  const [manualError, setManualError] = useState<string | null>(null);
 
   const startedAtRef = useRef<string | null>(null);
   const totalPresetSeconds = presetMinutes * 60;
@@ -86,13 +93,16 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
         timeBlockId: meta.timeBlockId,
         taskId: meta.taskId,
         label: meta.label,
+        category,
         durationSeconds: secondsToLog,
         startedAt: startedAtRef.current ?? undefined,
         endedAt: new Date().toISOString(),
       });
       startedAtRef.current = null;
       await onRefreshPlanner();
-      showToast?.(`Saved ${formatFocusMinutes(Math.round(secondsToLog / 60))} of calm focus.`);
+      showToast?.(
+        `Saved ${formatFocusMinutes(Math.round(secondsToLog / 60))} of ${focusCategoryLabel(category).toLowerCase()}.`
+      );
     } catch {
       showToast?.('Could not save focus session right now.');
     } finally {
@@ -155,6 +165,20 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
     setRemainingSeconds(presetMinutes * 60);
   };
 
+  const handleManualAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const minutes = Number(manualMinutes);
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 240) {
+      setManualError('Enter between 1 and 240 minutes.');
+      return;
+    }
+    setManualError(null);
+    startedAtRef.current = null;
+    await persistSession(Math.round(minutes * 60));
+    setManualMinutes('');
+    setManualOpen(false);
+  };
+
   const handleDeleteSession = async (sessionId: string) => {
     try {
       await deleteFocusSession(sessionId);
@@ -175,9 +199,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Timer className="w-4 h-4 text-[var(--c-primary)]" />
-          <h2 className="text-sm font-extrabold text-[var(--c-tertiary)]">
-            Focus Timer
-          </h2>
+          <h2 className="text-sm font-extrabold text-[var(--c-tertiary)]">Focus Timer</h2>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
             Optional · Silent
           </span>
@@ -200,6 +222,36 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* What the time is for (feeds Trackers + Wrapped hours) */}
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        role="group"
+        aria-label="What is this focus time for?"
+      >
+        <span className="text-[11px] font-extrabold text-[var(--c-muted)] mr-0.5">For:</span>
+        {FOCUS_CATEGORIES.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            aria-pressed={category === c.key}
+            onClick={() => setCategory(c.key)}
+            className={cn(
+              'h-8 rounded-full px-3 text-xs font-extrabold border flex items-center gap-1.5 cursor-pointer',
+              category === c.key
+                ? 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] border-transparent'
+                : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full"
+              style={{ backgroundColor: c.color }}
+            />
+            {c.label}
+          </button>
+        ))}
       </div>
 
       {/* Optional link to Today's block or task */}
@@ -297,12 +349,71 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
               {saving
                 ? 'Saving...'
                 : `Log ${formatFocusMinutes(
-                    Math.max(1, Math.round((remainingSeconds === 0 ? totalPresetSeconds : elapsedSeconds) / 60))
+                    Math.max(
+                      1,
+                      Math.round(
+                        (remainingSeconds === 0 ? totalPresetSeconds : elapsedSeconds) / 60
+                      )
+                    )
                   )} to Today`}
             </span>
           </StitchButton>
         )}
       </div>
+
+      {/* Forgot the timer? Add time by hand */}
+      {!manualOpen ? (
+        <button
+          type="button"
+          onClick={() => setManualOpen(true)}
+          className="text-[11px] font-extrabold text-[var(--c-primary)] underline underline-offset-2 cursor-pointer flex items-center gap-1"
+        >
+          <Plus className="w-3 h-3" aria-hidden="true" />
+          Forgot the timer? Add time
+        </button>
+      ) : (
+        <form onSubmit={(e) => void handleManualAdd(e)} className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <label
+              htmlFor="manual-focus-minutes"
+              className="block text-[11px] font-extrabold text-[var(--c-tertiary)]"
+            >
+              Minutes of {focusCategoryLabel(category).toLowerCase()}
+            </label>
+            <input
+              id="manual-focus-minutes"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={240}
+              autoFocus
+              value={manualMinutes}
+              onChange={(e) => setManualMinutes(e.target.value)}
+              className="chest-input w-28 px-3 py-2 text-sm"
+              placeholder="e.g. 50"
+            />
+          </div>
+          <StitchButton type="submit" size="sm" disabled={saving || !manualMinutes}>
+            {saving ? 'Saving…' : 'Add time'}
+          </StitchButton>
+          <StitchButton
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setManualOpen(false)}
+          >
+            Cancel
+          </StitchButton>
+          {manualError && (
+            <p role="alert" className="w-full text-xs font-bold text-[var(--c-alert)]">
+              {manualError}
+            </p>
+          )}
+          <p className="w-full text-[10px] font-bold text-[var(--c-muted)]">
+            Pick Studies, Work or Learning above first. It&apos;s added to {selectedDate}.
+          </p>
+        </form>
+      )}
 
       {/* Planned vs. Actual Gentle Reflection */}
       {plannedVsActual && (
@@ -326,7 +437,8 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
                   className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--c-tertiary)]"
                 >
                   <span className="truncate">
-                    • {s.label}{' '}
+                    • {s.category ? `${focusCategoryLabel(s.category)} · ` : ''}
+                    {s.label}{' '}
                     <span className="text-[var(--c-muted)] tabular-numbers">
                       ({formatFocusMinutes(Math.max(1, Math.round(s.durationSeconds / 60)))})
                     </span>

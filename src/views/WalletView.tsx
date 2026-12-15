@@ -342,11 +342,14 @@ export const WalletView: React.FC<WalletViewProps> = ({
                 (g) => g.backingAccount === acc.name
               );
 
-              // Stack overlap calculation
+              // Stack overlap: an open card gets space above it, and the card after an
+              // open card starts below it instead of tucking under it.
+              const followsExpanded =
+                index > 0 && expandedAccountId === activeAccounts[index - 1].id;
               const stackStyle: React.CSSProperties = isSpreadView
                 ? {}
                 : {
-                    marginTop: index === 0 ? 0 : isExpanded ? 16 : -72,
+                    marginTop: index === 0 ? 0 : isExpanded || followsExpanded ? 16 : -72,
                     zIndex: isExpanded ? 30 : index + 1,
                   };
 

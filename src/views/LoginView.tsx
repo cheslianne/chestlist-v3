@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ENABLED_OAUTH_PROVIDERS } from '../lib/authProviders';
 import { ThemeName } from '../types';
 import { ChestIcon } from '../components/Navbar';
 import * as api from '../api';
@@ -359,7 +360,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               Sample pesos data &amp; diary preloaded ({api.DEMO_ACCOUNT_EMAIL} · Notes PIN 1234). Stored locally in your browser.
             </p>
           </div>
-        ) : (
+        ) : ENABLED_OAUTH_PROVIDERS.length === 0 ? null : (
           <>
             {/* Social Fast Sign In */}
             <div className="relative flex items-center justify-center my-5">
@@ -369,7 +370,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className={`grid gap-3 ${ENABLED_OAUTH_PROVIDERS.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {ENABLED_OAUTH_PROVIDERS.includes('google') && (
               <button
                 type="button"
                 onClick={() => handleSocialSignIn('google')}
@@ -396,6 +398,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </svg>
                 <span>Google</span>
               </button>
+              )}
+
+              {ENABLED_OAUTH_PROVIDERS.includes('apple') && (
 
               <button
                 type="button"
@@ -408,6 +413,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 </svg>
                 <span>Apple</span>
               </button>
+
+              )}
             </div>
           </>
         )}

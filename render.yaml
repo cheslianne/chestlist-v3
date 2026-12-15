@@ -1,46 +1,46 @@
-# Render Infrastructure-as-Code Blueprint for Chestlist (chestlist-v3)
-# Single same-origin Node 22 service serving both compiled BFF API and Vite SPA
-# (required so HttpOnly Diary unlock cookies work seamlessly on Safari/iOS).
-
+# Render Blueprint for Chestlist (free web service).
+# Secrets are declared with `sync: false`: Render asks for their values in the dashboard
+# and they are never stored in this file.
 services:
   - type: web
     name: chestlist
     runtime: node
     plan: free
     region: singapore
+    branch: main
     autoDeploy: true
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: 22
+        value: "22"
       - key: VITE_ENABLE_DEMO_MODE
         value: "false"
+      - key: SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
       - key: APP_URL
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
-      - key: VITE_SUPABASE_URL
-        sync: false
-      - key: VITE_SUPABASE_ANON_KEY
-        sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_ANON_KEY
-        sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.5-flash-lite
       - key: DIARY_ENCRYPTION_KEY
         sync: false
       - key: HEALTH_TOKEN_ENCRYPTION_KEY
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.6-flash
       - key: HUAWEI_CLIENT_ID
         sync: false
       - key: HUAWEI_CLIENT_SECRET
@@ -48,4 +48,12 @@ services:
       - key: HUAWEI_REDIRECT_URI
         sync: false
       - key: VITE_SPOTIFY_CLIENT_ID
+        sync: false
+      - key: FALLBACK_LLM_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: FALLBACK_LLM_API_KEY
+        sync: false
+      - key: FALLBACK_LLM_MODELS
+        sync: false
+      - key: LASTFM_API_KEY
         sync: false

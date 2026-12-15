@@ -177,12 +177,169 @@ This log is the permanent record of every product and technical decision. Do not
   5. **UI & Motion Library Stack:** Use **`shadcn/ui`** (Radix UI accessible primitives) + **`Animate UI`** (open-source copy-paste animated components & icons powered by our existing `motion` `^12.23.24` dependency) + `lucide-react` inside Stitch circular medallions. Skip GSAP (redundant) and UI Lora (freemium/React Native).
   6. **Compact Optional Focus Timer:** Retain a minimal, unobtrusive Focus Timer (`Start / Pause / Reset`) tucked inside `Planner → Today` (Phase D).
 
-### ADR-026 — Render-Safe Phased Full-Stack TypeScript Modernization (Compiled Server, Strict Core, PL/pgSQL RPCs, & Hono/Monorepo Roadmap)
+### ADR-026 — Instagram-Style Song Suggestions, Spotify Listening Taste & Backup AI Provider
+- **Date:** 2026-12-12
+- **Status:** Accepted (Supersedes the "Spotify user-library OAuth linking" item on the `ROADMAP.md` anti-roadmap)
+- **Context:** The user wants diary song suggestions as accurate and quick as Instagram Stories' music sticker, without being tied to one AI provider. Spotify still lets Development Mode apps read a user's top items and recent plays (Premium account required, up to 5 authorized users, which fits `ADR-024`), but no longer gives small apps its own recommendations or related-artists endpoints.
+- **Decision:**
+  1. **Instagram-style panel:** `For you` (matched to the diary entry) and `Trending in PH` (Apple Music Top Songs, Philippines) tabs; an instant list on open (last verified picks for that mood + curated real songs), replaced by the AI's picks when ready; full-song Spotify clips start at the chorus detected from synced lyrics.
+  2. **Ranking, not training:** AI proposes 12 songs; anything iTunes/Deezer cannot find is dropped; the rest are ranked by AI fit + optional Last.fm listening data + a small trending boost + the user's likes, attached songs, skips, dislikes and Spotify top artists. Max 2 songs per artist. Skips are recorded only when the user picks a different song, not on closing the panel.
+  3. **Spotify listening taste (read-only):** add `user-top-read` and `user-read-recently-played` scopes. The browser fetches top artists, top tracks and recent plays at most every 12 hours and stores names only. They are sent per request as a taste hint, never stored server-side, and never outrank a clearly better match for the entry.
+  4. **Backup AI provider:** any OpenAI-compatible API (`FALLBACK_LLM_*`) takes over when Gemini is missing or out of quota. Raw diary text is only ever sent to Gemini; the backup receives mood, themes and the short summary.
+- **Consequences:** Existing Spotify connections must reconnect once to grant the new read scopes (the song panel explains how). Public launch beyond 5 Spotify users would require Spotify extended quota; without it, Spotify taste simply stays off for those users.
+
+### ADR-027 — Walking Streak from Huawei Health; Strava Not Adopted
+- **Date:** 2026-12-13
+- **Status:** Accepted (Narrows `ADR-019`: recorded walks/runs are summarized, detailed sets/reps and meals stay deferred)
+- **Context:** The user wants a 🔥 streak on Overview for her fitness journey ("did I walk today?") and considered the Strava API. Since June 2026 Strava requires developers to hold a paid Strava subscription, and its API Agreement (Nov 2024) bans using Strava data in AI models, which would keep it out of the Gemini Day Coach and Patterns. Strava also only sees workouts started on purpose, while the user's Huawei watch counts steps all day. The real Huawei "Request your data" export is a password-protected (WinZip AES) ZIP of ~60 JSON files (~200 MB) whose field names the original JSON importer did not recognize.
+- **Decision:**
+  1. **Source:** daily steps from Huawei (export backfill + existing Phase F Health Kit sync); recorded workouts from the export's Motion path data. No Strava integration at ₱0 budget.
+  2. **Streak rule:** a day counts when steps reach the personal daily goal (default 5,000, range 1,000–50,000) **or** any workout was recorded. Today never breaks the streak while it is in progress (`streakAtRisk`). Measured against today in `Asia/Manila`. Pure math in `src/domain/fitness.ts`.
+  3. **On-device export reading:** the browser opens the ZIP with the user's password (`@zip.js/zip.js`, lazy-loaded), skips unused files (e.g. 50 MB of raw heart rate), and uploads only a ~70 KB `chestlist-huawei-summary` (`src/domain/huaweiExport.ts`). Raw files and the password never reach the server.
+  4. **Storage:** daily steps stay in `daily_energy_logs.steps`; workouts in new server-only `fitness_activities` (no GPS); goal in `fitness_settings`.
+- **Consequences:** Strava can be added later as an extra activity source if the user subscribes; streak logic would not change. Health Service Kit cloud sync brings steps, sleep and recorded workouts (scope `activityrecord.read`) and catches up on missed days, so export imports are only needed for history before the connection.
+
+### ADR-028 — Read-Only Google Calendar via Secret iCal Link
+- **Date:** 2026-12-14
+- **Status:** Accepted (Extends `ADR-022`: still no Google OAuth or two-way sync)
+- **Context:** The user wants her Google Calendar in Planner. Google Calendar API OAuth for a personal app in "Testing" status expires its authorizations after 7 days, and publishing needs sensitive-scope verification. Google also offers each calendar a private "Secret address in iCal format".
+- **Decision:**
+  1. **One-way, read-only:** Google → Chestlist only, using the secret iCal link. Events show on `Planner → Calendar` (week & month) and `Planner → Today` with a Google tag; they are edited in Google, never by Chestlist.
+  2. **Live feed reader** (`src/domain/icsFeed.ts`): time zones (incl. DST), all-day & multi-day, DAILY/WEEKLY/MONTHLY/YEARLY repeats with INTERVAL/COUNT/UNTIL/BYDAY/BYMONTHDAY, EXDATE, RECURRENCE-ID overrides, cancellations; window 60 days back to 180 days ahead.
+  3. **Security:** the link is a credential → stored AES-256-GCM encrypted with the events in server-only `calendar_feeds`; never returned by the API; fetched only from `https://calendar.google.com/calendar/ical/...` with redirects refused (no SSRF).
+  4. **Refresh:** the Planner refreshes the feed when older than 30 minutes (waits up to 5 s, otherwise shows saved events); failures keep saved events and show a friendly error.
+- **Consequences:** Changes in Google appear within ~30 minutes. Chestlist time blocks do not appear in Google. If the user resets the secret address in Google, she pastes the new one.
+- **Superseded in part by ADR-029:** the iCal export leaves out birthday events and only covers one calendar, so Google sign-in is now the preferred connection; the link stays as a fallback.
+
+### ADR-029 — Google Calendar via Google Sign-In (Read-Only Calendar API)
+- **Status:** Accepted (2026-12-14)
+- **Context:** The user wants Planner to show everything Google Calendar shows: events, birthdays and holidays. A test showed the secret iCal feed omits birthdays (Google stores them as `eventType: "birthday"`), and subscribed calendars such as *Holidays in the Philippines* each need their own link. The Calendar API returns every event type by default and lists every calendar the user has ticked.
+- **Decision:**
+  1. **Google sign-in (OAuth 2.0, offline access)** with only `calendar.calendarlist.readonly` and `calendar.events.readonly`. If the user unticks either box, the grant is revoked and she is asked to try again.
+  2. **OAuth app published "In production" but unverified:** personal use only (one user, far below the 100-user cap). Production status avoids the 7-day expiry of Testing-status authorizations; the one-time "Google hasn't verified this app" screen is accepted.
+  3. **Sync:** every calendar ticked (`selected`) in Google Calendar, primary first, up to 25 calendars, `singleEvents=true`, window 60 days back to ~13 months ahead; per-day events carry `calendarName`, Google's calendar `color` and `kind` (`birthday` | `event`). Duplicates across calendars are dropped. One failing calendar does not hide the others.
+  4. **Security:** the refresh token is the credential → AES-256-GCM in `calendar_feeds.url_ciphertext` (`provider = 'google_api'`), never returned by the API, sent only to `oauth2.googleapis.com`. OAuth `state` is HMAC-signed, expires in 10 minutes and is bound to the `google_calendar` purpose. Disconnecting (or switching to a link) revokes the token at Google. Logs show counts only.
+  5. **Expired access:** a `401`/`invalid_grant` keeps saved events, sets `needsReconnect`, and the card shows "Reconnect with Google".
+- **Consequences:** Birthdays, holidays and shared calendars appear with Google's colours, refreshed every 30 minutes. Requires `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` on Render; without them the card falls back to the iCal link.
+
+
+### ADR-030 — Daily Check-ins, Year Grids and the Wrapped Data Model
+- **Status:** Accepted (2026-12-14)
+- **Context:** Ches wants bullet-journal style trackers inside Chestlist, feeding a Spotify-Wrapped style year review (plan: project doc `TRACKERS_AND_WRAPPED.md`).
+- **Decision:**
+  1. **Two check-ins a day.** Morning: sleep quality 1–5, energy 1–5, top 1–3 priorities. Night: up to 3 of 11 moods ticked by colour (Excited, Happy, Productive, Normal, Yearning / sad, Stressed, Nervous, Annoyed, Bored, Tired, Unwell), crying (count), one daily positive, water, Planner daily habits (ticked live, with Add habit; no separate habit list), book you're reading, priorities done, screen time (typed from Digital Wellbeing), moments (friends, new place, fast food / milk tea).
+  2. **Storage:** one `daily_checkins` row per user per Manila day; structured answers as plain columns for grids and Wrapped stats, free text AES-256-GCM encrypted (`private_ciphertext`). Server-only table. The year endpoint never returns free text.
+  3. **One streak:** finishing tonight's night check-in for the first time runs Chesty's existing calm daily check-in (+5 ★, shared streak). Editing past days never pays Stars; future days are rejected.
+  4. **Year grids** live in Energy & Cycle → Trackers (one grid per Planner daily habit) (the app keeps exactly 5 spaces, ADR-025). Sleep hours and steps come from Huawei automatically.
+  5. **Mood visuals:** colour tiles in Chestlist's own palette; original mood characters may come with the UI/UX redesign.
+- **Consequences:** Wrapped, insights and mini-Wrapped (later steps) read from this table plus existing energy, fitness and money data. Song of the day was dropped (2026-12-14): Wrapped's soundtrack comes from songs saved on diary entries.
+
+### ADR-031 — Focus Labels, Achievements and Cravings vs Buys
+- **Status:** Accepted (2026-12-14)
+- **Decision:**
+  1. **Focus timer labels:** every focus session can be tagged **Studies, Work or Learning** (`focus_sessions.category`, null for older sessions). "Forgot the timer? Add time" logs minutes by hand. Trackers get Studies / Work / Learning hours grids; the separate "Studied" tick was dropped.
+  2. **Achievements** (Keepsakes → Achievements): title, type (certificate, course, milestone, award, other), date (not in the future), optional https-only proof link, optional encrypted note. Delete asks for confirmation.
+  3. **Cravings vs buys** (Finances → Cravings): log a wanted item + price; later mark **resisted** or **bought** (undo allowed). Year totals feed Wrapped. "Bought" does not create an expense automatically; the toast reminds to log it.
+  4. **One water count:** the check-in's water is the Planner's Hydration Tracker (`daily_plans.hydration_cups`); saving either updates the same number, and the water grid reads both.
+  5. All new tables are server-only (RLS on, no browser grants).
+
+### ADR-032 — Letter to Future Me; Yearly Goals Reuse Planner Goals
+- **Status:** Accepted (2026-12-14)
+- **Decision:**
+  1. **Yearly goals** are the existing Planner → Goals (LifeGoal with sub-goals + Vision board); no second goals list. Wrapped reads goals hit from there.
+  2. **Letter to future me:** one per year (`future_letters`, AES-256-GCM). Written during its year (or from December of the year before), replaced freely while sealed, and **the server never returns the text before December 1** of that year (Asia/Manila). From December 1 it is read-only.
+  3. **New Year card** on Overview from December 26 to January 14 while the letter isn't written: "Set my goals" (opens Planner → Goals at that year) + the letter, with a confirm step before sealing.
+- **Platform (2026-12-14):** after features are done, the phone UI will be rebuilt in **React Native (Expo)**, reusing the Express API, Supabase and `src/domain` rules (option B).
+
+### ADR-033 — Groq Is the Main AI for Diary Features
+- **Status:** Accepted (2026-12-14)
+- **Context:** Gemini's free quota on the main model runs out, so song picks fell to the lite model, which misread entries (love songs for an OJT relief entry).
+- **Decision:**
+  1. **Groq first** for diary mood reading and song picks (`GROQ_API_KEY`; models `openai/gpt-oss-120b`, then `llama-3.3-70b-versatile`; override with `GROQ_MODELS`). The Groq account has **Zero Data Retention** on and does not train on inputs, so it may read the diary text.
+  2. **Gemini second**, unchanged (main model, then lite).
+  3. The generic OpenAI-compatible backup (`FALLBACK_LLM_*`) keeps the old privacy rule: mood, themes and summary only, never the diary text. Then hand-picked real songs.
+  4. Groq reuses the existing OpenAI-compatible client (`server/services/llmFallback.ts`); `reasoning_effort: "low"` is sent only to gpt-oss models.
+- **Also (song fit, same day):** trending songs no longer appear in or boost "For you" (`TRENDING_BONUS = 0`); the prompt first works out what the entry is about and allows love songs only for romance. `trust proxy` is set so rate limiting sees real client IPs behind Render.
+
+### ADR-034 — One Answer, Many Places (Check-in Merges)
+- **Status:** Accepted (2026-12-14)
+- **Context:** The feature audit found the same question asked in two places. Rules live in `src/domain/sharedDay.ts`; the check-in route applies them, and no database change was needed.
+- **Decision:**
+  1. **Energy:** saving check-in energy (1–5) also sets the Overview "How charged" level (1 Rest, 2 → 30%, 3 → 50%, 4–5 → 100%). The check-in shows the Overview level when it was changed later; the 1–5 value is kept when it agrees.
+  2. **Mood:** the night check-in tiles are the only place to log mood. The Energy & Cycle mood picker is removed; Mood & Patterns counts check-in moods, and an older picker mood only counts for days without check-in moods (history kept). Weather and the short note stay.
+  3. **Top 3:** check-in priorities are the Planner tasks starred Top 3 for that day. New priorities create starred tasks, ticking done completes them, and removed ones are unstarred (never deleted).
+  4. **Evening:** "One good thing" fills the Planner End-of-Day win unless the win holds something written in Planner; an empty good thing shows the Planner win. Gratitude stays in Planner.
+  5. **Say Hi:** from 5 PM (Manila) on today's Overview, Chesty's button reads "Night check-in (+5 ★)" and opens the night check-in, which already pays the shared streak.
+  6. **Goals:** the Big Vision list is removed from "Word of the Year & Yearly Focus"; Life Compass → Ideal Vision is the one place for it. Both tables were empty, so nothing was moved.
+
+### ADR-035 — Diary Month Shelf
+- **Status:** Accepted (2026-12-14)
+- **Decision:** the unlocked diary opens to a shelf of 12 month books for a year (January to December, current month ringed), each with its entry count and a strip of up to 12 mood colours. A year switcher lists every year with entries. Opening a book shows a Monday-first calendar with mood dots (tap a day to open its first entry) and that month's entries, newest first. Search or a mood filter shows matching entries from all years. "Write a new entry" stays above the shelf. PIN, encryption and the editor are unchanged. Rules live in `src/domain/diaryShelf.ts`.
+
+### ADR-036 — Groq for Plan My Day, Patterns and Sleep Screenshots; Tier 2 Card Removed
+- **Status:** Accepted (2026-12-14)
+- **Decision:**
+  1. Plan My Day and pattern insights ask Groq first (same text models as ADR-033), then Gemini, then the deterministic plan. Only aggregated numbers are sent.
+  2. Huawei sleep screenshots are read by Groq's vision model (`GROQ_VISION_MODEL`, default `qwen/qwen3.8-27b`, `reasoning_format: hidden`, JSON mode), then Gemini. Images stay in memory and are never stored; the generic backup provider never receives them.
+  3. Bedtime + wake-up fill in the sleep hours (`sleepMinutesBetween`, crosses midnight, 15 min–18 h).
+  4. The Tier 2 "Infinix Android Auto-Sync" card is removed from Energy & Cycle: Huawei Health on non-Huawei Android shares no data that MacroDroid/Tasker could read. The webhook endpoint stays but is unused. Automatic sync goes through Health Service Kit (Tier 3) once Huawei approves the developer application.
+  5. "Log moods in the night check-in" opens Overview on the night part (one-time session flag).
+
+### ADR-037 — Installable Web App, Shortcuts and Offline Check-ins
+- **Status:** Accepted (2026-12-14)
+- **Context:** Chestlist must work like an app on an Android phone by January 1 without a native build (the React Native app moves to 2027).
+- **Decision:**
+  1. `public/manifest.webmanifest` (standalone, terracotta theme, 192/512/maskable icons) and three home-screen shortcuts: `/?open=expense` (Finances → Budget, focuses the amount), `/?open=checkin`, `/?open=diary`.
+  2. A hand-written service worker (`public/sw.js`, registered in production only) caches **only the app's own files**: hashed `/assets` cache-first (max 80), pages network-first with the saved shell as the offline fallback, small public files stale-while-revalidate. It never caches `/api`, auth, integrations or any personal data. `sw.js` and the manifest are served `Cache-Control: no-cache`; CSP adds `worker-src` and `manifest-src 'self'`.
+  3. **Offline check-ins — a narrow exception to ADR-011.** The last 3 days of check-ins are kept on the device (`chestlist_checkin_offline_v1`) so the card opens offline; saves made offline are applied locally (`applyCheckinPatch`, shared with demo mode) and queued, then sent in order when back online or on the next app start. A queued save is dropped only when the server answers 400/409/422; offline, signed-out or 5xx keep it. The key is removed on log out. Diary and money data never go offline. Privacy Policy updated.
+  4. An "Install Chestlist" banner appears only when the browser offers installing, and can be hidden for good.
+
+### ADR-038 — Phone Audio and the Quick Actions Button
+- **Status:** Accepted (2026-12-14)
+- **Context:** On her Infinix (Android Chrome, installed app) songs "played" with no sound, and the launcher shows no app shortcuts on long-press.
+- **Decision:**
+  1. Spotify's Web Playback SDK is used only where it can make sound: `canStreamSpotifyHere()` is false on phones (User-Agent Client Hints `mobile`, else the user agent). Android Chrome often fails its copy-protection (EME) step and reports playing while silent. On phones with Spotify Premium, full songs and picked parts play **in the person's Spotify app through Spotify Connect** (`/me/player/devices` → active device, else a smartphone; `PUT /me/player/play` with `position_ms`; progress polled every ~1.5 s and smoothed; pause/seek through the Web API). The phone app often ignores `position_ms` and starts at 0:00 when it isn't the active player, so Chestlist (a) first transfers playback to it with `play: false` and waits 0.6 s, (b) where the device `supports_volume`, sets the volume to 0 before play, (c) checks the position every ~0.35 s (up to 8 times), seeking to the part while still muted, and (d) restores the saved volume once it is within 2 s of the part, or after the checks run out, on pause, on end and on error. Existing scopes already cover this. If no Spotify app is reachable, the player asks to open Spotify once. Without Premium, phones play the 30-second preview.
+  2. The saved-song player no longer runs a pretend timer when there is no audio: the play button is disabled and reads "No preview · tap Open full".
+  3. An expired saved preview link is refreshed once (`fetchSongPreview`) and playback resumes; only a second failure marks it unavailable.
+  4. A floating "+" button (above the mobile dock, bottom-right on desktop) offers Add expense, Daily check-in and Write diary, sharing `runQuickAction` with the `?open=` shortcuts. It closes on Escape or a tap outside and moves focus to the first action.
+
+### ADR-039 — Push Reminders
+- **Status:** Accepted (2026-12-14)
+- **Decision:** Web Push notifications through the installed app's service worker, so reminders arrive with Chestlist closed.
+  1. **What and when** (`src/domain/reminders.ts`, pure, Manila time; her choices): morning check-in 08:00 and night 21:00, only if that part isn't done (up to 2 h late, never past midnight); water every 2 h 09:00–19:00, skipped when on track (cups ≥ the share of the goal due by that slot); bills and debts 3 days before by default (options: 1 day, due date), with the amount left, 09:00–21:00 only; Sunday summary 19:00 (spent vs weekly budget, check-in streak, steps). Each reminder has a key (e.g. `water:2026-12-15:11`) and is sent once (`reminder_log`, kept 40 days).
+  2. **Timer:** pg_cron calls `POST /api/v1/reminders/run` every 5 minutes with `X-Cron-Token`, read at run time from the server-only `app_secrets` table (generated in the migration). The token never appears in code, env vars or chat.
+  3. **Keys:** the VAPID key pair is generated by the server on first use and stored AES-256-GCM encrypted in `app_secrets`. No new env vars.
+  4. **Devices:** `push_subscriptions` stores each device's subscription encrypted, with a SHA-256 endpoint hash for uniqueness. Devices the push service reports gone (404/410), or that fail 10 times in a row, are removed.
+  5. **Screen:** Settings menu → Reminders: turn on or off for this phone (permission asked on tap), switches and times, bill timing chips, and "Send a test". Tapping a notification opens the right screen (`/?open=checkin|water|debts|sunday-reset`).
+  6. Logs record counts only. Privacy Policy updated.
+
+### ADR-040 — First-Use Setup
+- **Status:** Accepted (2026-12-14)
+- **Decision:** A 5-step welcome that opens once, the first time an account uses Chestlist: (1) the name Chestlist calls you, (2) weekly budget in pesos (optional; shows the daily amount), (3) daily water goal, 1–20 glasses, (4) reminders: a summary of the current times plus "Turn on for this phone" and "Send a test" (ADR-039), (5) a summary and "Start using Chestlist".
+  1. Each step saves when you tap Next. Budget and reminders can be left for later; "Skip setup" ends it at any step. Either way `profiles.setup_completed_at` is set, so it never opens by itself again. Menu → **Setup guide** opens it again.
+  2. **Water goal** (`profiles.water_goal_cups`, default 8, check 1–20): new days start with it (server `getDailyPlan` reads it when a day has no row yet); setup also updates today. Days already saved keep their own target.
+  4. **Year steps (added the same day):** after water come Word of the year plus a one-sentence focus (`vision_board_years`), goals for the year with a part of life (`life_goals`), daily habits from 8 suggestions or typed (`habits`; one added in setup can be removed by tapping it again; existing ones show as already tracked), and the sealed letter to future me (the existing card, ADR-032). The year is next year during December (`planningYear`), so setup on Dec 31 plans 2027. Nine steps in all; each can be skipped.
+  3. Rules in `src/domain/firstUse.ts` (name cleanup, peso parsing, water range, clock and reminder summary text). Migration `20261214000900_first_use_setup.sql` adds the two columns; `profiles` keeps its existing row-level security.
+
+### ADR-041 — Habit Pick Days
+- **Status:** Accepted (2026-12-14)
+- **Decision:** A daily habit can be due only on chosen weekdays (for example "Went to church" and "Meal prep" on Sundays). `habits.days_of_week smallint[]` (0 = Sunday … 6 = Saturday; null = every day; check 1–7 values within 0–6). Migration `20261214001000_habit_days.sql`.
+  1. **Rules** (`src/domain/habits.ts`): `isHabitDueOn`, `normalizeDaysOfWeek` (none or all seven = every day), `describeHabitDays` ("Sundays", "Weekdays", "Mon, Wed and Fri"), `computeScheduledStreaks` (a streak is a run of due days done; other days are skipped, not misses; today stays open until it ends).
+  2. **Counting:** month goal = due days in the month; daily forest, weekly bars, today and last-7 rings count only habits due that day. A tick on a non-due day (e.g. a Saturday anticipated Mass) still counts as done.
+  3. **Screens:** Habits add and edit forms show seven day toggles for daily habits; with days picked, the weekly goal follows the number of days. The grid shows a small dot on days a habit is not due, and its subtitle reads the days ("Sundays · 1/4"). The night check-in and Home's today list show only habits due today.
+  4. Non-daily habits never keep days; the server clears them.
+
+### ADR-042 — Cravings Linked to Expenses
+- **Status:** Accepted (2026-12-15)
+- **Decision:** Expenses are the source of truth for what was bought. Any expense under the built-in Food › Cravings subcategory counts as Bought in the Cravings tab (totals and the "Decided this year" list, marked "From expenses"); editing or deleting the expense updates Cravings.
+  1. **No double counting** (`combineCravingsWithExpenses`, pure): a craving marked Bought and an expense with the same name (case and spaces ignored) and amount, within 14 days, are one purchase. Each expense matches at most one craving.
+  2. **Bought button:** on a waiting craving it opens "Log ₱X as an expense under Food › Cravings?" with Paid via, **Log expense** (logs the expense first, then marks the craving Bought, so a failed log leaves it waiting), **Just mark bought**, or Cancel.
+  3. No database change; computed on the device from the loaded expenses.
+
+### ADR-043 — Render-Safe Phased Full-Stack TypeScript Modernization (Compiled Server, Strict Core, PL/pgSQL RPCs, & Hono/Monorepo Roadmap)
 - **Date:** 2026-12-14
 - **Status:** Accepted (Extends `ADR-001` & `ADR-012`)
 - **Context:** Chestlist (`chestlist-v3`) is deployed live on **Render** as a single same-origin service (`npm ci && npm run build` → `npm start`). Auditing the stack surfaced four concrete gaps: uncompiled production execution (`node server.ts`), disabled `strict` mode in `tsconfig.json`, client-side Finance mutations in `src/api.ts` lacking atomic SQL transactions, and third-party `.claude/skills/` scripts skewing GitHub's language bar with Python/Shell.
 - **Decision:** Keep full-stack TypeScript (no polyglot rewrite overhead) and execute modernization in Render-safe, zero-downtime phases:
-  1. **Phase 1 (Implemented):** Add compiled ESM server bundling (`dist-server/server.mjs` via `esbuild` wired directly into `npm run build` / `npm start` for zero Render dashboard disruption), multi-stage `Dockerfile` + `render.yaml` Blueprint, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready` + `/api/openapi.json`, atomic `SECURITY INVOKER` PL/pgSQL Finance RPCs (`20261214000100_atomic_finance_rpcs.sql`), `.gitattributes` (`linguist-vendored` on `.claude/**`), pruned/bespoke Chestlist UI/UX skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
+  1. **Phase 1 (Implemented):** Add compiled ESM server bundling (`dist-server/server.mjs` via `esbuild` wired directly into `npm run build` / `npm start` for zero Render dashboard disruption), multi-stage `Dockerfile` + `render.yaml` Blueprint, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready` + `/api/openapi.json`, atomic `SECURITY INVOKER` PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes` (`linguist-vendored` on `.claude/**`), pruned/bespoke Chestlist UI/UX skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
   2. **Phase 2 (Queued Next):** Restructure into `npm workspaces` (`packages/domain`, `apps/api`, `apps/web`), migrate Express 4 → **Hono** (end-to-end typed RPC `hc<AppType>` + Zod OpenAPI), move Finance routes onto `/api/v1/finances` invoking the PL/pgSQL RPCs, adopt **TanStack Query** in `apps/web`, and retire the remaining `src/api.ts` monolith + browser `localStorage` fallback while keeping root `npm run build` / `npm start` Render-compatible.
-
-

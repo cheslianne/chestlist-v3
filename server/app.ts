@@ -41,22 +41,52 @@ import {
   type HuaweiScreenshotExtractor,
 } from './routes/energyCycle.ts';
 import { createPlannerRouter } from './routes/planner.ts';
+import type { CalendarFeedFetcher } from './services/calendarFeed.ts';
+import {
+  liveGoogleCalendarClient,
+  type GoogleCalendarApiClient,
+} from './services/googleCalendarApi.ts';
 import { createHabitsRouter } from './routes/habits.ts';
 import { createCompassRouter } from './routes/compass.ts';
 import { createBookshelfRouter } from './routes/bookshelf.ts';
 import { createHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
 import { createCompanionRouter } from './routes/companion.ts';
+import { createCheckinsRouter } from './routes/checkins.ts';
+import { createExtrasRouter } from './routes/extras.ts';
+import { createRemindersRouter } from './routes/reminders.ts';
+import {
+  InMemoryReminderStore,
+  SupabaseReminderStore,
+  type ReminderStore,
+} from './services/reminderStore.ts';
+import { createWebPushSender, type PushSender } from './services/pushSender.ts';
+import { InMemoryExtrasStore, SupabaseExtrasStore, type ExtrasStore } from './services/extrasStore.ts';
+import {
+  InMemoryCheckinStore,
+  SupabaseCheckinStore,
+  type CheckinStore,
+} from './services/checkinStore.ts';
 import { createSpotifyAuthRouter } from './routes/spotifyAuth.ts';
 import { createHealthRouter, type DatabaseReadinessCheck } from './routes/health.ts';
 import { createOpenApiRouter } from './routes/openapi.ts';
 
 export interface CreateAppOptions {
+  /** Google Calendar iCal downloader (tests inject a fake; defaults to calendar.google.com). */
+  calendarFeedFetcher?: CalendarFeedFetcher;
+  /** Google Calendar API client (injected in tests; live client otherwise). */
+  googleCalendarClient?: GoogleCalendarApiClient;
   config?: ServerConfig;
   notesStore?: NotesSecurityStore;
   lifeStore?: LifeStore;
   growthStore?: GrowthStore;
   bookshelfStore?: BookshelfStore;
   phaseFStore?: PhaseFStore;
+  checkinStore?: CheckinStore;
+  extrasStore?: ExtrasStore;
+  reminderStore?: ReminderStore;
+  pushSender?: PushSender;
+  /** For tests: the reminders clock. */
+  remindersNow?: () => Date;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   huaweiCloudClient?: HuaweiCloudClient;
   verifyToken?: TokenVerifier;
@@ -78,6 +108,9 @@ export function createApp(options: CreateAppOptions = {}): {
 } {
   const config = options.config ?? loadServerConfig();
   const app = express();
+  // Render sits in front as one proxy hop; without this every visitor looks like the same IP
+  // and the rate limiter logs ERR_ERL_UNEXPECTED_X_FORWARDED_FOR on each request.
+  app.set('trust proxy', 1);
 
   applySecurityMiddleware(app, config);
 
@@ -132,6 +165,25 @@ export function createApp(options: CreateAppOptions = {}): {
       ? new SupabasePhaseFStore(config)
       : new InMemoryPhaseFStore(config.healthTokenEncryptionKey));
 
+  const checkinStore: CheckinStore =
+    options.checkinStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseCheckinStore(config)
+      : new InMemoryCheckinStore());
+
+  const reminderStore: ReminderStore =
+    options.reminderStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseReminderStore(config)
+      : new InMemoryReminderStore());
+  const pushSender: PushSender =
+    options.pushSender ?? createWebPushSender(reminderStore, config);
+  const extrasStore: ExtrasStore =
+    options.extrasStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseExtrasStore(config)
+      : new InMemoryExtrasStore());
+
   const verifyToken = options.verifyToken ?? createSupabaseTokenVerifier(config);
   const authJwt = createAuthJwtMiddleware(verifyToken);
 
@@ -177,6 +229,8 @@ export function createApp(options: CreateAppOptions = {}): {
       authJwt,
       aiLimiter,
       huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
+      rewardStore: phaseFStore,
+      checkinStore,
     })
   );
 
@@ -216,6 +270,29 @@ export function createApp(options: CreateAppOptions = {}): {
     })
   );
 
+  // Daily check-ins + year grids (ADR-030)
+  app.use(
+    '/api/v1/checkins',
+    createCheckinsRouter({ checkinStore, lifeStore, phaseFStore, growthStore, authJwt })
+  );
+
+  // Push reminders (ADR-039)
+  app.use(
+    '/api/v1',
+    createRemindersRouter({
+      store: reminderStore,
+      sender: pushSender,
+      checkinStore,
+      lifeStore,
+      phaseFStore,
+      authJwt,
+      now: options.remindersNow,
+    })
+  );
+
+  // Achievements + cravings vs buys (ADR-031)
+  app.use('/api/v1', createExtrasRouter({ store: extrasStore, authJwt }));
+
   app.use(
     '/api/v1',
     createCompassRouter({
@@ -229,6 +306,20 @@ export function createApp(options: CreateAppOptions = {}): {
     createPlannerRouter({
       store: lifeStore,
       authJwt,
+      calendarFetcher: options.calendarFeedFetcher,
+      googleCalendarApi:
+        config.googleCalendarClientId && config.googleCalendarClientSecret
+          ? {
+              client: options.googleCalendarClient ?? liveGoogleCalendarClient,
+              credentials: {
+                clientId: config.googleCalendarClientId,
+                clientSecret: config.googleCalendarClientSecret,
+                redirectUri: config.googleCalendarRedirectUri,
+              },
+            }
+          : null,
+      oauthStateSecret: config.healthTokenEncryptionKey,
+      appUrl: config.appUrl,
     })
   );
 

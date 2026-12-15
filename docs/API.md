@@ -113,11 +113,16 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `POST /api/v1/bookshelf/upload-url` & `POST /api/v1/bookshelf/photos` — Validates daily photo count (`< 5` enforced `R-47`), MIME (`image/webp`), WebP magic bytes, and size (`<= 500 KB`), returning signed Supabase Storage upload URLs and committing photo metadata.
   - `DELETE /api/v1/bookshelf/photos/:id` — Removes photo row and deletes underlying Supabase Storage objects.
 - **Tier 3 Direct Huawei Health Kit Cloud OAuth (Phase F — `ADR-018`, `ADR-020`):**
-  - `POST /api/v1/energy-cycle/import-huawei-json` — Parses & bulk-imports up to 90 days of sleep, steps, resting HR, and stress from official Huawei Privacy Center JSON exports (works on Infinix & non-Huawei Android phones with no Huawei Health Kit switch).
+  - `POST /api/v1/energy-cycle/import-huawei-json` — Bulk-imports daily steps, sleep (stages, bedtime, wake-up), resting HR, stress, and recorded workouts (up to 400 days / 2,000 workouts). Preferred body: `{ exportData: <chestlist-huawei-summary v1> }`, built in the browser from the password-protected Huawei "Request your data" ZIP so raw files never leave the device (`ADR-027`). Also accepts one raw export JSON file or a hand-made daily array. Re-imports are idempotent (days upsert by date, workouts by `external_id`). Returns `{ importedCount, activitiesImported, earliestDate, latestDate, dates }`.
+  - **Google Calendar (read-only, `ADR-028`):** `GET /api/v1/planner/google-calendar` → `{ connected, calendarName, lastSyncedAt, lastError, eventCount }`; `PUT` `{ url }` checks and saves a secret iCal link (only `https://calendar.google.com/calendar/ical/…/basic.ics`, else `400 INVALID_URL`); `POST …/google-calendar/sync` refreshes now; `DELETE` disconnects. `GET /api/v1/planner/dashboard` adds `googleCalendar` and `googleEvents` (the viewed month ± 7 days), refreshing first when the feed is over 30 minutes old.
+  - **Google sign-in (`ADR-029`):** `GET /api/v1/planner/google-calendar/auth-url` → `{ authUrl }` (`400 GOOGLE_CALENDAR_NOT_CONFIGURED` without server credentials). Google returns the browser to `GET /api/v1/integrations/google-calendar/callback`, which redirects to `/?calendar=connected|cancelled|expired|missing_access|error`. Status now also has `method` (`api` | `ical` | `null`), `apiConfigured`, `needsReconnect` and `calendars[] { name, color }`; each Google event may carry `calendarName`, `color` and `kind` (`event` | `birthday`).
+  - `GET /api/v1/energy-cycle/fitness` — Walking streak (`ADR-027`): `{ settings: { dailyStepGoal }, streak: { currentStreak, bestStreak, todaySteps, todayDone, streakAtRisk, lastActiveDate, last7Days }, recentActivities }`. Always measured against today in `Asia/Manila`. Also embedded as `fitness` in `GET /api/v1/energy-cycle/dashboard` (`null` if it fails to load).
+  - Fitness payloads also include `nextMilestone` and `newRewards` (walking-streak Chesty Stars: 7 → 20 ★, 30 → 60 ★, 100 → 150 ★, once per streak run).
+  - `PUT /api/v1/energy-cycle/fitness/settings` — `{ dailyStepGoal }` (integer `1000..50000`, else `400 INVALID_STEP_GOAL`); returns the recomputed fitness payload.
   - `GET /api/v1/integrations/huawei/status` — Returns `{ oauthConfigured, status, scopes, lastSyncedAt, redirectUri }` without exposing any tokens.
   - `GET /api/v1/integrations/huawei/auth-url` — Generates an HMAC-SHA256 CSRF-signed OAuth 2.0 authorization URL with minimal read-only Health Kit scopes.
   - `GET /api/v1/integrations/huawei/callback` — Verifies CSRF `state`, exchanges `code`, encrypts tokens with AES-256-GCM (`HEALTH_TOKEN_ENCRYPTION_KEY`) in service-role-only `health_integrations`, and redirects to `/?huawei=connected`.
-  - `POST /api/v1/integrations/huawei/sync` — Auto-refreshes expired tokens, pulls & normalizes day metrics from `health-api.cloud.huawei.com`, and upserts `daily_energy_logs` (`source: 'huawei_api'`).
+  - `POST /api/v1/integrations/huawei/sync` — Body `{ date?, days? (1–7), auto? }`. Without `days` it catches up from the last sync (first sync: from the newest day already stored, e.g. an export import), covering at least 3 and at most 30 days. Also pulls recorded workouts from `GET /healthkit/v2/activityRecords` (scope `activityrecord.read`) into `fitness_activities` (`source: 'huawei_api'`, `external_id: hk:<id>`), skipping workouts that start within 2 minutes of one already stored; if that permission is missing, steps & sleep still sync. Auto-refreshes expired tokens, queries Health Service Kit `sampleSet:polymerize` once per day (window starts 6h early for the night's sleep) for steps, sleep fragments, resting HR and stress, parses them with the export reader's rules (`parseHuaweiCloudSamples`), and bulk-upserts `daily_energy_logs` (`source: 'huawei_api'`). `auto: true` is skipped when the last sync was under 15 minutes ago. Returns `{ synced, skipped, syncedDates, logDate }`; a Huawei 401 marks the connection `reconnect_required`. The browser calls it automatically on sign-in and when the tab becomes visible.
   - `DELETE /api/v1/integrations/huawei/disconnect` — Immediately wipes encrypted tokens and sets status to `disconnected`.
 - **Chesty Companion & Append-Only Stars Ledger (Phase F — `R-32`–`R-34`):**
   - `GET /api/v1/companion` — Returns Chesty profile, computed spendable & lifetime Stars from `reward_events`, 5-stage evolution progress, unlocked items, catalog, and recent ledger events.
@@ -126,3 +131,29 @@ Single source of truth for Express HTTP endpoints and atomic database operations
   - `PATCH /api/v1/companion/profile` — Renames Chesty (`1..32` chars) or equips owned Closet items (`403 CLOSET_ITEM_LOCKED` otherwise).
   - `POST /api/v1/companion/closet/:itemId/unlock` — Verifies balance (`409 INSUFFICIENT_STARS`), appends negative `closet_unlock` ledger row, unlocks item, and auto-equips it.
 - **Data Ownership & Jobs:** `POST/GET /api/v1/exports`, `POST /api/v1/reset/calm`, `DELETE /api/v1/me`, and `X-Jobs-Secret`-protected `/api/v1/jobs/weekly-rollover`, `/api/v1/jobs/debt-reminders`, `/api/v1/jobs/huawei-sync`, `/api/v1/jobs/cleanup`.
+
+## Daily check-ins (ADR-030)
+- `GET /api/v1/checkins/day?date=YYYY-MM-DD` → `{ checkin, auto: { sleepMinutes, deepSleepMinutes, steps }, streak: { current, best } }`
+- `PUT /api/v1/checkins/day` body `{ date?, part: 'morning'|'night'|'edit', sleepQuality?, energy?, priorities?[≤3], emotions?[≤3 of the 11 mood keys: excited, happy, sad, stressed, nervous, annoyed, bored, tired, productive, unwell, normal], criedCount?, positive?, song?, waterGlasses?, screenTimeMinutes?, habits?, bookTitle?, moments? }` → same as GET plus `starsAwarded`. `400 INVALID_CHECKIN` for unknown/too many emotions, out-of-range values or a future date.
+- `GET /api/v1/checkins/year?year=YYYY` → `{ year, days: CheckinGridDay[] }` (no free text).
+
+## Focus labels, Achievements, Cravings (ADR-031)
+- `POST /api/v1/planner/focus-sessions` accepts `category: 'studies'|'work'|'learning'|null`.
+- `GET /api/v1/checkins/year` days include `focus: { studies, work, learning }` minutes and water from the Hydration Tracker.
+- `GET|POST /api/v1/achievements`, `PUT|DELETE /api/v1/achievements/:id` — body `{ title, kind, achievedOn, proofUrl?, note? }`; `400 INVALID_PROOF_URL` unless https.
+- `GET /api/v1/cravings?year=` → `{ cravings, totals }`; `POST /api/v1/cravings` `{ item, price }`; `PUT /api/v1/cravings/:id/decision` `{ status: 'waiting'|'bought'|'resisted' }`; `DELETE /api/v1/cravings/:id`.
+
+## Letter to future me (ADR-032)
+- `GET /api/v1/letters/:year` → `{ year, written, writtenOn, opensOn, isOpen, body, wordCount }`; `body` is `null` until `opensOn` (December 1).
+- `PUT /api/v1/letters/:year` `{ body }` (1–5000 chars) seals/replaces the letter; `409 LETTER_LOCKED` outside the writing window or once open.
+
+## Reminders (ADR-039)
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| GET | `/api/v1/reminders` | JWT | `{ settings, devices, publicKey }` |
+| PUT | `/api/v1/reminders/settings` | JWT | Saves normalized settings |
+| POST | `/api/v1/reminders/subscribe` | JWT | `{ endpoint, keys: { p256dh, auth }, deviceLabel? }` |
+| POST | `/api/v1/reminders/unsubscribe` | JWT | `{ endpoint }` |
+| POST | `/api/v1/reminders/test` | JWT | Sends a test to the user's devices |
+| POST | `/api/v1/reminders/run` | `X-Cron-Token` | Called by pg_cron every 5 minutes |

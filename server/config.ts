@@ -9,7 +9,16 @@ const envSchema = z.object({
     .optional()
     .default('http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'),
   GEMINI_API_KEY: z.string().trim().optional().default(''),
-  GEMINI_MODEL: z.string().trim().optional().default('gemini-3.5-flash-lite'),
+  GEMINI_MODEL: z.string().trim().optional().default('gemini-3.6-flash'),
+  // Backup AI provider (any OpenAI-compatible API: OpenRouter, Groq, Cerebras, ...)
+  FALLBACK_LLM_BASE_URL: z.string().trim().optional().default(''),
+  FALLBACK_LLM_API_KEY: z.string().trim().optional().default(''),
+  FALLBACK_LLM_MODELS: z.string().trim().optional().default(''),
+  GROQ_API_KEY: z.string().trim().optional().default(''),
+  GROQ_MODELS: z.string().trim().optional().default(''),
+  GROQ_VISION_MODEL: z.string().trim().optional().default(''),
+  // Optional real listening data for song candidates (free key: last.fm/api/account/create)
+  LASTFM_API_KEY: z.string().trim().optional().default(''),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),
   SUPABASE_URL: z.string().trim().optional().default(''),
   VITE_SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
@@ -20,6 +29,10 @@ const envSchema = z.object({
   HUAWEI_CLIENT_ID: z.string().trim().optional().default(''),
   HUAWEI_CLIENT_SECRET: z.string().trim().optional().default(''),
   HUAWEI_REDIRECT_URI: z.string().trim().optional().default(''),
+  // Google Calendar API (read-only, ADR-029)
+  GOOGLE_CALENDAR_CLIENT_ID: z.string().trim().optional().default(''),
+  GOOGLE_CALENDAR_CLIENT_SECRET: z.string().trim().optional().default(''),
+  GOOGLE_CALENDAR_REDIRECT_URI: z.string().trim().optional().default(''),
 });
 
 export interface ServerConfig {
@@ -31,6 +44,12 @@ export interface ServerConfig {
   geminiApiKey: string;
   geminiPrimaryModel: string;
   geminiSecondaryModel: string;
+  fallbackLlm: { baseUrl: string; apiKey: string; models: string[]; label?: string };
+  /** Main AI for diary features. Zero Data Retention account, so it may read diary text. */
+  groqLlm: { baseUrl: string; apiKey: string; models: string[]; label?: string };
+  /** Groq model that reads images (Huawei sleep screenshots). */
+  groqVisionModel: string;
+  lastfmApiKey: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
@@ -39,6 +58,9 @@ export interface ServerConfig {
   huaweiClientId: string;
   huaweiClientSecret: string;
   huaweiRedirectUri: string;
+  googleCalendarClientId: string;
+  googleCalendarClientSecret: string;
+  googleCalendarRedirectUri: string;
 }
 
 // Development/test-only fallback keys (strictly rejected in NODE_ENV=production)
@@ -59,13 +81,16 @@ function normalizeHexKey(raw: string): string {
   return '';
 }
 
+/** Best song knowledge first; Llama is Groq's own backup if gpt-oss is busy. */
+const DEFAULT_GROQ_MODELS = 'openai/gpt-oss-120b,llama-3.3-70b-versatile';
+
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const parsed = envSchema.parse(env);
   const isProd = parsed.NODE_ENV === 'production';
 
   const supabaseUrl = parsed.SUPABASE_URL || parsed.VITE_SUPABASE_URL;
   const supabaseAnonKey = parsed.SUPABASE_ANON_KEY || parsed.VITE_SUPABASE_ANON_KEY;
-  const primaryModel = parsed.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const primaryModel = parsed.GEMINI_MODEL || 'gemini-3.6-flash';
   const secondaryModel =
     primaryModel === 'gemini-3.6-flash' ? 'gemini-3.5-flash-lite' : 'gemini-3.6-flash';
 
@@ -112,6 +137,25 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     geminiApiKey: parsed.GEMINI_API_KEY,
     geminiPrimaryModel: primaryModel,
     geminiSecondaryModel: secondaryModel,
+    fallbackLlm: {
+      label: 'fallback',
+      baseUrl: parsed.FALLBACK_LLM_BASE_URL,
+      apiKey: parsed.FALLBACK_LLM_API_KEY,
+      models: parsed.FALLBACK_LLM_MODELS.split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+    },
+    groqVisionModel: parsed.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
+    groqLlm: {
+      label: 'groq',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      apiKey: parsed.GROQ_API_KEY,
+      models: (parsed.GROQ_MODELS || DEFAULT_GROQ_MODELS)
+        .split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+    },
+    lastfmApiKey: parsed.LASTFM_API_KEY,
     supabaseUrl,
     supabaseAnonKey,
     supabaseServiceRoleKey: parsed.SUPABASE_SERVICE_ROLE_KEY,
@@ -120,5 +164,10 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     huaweiClientId: parsed.HUAWEI_CLIENT_ID,
     huaweiClientSecret: parsed.HUAWEI_CLIENT_SECRET,
     huaweiRedirectUri,
+    googleCalendarClientId: parsed.GOOGLE_CALENDAR_CLIENT_ID,
+    googleCalendarClientSecret: parsed.GOOGLE_CALENDAR_CLIENT_SECRET,
+    googleCalendarRedirectUri:
+      parsed.GOOGLE_CALENDAR_REDIRECT_URI ||
+      `${parsed.APP_URL.replace(/\/+$/, '')}/api/v1/integrations/google-calendar/callback`,
   };
 }

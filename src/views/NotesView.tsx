@@ -30,6 +30,8 @@ import {
   ChecklistItem,
 } from '../types';
 import * as api from '../api';
+import { entriesInMonth, shelfYears } from '../domain/diaryShelf';
+import { DiaryMonthHeader, DiaryShelf } from './keepsakes/DiaryShelf';
 import { AttachedSongPlayer } from '../components/AttachedSongPlayer';
 import { SongSuggestionsPanel } from '../components/SongSuggestionsPanel';
 import { SongLyricPicker } from '../components/SongLyricPicker';
@@ -344,7 +346,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         }
 
         const snapshot =
-          params.entrySnapshot || entries.find((e) => e.id === params.entryId);
+          params.entrySnapshot || entriesRef.current.find((e) => e.id === params.entryId);
         if (snapshot) {
           await onSaveEntry(
             {
@@ -404,7 +406,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
         }
 
         const snapshot =
-          params.entrySnapshot || entries.find((e) => e.id === params.entryId);
+          params.entrySnapshot || entriesRef.current.find((e) => e.id === params.entryId);
         if (snapshot) {
           try {
             await onSaveEntry(
@@ -490,6 +492,17 @@ export const NotesView: React.FC<NotesViewProps> = ({
     return editorContent.trim() ? editorContent.trim().split(/\s+/).filter(Boolean).length : 0;
   }, [editorContent]);
 
+  // Month shelf (ADR-035): opens on the year's 12 month books; search shows results from all years.
+  const todayKey = api.getManilaDateString();
+  const [shelfYear, setShelfYear] = useState<number>(() => Number(todayKey.slice(0, 4)));
+  const [openMonth, setOpenMonth] = useState<number | null>(null);
+  const searchActive = searchQuery.trim() !== '' || selectedMoodFilter !== 'all';
+  const showShelf = !searchActive && openMonth === null;
+  const shelfYearOptions = useMemo(
+    () => shelfYears(entries, Number(todayKey.slice(0, 4))),
+    [entries, todayKey]
+  );
+
   // Filtered entries
   const filteredEntries = useMemo(() => {
     return entries.filter((e) => {
@@ -504,6 +517,12 @@ export const NotesView: React.FC<NotesViewProps> = ({
       return matchesMood && matchesSearch;
     });
   }, [entries, selectedMoodFilter, searchQuery]);
+
+  const listedEntries = useMemo(() => {
+    if (searchActive) return filteredEntries;
+    if (openMonth === null) return [];
+    return entriesInMonth(entries, shelfYear, openMonth);
+  }, [searchActive, filteredEntries, openMonth, entries, shelfYear]);
 
   // Weekly Mood Summary computation
   const { currentWeekLabel, weekMoodSlices, totalWeekEntries } = useMemo(() => {
@@ -596,9 +615,12 @@ export const NotesView: React.FC<NotesViewProps> = ({
         attachedSong: editorAttachedSong,
       });
 
-      activeEntryIdRef.current = saved.id;
-      setSelectedEntryId(saved.id);
-      setDraftId(createDraftId());
+      // Saved: clear the page for the next entry. The saved entry stays in the list and can be
+      // reopened anytime; any AI mood reading below keeps running for it in the background.
+      handleStartNewDraft();
+      setIsSongPanelOpen(false);
+      setIsLyricPickerOpen(false);
+      activeEntryIdRef.current = '';
 
       if (autoReadMoodOnSave && saved.moodSource !== 'user') {
         void runAiMoodReading({
@@ -933,134 +955,172 @@ export const NotesView: React.FC<NotesViewProps> = ({
               </span>
             </div>
 
-            {/* 4. Entries List */}
-            {filteredEntries.length === 0 ? (
-              <div className="chest-card p-8 text-center bg-white">
-                <Smile className="w-7 h-7 text-[var(--color-muted)] mx-auto mb-2 opacity-50" />
-                <h5 className="text-sm font-bold text-[var(--color-text)]">
-                  No entries yet. Write your first one.
-                </h5>
-                <p className="text-xs text-[var(--color-muted)] mt-1">
-                  Documenting your days brings peace and clarity.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleStartNewDraft}
-                  className="chest-button-primary mt-3 px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
-                >
-                  Write first entry
-                </button>
-              </div>
+            {/* 4. Month shelf (ADR-035), or a month's entries, or search results */}
+            {showShelf ? (
+              <DiaryShelf
+                entries={entries}
+                year={shelfYear}
+                years={shelfYearOptions}
+                onYearChange={setShelfYear}
+                onOpenMonth={setOpenMonth}
+                currentMonthKey={todayKey.slice(0, 7)}
+              />
             ) : (
-              <div className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
-                {filteredEntries.map((entry) => {
-                  const isSelected = selectedEntryId === entry.id;
-                  const cfg = api.MOOD_CONFIGS[entry.mood] || api.MOOD_CONFIGS.Calm;
-                  return (
-                    <div
-                      key={entry.id}
-                      onClick={() => handleSelectEntry(entry)}
-                      className={`chest-card p-4 bg-white transition-all cursor-pointer hover:border-[var(--color-primary)]/60 ${
-                        isSelected
-                          ? 'border-[var(--color-primary)] ring-2 ring-[var(--ring-focus)] shadow-md'
-                          : ''
-                      }`}
+              <>
+                {searchActive ? (
+                  <p role="status" className="text-[11px] font-semibold text-[var(--color-muted)]">
+                    {listedEntries.length === 1
+                      ? '1 entry found across all years'
+                      : `${listedEntries.length} entries found across all years`}
+                  </p>
+                ) : (
+                  openMonth !== null && (
+                    <DiaryMonthHeader
+                      entries={entries}
+                      year={shelfYear}
+                      month={openMonth}
+                      selectedEntryId={selectedEntryId}
+                      onBack={() => setOpenMonth(null)}
+                      onOpenEntry={(id) => {
+                        const entry = entries.find((x) => x.id === id);
+                        if (entry) handleSelectEntry(entry);
+                      }}
+                    />
+                  )
+                )}
+                {listedEntries.length === 0 ? (
+                  <div className="chest-card p-8 text-center bg-white">
+                    <Smile className="w-7 h-7 text-[var(--color-muted)] mx-auto mb-2 opacity-50" />
+                    <h5 className="text-sm font-bold text-[var(--color-text)]">
+                      {searchActive
+                        ? 'No entries match your search.'
+                        : entries.length === 0
+                          ? 'No entries yet. Write your first one.'
+                          : 'No entries this month yet.'}
+                    </h5>
+                    <p className="text-xs text-[var(--color-muted)] mt-1">
+                      Documenting your days brings peace and clarity.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleStartNewDraft}
+                      className="chest-button-primary mt-3 px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-2 mb-1.5">
-                        <span className="text-xs font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
-                          {entry.formattedDate}
-                        </span>
-
-                        {/* Mood & Language Pills */}
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {entry.detectedLanguage && entry.moodSource === 'ai' && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-[var(--color-muted)] border border-slate-200">
-                              {entry.detectedLanguage}
+                      Write first entry
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
+                    {listedEntries.map((entry) => {
+                      const isSelected = selectedEntryId === entry.id;
+                      const cfg = api.MOOD_CONFIGS[entry.mood] || api.MOOD_CONFIGS.Calm;
+                      return (
+                        <div
+                          key={entry.id}
+                          onClick={() => handleSelectEntry(entry)}
+                          className={`chest-card p-4 bg-white transition-all cursor-pointer hover:border-[var(--color-primary)]/60 ${
+                            isSelected
+                              ? 'border-[var(--color-primary)] ring-2 ring-[var(--ring-focus)] shadow-md'
+                              : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2 mb-1.5">
+                            <span className="text-xs font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+                              {entry.formattedDate}
                             </span>
-                          )}
-                          <span
-                            style={{
-                              backgroundColor: cfg.bg,
-                              color: cfg.text,
-                              borderColor: cfg.border,
-                            }}
-                            className="px-2 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1 shrink-0"
-                          >
-                            <span>{cfg.emoji}</span>
-                            <span>{cfg.label}</span>
-                          </span>
-                        </div>
-                      </div>
 
-                      {/* Line clamp 2 of content */}
-                      <p className="text-xs text-[var(--color-text)]/80 line-clamp-2 leading-relaxed">
-                        {entry.content}
-                      </p>
-
-                      {/* Footer: location, song, stickers & always-visible edit/delete actions */}
-                      <div className="flex items-center justify-between gap-2 pt-2.5 mt-2 border-t border-[var(--color-border)]/40 text-[11px] text-[var(--color-muted)]">
-                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                          {entry.location && (
-                            <span className="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded text-[10px] text-[var(--color-muted)] border border-slate-200">
-                              <MapPin className="w-2.5 h-2.5 text-[var(--color-primary)]" />
-                              <span>{entry.location}</span>
-                            </span>
-                          )}
-                          {entry.attachedSong && (
-                            <span
-                              className="flex items-center gap-1 bg-[var(--color-container)]/70 text-[var(--color-primary)] px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-[var(--color-border)]"
-                              title={`Attached song: ${entry.attachedSong.title} by ${entry.attachedSong.artist}`}
-                            >
-                              <Disc3 className="w-3 h-3 spin-vinyl shrink-0" />
-                              <span className="max-w-[70px] truncate">{entry.attachedSong.title}</span>
-                            </span>
-                          )}
-                          <span>{entry.wordCount} words</span>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          {entry.stickers && entry.stickers.length > 0 && (
-                            <div className="flex items-center gap-0.5 text-xs mr-1">
-                              {entry.stickers.slice(0, 3).map((st) => (
-                                <span key={st.id}>{st.key}</span>
-                              ))}
-                              {entry.stickers.length > 3 && (
-                                <span className="text-[10px] text-[var(--color-muted)]">
-                                  +{entry.stickers.length - 3}
+                            {/* Mood & Language Pills */}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {entry.detectedLanguage && entry.moodSource === 'ai' && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-[var(--color-muted)] border border-slate-200">
+                                  {entry.detectedLanguage}
                                 </span>
                               )}
+                              <span
+                                style={{
+                                  backgroundColor: cfg.bg,
+                                  color: cfg.text,
+                                  borderColor: cfg.border,
+                                }}
+                                className="px-2 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1 shrink-0"
+                              >
+                                <span>{cfg.emoji}</span>
+                                <span>{cfg.label}</span>
+                              </span>
                             </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleSelectEntry(entry);
-                            }}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-container)]/50 transition-colors cursor-pointer"
-                            aria-label="Edit entry"
-                            title="Edit entry"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeletingEntryId(entry.id);
-                            }}
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer"
-                            aria-label="Delete entry"
-                            title="Delete entry"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          </div>
+
+                          {/* Line clamp 2 of content */}
+                          <p className="text-xs text-[var(--color-text)]/80 line-clamp-2 leading-relaxed">
+                            {entry.content}
+                          </p>
+
+                          {/* Footer: location, song, stickers & always-visible edit/delete actions */}
+                          <div className="flex items-center justify-between gap-2 pt-2.5 mt-2 border-t border-[var(--color-border)]/40 text-[11px] text-[var(--color-muted)]">
+                            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                              {entry.location && (
+                                <span className="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded text-[10px] text-[var(--color-muted)] border border-slate-200">
+                                  <MapPin className="w-2.5 h-2.5 text-[var(--color-primary)]" />
+                                  <span>{entry.location}</span>
+                                </span>
+                              )}
+                              {entry.attachedSong && (
+                                <span
+                                  className="flex items-center gap-1 bg-[var(--color-container)]/70 text-[var(--color-primary)] px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-[var(--color-border)]"
+                                  title={`Attached song: ${entry.attachedSong.title} by ${entry.attachedSong.artist}`}
+                                >
+                                  <Disc3 className="w-3 h-3 spin-vinyl shrink-0" />
+                                  <span className="max-w-[70px] truncate">{entry.attachedSong.title}</span>
+                                </span>
+                              )}
+                              <span>{entry.wordCount} words</span>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {entry.stickers && entry.stickers.length > 0 && (
+                                <div className="flex items-center gap-0.5 text-xs mr-1">
+                                  {entry.stickers.slice(0, 3).map((st) => (
+                                    <span key={st.id}>{st.key}</span>
+                                  ))}
+                                  {entry.stickers.length > 3 && (
+                                    <span className="text-[10px] text-[var(--color-muted)]">
+                                      +{entry.stickers.length - 3}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSelectEntry(entry);
+                                }}
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-container)]/50 transition-colors cursor-pointer"
+                                aria-label="Edit entry"
+                                title="Edit entry"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDeletingEntryId(entry.id);
+                                }}
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer"
+                                aria-label="Delete entry"
+                                title="Delete entry"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </div>
 

@@ -18,8 +18,22 @@ import {
   setServerNotesPin,
   unlockServerNotesWithPin,
 } from './services/notes';
+import { getSpotifyListeningTaste } from './services/spotify';
 import { classifyExpenseLocally } from './domain/categorizer';
+import {
+  matchLearnedRule,
+  predictFromHistory,
+  selectFewShotExamples,
+  type LearnedPrediction,
+  type LearningHistoryItem,
+} from './domain/categoryLearning';
 import { sanitizeWeeklyAllowanceCentavos } from './domain/budget';
+import {
+  DEFAULT_WATER_GOAL,
+  cleanDisplayName,
+  needsFirstUseSetup,
+  normalizeWaterGoal,
+} from './domain/firstUse';
 import {
   CURATED_REAL_SONGS,
   DEFAULT_AI_TASTE_PROFILE,
@@ -296,6 +310,17 @@ const DEFAULT_CATEGORY_SEEDS: DefaultCategorySeed[] = [
     subcategories: [],
   },
 ];
+
+/**
+ * Category icons are emoji. Older system rows stored icon names ("Utensils", "Bus"),
+ * which screens printed as words before the label; use the built-in emoji instead.
+ */
+export function categoryIconForDisplay(icon: unknown, key?: string | null): string {
+  const value = typeof icon === 'string' ? icon.trim() : '';
+  if (value && !/^[A-Za-z][A-Za-z0-9]*$/.test(value)) return value;
+  const seed = DEFAULT_CATEGORY_SEEDS.find((c) => c.key === (key ?? '').toLowerCase());
+  return seed?.icon ?? '📦';
+}
 
 export function buildDefaultCategories(): ExpenseCategory[] {
   return DEFAULT_CATEGORY_SEEDS.map((seed, idx) => ({
@@ -1274,10 +1299,16 @@ interface AppState {
   songLanguageSetting: SongLanguage;
   songFeedback: SongFeedbackRecord[];
   aiTasteProfile: AiTasteProfile;
+  /** First-use setup (ADR-040): when setup was finished or skipped; null = not yet. */
+  setupCompletedAt: string | null;
+  /** Daily water goal (glasses) used for new days. */
+  waterGoalCups: number;
 }
 
 function createEmptyState(): AppState {
   return {
+    setupCompletedAt: null,
+    waterGoalCups: DEFAULT_WATER_GOAL,
     weeklyBudgetCentavos: 0,
     expenses: [],
     savingsGoals: [],
@@ -1530,6 +1561,13 @@ function mapTransactionRow(row: any, fallbackTx?: AccountTransaction): AccountTr
   };
 }
 
+/** Postgres foreign-key failure on transactions.subcategory_id. */
+function isSubcategoryLinkError(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(
+    error && error.code === '23503' && String(error.message || '').includes('subcategory')
+  );
+}
+
 async function insertTransactionRow(
   userId: string,
   tx: AccountTransaction,
@@ -1593,6 +1631,12 @@ async function insertTransactionRow(
   let { error } = await supabase.from('transactions').insert(extendedPayload);
   if (error && isMissingColumnError(error)) {
     ({ error } = await supabase.from('transactions').insert(basePayload));
+  }
+  if (error && isSubcategoryLinkError(error) && extendedPayload.subcategory_id) {
+    // The subcategory is not in the database: keep the expense, drop only that link.
+    ({ error } = await supabase
+      .from('transactions')
+      .insert({ ...extendedPayload, subcategory_id: null }));
   }
   if (error) {
     console.error('[Chestlist][insertTransactionRow]', error);
@@ -2073,7 +2117,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           userId: c.user_id || null,
           key: c.key,
           label: c.label,
-          icon: c.icon || '📦',
+          icon: categoryIconForDisplay(c.icon, c.key),
           color: c.color || '#D3D3D8',
           textColor: '#3A2E33',
           sortOrder: typeof c.sort_order === 'number' ? c.sort_order : idx,
@@ -2149,6 +2193,12 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           : fb.aiTasteProfile
       );
 
+      nextState.setupCompletedAt =
+        typeof prof.setup_completed_at === 'string' && prof.setup_completed_at
+          ? prof.setup_completed_at
+          : fb.setupCompletedAt ?? null;
+      nextState.waterGoalCups = normalizeWaterGoal(prof.water_goal_cups ?? fb.waterGoalCups);
+
       nextState.recordedReferenceNumbers = Array.isArray(prof.recorded_reference_numbers)
         ? prof.recorded_reference_numbers
         : fb.recordedReferenceNumbers || [];
@@ -2165,6 +2215,8 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         nextState.pinState = fb.pinState;
       }
     } else {
+      nextState.setupCompletedAt = fb.setupCompletedAt ?? null;
+      nextState.waterGoalCups = normalizeWaterGoal(fb.waterGoalCups);
       if (typeof fb.weeklyBudgetCentavos === 'number') {
         nextState.weeklyBudgetCentavos = fb.weeklyBudgetCentavos;
       }
@@ -2570,75 +2622,13 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       nextState.checklist = fb.checklist;
     }
 
-    // 6. Diary Entries
-    const diaryRes = await supabase
-      .from('diary_entries')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (diaryRes.error && !isMissingTableError(diaryRes.error)) {
-      throwUserSafeError('loadUserData.diaryEntries', diaryRes.error);
-    }
-
-    if (!diaryRes.error && Array.isArray(diaryRes.data)) {
-      nextState.diaryEntries = diaryRes.data.map((e: any) => {
-        const normalizedMoodSource: DiaryMoodSource =
-          e.mood_source === 'user' ||
-          e.mood_source === 'ai' ||
-          e.mood_source === 'estimate'
-            ? e.mood_source
-            : 'auto';
-        const detectedLanguage: DiaryDetectedLanguage | undefined =
-          e.detected_language === 'English' ||
-          e.detected_language === 'Tagalog' ||
-          e.detected_language === 'Taglish'
-            ? e.detected_language
-            : undefined;
-        const aiSummary: string | undefined =
-          typeof e.ai_summary === 'string' && e.ai_summary.trim()
-            ? e.ai_summary
-            : undefined;
-        const aiEnergy: SongEnergy | undefined =
-          e.ai_energy === 'low' ||
-          e.ai_energy === 'medium' ||
-          e.ai_energy === 'high'
-            ? e.ai_energy
-            : undefined;
-        const aiThemes: string[] | undefined = Array.isArray(e.ai_themes)
-          ? e.ai_themes.filter((t: unknown): t is string => typeof t === 'string')
-          : undefined;
-        const analyzedHash: string | undefined =
-          typeof e.analyzed_hash === 'string' && e.analyzed_hash.trim()
-            ? e.analyzed_hash
-            : undefined;
-        return {
-          id: e.id,
-          title: e.title || undefined,
-          date: e.date,
-          formattedDate: e.formatted_date || undefined,
-          content: e.content,
-          wordCount: Number(e.word_count || 0),
-          mood: (e.mood || 'Calm') as DiaryMood,
-          moodSource: normalizedMoodSource,
-          detectedLanguage,
-          aiSummary,
-          aiEnergy,
-          aiThemes,
-          analyzedHash,
-          location: e.location || undefined,
-          stickers: Array.isArray(e.stickers) ? e.stickers : [],
-          attachedSong: e.attached_song || undefined,
-          createdAt: parseTimestampMs(e.created_at),
-          updatedAt: parseTimestampMs(e.updated_at),
-          body: e.content,
-        };
-      });
-      nextState.notes = nextState.diaryEntries;
-    } else if (isMissingTableError(diaryRes.error) && Array.isArray(fb.diaryEntries)) {
-      nextState.diaryEntries = fb.diaryEntries;
-      nextState.notes = fb.diaryEntries;
-    }
+    // 6. Diary Entries: intentionally NOT loaded here.
+    //    The diary is server-only (ADR-006): bodies are AES-256-GCM encrypted and Postgres
+    //    denies the browser direct access to diary_entries. Entries arrive through
+    //    getDiaryEntries() -> /api/v1/notes/entries after the PIN unlock. Querying the table
+    //    here failed with 42501 and bounced every sign-in back to the landing page.
+    nextState.diaryEntries = [];
+    nextState.notes = [];
     }
 
     state = nextState;
@@ -2892,10 +2882,11 @@ function mergeWithDefaultCategories(stored: ExpenseCategory[]): ExpenseCategory[
     if (!item || !item.id) continue;
     byId.set(item.id, {
       ...item,
+      icon: categoryIconForDisplay(item.icon, item.key),
       textColor: '#3A2E33',
       subcategories: Array.isArray(item.subcategories) ? item.subcategories : [],
     });
-    if (item.key) byKey.set(item.key.toLowerCase(), item);
+    if (item.key) byKey.set(item.key.toLowerCase(), byId.get(item.id)!);
   }
 
   const merged: ExpenseCategory[] = [];
@@ -3098,37 +3089,68 @@ export async function categorizeExpense(params: {
     return emptyResult;
   }
 
-  // Step 1: User's saved rules (from corrections), exact normalized match
-  for (const rule of state.learnedRules || []) {
-    const ruleKw = normalizeCategorizationText(rule.keyword);
-    if (!ruleKw) continue;
-    const isExactMatch =
-      normalizedDesc === ruleKw || (normalizedMerchant ? normalizedMerchant === ruleKw : false);
+  const buildLearnedResult = (
+    prediction: LearnedPrediction
+  ): ExpenseCategorizationResult | null => {
+    const matchedCat = activeCategories.find((c) => c.id === prediction.categoryId);
+    if (!matchedCat) return null;
+    const matchedSub =
+      useSubcategories && prediction.subcategoryId
+        ? matchedCat.subcategories.find(
+            (s) => !s.isArchived && s.id === prediction.subcategoryId
+          ) || null
+        : null;
+    return {
+      categoryId: matchedCat.id,
+      categoryKey: matchedCat.key,
+      categoryLabel: matchedCat.label,
+      subcategoryId: matchedSub?.id || null,
+      subcategoryKey: matchedSub?.key || null,
+      subcategoryLabel: matchedSub?.label || null,
+      categoryConfidence: prediction.confidence,
+      subcategoryConfidence: matchedSub ? prediction.subcategoryConfidence : 0,
+      newSubcategorySuggestion: null,
+      source: prediction.kind === 'history' ? 'history' : 'learned_rule',
+      needsManualPicker: false,
+    };
+  };
 
-    if (isExactMatch) {
-      const matchedCat = activeCategories.find((c) => c.id === rule.categoryId);
-      if (matchedCat) {
-        const matchedSub =
-          useSubcategories && rule.subcategoryId
-            ? matchedCat.subcategories.find((s) => !s.isArchived && s.id === rule.subcategoryId) ||
-              null
-            : null;
-        return {
-          categoryId: matchedCat.id,
-          categoryKey: matchedCat.key,
-          categoryLabel: matchedCat.label,
-          subcategoryId: matchedSub?.id || null,
-          subcategoryKey: matchedSub?.key || null,
-          subcategoryLabel: matchedSub?.label || null,
-          categoryConfidence: 1.0,
-          subcategoryConfidence: matchedSub ? 1.0 : 0,
-          newSubcategorySuggestion: null,
-          source: 'learned_rule',
-          needsManualPicker: false,
-        };
-      }
+  const learningInput = { description: params.description, merchant: params.merchant };
+  const learningHistory: LearningHistoryItem[] = state.expenses
+    .slice(-600)
+    .map((e) => ({
+      title: e.title,
+      merchant: e.merchant,
+      categoryId: e.categoryId,
+      subcategoryId: e.subcategoryId,
+      confirmed: e.categoryUserConfirmed,
+      createdAt: e.createdAt,
+    }));
+
+  // Step 1: Your saved correction rules (exact title, or the rule phrase inside a longer title)
+  const ruleMatch = matchLearnedRule(learningInput, state.learnedRules || []);
+  const ruleResult = ruleMatch ? buildLearnedResult(ruleMatch) : null;
+  if (ruleResult) return ruleResult;
+
+  // Step 1b: Your past expenses vote, when they clearly agree on one category
+  const historyMatch = predictFromHistory(learningInput, learningHistory);
+  const historyResult = historyMatch ? buildLearnedResult(historyMatch) : null;
+  if (historyResult) return historyResult;
+
+  // Personal examples sent to the AI so it follows your own conventions
+  const personalExamples = selectFewShotExamples(
+    learningInput,
+    learningHistory,
+    (categoryId, subcategoryId) => {
+      const cat = activeCategories.find((c) => c.id === categoryId);
+      if (!cat) return null;
+      const sub =
+        useSubcategories && subcategoryId
+          ? cat.subcategories.find((s) => !s.isArchived && s.id === subcategoryId) || null
+          : null;
+      return { categoryKey: cat.key, subcategoryKey: sub?.key || null };
     }
-  }
+  );
 
   // Step 2: Cache of earlier results for the same normalized text and category-list version
   const amountKey =
@@ -3197,6 +3219,7 @@ export async function categorizeExpense(params: {
           amountCentavos: params.amountCentavos ?? null,
           useSubcategories,
           isRetry: Boolean(params.isRetry),
+          examples: personalExamples,
           categories: activeCategories.map((c) => ({
             key: c.key,
             label: c.label,
@@ -4053,6 +4076,47 @@ export async function deleteLearnedRule(ruleId: string): Promise<void> {
       console.warn('[Chestlist][deleteLearnedRule]', error);
     }
   }
+}
+
+// ─── First-use setup (ADR-040) ─────────────────────────────────────────────
+
+export interface FirstUseInfo {
+  needed: boolean;
+  weeklyBudgetCentavos: number;
+  waterGoalCups: number;
+}
+
+export async function getFirstUseInfo(): Promise<FirstUseInfo> {
+  await ensureStateLoaded();
+  return {
+    needed: needsFirstUseSetup(state.setupCompletedAt),
+    weeklyBudgetCentavos: state.weeklyBudgetCentavos,
+    waterGoalCups: state.waterGoalCups,
+  };
+}
+
+/** Saves the name Chestlist uses for you. Returns the cleaned name. */
+export async function saveDisplayName(name: string): Promise<string> {
+  const cleaned = cleanDisplayName(name);
+  if (!cleaned) throw new Error('Please type a name.');
+  const userId = await ensureStateLoaded();
+  await updateProfileFields(userId, { display_name: cleaned });
+  return cleaned;
+}
+
+export async function setWaterGoal(cups: number): Promise<number> {
+  const userId = await ensureStateLoaded();
+  const goal = normalizeWaterGoal(cups);
+  state.waterGoalCups = goal;
+  await updateProfileFields(userId, { water_goal_cups: goal });
+  return goal;
+}
+
+/** Marks setup as finished (or skipped), so it does not open again by itself. */
+export async function completeFirstUseSetup(): Promise<void> {
+  const userId = await ensureStateLoaded();
+  state.setupCompletedAt = new Date().toISOString();
+  await updateProfileFields(userId, { setup_completed_at: state.setupCompletedAt });
 }
 
 export async function setWeeklyBudget(amountCentavos: number): Promise<number> {
@@ -5057,6 +5121,73 @@ export async function logDebtPayment(
 
   writeFallbackData(userId);
   return { debt: afterMetrics, isNewlyCompleted };
+}
+
+export interface DebtEditInput {
+  title: string;
+  totalCentavos: number;
+  type: DebtType;
+  dueDate: string;
+  dueTime?: string;
+  remindersEnabled?: boolean;
+  notes?: string;
+}
+
+/** Edits a debt's details; payments stay as they are. The total can't go below what is paid. */
+export async function updateDebt(debtId: string, data: DebtEditInput): Promise<DebtItem> {
+  const userId = await ensureStateLoaded();
+  const raw = state.debts.find((d) => d.id === debtId);
+  if (!raw) throw new UserSafeError(GENERIC_USER_ERROR);
+
+  const title = data.title.trim();
+  if (!title) throw new UserSafeError('Please enter a creditor or debt name.');
+  if (!(data.totalCentavos > 0)) throw new UserSafeError('Enter an amount greater than ₱0.');
+  if (!data.dueDate) throw new UserSafeError('Please select a due date.');
+  const paidCentavos = computeDebtMetrics(raw).paidCentavos;
+  if (data.totalCentavos < paidCentavos) {
+    throw new UserSafeError(
+      `The total can't be less than the ${formatPHP(paidCentavos)} already paid.`
+    );
+  }
+
+  // The creditor followed the old name unless it was set separately; keep that link.
+  const creditor = !raw.creditor || raw.creditor === raw.title ? title : raw.creditor;
+  const next = {
+    title,
+    creditor,
+    type: data.type,
+    totalCentavos: data.totalCentavos,
+    dueDate: data.dueDate,
+    dueTime: data.dueTime || '09:00',
+    remindersEnabled: data.remindersEnabled !== false,
+    notes: data.notes?.trim() || undefined,
+    wasCompleted: paidCentavos >= data.totalCentavos,
+  };
+
+  if (isSupabaseConfigured) {
+    const { error } = await supabase
+      .from('debts')
+      .update({
+        title: next.title,
+        creditor: next.creditor || null,
+        type: next.type,
+        total_centavos: next.totalCentavos,
+        due_date: next.dueDate,
+        due_time: next.dueTime,
+        reminders_enabled: next.remindersEnabled,
+        notes: next.notes || null,
+        was_completed: next.wasCompleted,
+      })
+      .eq('id', debtId)
+      .eq('user_id', userId);
+    if (error && !isMissingTableError(error)) {
+      throwUserSafeError('updateDebt', error);
+    }
+  }
+
+  Object.assign(raw, next);
+  writeFallbackData(userId);
+  return computeDebtMetrics(raw);
 }
 
 export async function archiveDebt(debtId: string): Promise<boolean> {
@@ -6702,6 +6833,112 @@ export async function recordSongFeedback(
   await updateProfileFields(userId, { song_feedback: state.songFeedback });
 }
 
+// ----------------------------------------------------------------------------
+// Instant song list (Instagram-style: something to tap immediately, refined by AI after)
+// ----------------------------------------------------------------------------
+
+const INSTANT_SONGS_KEY = 'chestlist_instant_songs_v1';
+const INSTANT_SONGS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+type InstantSongCache = Record<string, { songs: CatalogSong[]; savedAt: number }>;
+
+function readInstantSongCache(): InstantSongCache {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(INSTANT_SONGS_KEY);
+    return raw ? (JSON.parse(raw) as InstantSongCache) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Remembers the last verified AI picks per mood + language so next time they show instantly. */
+function rememberInstantSongs(mood: DiaryMood, lang: SongLanguage, songs: CatalogSong[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    const cache = readInstantSongCache();
+    cache[`${mood}|${lang}`] = {
+      songs: songs.filter((s) => s.provider !== 'curated').slice(0, 6),
+      savedAt: Date.now(),
+    };
+    window.localStorage.setItem(INSTANT_SONGS_KEY, JSON.stringify(cache));
+  } catch {
+    // storage full or unavailable: instant list just falls back to curated songs
+  }
+}
+
+/**
+ * Songs to show the moment the panel opens: your last AI picks for this mood,
+ * then hand-picked real songs for it. No network, no AI call.
+ */
+export async function getInstantSongSuggestions(input: {
+  mood: DiaryMood;
+  content?: string;
+  themes?: string[];
+  language?: DiaryDetectedLanguage;
+  songLanguageOverride?: SongLanguage;
+}): Promise<CatalogSong[]> {
+  await ensureStateLoaded();
+  const lang = input.songLanguageOverride || state.songLanguageSetting || 'All';
+  const disliked = new Set(
+    (state.songFeedback || [])
+      .filter((f) => f.action === 'disliked' && f.title)
+      .map((f) => (f.title as string).toLowerCase())
+  );
+  const cachedEntry = readInstantSongCache()[`${input.mood}|${lang}`];
+  const cached =
+    cachedEntry && Date.now() - cachedEntry.savedAt < INSTANT_SONGS_TTL_MS
+      ? cachedEntry.songs.map((s) => ({
+          ...s,
+          // The saved reason described an older entry, so use a neutral one.
+          whyItFits: `A ${input.mood.toLowerCase()} pick you got before.`,
+        }))
+      : [];
+  const curated = pickCuratedRealSongs({
+    mood: input.mood,
+    content: input.content,
+    themes: input.themes,
+    languagePreference: lang,
+    detectedLanguage: input.language,
+    limit: 6,
+  });
+
+  const out: CatalogSong[] = [];
+  const seen = new Set<string>();
+  for (const song of [...cached.slice(0, 3), ...curated, ...cached.slice(3)]) {
+    const key = song.title.toLowerCase();
+    if (seen.has(key) || disliked.has(key)) continue;
+    seen.add(key);
+    out.push(song);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+let trendingSongsCache: { songs: CatalogSong[]; fetchedAt: number } | null = null;
+
+/** This week's Philippines Top Songs (Apple Music chart), cached for 30 minutes. */
+export async function getTrendingSongs(): Promise<CatalogSong[]> {
+  if (trendingSongsCache && Date.now() - trendingSongsCache.fetchedAt < 30 * 60 * 1000) {
+    return trendingSongsCache.songs;
+  }
+  const authHeaders = await getBearerAuthHeaders();
+  const res = await fetch('/api/trending-songs', {
+    method: 'GET',
+    headers: authHeaders,
+    credentials: 'include',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { songs?: CatalogSong[] };
+  const songs = Array.isArray(data.songs) ? data.songs : [];
+  if (songs.length > 0) trendingSongsCache = { songs, fetchedAt: Date.now() };
+  return songs;
+}
+
+/** Spotify is connected but needs a quick reconnect to share listening history. */
+export { spotifyTasteNeedsReconnect } from './services/spotify';
+
 export async function searchSongCatalog(query: string): Promise<CatalogSong[]> {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -6869,6 +7106,18 @@ export async function suggestSongs(
   }
   const dislikedSongs = Array.from(dislikedSongsMap.values()).slice(-25);
 
+  // Quick skips are a soft "not for me" signal (weaker than a dislike)
+  const skippedSongsMap = new Map<string, { title: string; artist: string }>();
+  for (const f of feedbackList) {
+    if (f.action === 'skipped' && f.title && f.artist) {
+      skippedSongsMap.set(`${f.title.toLowerCase()}::${f.artist.toLowerCase()}`, {
+        title: f.title,
+        artist: f.artist,
+      });
+    }
+  }
+  const skippedSongs = Array.from(skippedSongsMap.values()).slice(-30);
+
   const hasPersonalization = Boolean(
     tasteProfile.favoriteArtists.length > 0 ||
       tasteProfile.favoriteGenres.length > 0 ||
@@ -6891,6 +7140,12 @@ export async function suggestSongs(
       .sort((a, b) => (a.penalty !== b.penalty ? a.penalty - b.penalty : a.idx - b.idx))
       .map((item) => item.song);
   };
+
+  // Your Spotify top artists/tracks + recent plays (cached 12h; skipped if slow or not connected)
+  const listeningTaste = await Promise.race([
+    getSpotifyListeningTaste().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+  ]);
 
   // Primary: call backend Gemini + live iTunes/Deezer song recommender (diary entry first, taste secondary)
   try {
@@ -6916,9 +7171,11 @@ export async function suggestSongs(
         },
         likedSongs,
         dislikedSongs,
+        skippedSongs,
+        ...(listeningTaste ? { listeningTaste } : {}),
         excludeTitles,
       }),
-      signal: AbortSignal.timeout(13000),
+      signal: AbortSignal.timeout(16000),
     });
 
     if (res.ok) {
@@ -6928,6 +7185,7 @@ export async function suggestSongs(
         personalized?: boolean;
       };
       if (Array.isArray(data.songs) && data.songs.length > 0) {
+        rememberInstantSongs(mood, langSetting, data.songs);
         return {
           songs: applyFeedbackOrder(data.songs).slice(0, 6),
           summary: (data.summary && data.summary.trim()) || summary,
@@ -7639,6 +7897,8 @@ function buildSampleAppState(): AppState {
   ];
 
   return {
+    setupCompletedAt: new Date(baseTs).toISOString(),
+    waterGoalCups: DEFAULT_WATER_GOAL,
     weeklyBudgetCentavos: INITIAL_BUDGET_CENTAVOS,
     expenses: sampleExpenses,
     savingsGoals: sampleGoals,
@@ -8318,6 +8578,12 @@ export async function updateUserTheme(theme: ThemeName): Promise<void> {
 
 export async function logOut(): Promise<void> {
   await lockNotesSession();
+  // Offline check-in copies stay on a device only while signed in (ADR-037).
+  try {
+    localStorage.removeItem('chestlist_checkin_offline_v1');
+  } catch {
+    // ignore
+  }
   if (isSupabaseConfigured) {
     try {
       const { error } = await supabase.auth.signOut();

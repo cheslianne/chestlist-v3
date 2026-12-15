@@ -10,6 +10,7 @@ import type {
   MonthlyLearningRecord,
   VisionBoardYear,
 } from '../../src/types.ts';
+import { normalizeDaysOfWeek } from '../../src/domain/habits.ts';
 
 export interface GrowthStore {
   // Habits & Logs
@@ -132,6 +133,9 @@ export class SupabaseGrowthStore implements GrowthStore {
       title: String(row.title),
       cadence: (row.cadence as HabitRecord['cadence']) ?? 'daily',
       weeklyGoalCount: Number(row.weekly_goal_count || 5),
+      daysOfWeek: normalizeDaysOfWeek(
+        Array.isArray(row.days_of_week) ? row.days_of_week.map(Number) : null
+      ),
       lifeArea: (row.life_area as HabitRecord['lifeArea']) ?? 'growth',
       icon: String(row.icon || 'sprout'),
       color: String(row.color || '#6D8C54'),
@@ -180,6 +184,7 @@ export class SupabaseGrowthStore implements GrowthStore {
         title: input.title,
         cadence: input.cadence,
         weekly_goal_count: input.weeklyGoalCount,
+        days_of_week: input.daysOfWeek,
         life_area: input.lifeArea,
         icon: input.icon,
         color: input.color,
@@ -201,6 +206,7 @@ export class SupabaseGrowthStore implements GrowthStore {
     if (patch.title !== undefined) payload.title = patch.title;
     if (patch.cadence !== undefined) payload.cadence = patch.cadence;
     if (patch.weeklyGoalCount !== undefined) payload.weekly_goal_count = patch.weeklyGoalCount;
+    if (patch.daysOfWeek !== undefined) payload.days_of_week = patch.daysOfWeek;
     if (patch.lifeArea !== undefined) payload.life_area = patch.lifeArea;
     if (patch.icon !== undefined) payload.icon = patch.icon;
     if (patch.color !== undefined) payload.color = patch.color;

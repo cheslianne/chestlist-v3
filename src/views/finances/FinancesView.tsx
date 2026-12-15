@@ -9,6 +9,7 @@ import { BudgetView } from '../BudgetView';
 import { SavingsView } from '../SavingsView';
 import { DebtView } from '../DebtView';
 import { WalletView } from '../WalletView';
+import { CravingsView } from './CravingsView';
 import { formatPHP } from '../../domain/money';
 import type {
   AccountType,
@@ -23,6 +24,7 @@ import type {
   FinancialHealthOverview,
   SavingsGoal,
 } from '../../types';
+import type { DebtEditInput } from '../../api';
 
 interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -76,6 +78,7 @@ interface FinancesViewProps {
     notes?: string;
   }) => Promise<void>;
   onArchiveDebt: (debtId: string) => Promise<void>;
+  onUpdateDebt: (debtId: string, data: DebtEditInput) => Promise<void>;
   onUnarchiveDebt: (debtId: string) => Promise<void>;
   onDeleteDebtPayment: (debtId: string, paymentId: string) => Promise<void>;
   onAddAccount: (data: {
@@ -124,6 +127,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   onLogDebtPayment,
   onCreateDebt,
   onArchiveDebt,
+  onUpdateDebt,
   onUnarchiveDebt,
   onDeleteDebtPayment,
   onAddAccount,
@@ -161,6 +165,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             { value: 'budget', label: 'Budget' },
             { value: 'savings', label: 'Savings' },
             { value: 'debt-wallet', label: 'Debt & Wallet' },
+            { value: 'cravings', label: 'Cravings' },
           ]}
         />
       </div>
@@ -194,6 +199,16 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
       {/* Sub-tab Viewports (blur exact figures when Discrete Mode is on) */}
       <div className={discreteMode ? 'blur-sm select-none pointer-events-none opacity-80 transition-all' : 'transition-all'}>
+        {activeSubTab === 'cravings' && (
+          <CravingsView
+            showToast={showToast}
+            discreteMode={discreteMode}
+            expenses={expenses}
+            accounts={accounts}
+            onLogExpense={onAddExpense}
+          />
+        )}
+
         {activeSubTab === 'budget' && (
           <BudgetView
             financialHealth={financialHealth}
@@ -267,6 +282,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                 onLogPayment={onLogDebtPayment}
                 onCreateDebt={onCreateDebt}
                 onArchiveDebt={onArchiveDebt}
+                onUpdateDebt={onUpdateDebt}
                 onUnarchiveDebt={onUnarchiveDebt}
                 onDeletePayment={onDeleteDebtPayment}
               />

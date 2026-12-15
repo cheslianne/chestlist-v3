@@ -5,17 +5,21 @@ import type { ServerConfig } from '../config.ts';
 import type { AuthenticatedRequest } from '../middleware/authJwt.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
-import { getManilaDateString } from '../../src/domain/dates.ts';
+import { addCalendarDays, getManilaDateString } from '../../src/domain/dates.ts';
 import { computeCycleStatus } from '../../src/domain/cycle.ts';
 import { computeDailyFocusCapacityMinutes } from '../../src/domain/energy.ts';
 import {
   buildHuaweiAuthorizeUrl,
+  describeHuaweiActivityPayloadShape,
+  describeHuaweiCloudPayloadShape,
+  HUAWEI_CLOUD_DATA_TYPES,
   HUAWEI_HEALTHKIT_POLYMERIZE_URL,
   HUAWEI_MIN_SCOPES,
   HUAWEI_OAUTH_TOKEN_URL,
-  normalizeHuaweiDayMetrics,
-  type HuaweiNormalizedDayMetrics,
+  parseHuaweiCloudActivities,
+  parseHuaweiCloudSamples,
 } from '../../src/domain/huawei.ts';
+import { toManilaDate } from '../../src/domain/huaweiExport.ts';
 
 export interface HuaweiOAuthTokenExchangeResult {
   accessToken: string;
@@ -36,11 +40,52 @@ export interface HuaweiCloudClient {
     clientId: string;
     clientSecret: string;
   }): Promise<HuaweiOAuthTokenExchangeResult>;
-  fetchDayMetrics(input: {
+  /** Raw `sampleSet:polymerize` response for one time window (parsed by the domain layer). */
+  fetchSamples(input: {
     accessToken: string;
-    logDate: string;
-  }): Promise<HuaweiNormalizedDayMetrics>;
+    clientId: string;
+    startMs: number;
+    endMs: number;
+  }): Promise<unknown>;
+  /** Raw `activityRecords` response (recorded workouts) for a time range of at most 30 days. */
+  fetchActivityRecords(input: {
+    accessToken: string;
+    clientId: string;
+    startMs: number;
+    endMs: number;
+  }): Promise<unknown>;
 }
+
+const HUAWEI_ACTIVITY_RECORDS_URL =
+  'https://health-api.cloud.huawei.com/healthkit/v2/activityRecords';
+
+/** Thrown by the cloud client when Huawei rejects the access token (reconnect needed). */
+export class HuaweiCloudAuthError extends Error {
+  constructor() {
+    super('Huawei rejected the access token.');
+    this.name = 'HuaweiCloudAuthError';
+  }
+}
+
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Each day's window starts 6h early so the night before (bedtime) is included. */
+const SLEEP_LOOKBACK_MS = 6 * 60 * 60 * 1000;
+const DEFAULT_SYNC_DAYS = 3;
+const MAX_SYNC_DAYS = 7;
+/** Catch-up limit when the last sync (or the last imported day) is far back. */
+const MAX_CATCH_UP_DAYS = 30;
+/** A cloud workout starting within 2 minutes of an existing one is the same walk. */
+const SAME_WORKOUT_WINDOW_MS = 2 * 60 * 1000;
+const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
+
+function manilaDayStartMs(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) - MANILA_OFFSET_MS;
+}
+
+let loggedCloudShape = false;
+let loggedActivityShape = false;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -53,10 +98,7 @@ function signOAuthState(userId: string, secretHex: string): string {
       nonce: crypto.randomBytes(8).toString('hex'),
     })
   ).toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', secretHex)
-    .update(payload)
-    .digest('base64url');
+  const sig = crypto.createHmac('sha256', secretHex).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
@@ -64,10 +106,7 @@ function verifyOAuthState(state: string, secretHex: string): string | null {
   const parts = state.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sig] = parts;
-  const expected = crypto
-    .createHmac('sha256', secretHex)
-    .update(payloadB64)
-    .digest('base64url');
+  const expected = crypto.createHmac('sha256', secretHex).update(payloadB64).digest('base64url');
   const a = Buffer.from(sig, 'utf8');
   const b = Buffer.from(expected, 'utf8');
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
@@ -153,92 +192,59 @@ function createLiveHuaweiCloudClient(): HuaweiCloudClient {
       };
     },
 
-    async fetchDayMetrics({ accessToken, logDate }) {
-      // Query Manila calendar day bounds [00:00..23:59:59 UTC+8] via Huawei polymerize endpoint
-      const [y, m, d] = logDate.split('-').map(Number);
-      const startTime = Date.UTC(y, m - 1, d, 0, 0, 0) - 8 * 60 * 60 * 1000;
-      const endTime = startTime + 24 * 60 * 60 * 1000 - 1;
-
+    async fetchSamples({ accessToken, clientId, startMs, endMs }) {
       const res = await fetch(HUAWEI_HEALTHKIT_POLYMERIZE_URL, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json;charset=UTF-8',
+          'x-client-id': clientId,
+          'x-version': '1.0.0',
+          'x-caller-trace-id': crypto.randomUUID(),
         },
         body: JSON.stringify({
-          polymerizeWith: [
-            { dataTypeName: 'com.huawei.continuous.steps.delta' },
-            { dataTypeName: 'com.huawei.continuous.sleep.fragment' },
-            { dataTypeName: 'com.huawei.instantaneous.heart_rate' },
-            { dataTypeName: 'com.huawei.instantaneous.stress' },
-          ],
-          startTime,
-          endTime,
+          polymerizeWith: HUAWEI_CLOUD_DATA_TYPES.map((dataTypeName) => ({ dataTypeName })),
+          startTime: startMs,
+          endTime: endMs,
         }),
       });
-
+      if (res.status === 401) throw new HuaweiCloudAuthError();
       if (!res.ok) {
-        throw new Error('Huawei Health Kit cloud sync returned an error.');
+        // Status only: response bodies may echo health data (SECURITY.md §7).
+        console.warn(`[huawei-sync] polymerize returned HTTP ${res.status}`);
+        throw new Error('Huawei Health Service Kit cloud sync returned an error.');
       }
+      return (await res.json()) as unknown;
+    },
 
-      const payload = (await res.json()) as {
-        group?: Array<{
-          sampleSet?: Array<{
-            dataCollectorId?: string;
-            samplePoints?: Array<{ value?: Array<{ intValue?: number; floatValue?: number }> }>;
-          }>;
-        }>;
-      };
-
-      let stepsTotal = 0;
-      let hasSteps = false;
-      let hrSum = 0;
-      let hrCount = 0;
-      let stressSum = 0;
-      let stressCount = 0;
-      let sleepMinutesTotal = 0;
-
-      for (const grp of payload.group ?? []) {
-        for (const set of grp.sampleSet ?? []) {
-          const cid = (set.dataCollectorId || '').toLowerCase();
-          for (const pt of set.samplePoints ?? []) {
-            const firstVal = pt.value?.[0];
-            const num =
-              typeof firstVal?.intValue === 'number'
-                ? firstVal.intValue
-                : typeof firstVal?.floatValue === 'number'
-                  ? firstVal.floatValue
-                  : null;
-            if (num == null) continue;
-            if (cid.includes('steps')) {
-              stepsTotal += num;
-              hasSteps = true;
-            } else if (cid.includes('heart_rate')) {
-              hrSum += num;
-              hrCount += 1;
-            } else if (cid.includes('stress')) {
-              stressSum += num;
-              stressCount += 1;
-            } else if (cid.includes('sleep')) {
-              sleepMinutesTotal += num;
-            }
-          }
-        }
-      }
-
-      return normalizeHuaweiDayMetrics({
-        logDate,
-        sleepMinutes: sleepMinutesTotal > 0 ? sleepMinutesTotal : null,
-        steps: hasSteps ? stepsTotal : null,
-        restingHr: hrCount > 0 ? hrSum / hrCount : null,
-        stressScore: stressCount > 0 ? stressSum / stressCount : null,
+    async fetchActivityRecords({ accessToken, clientId, startMs, endMs }) {
+      const url = `${HUAWEI_ACTIVITY_RECORDS_URL}?startTime=${startMs}&endTime=${endMs}`;
+      const res = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json;charset=UTF-8',
+          'x-client-id': clientId,
+          'x-version': '1.0.0',
+          'x-caller-trace-id': crypto.randomUUID(),
+        },
       });
+      if (res.status === 401) throw new HuaweiCloudAuthError();
+      if (!res.ok) {
+        console.warn(`[huawei-sync] activityRecords returned HTTP ${res.status}`);
+        throw new Error('Huawei exercise records request failed.');
+      }
+      return (await res.json()) as unknown;
     },
   };
 }
 
 const syncBodySchema = z.object({
+  /** Last day to sync (defaults to today in Asia/Manila). */
   date: z.string().regex(DATE_RE).optional(),
+  /** How many days back from `date` to sync, including it. */
+  days: z.number().int().min(1).max(MAX_SYNC_DAYS).optional(),
+  /** Background sync on app open: skipped if the last sync was under 15 minutes ago. */
+  auto: z.boolean().optional(),
 });
 
 export function createHuaweiRouter(options: {
@@ -388,7 +394,8 @@ export function createHuaweiRouter(options: {
     }
 
     const userId = req.authUser!.id;
-    const logDate = parsed.data.date || getManilaDateString();
+    const today = getManilaDateString();
+    const endDate = parsed.data.date && parsed.data.date < today ? parsed.data.date : today;
 
     try {
       const stored = await phaseFStore.getHuaweiIntegration(userId);
@@ -401,6 +408,37 @@ export function createHuaweiRouter(options: {
           },
         });
         return;
+      }
+
+      if (
+        parsed.data.auto &&
+        stored.lastSyncedAt &&
+        Date.now() - new Date(stored.lastSyncedAt).getTime() < AUTO_SYNC_COOLDOWN_MS
+      ) {
+        res.json({
+          data: { synced: false, skipped: true, syncedDates: [], logDate: endDate },
+          error: null,
+        });
+        return;
+      }
+
+      // Explicit `days` syncs exactly that window. Otherwise catch up from the last sync (or, on
+      // the first sync, from the newest day already in Chestlist, e.g. a Huawei export import),
+      // always covering at least the last 3 days and at most 30.
+      let startDate = addCalendarDays(endDate, -((parsed.data.days ?? DEFAULT_SYNC_DAYS) - 1));
+      if (parsed.data.days == null) {
+        const floor = addCalendarDays(endDate, -(MAX_CATCH_UP_DAYS - 1));
+        let anchor: string | null = stored.lastSyncedAt
+          ? toManilaDate(new Date(stored.lastSyncedAt).getTime())
+          : null;
+        if (!anchor) {
+          const history = await lifeStore.listStepHistory(userId, floor, endDate);
+          anchor = history.reduce<string | null>(
+            (latest, d) => (latest == null || d.date > latest ? d.date : latest),
+            null
+          );
+        }
+        if (anchor && anchor < startDate) startDate = anchor < floor ? floor : anchor;
       }
 
       let activeAccessToken = stored.accessToken;
@@ -447,52 +485,141 @@ export function createHuaweiRouter(options: {
         }
       }
 
-      const rawMetrics = await huaweiClient.fetchDayMetrics({
-        accessToken: activeAccessToken,
-        logDate,
-      });
-      const metrics = normalizeHuaweiDayMetrics(rawMetrics);
+      // One request per day (each starting 6h early for the night's sleep); overlaps are
+      // deduplicated by the domain parser.
+      const payloads: unknown[] = [];
+      const nowMs = Date.now();
+      for (let date = startDate; date <= endDate; date = addCalendarDays(date, 1)) {
+        const dayStart = manilaDayStartMs(date);
+        const windowEnd = Math.min(dayStart + DAY_MS - 1, nowMs);
+        if (windowEnd <= dayStart - SLEEP_LOOKBACK_MS) continue;
+        payloads.push(
+          await huaweiClient.fetchSamples({
+            accessToken: activeAccessToken,
+            clientId: config.huaweiClientId,
+            startMs: dayStart - SLEEP_LOOKBACK_MS,
+            endMs: windowEnd,
+          })
+        );
+      }
 
-      const [existingLog, cycleSettings, cycleLogs] = await Promise.all([
-        lifeStore.getDailyEnergyLog(userId, logDate),
+      if (!loggedCloudShape) {
+        loggedCloudShape = true;
+        console.info(`[huawei-sync] response shape: ${describeHuaweiCloudPayloadShape(payloads)}`);
+      }
+
+      const days = parseHuaweiCloudSamples(payloads).filter(
+        (d) => d.logDate >= startDate && d.logDate <= endDate
+      );
+
+      // Recorded workouts. Optional: if this permission was not granted, steps & sleep still sync.
+      let activitiesSynced = 0;
+      try {
+        const activityPayload = await huaweiClient.fetchActivityRecords({
+          accessToken: activeAccessToken,
+          clientId: config.huaweiClientId,
+          startMs: manilaDayStartMs(startDate),
+          endMs: Math.min(manilaDayStartMs(endDate) + DAY_MS - 1, nowMs),
+        });
+        if (!loggedActivityShape) {
+          loggedActivityShape = true;
+          console.info(
+            `[huawei-sync] workouts shape: ${describeHuaweiActivityPayloadShape([activityPayload])}`
+          );
+        }
+        const existing = await lifeStore.listFitnessActivities(
+          userId,
+          addCalendarDays(startDate, -1),
+          addCalendarDays(endDate, 1)
+        );
+        const existingIds = new Set(existing.map((a) => a.externalId));
+        const existingStarts = existing.map((a) => new Date(a.startAt).getTime());
+        const fresh = parseHuaweiCloudActivities([activityPayload]).filter(
+          (a) =>
+            existingIds.has(a.externalId) ||
+            !existingStarts.some(
+              (t) => Math.abs(t - new Date(a.startAt).getTime()) <= SAME_WORKOUT_WINDOW_MS
+            )
+        );
+        activitiesSynced = await lifeStore.upsertFitnessActivities(
+          userId,
+          fresh.map((a) => ({
+            externalId: a.externalId,
+            activityDate: a.date,
+            kind: a.kind,
+            startAt: a.startAt,
+            durationMinutes: a.durationMinutes,
+            distanceMeters: a.distanceMeters,
+            steps: a.steps,
+            source: 'huawei_api' as const,
+          }))
+        );
+      } catch (err) {
+        if (err instanceof HuaweiCloudAuthError) throw err;
+        console.warn('[huawei-sync] workouts skipped this run');
+      }
+
+      const [existingLogs, cycleSettings, cycleLogs] = await Promise.all([
+        lifeStore.listDailyEnergyLogs(userId, startDate, endDate),
         lifeStore.getCycleSettings(userId),
         lifeStore.listCycleLogs(userId),
       ]);
+      const existingByDate = new Map(existingLogs.map((log) => [log.logDate, log]));
 
-      const mergedSleep = metrics.sleepMinutes ?? existingLog?.sleepMinutes ?? null;
-      const cycleStatus = computeCycleStatus(logDate, cycleSettings, cycleLogs);
-      const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
-        energyLevel: existingLog?.energyLevel ?? null,
-        sleepMinutes: mergedSleep,
-        cyclePhase: cycleStatus.phase,
-      });
-
-      const saved = await lifeStore.upsertDailyEnergyLog(userId, logDate, {
-        sleepMinutes: metrics.sleepMinutes ?? undefined,
-        bedtime: metrics.bedtime ?? undefined,
-        wakeTime: metrics.wakeTime ?? undefined,
-        sleepScore: metrics.sleepScore ?? undefined,
-        sleepStages: metrics.sleepStages ?? undefined,
-        restingHr: metrics.restingHr ?? undefined,
-        stressScore: metrics.stressScore ?? undefined,
-        steps: metrics.steps ?? undefined,
-        recommendedCapacityMinutes,
-        source: 'huawei_api',
-      });
+      await lifeStore.upsertDailyEnergyLogsBulk(
+        userId,
+        days.map((metrics) => {
+          const existing = existingByDate.get(metrics.logDate);
+          const cycleStatus = computeCycleStatus(metrics.logDate, cycleSettings, cycleLogs);
+          return {
+            logDate: metrics.logDate,
+            patch: {
+              sleepMinutes: metrics.sleepMinutes ?? undefined,
+              bedtime: metrics.bedtime ?? undefined,
+              wakeTime: metrics.wakeTime ?? undefined,
+              sleepStages: metrics.sleepStages ?? undefined,
+              restingHr: metrics.restingHr ?? undefined,
+              stressScore: metrics.stressScore ?? undefined,
+              steps: metrics.steps ?? undefined,
+              recommendedCapacityMinutes: computeDailyFocusCapacityMinutes({
+                energyLevel: existing?.energyLevel ?? null,
+                sleepMinutes: metrics.sleepMinutes ?? existing?.sleepMinutes ?? null,
+                cyclePhase: cycleStatus.phase,
+              }),
+              source: 'huawei_api',
+            },
+          };
+        })
+      );
 
       await phaseFStore.touchHuaweiLastSynced(userId);
 
-      // Never log raw biometric values or tokens (SECURITY.md §7)
+      // Counts only — never raw biometric values or tokens (SECURITY.md §7)
+      const syncedDates = days.map((d) => d.logDate).sort();
       res.json({
         data: {
           synced: true,
-          logDate: saved.logDate,
-          source: saved.source,
-          recommendedCapacityMinutes: saved.recommendedCapacityMinutes,
+          skipped: false,
+          syncedDates,
+          activitiesSynced,
+          fromDate: startDate,
+          logDate: endDate,
+          source: 'huawei_api',
         },
         error: null,
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof HuaweiCloudAuthError) {
+        await phaseFStore.markHuaweiReconnectRequired(userId).catch(() => undefined);
+        res.status(401).json({
+          data: null,
+          error: {
+            code: 'HUAWEI_RECONNECT_REQUIRED',
+            message: 'Huawei Health asked you to sign in again. Please reconnect.',
+          },
+        });
+        return;
+      }
       res.status(502).json({
         data: null,
         error: {

@@ -12,6 +12,7 @@ import {
   MAX_ACTIVE_DAILY_HABITS,
   MAX_ACTIVE_MONTHLY_HABITS,
   MAX_ACTIVE_YEARLY_HABITS,
+  normalizeDaysOfWeek,
 } from '../../src/domain/habits.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,6 +23,7 @@ const createHabitSchema = z.object({
   title: z.string().trim().min(1).max(140),
   cadence: z.enum(CADENCES).optional().default('daily'),
   weeklyGoalCount: z.number().int().min(1).max(7).optional().default(5),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
   lifeArea: z.enum(LIFE_AREAS).optional().default('growth'),
   icon: z.string().trim().min(1).max(40).optional().default('sprout'),
   color: z.string().trim().min(3).max(24).optional().default('#6D8C54'),
@@ -31,6 +33,7 @@ const updateHabitSchema = z.object({
   title: z.string().trim().min(1).max(140).optional(),
   cadence: z.enum(CADENCES).optional(),
   weeklyGoalCount: z.number().int().min(1).max(7).optional(),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
   lifeArea: z.enum(LIFE_AREAS).optional(),
   icon: z.string().trim().min(1).max(40).optional(),
   color: z.string().trim().min(3).max(24).optional(),
@@ -124,8 +127,13 @@ export function createHabitsRouter(options: {
         return;
       }
 
+      // Pick days (ADR-041): only daily habits use them; the weekly goal follows the days.
+      const daysOfWeek =
+        parsed.data.cadence === 'daily' ? normalizeDaysOfWeek(parsed.data.daysOfWeek ?? null) : null;
       const habit = await growthStore.createHabit(userId, {
         ...parsed.data,
+        daysOfWeek,
+        weeklyGoalCount: daysOfWeek ? daysOfWeek.length : parsed.data.weeklyGoalCount,
         isArchived: false,
       });
       res.status(201).json({ data: { habit }, error: null });
@@ -342,10 +350,19 @@ export function createHabitsRouter(options: {
     }
 
     try {
+      const patch: Parameters<GrowthStore['updateHabit']>[2] = { ...parsed.data };
+      if (parsed.data.daysOfWeek !== undefined) {
+        const days = normalizeDaysOfWeek(parsed.data.daysOfWeek);
+        patch.daysOfWeek = days;
+        if (days) patch.weeklyGoalCount = days.length;
+      }
+      if (parsed.data.cadence !== undefined && parsed.data.cadence !== 'daily') {
+        patch.daysOfWeek = null;
+      }
       const habit = await growthStore.updateHabit(
         req.authUser!.id,
         String(req.params.id || ''),
-        parsed.data
+        patch
       );
       if (!habit) {
         res.status(404).json({

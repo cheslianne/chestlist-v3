@@ -1,3 +1,4 @@
+import { FutureLetterCard } from './FutureLetterCard';
 import React, { useMemo, useState } from 'react';
 import {
   Compass,
@@ -60,17 +61,12 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
   const [lastVisionKey, setLastVisionKey] = useState('');
   const [wordOfYear, setWordOfYear] = useState('');
   const [yearlyFocus, setYearlyFocus] = useState('');
-  const [bigVision, setBigVision] = useState<string[]>([]);
-  const [nonNegotiables, setNonNegotiables] = useState<string[]>([]);
-  const [newVisionLine, setNewVisionLine] = useState('');
   const [savingVision, setSavingVision] = useState(false);
 
   if (data?.visionYear && visionSyncKey !== lastVisionKey) {
     setLastVisionKey(visionSyncKey);
     setWordOfYear(data.visionYear.wordOfYear);
     setYearlyFocus(data.visionYear.yearlyFocus);
-    setBigVision(data.visionYear.bigVision);
-    setNonNegotiables(data.visionYear.nonNegotiables);
   }
 
   // Goal creation & filter
@@ -102,8 +98,9 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
       await saveVisionYear(year, {
         wordOfYear: wordOfYear.trim(),
         yearlyFocus: yearlyFocus.trim(),
-        bigVision,
-        nonNegotiables,
+        // Big vision now lives in Life Compass → Ideal Vision (one place per idea).
+        bigVision: [],
+        nonNegotiables: [],
       });
       await onRefresh();
       showToast?.(`Word of ${year} saved!`);
@@ -191,6 +188,8 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <FutureLetterCard year={year} showToast={showToast} />
+
       {/* Year Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -266,53 +265,6 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                 className="w-full chest-input px-3 py-2 text-xs leading-relaxed resize-none"
               />
             </label>
-          </div>
-
-          {/* Quick Big Vision bullets */}
-          <div className="space-y-2">
-            <div className="flex gap-2 min-w-0">
-              <input
-                type="text"
-                value={newVisionLine}
-                onChange={(e) => setNewVisionLine(e.target.value)}
-                placeholder="Add a big vision intention..."
-                className="flex-1 min-w-0 chest-input px-3 py-1.5 text-xs"
-              />
-              <StitchButton
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  const t = newVisionLine.trim();
-                  if (!t) return;
-                  setBigVision((prev) => [...prev, t]);
-                  setNewVisionLine('');
-                }}
-                className="shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
-              </StitchButton>
-            </div>
-            {bigVision.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {bigVision.map((v, idx) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--c-card-pure)] border border-[var(--c-border)] text-xs font-bold text-[var(--c-tertiary)]"
-                  >
-                    <span>✦ {v}</span>
-                    <button
-                      type="button"
-                      onClick={() => setBigVision((prev) => prev.filter((_, i) => i !== idx))}
-                      aria-label="Remove vision item"
-                      className="text-[var(--c-muted)] hover:text-[var(--c-alert)] cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
         </StitchCard>
 
@@ -506,7 +458,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
             aria-label="Goal target date"
             className="sm:col-span-2 chest-input px-2 py-2 text-xs"
           />
-          <StitchButton type="submit" size="sm" disabled={addingGoal || !goalTitle.trim()} className="sm:col-span-1 px-2">
+          <StitchButton type="submit" size="sm" disabled={addingGoal || !goalTitle.trim()} className="sm:col-span-1 px-2" aria-label="Add goal">
             <Plus className="w-4 h-4" />
           </StitchButton>
         </form>
@@ -648,6 +600,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                       size="sm"
                       variant="secondary"
                       onClick={() => void handleAddSubgoal(goal.id)}
+                      aria-label={`Add sub-goal to ${goal.title}`}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </StitchButton>
@@ -752,6 +705,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
             type="submit"
             size="sm"
             disabled={addingCompass || !compassTitle.trim()}
+            aria-label="Add to Life Compass"
             className="sm:col-span-1 px-2"
           >
             <Plus className="w-4 h-4" />

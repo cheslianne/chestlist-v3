@@ -1015,6 +1015,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                           })
                         }
                         className="w-full aspect-square rounded-[12px] overflow-hidden border border-[var(--c-border-strong)] bg-[var(--c-soft)] cursor-pointer block"
+                        aria-label={`Open photo ${index + 1}`}
                       >
                         <img
                           src={photo.thumbUrl || photo.imageUrl}

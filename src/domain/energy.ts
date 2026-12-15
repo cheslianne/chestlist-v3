@@ -81,6 +81,22 @@ export const ENERGY_PRESETS: readonly EnergyPreset[] = [
   },
 ];
 
+/**
+ * Minutes asleep between a bedtime and a wake-up time (HH:MM, 24h), crossing midnight when
+ * needed. Null when either is missing or invalid, or the span is under 15 minutes or over 18 hours.
+ */
+export function sleepMinutesBetween(bedtime: string, wakeTime: string): number | null {
+  const parse = (t: string) => {
+    const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t.trim());
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const bed = parse(bedtime);
+  const wake = parse(wakeTime);
+  if (bed == null || wake == null) return null;
+  const minutes = (wake - bed + 1440) % 1440;
+  return minutes >= 15 && minutes <= 18 * 60 ? minutes : null;
+}
+
 export function formatSleepDuration(sleepMinutes: number | null | undefined): string {
   if (sleepMinutes == null || !Number.isFinite(sleepMinutes) || sleepMinutes <= 0) {
     return 'Not logged';
@@ -220,7 +236,7 @@ export interface DayPlanProposal {
   suggestedTop3TaskIds: string[];
   suggestedDeferrals: SuggestedDeferral[];
   suggestedBlocks: SuggestedTimeBlock[];
-  source: 'gemini' | 'deterministic';
+  source: 'groq' | 'gemini' | 'deterministic';
   disclaimer: string;
 }
 
@@ -364,8 +380,14 @@ export interface PersonalPatternStats {
   highlights: string[];
 }
 
+/**
+ * @param checkinMoodsByDate Mood labels ticked in the night check-in, by date (ADR-034).
+ *   They are the day's moods; an older picker mood on the log only counts for days
+ *   without check-in moods, so past history is kept.
+ */
 export function computePersonalPatternStats(
-  logs: readonly EnergyLogSummaryInput[]
+  logs: readonly EnergyLogSummaryInput[],
+  checkinMoodsByDate: Readonly<Record<string, readonly string[]>> = {}
 ): PersonalPatternStats {
   const sleepValues = logs
     .map((l) => l.sleepMinutes)
@@ -382,8 +404,15 @@ export function computePersonalPatternStats(
   let highEnergyDaysCount = 0;
   let restDaysCount = 0;
 
+  const logDates = new Set(logs.map((l) => l.logDate));
+  for (const [date, moods] of Object.entries(checkinMoodsByDate)) {
+    for (const mood of moods) moodCounts[mood] = (moodCounts[mood] || 0) + 1;
+    if (moods.length > 0) logDates.add(date);
+  }
+
   for (const log of logs) {
-    if (log.mood) {
+    const fromCheckin = checkinMoodsByDate[log.logDate]?.length ?? 0;
+    if (log.mood && fromCheckin === 0) {
       moodCounts[log.mood] = (moodCounts[log.mood] || 0) + 1;
     }
     if (log.weather) {
@@ -421,7 +450,7 @@ export function computePersonalPatternStats(
   }
 
   return {
-    daysTracked: logs.length,
+    daysTracked: logDates.size,
     avgSleepMinutes,
     sweetSpotSleepDays,
     moodCounts,

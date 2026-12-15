@@ -73,7 +73,7 @@ describe('Integration: Health Readiness, OpenAPI 3.1 & Atomic Finance SQL RPCs',
   it('enforces ACID, RLS (security invoker), row locks, integer centavos, and overpayment guards in migration 0009', () => {
     const sqlPath = path.resolve(
       process.cwd(),
-      'supabase/migrations/20261214000100_atomic_finance_rpcs.sql'
+      'supabase/migrations/20261215000200_atomic_finance_rpcs.sql'
     );
     const sql = fs.readFileSync(sqlPath, 'utf8');
 

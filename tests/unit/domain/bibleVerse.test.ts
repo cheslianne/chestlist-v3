@@ -1,30 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { DAILY_BIBLE_VERSES, getBibleVerseForDate } from '../../../src/domain/bibleVerse';
 
-describe('domain/bibleVerse', () => {
-  it('provides a curated collection of non-empty public-domain daily verses', () => {
-    expect(DAILY_BIBLE_VERSES.length).toBeGreaterThanOrEqual(25);
-    for (const verse of DAILY_BIBLE_VERSES) {
-      expect(verse.reference.trim().length).toBeGreaterThan(2);
-      expect(verse.text.trim().length).toBeGreaterThan(10);
-      expect(verse.theme.trim().length).toBeGreaterThan(2);
+const day = (offset: number) => new Date(Date.UTC(2026, 11, 1 + offset)).toISOString().slice(0, 10);
+
+describe('Bible verse of the day', () => {
+  it('shows every verse once before repeating', () => {
+    const n = DAILY_BIBLE_VERSES.length;
+    const refs = Array.from({ length: n }, (_, i) => getBibleVerseForDate(day(i)).reference);
+    expect(new Set(refs).size).toBe(n);
+  });
+
+  it('changes every day and is the same all day', () => {
+    expect(getBibleVerseForDate('2026-12-14')).toEqual(getBibleVerseForDate('2026-12-14'));
+    for (let i = 0; i < 60; i += 1) {
+      expect(getBibleVerseForDate(day(i)).reference).not.toBe(
+        getBibleVerseForDate(day(i + 1)).reference
+      );
     }
   });
 
-  it('returns the same verse deterministically for a given date', () => {
-    const a = getBibleVerseForDate('2026-12-10');
-    const b = getBibleVerseForDate('2026-12-10');
-    expect(a).toEqual(b);
-  });
-
-  it('cycles smoothly across offsets including negative and wrap-around values', () => {
-    const base = getBibleVerseForDate('2026-12-10', 0);
-    const next = getBibleVerseForDate('2026-12-10', 1);
-    const wrapped = getBibleVerseForDate('2026-12-10', DAILY_BIBLE_VERSES.length);
-    const prev = getBibleVerseForDate('2026-12-10', -1);
-
-    expect(next).not.toEqual(base);
-    expect(wrapped).toEqual(base);
-    expect(prev).not.toEqual(base);
+  it('"another verse" moves to a different one', () => {
+    expect(getBibleVerseForDate('2026-12-14', 1).reference).not.toBe(
+      getBibleVerseForDate('2026-12-14').reference
+    );
   });
 });

@@ -33,6 +33,9 @@ const SPOTIFY_SCOPES = [
   'user-read-private',
   'user-read-playback-state',
   'user-modify-playback-state',
+  // Read-only listening history, used only to personalize diary song suggestions
+  'user-top-read',
+  'user-read-recently-played',
 ].join(' ');
 
 function base64Url(buf: Buffer): string {
@@ -295,11 +298,14 @@ export function createSpotifyAuthRouter(config: ServerConfig): Router {
         expiresAt: Date.now() + 5 * 60_000,
       });
 
-      console.info('[Chestlist][Spotify]', {
-        ok: params.ok,
-        isPremium: params.session?.isPremium ?? false,
-        error: params.error ?? null,
-      });
+      // Render flags any line containing "error" as an error, so successes avoid that word.
+      if (params.ok) {
+        console.info(
+          `[Chestlist][Spotify] connected premium=${params.session?.isPremium ? 'yes' : 'no'}`
+        );
+      } else {
+        console.warn('[Chestlist][Spotify] connect failed:', params.error ?? 'unknown');
+      }
 
       const { html, nonce } = renderPopupResultPage(params);
       res.setHeader('Cross-Origin-Opener-Policy', 'unsafe-none');
