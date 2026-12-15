@@ -61,7 +61,8 @@ tests/
 │   ├── energy-cycle-and-coach.spec.ts
 │   ├── finances-and-wallet.spec.ts
 │   ├── keepsakes-diary-bookshelf.spec.ts
-│   └── accessibility.spec.ts        # @axe-core/playwright across all 5 Stitch Light Themes (+ Phase D Dark)
+│   ├── theme-a11y.spec.ts           # ✅ Built: screenshots + @axe-core/playwright, 5 themes × light/Warm Dark × phone/laptop
+│   └── support/                     # ✅ Demo session seeding, route matrix, dark-mode light-surface probe, REPORT.md writer
 ├── evals/
 │   ├── categorization-eval.ts       # 50+ PH/Taglish expense accuracy eval
 │   ├── song-accuracy-eval.ts        # 50 EN/TL/Taglish diary note song eval
@@ -102,6 +103,24 @@ tests/
 - `npm run lint` (`eslint .`)
 - `npm run format:check` (`prettier --check .`)
 - `npm run build` (`tsc --noEmit && vite build`)
+
+### 4.1 Theme × Accessibility Matrix (`tests/e2e/theme-a11y.spec.ts`)
+
+Runs the web app alone on the Vite dev server in local Demo Mode (`ADR-011`: `VITE_ENABLE_DEMO_MODE=true`, Supabase vars blanked), so it needs no secrets and never touches the Render build/start contract. The clock is fixed to Wed 16 Dec 2026 09:00 Asia/Manila and motion is reduced so screenshots are comparable between runs.
+
+| Command | Matrix |
+|---|---|
+| `npm run test:e2e` | 5 spaces (default tab) × 5 Stitch themes × light + Warm Dark × phone (390×844) + laptop (1440×900) = 100 cells, ~2.5 min |
+| `npm run test:e2e:all-tabs` | Overview + all 14 sub-tabs (15 routes) × same matrix = 300 cells, ~7 min |
+| `npm run audit:colors` | Static list of `bg-white`, raw gray and hex colours in `apps/web/src`, marking which the dark-mode bridge in `index.css` already remaps |
+
+Each cell saves a full-page screenshot and runs axe with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`. Critical/serious findings fail the cell (soft assertion, so every cell still runs). In Warm Dark Mode it also lists surfaces that still paint near-white (report only). Output:
+
+- `test-results/theme-a11y/REPORT.md`: rules grouped across the matrix, colour-contrast nodes per theme, light surfaces left in dark mode.
+- `test-results/theme-a11y/screenshots/<viewport>/<theme>--<mode>/<route>.png`
+- `test-results/hardcoded-colors.md` (from `audit:colors`)
+
+First run: `npx playwright install chromium`, or set `PLAYWRIGHT_CHROMIUM_PATH` to an existing Chromium. Not yet a required CI gate: it becomes one once the matrix is green.
 
 ---
 
