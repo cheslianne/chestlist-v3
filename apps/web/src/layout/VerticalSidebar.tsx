@@ -208,7 +208,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 <span className="block text-[17px] font-extrabold tracking-tight text-[var(--c-tertiary)] leading-none">
                   Chestlist
                 </span>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--c-muted)] mt-1">
+                <span className="block text-[12px] font-bold uppercase tracking-wider text-[var(--c-muted)] mt-1">
                   Life &amp; Finance
                 </span>
               </div>
@@ -306,7 +306,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
           {!collapsed && (
             <span
               className={cn(
-                'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full',
+                'text-[12px] font-extrabold uppercase px-1.5 py-0.5 rounded-full',
                 discreteMode
                   ? 'bg-[var(--c-secondary)] text-white'
                   : 'bg-[var(--c-soft)] text-[var(--c-muted)]'
@@ -355,7 +355,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
             >
               <Bell className="w-4 h-4" strokeWidth={2.2} />
               {alertCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[10px] font-extrabold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[12px] font-extrabold flex items-center justify-center">
                   {alertCount}
                 </span>
               )}
@@ -371,7 +371,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
                     Gentle Alerts
                   </span>
-                  <span className="text-[11px] font-bold text-[var(--c-muted)]">
+                  <span className="text-[12px] font-bold text-[var(--c-muted)]">
                     {alertCount} active
                   </span>
                 </div>
@@ -397,7 +397,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                           <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                             {rem.debt.title}
                           </p>
-                          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                             {rem.message} ·{' '}
                             {formatPHP(rem.debt.remainingCentavos, { discrete: discreteMode })}
                           </p>
@@ -420,7 +420,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                           <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                             {cat.name} at {cat.percent}%
                           </p>
-                          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                             {formatPHP(cat.spentCentavos, { discrete: discreteMode })} of{' '}
                             {formatPHP(cat.limitCentavos, { discrete: discreteMode })}
                           </p>
@@ -456,7 +456,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   <span className="block text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                     {user?.name || 'My Chestlist'}
                   </span>
-                  <span className="block text-[10px] font-semibold text-[var(--c-muted)] truncate">
+                  <span className="block text-[12px] font-semibold text-[var(--c-muted)] truncate">
                     Settings &amp; data
                   </span>
                 </span>
@@ -476,7 +476,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   {user?.name || 'Chestlist User'}
                 </p>
                 {user?.email && (
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)] truncate">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)] truncate">
                     {user.email}
                   </p>
                 )}
@@ -542,13 +542,13 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   <Sparkles className="w-4 h-4 text-[var(--c-secondary)]" />
                   <span>Auto-read Diary mood</span>
                 </span>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-tertiary)]">
+                <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-tertiary)]">
                   {autoReadMoodOnSave ? 'ON' : 'OFF'}
                 </span>
               </button>
 
               <div className="px-2.5 py-1.5 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                   <Trees className="w-3.5 h-3.5" />
                   <span>Habit Tree Style</span>
                 </div>
@@ -565,7 +565,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                       type="button"
                       onClick={() => onTreeIconPackChange(pack)}
                       className={cn(
-                        'px-2 py-1 rounded-[8px] text-[11px] font-bold cursor-pointer border transition-colors',
+                        'px-2 py-1 rounded-[8px] text-[12px] font-bold cursor-pointer border transition-colors',
                         treeIconPack === pack
                           ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
                           : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'
@@ -579,7 +579,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
               </div>
 
               <div className="px-2.5 py-1.5 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                   <Music className="w-3.5 h-3.5" />
                   <span>Diary Song Picks</span>
                 </div>

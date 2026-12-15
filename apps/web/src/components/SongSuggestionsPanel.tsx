@@ -498,7 +498,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
           )}
 
           {needsSpotifyReconnect && activeTab === 'forYou' && (
-            <p className="text-[11px] text-[var(--c-muted)] mt-1.5 leading-snug">
+            <p className="text-[12px] text-[var(--c-muted)] mt-1.5 leading-snug">
               To let suggestions learn from what you play on Spotify, open Settings &amp; data, then disconnect and connect Spotify again.
             </p>
           )}
@@ -574,7 +574,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => handleSelectLanguagePill(opt.value)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-[12px] font-bold border shrink-0 transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[var(--c-primary-btn)] text-white border-[var(--c-primary-btn)] shadow-xs'
                       : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border-strong)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
@@ -728,14 +728,14 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                             <h5 className="text-xs sm:text-sm font-extrabold text-[var(--c-tertiary)] truncate">
                               {song.title}
                             </h5>
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--c-soft)] text-[var(--c-muted)] border border-[var(--c-border)] shrink-0">
+                            <span className="text-[12px] font-bold px-1.5 py-0.2 rounded bg-[var(--c-soft)] text-[var(--c-muted)] border border-[var(--c-border)] shrink-0">
                               {song.language}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[var(--c-muted)] truncate font-semibold">
+                          <p className="text-[12px] text-[var(--c-muted)] truncate font-semibold">
                             {song.artist} <span className="opacity-60">·</span> {song.album}
                           </p>
-                          <p className="text-[11px] text-[var(--c-muted)]/95 line-clamp-2 italic mt-0.5 leading-snug">
+                          <p className="text-[12px] text-[var(--c-muted)]/95 line-clamp-2 italic mt-0.5 leading-snug">
                             {song.whyItFits}
                           </p>
                         </div>
@@ -786,7 +786,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenLyricPicker(song)}
-                          className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-0.5 rounded-full text-[12px] font-extrabold bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
                           title="Slide and choose the exact audio clip part you want"
                         >
                           <SlidersHorizontal className="w-2.5 h-2.5" />
@@ -797,7 +797,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                           type="button"
                           onClick={() => handleLoveSong(song)}
                           aria-pressed={isLoved}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-full text-[12px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                             isLoved
                               ? 'bg-[var(--c-primary-btn)] text-white'
                               : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] hover:text-[var(--c-primary-btn)] border border-[var(--c-border)]'
@@ -811,7 +811,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDislikeSong(song)}
-                          className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--c-card-pure)] text-[var(--c-muted)] hover:text-[var(--c-alert)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-[var(--c-card-pure)] text-[var(--c-muted)] hover:text-[var(--c-alert)] border border-[var(--c-border)] inline-flex items-center gap-1 transition-colors cursor-pointer"
                           title="Hide & avoid this vibe"
                         >
                           <ThumbsDown className="w-2.5 h-2.5" />
@@ -825,7 +825,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         aria-label={`Open ${song.title} by ${song.artist} in music app`}
-                        className="text-[10px] font-extrabold text-[var(--c-primary-btn)] hover:underline inline-flex items-center gap-0.5 shrink-0"
+                        className="text-[12px] font-extrabold text-[var(--c-primary-btn)] hover:underline inline-flex items-center gap-0.5 shrink-0"
                       >
                         <span>Open full</span>
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -840,7 +840,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
 
         {/* Panel Footer */}
         <div className="p-4 border-t border-[var(--c-border)] bg-[var(--c-card)] rounded-b-[24px] sm:rounded-b-none text-center shrink-0">
-          <p className="text-[11px] font-medium text-[var(--c-muted)]">
+          <p className="text-[12px] font-medium text-[var(--c-muted)]">
             {activeTab === 'trending'
               ? 'Apple Music Top Songs, Philippines · Updated a few times a day.'
               : 'Songs match your diary entry first · Tap '}

@@ -182,7 +182,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
               <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
                 Discrete Mode is hiding exact balances ({formatPHP(financialHealth.allAccountsTotalCentavos, { discrete: true })})
               </p>
-              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 Exact ledger details below are masked while you’re on a public or school screen.
               </p>
             </div>

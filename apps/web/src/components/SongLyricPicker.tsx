@@ -534,7 +534,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
         </button>
 
         <div className="text-center">
-          <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <span className="block text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
             {isSpotifyFullSong ? 'Full Song · Spotify' : 'Choose Music Part'}
           </span>
         </div>
@@ -577,7 +577,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
                   <Music className="w-12 h-12 text-[var(--c-tertiary)]/55" />
                 )}
                 {isPlaying && (
-                  <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px] font-extrabold inline-flex items-center gap-1 backdrop-blur-xs">
+                  <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/65 text-white text-[12px] font-extrabold inline-flex items-center gap-1 backdrop-blur-xs">
                     <Volume2 className="w-3 h-3" />
                     <span>{isSpotifyFullSong ? 'Spotify' : 'Playing'}</span>
                   </span>
@@ -616,7 +616,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
                   <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                     {song.title}
                   </p>
-                  <p className="text-[10px] font-semibold text-[var(--c-muted)] truncate">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)] truncate">
                     {song.artist}
                   </p>
                 </div>
@@ -663,7 +663,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
                   role="radio"
                   aria-checked={active}
                   onClick={() => setClipStyle(opt.id)}
-                  className={`px-2.5 py-1.5 rounded-full text-[11px] font-extrabold border inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-full text-[12px] font-extrabold border inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
                       ? 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] border-transparent shadow-sm scale-[1.03]'
                       : 'bg-[var(--c-card)] text-[var(--c-muted)] border-[var(--c-border-strong)] hover:text-[var(--c-tertiary)]'
@@ -703,7 +703,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
                 }}
               />
             </div>
-            <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold tabular-numbers text-[var(--c-muted)]">
+            <div className="flex items-center justify-between gap-2 text-[12px] font-extrabold tabular-numbers text-[var(--c-muted)]">
               <span className="shrink-0">{formatLyricTimestamp(safeClipStart)}</span>
               <span className="text-[var(--c-primary-btn)] truncate inline-flex items-center gap-1">
                 {resolvingSpotify ? (
@@ -833,14 +833,14 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
         </div>
 
         {playsInSpotifyApp && !spotifyPlaybackError && (
-          <p className="text-[11px] font-semibold text-[var(--c-muted)] leading-snug">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)] leading-snug">
             On your phone, the full song plays in your Spotify app from the part you pick.
           </p>
         )}
 
         {/* Spotify Playback Error notice if DRM/device error occurs */}
         {spotifyPlaybackError && (
-          <p className="text-[11px] font-bold text-[var(--c-alert)] leading-snug">
+          <p className="text-[12px] font-bold text-[var(--c-alert)] leading-snug">
             {spotifyPlaybackError}
           </p>
         )}
@@ -850,7 +850,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
 
         {/* Subtle catalog preview note only when neither Spotify nor 30s preview is available */}
         {!resolvingPreview && !canPlayAudio && (
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--c-muted)]">
+          <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-[var(--c-muted)]">
             <span className="inline-flex items-center gap-1 truncate">
               <VolumeX className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">30s preview unavailable — connect Spotify for full song</span>

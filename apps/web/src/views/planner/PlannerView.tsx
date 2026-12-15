@@ -663,7 +663,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
                     Top 3 Priorities &amp; Scheduled Tasks
                   </h2>
-                  <span className="text-[11px] font-bold text-[var(--c-primary)]">
+                  <span className="text-[12px] font-bold text-[var(--c-primary)]">
                     Star up to 3 essentials
                   </span>
                 </div>
@@ -704,7 +704,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       aria-label="Estimated minutes"
                       className="w-20 chest-input px-2.5 py-1.5 text-xs tabular-numbers"
                     />
-                    <span className="text-[11px] font-bold text-[var(--c-muted)]">min</span>
+                    <span className="text-[12px] font-bold text-[var(--c-muted)]">min</span>
 
                     {(data?.projects ?? []).length > 0 && (
                       <select
@@ -722,7 +722,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       </select>
                     )}
 
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--c-tertiary)] cursor-pointer ml-auto">
+                    <label className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-[var(--c-tertiary)] cursor-pointer ml-auto">
                       <input
                         type="checkbox"
                         checked={taskTopThree}
@@ -782,7 +782,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                                   aria-label="Edit estimated minutes"
                                   className="w-20 chest-input px-2.5 py-1.5 text-xs tabular-numbers"
                                 />
-                                <span className="text-[11px] font-bold text-[var(--c-muted)]">min</span>
+                                <span className="text-[12px] font-bold text-[var(--c-muted)]">min</span>
                                 <div className="flex items-center gap-1.5 ml-auto">
                                   <button
                                     type="button"
@@ -837,13 +837,13 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               </p>
                               <div className="flex items-center gap-1.5 mt-0.5">
                                 <span
-                                  className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                                  className="text-[12px] font-extrabold px-2 py-0.5 rounded-full"
                                   style={{ backgroundColor: pMeta.softBg, color: pMeta.inkColor }}
                                 >
                                   {pMeta.shortLabel}
                                 </span>
                                 {task.estimatedMinutes && (
-                                  <span className="text-[10px] font-bold text-[var(--c-muted)] tabular-numbers">
+                                  <span className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                                     {task.estimatedMinutes}m
                                   </span>
                                 )}
@@ -901,7 +901,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       Time Blocks
                     </h2>
                   </div>
-                  <span className="text-[11px] font-bold text-[var(--c-muted)]">
+                  <span className="text-[12px] font-bold text-[var(--c-muted)]">
                     Color-coded by priority
                   </span>
                 </div>
@@ -917,7 +917,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   />
                   <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
                     <label className="sm:col-span-4 space-y-1 min-w-0">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                      <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                         Start
                       </span>
                       <input
@@ -929,7 +929,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       />
                     </label>
                     <label className="sm:col-span-4 space-y-1 min-w-0">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                      <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                         End
                       </span>
                       <input
@@ -941,7 +941,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       />
                     </label>
                     <label className="sm:col-span-2 space-y-1 min-w-0">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                      <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                         Priority
                       </span>
                       <select
@@ -970,7 +970,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
                 {googleEvents.some((e) => e.date === selectedDate) && (
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                    <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
                       <CalendarDays className="w-3 h-3 text-[var(--c-secondary)]" />
                       From Google Calendar
                     </p>
@@ -994,7 +994,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               )}
                             </span>
                           </span>
-                          <span className="text-[11px] font-extrabold tabular-numbers text-[var(--c-secondary)] shrink-0">
+                          <span className="text-[12px] font-extrabold tabular-numbers text-[var(--c-secondary)] shrink-0">
                             {googleEventTime(e)}
                             {e.startMinute != null && e.endMinute != null
                               ? `–${formatMinuteOfDay(e.endMinute)}`
@@ -1101,7 +1101,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               >
                                 {block.title}
                               </p>
-                              <p className="text-[11px] font-bold text-[var(--c-muted)] tabular-numbers">
+                              <p className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                                 {formatMinuteOfDay(block.startMinute)} –{' '}
                                 {formatMinuteOfDay(block.endMinute)}
                                 {block.source === 'ai_plan' ? ' · Energy Coach' : ''}
@@ -1218,7 +1218,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-[var(--c-muted)]">Scratchpad notes</span>
+                  <span className="text-[12px] font-bold text-[var(--c-muted)]">Scratchpad notes</span>
                   <textarea
                     rows={2}
                     value={dailyNotes}
@@ -1229,7 +1229,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-[var(--c-muted)]">Today’s Win</span>
+                  <span className="text-[12px] font-bold text-[var(--c-muted)]">Today’s Win</span>
                   <input
                     type="text"
                     value={eodWin}
@@ -1240,7 +1240,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-[var(--c-muted)]">Gratitude</span>
+                  <span className="text-[12px] font-bold text-[var(--c-muted)]">Gratitude</span>
                   <input
                     type="text"
                     value={eodGratitude}
@@ -1251,7 +1251,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-bold text-[var(--c-muted)]">Tomorrow’s #1 Plan</span>
+                  <span className="text-[12px] font-bold text-[var(--c-muted)]">Tomorrow’s #1 Plan</span>
                   <input
                     type="text"
                     value={eodTomorrowPlan}
@@ -1279,7 +1279,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
                   Unlocked Checklist &amp; Daily Companion
                 </h2>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                   Your quick-tick checklist &amp; 5-state companion — always unlocked without a Diary PIN
                 </p>
               </div>
@@ -1401,7 +1401,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">
                     Confirm .ics Import ({icsSelectedUids.size} of {icsPreviewEvents.length} selected)
                   </p>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                     Review your classes or events before adding them as Time Blocks. Duplicates are skipped automatically.
                   </p>
                 </div>
@@ -1430,7 +1430,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               </div>
 
               {icsWarnings.length > 0 && (
-                <p className="text-[11px] font-bold text-[var(--c-primary)]">
+                <p className="text-[12px] font-bold text-[var(--c-primary)]">
                   {icsWarnings.join(' ')}
                 </p>
               )}
@@ -1451,7 +1451,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           <p className="font-extrabold text-[var(--c-tertiary)] truncate">
                             {ev.title}
                           </p>
-                          <p className="text-[10px] font-bold text-[var(--c-muted)] tabular-numbers">
+                          <p className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                             {ev.planDate} · {formatMinuteOfDay(ev.startMinute)}–
                             {formatMinuteOfDay(ev.endMinute)}
                           </p>
@@ -1538,7 +1538,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     onClick={() => onSelectDate(d)}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-extrabold uppercase text-[var(--c-muted)]">
+                      <span className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
                         {WEEKDAY_NAMES[idx]}
                       </span>
                       <span className="text-sm font-extrabold tabular-numbers text-[var(--c-tertiary)]">
@@ -1546,7 +1546,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       </span>
                     </div>
                     {isSunday && (
-                      <span className="inline-block text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-primary-btn)] text-white">
+                      <span className="inline-block text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-primary-btn)] text-white">
                         Reset Day
                       </span>
                     )}
@@ -1555,7 +1555,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       {dayBlocks.map((b) => (
                         <div
                           key={b.id}
-                          className="rounded-[9px] px-2 py-1 text-[10px] font-bold bg-[var(--c-card-pure)] border-l-4 truncate"
+                          className="rounded-[9px] px-2 py-1 text-[12px] font-bold bg-[var(--c-card-pure)] border-l-4 truncate"
                           style={{ borderLeftColor: b.color }}
                         >
                           {formatMinuteOfDay(b.startMinute)} · {b.title}
@@ -1565,7 +1565,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       {dayTasks.map((t) => (
                         <div
                           key={t.id}
-                          className="rounded-[9px] px-2 py-1 text-[10px] font-bold bg-[var(--c-card-pure)] border border-[var(--c-border)] truncate text-[var(--c-tertiary)]"
+                          className="rounded-[9px] px-2 py-1 text-[12px] font-bold bg-[var(--c-card-pure)] border border-[var(--c-border)] truncate text-[var(--c-tertiary)]"
                         >
                           • {t.title}
                         </div>
@@ -1581,7 +1581,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               m.targetSubTab === 'savings' ? 'savings' : 'debt-wallet'
                             );
                           }}
-                          className="w-full text-left rounded-[9px] px-2 py-1 text-[10px] font-extrabold bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] hover:opacity-90 cursor-pointer truncate"
+                          className="w-full text-left rounded-[9px] px-2 py-1 text-[12px] font-extrabold bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] hover:opacity-90 cursor-pointer truncate"
                         >
                           ₱ {m.title} ({formatPHP(m.amountCentavos, { discrete: discreteMode })})
                         </button>
@@ -1591,7 +1591,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         <div
                           key={e.id}
                           title={`${e.title}${e.location ? ` · ${e.location}` : ''} (${e.calendarName ?? 'Google Calendar'})`}
-                          className="rounded-[9px] px-2 py-1 text-[10px] font-bold bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 text-[var(--c-tertiary)] truncate"
+                          className="rounded-[9px] px-2 py-1 text-[12px] font-bold bg-[var(--c-card-pure)] border border-dashed border-[var(--c-secondary)]/60 text-[var(--c-tertiary)] truncate"
                           style={{ borderLeft: `3px solid ${googleColor(e)}` }}
                         >
                           <span className="mr-1"><GoogleEventMark event={e} /></span>
@@ -1603,7 +1603,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         dayTasks.length === 0 &&
                         dayMarkers.length === 0 &&
                         dayGoogle.length === 0 && (
-                        <p className="text-[10px] font-semibold text-[var(--c-muted)] italic">
+                        <p className="text-[12px] font-semibold text-[var(--c-muted)] italic">
                           Open day
                         </p>
                       )}
@@ -1620,7 +1620,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   Click any day to open it in Today
                 </span>
               </div>
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold text-[var(--c-muted)]">
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[12px] font-extrabold text-[var(--c-muted)]">
                 {WEEKDAY_NAMES.map((w) => (
                   <div key={w}>{w}</div>
                 ))}
@@ -1690,7 +1690,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       </div>
                       <div className="space-y-0.5">
                         {countTasks > 0 && (
-                          <span className="block text-[10px] font-extrabold text-[var(--c-primary)]">
+                          <span className="block text-[12px] font-extrabold text-[var(--c-primary)]">
                             {countTasks} task{countTasks === 1 ? '' : 's'}
                           </span>
                         )}
@@ -1698,7 +1698,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           <span
                             key={item.key}
                             title={item.tooltip}
-                            className="flex items-center gap-1 text-[10px] font-bold text-[var(--c-tertiary)] min-w-0"
+                            className="flex items-center gap-1 text-[12px] font-bold text-[var(--c-tertiary)] min-w-0"
                           >
                             {item.event ? (
                               <GoogleEventMark event={item.event} />
@@ -1713,12 +1713,12 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                           </span>
                         ))}
                         {hiddenCount > 0 && (
-                          <span className="block text-[10px] font-extrabold text-[var(--c-muted)]">
+                          <span className="block text-[12px] font-extrabold text-[var(--c-muted)]">
                             +{hiddenCount} more
                           </span>
                         )}
                         {dayMarkers.length > 0 && (
-                          <span className="block text-[10px] font-extrabold text-[var(--c-secondary)] truncate">
+                          <span className="block text-[12px] font-extrabold text-[var(--c-secondary)] truncate">
                             ₱ {dayMarkers[0].title}
                           </span>
                         )}
@@ -1751,7 +1751,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     type="button"
                     onClick={() => setActiveQueue(key)}
                     className={cn(
-                      'px-2.5 py-2 rounded-[10px] text-[11px] font-extrabold border cursor-pointer whitespace-nowrap text-center transition-colors',
+                      'px-2.5 py-2 rounded-[10px] text-[12px] font-extrabold border cursor-pointer whitespace-nowrap text-center transition-colors',
                       activeQueue === key
                         ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                         : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)] hover:text-[var(--c-tertiary)]'
@@ -1791,7 +1791,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               scheduledDate: selectedDate,
                             }).then(onRefreshPlanner)
                           }
-                          className="text-[10px] font-extrabold text-[var(--c-primary-btn)] hover:underline shrink-0 cursor-pointer"
+                          className="text-[12px] font-extrabold text-[var(--c-primary-btn)] hover:underline shrink-0 cursor-pointer"
                         >
                           Move to Today
                         </button>
@@ -1818,7 +1818,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     >
                       <div className="flex items-center justify-between">
                         <span
-                          className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full"
+                          className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full"
                           style={{ backgroundColor: meta.softBg, color: meta.inkColor }}
                         >
                           {meta.label}
@@ -1828,7 +1828,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         </span>
                       </div>
                       {items.length === 0 ? (
-                        <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                        <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                           Clear
                         </p>
                       ) : (
@@ -1860,7 +1860,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
                   Project Manager
                 </h2>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                   Link tasks to projects and track done, remaining, and days left
                 </p>
               </div>
@@ -1919,7 +1919,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span
-                          className="inline-block text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
+                          className="inline-block text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
                           style={{ backgroundColor: proj.color }}
                         >
                           {LIFE_AREA_META[proj.lifeArea]?.label || proj.lifeArea}
@@ -1944,7 +1944,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       label={`${proj.title} progress`}
                     />
 
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[var(--c-muted)] tabular-numbers">
+                    <div className="flex items-center justify-between text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                       <span>
                         {proj.progress.doneTasks}/{proj.progress.totalTasks} done
                       </span>

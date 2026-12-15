@@ -129,7 +129,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                       </p>
 
                       {/* Backing Account */}
-                      <p className="text-[11px] text-[var(--color-muted)] mt-1 flex items-center gap-1 min-w-0">
+                      <p className="text-[12px] text-[var(--color-muted)] mt-1 flex items-center gap-1 min-w-0">
                         <Wallet className="w-3 h-3 text-[var(--color-muted)] shrink-0" />
                         <span className="truncate">Backed in: <strong className="text-[var(--color-text)]">{goal.backingAccount}</strong></span>
                       </p>
@@ -169,7 +169,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                       <AlertTriangle className="w-4 h-4 text-[#C26910] shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold text-[#C26910]">You're a bit behind.</p>
-                        <p className="text-[11px] text-amber-900 mt-0.5">
+                        <p className="text-[12px] text-amber-900 mt-0.5">
                           You need about <strong className="tabular-numbers">{formatPHP(goal.requiredPerDayCentavos)}</strong> per day.
                         </p>
                       </div>

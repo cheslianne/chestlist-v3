@@ -155,7 +155,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
           <div>
             <div className="flex items-center gap-1.5 text-[var(--c-primary)]">
               <Brain className="w-4 h-4" />
-              <span className="text-[11px] font-extrabold uppercase tracking-wider">
+              <span className="text-[12px] font-extrabold uppercase tracking-wider">
                 Personal AI Memory
               </span>
             </div>
@@ -188,7 +188,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
                 <Music className="w-3.5 h-3.5 text-[var(--c-primary)]" />
                 <span>Favorite Artists ({profile.favoriteArtists.length})</span>
               </label>
-              <span className="text-[11px] font-semibold text-[var(--c-muted)]">
+              <span className="text-[12px] font-semibold text-[var(--c-muted)]">
                 Tap to pick or type your own
               </span>
             </div>
@@ -344,7 +344,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
             >
               Paste Songs You Love (Spotify / Instagram Notes / On Repeat)
             </label>
-            <p className="text-[11px] font-medium text-[var(--c-muted)]">
+            <p className="text-[12px] font-medium text-[var(--c-muted)]">
               Paste one song per line or separated by commas — Chestlist uses these as your exact taste anchor.
             </p>
             <textarea
@@ -443,7 +443,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
                 <button
                   type="button"
                   onClick={() => void handleClearSongHistory()}
-                  className="text-[11px] font-bold text-[var(--c-alert)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-[12px] font-bold text-[var(--c-alert)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                   <span>Reset song history</span>
@@ -451,7 +451,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
               )}
             </div>
 
-            <div className="pt-2 border-t border-[var(--c-border)] space-y-1.5 text-[11px] font-medium text-[var(--c-muted)]">
+            <div className="pt-2 border-t border-[var(--c-border)] space-y-1.5 text-[12px] font-medium text-[var(--c-muted)]">
               <p className="font-extrabold text-[var(--c-tertiary)]">
                 How Chestlist learns from you automatically:
               </p>

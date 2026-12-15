@@ -864,7 +864,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                 )}
               </p>
               {import.meta.env.DEV && showAiErrorDetails && (
-                <p className="text-[11px] font-mono text-[var(--color-muted)] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] px-2.5 py-1">
+                <p className="text-[12px] font-mono text-[var(--color-muted)] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] px-2.5 py-1">
                   {aiErrorInfo.code}
                   {typeof aiErrorInfo.status === 'number' && aiErrorInfo.status > 0
                     ? ` (HTTP ${aiErrorInfo.status})`
@@ -1324,7 +1324,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
               </>
             )}
           </button>
-          <p className="text-[11px] text-[var(--color-muted)] text-center">
+          <p className="text-[12px] text-[var(--color-muted)] text-center">
             {CATEGORY_PRIVACY_TEXT}
           </p>
         </div>

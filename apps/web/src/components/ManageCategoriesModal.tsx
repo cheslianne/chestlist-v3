@@ -445,13 +445,13 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[var(--color-text)]">Subcategory</span>
-              <span className="text-[11px] text-[var(--color-muted)]">
+              <span className="text-[12px] text-[var(--color-muted)]">
                 {useSubcategories
                   ? 'Show & suggest subcategories (e.g. Food › Lunch)'
                   : 'Primary categories only'}
               </span>
             </div>
-            <p className="text-[10px] text-[var(--color-muted)] mt-0.5 flex items-center gap-1">
+            <p className="text-[12px] text-[var(--color-muted)] mt-0.5 flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-[var(--color-primary)] shrink-0" />
               <span>{CATEGORY_PRIVACY_TEXT}</span>
             </p>
@@ -500,7 +500,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddingCategory(false)}
-                  className="text-[11px] text-[var(--color-muted)] hover:underline cursor-pointer"
+                  className="text-[12px] text-[var(--color-muted)] hover:underline cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -508,7 +508,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 <div className="sm:col-span-3">
-                  <label className="block text-[10px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
                     Emoji
                   </label>
                   <input
@@ -520,7 +520,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                   />
                 </div>
                 <div className="sm:col-span-9">
-                  <label className="block text-[10px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
                     Name
                   </label>
                   <input
@@ -552,7 +552,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               </div>
 
               <div>
-                <span className="block text-[10px] font-semibold uppercase text-[var(--color-muted)] mb-1.5">
+                <span className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1.5">
                   Pastel Color
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -609,7 +609,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
                     Emoji
                   </label>
                   <input
@@ -621,7 +621,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                   />
                 </div>
                 <div className="sm:col-span-7">
-                  <label className="block text-[10px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
                     Category name
                   </label>
                   <input
@@ -662,7 +662,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               {/* Subcategories editor inside edit panel */}
               <div className="pt-2 border-t border-[var(--color-border)] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                  <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
                     Subcategories ({editingCategory.subcategories.filter((s) => !s.isArchived).length})
                   </span>
                 </div>
@@ -737,7 +737,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void handleSaveSubEdit(sub.id)}
-                                className="px-2 py-1 rounded-[8px] bg-[var(--color-primary)] text-white text-[11px] font-semibold cursor-pointer"
+                                className="px-2 py-1 rounded-[8px] bg-[var(--color-primary)] text-white text-[12px] font-semibold cursor-pointer"
                               >
                                 Save
                               </button>
@@ -774,7 +774,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                             }
                             className={
                               sub.userId === null
-                                ? 'inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-100 text-[var(--color-muted)] hover:text-[var(--color-text)] text-[11px] font-semibold cursor-pointer'
+                                ? 'inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-100 text-[var(--color-muted)] hover:text-[var(--color-text)] text-[12px] font-semibold cursor-pointer'
                                 : 'p-1 rounded hover:bg-rose-50 text-[#A84255] cursor-pointer'
                             }
                             aria-label={sub.userId === null ? `Hide ${sub.label}` : `Delete ${sub.label}`}
@@ -858,11 +858,11 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                             ({activeSubs.length})
                           </span>
                           {cat.userId === null && (
-                            <span className="text-[10px] text-[var(--color-muted)]">Default</span>
+                            <span className="text-[12px] text-[var(--color-muted)]">Default</span>
                           )}
                         </div>
 
-                        <p className="text-[11px] text-[var(--color-muted)] mt-1 leading-relaxed">
+                        <p className="text-[12px] text-[var(--color-muted)] mt-1 leading-relaxed">
                           {activeSubs.length > 0
                             ? activeSubs.map((s) => s.label).join(', ')
                             : 'No subcategories'}
@@ -913,7 +913,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           {/* Hidden Categories & Subcategories */}
           {(archivedDefaults.length > 0 || archivedDefaultSubcategories.length > 0) && (
             <div className="pt-3 border-t border-[var(--color-border)] space-y-2.5">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+              <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
                 Hidden categories ({archivedDefaults.length + archivedDefaultSubcategories.length})
               </h3>
               <div className="space-y-1.5">
@@ -930,7 +930,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                         <span>{cat.icon}</span>
                         <span>{cat.label}</span>
                       </span>
-                      <span className="text-[11px] text-[var(--color-muted)]">Category</span>
+                      <span className="text-[12px] text-[var(--color-muted)]">Category</span>
                     </div>
                     <button
                       type="button"
@@ -959,7 +959,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                         {category.label} ›
                       </span>
                       <span className="font-semibold text-[var(--color-text)]">{sub.label}</span>
-                      <span className="text-[11px] text-[var(--color-muted)]">Subcategory</span>
+                      <span className="text-[12px] text-[var(--color-muted)]">Subcategory</span>
                     </div>
                     <button
                       type="button"
@@ -986,7 +986,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text)]">
                 Learned rules ({learnedRules.length})
               </h3>
-              <p className="text-[11px] text-[var(--color-muted)]">
+              <p className="text-[12px] text-[var(--color-muted)]">
                 Saved automatically when you pick or change a category on an expense
               </p>
             </div>
@@ -1015,7 +1015,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                         <span className="text-[var(--color-muted)]">→</span>
                         {cat ? (
                           <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-black/10"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold border border-black/10"
                             style={{ backgroundColor: cat.color, color: '#3A2E33' }}
                           >
                             <span>{cat.icon}</span>

@@ -200,7 +200,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
         <div className="flex items-center gap-2">
           <Timer className="w-4 h-4 text-[var(--c-primary)]" />
           <h2 className="text-sm font-extrabold text-[var(--c-tertiary)]">Focus Timer</h2>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
+          <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
             Optional · Silent
           </span>
         </div>
@@ -212,7 +212,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
               type="button"
               onClick={() => handleSelectPreset(preset.minutes)}
               className={cn(
-                'px-2.5 py-1 rounded-[9px] text-[11px] font-extrabold border transition-colors cursor-pointer',
+                'px-2.5 py-1 rounded-[9px] text-[12px] font-extrabold border transition-colors cursor-pointer',
                 presetMinutes === preset.minutes
                   ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
                   : 'bg-[var(--c-card-pure)] border-[var(--c-border)] text-[var(--c-muted)] hover:bg-[var(--c-soft)]'
@@ -230,7 +230,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
         role="group"
         aria-label="What is this focus time for?"
       >
-        <span className="text-[11px] font-extrabold text-[var(--c-muted)] mr-0.5">For:</span>
+        <span className="text-[12px] font-extrabold text-[var(--c-muted)] mr-0.5">For:</span>
         {FOCUS_CATEGORIES.map((c) => (
           <button
             key={c.key}
@@ -286,7 +286,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
             >
               {formatTimerClock(remainingSeconds)}
             </span>
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               {running
                 ? 'Quiet focus in progress…'
                 : justCompleted
@@ -366,7 +366,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
         <button
           type="button"
           onClick={() => setManualOpen(true)}
-          className="text-[11px] font-extrabold text-[var(--c-primary)] underline underline-offset-2 cursor-pointer flex items-center gap-1"
+          className="text-[12px] font-extrabold text-[var(--c-primary)] underline underline-offset-2 cursor-pointer flex items-center gap-1"
         >
           <Plus className="w-3 h-3" aria-hidden="true" />
           Forgot the timer? Add time
@@ -376,7 +376,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
           <div className="space-y-1">
             <label
               htmlFor="manual-focus-minutes"
-              className="block text-[11px] font-extrabold text-[var(--c-tertiary)]"
+              className="block text-[12px] font-extrabold text-[var(--c-tertiary)]"
             >
               Minutes of {focusCategoryLabel(category).toLowerCase()}
             </label>
@@ -409,7 +409,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
               {manualError}
             </p>
           )}
-          <p className="w-full text-[10px] font-bold text-[var(--c-muted)]">
+          <p className="w-full text-[12px] font-bold text-[var(--c-muted)]">
             Pick Studies, Work or Learning above first. It&apos;s added to {selectedDate}.
           </p>
         </form>
@@ -418,14 +418,14 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
       {/* Planned vs. Actual Gentle Reflection */}
       {plannedVsActual && (
         <div className="rounded-[14px] bg-[var(--c-soft)]/70 border border-[var(--c-border)] p-3 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-extrabold">
+          <div className="flex items-center justify-between text-[12px] font-extrabold">
             <span className="text-[var(--c-tertiary)]">Planned vs. Actual</span>
             <span className="tabular-numbers text-[var(--c-secondary)]">
               {formatFocusMinutes(plannedVsActual.actualMinutes)} focused ·{' '}
               {formatFocusMinutes(plannedVsActual.plannedMinutes)} planned
             </span>
           </div>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)] leading-relaxed">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)] leading-relaxed">
             {plannedVsActual.summary}
           </p>
 
@@ -434,7 +434,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
               {sessions.slice(0, 4).map((s) => (
                 <li
                   key={s.id}
-                  className="flex items-center justify-between gap-2 text-[11px] font-bold text-[var(--c-tertiary)]"
+                  className="flex items-center justify-between gap-2 text-[12px] font-bold text-[var(--c-tertiary)]"
                 >
                   <span className="truncate">
                     • {s.category ? `${focusCategoryLabel(s.category)} · ` : ''}

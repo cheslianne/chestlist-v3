@@ -49,7 +49,7 @@ export const SpotifyCallbackView: React.FC = () => {
         </div>
 
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
             <Music2 className="w-3.5 h-3.5" />
             <span>Spotify Full-Song Player</span>
           </div>

@@ -355,27 +355,6 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
               Weekly budget
             </h1>
-            {onSetWeeklyBudget ? (
-              <button
-                type="button"
-                onClick={openAllowanceEditor}
-                title="Click to change your weekly allowance"
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--color-container)] text-[var(--color-primary)] hover:opacity-90 transition-opacity tabular-numbers cursor-pointer"
-              >
-                <span>
-                  {hasWeeklyBudget
-                    ? `${formatPHP(financialHealth.weeklyBudgetCentavos)} allowance`
-                    : 'Set weekly allowance'}
-                </span>
-                <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
-              </button>
-            ) : (
-              hasWeeklyBudget && (
-                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--color-container)] text-[var(--color-primary)] tabular-numbers">
-                  {formatPHP(financialHealth.weeklyBudgetCentavos)} allowance
-                </span>
-              )
-            )}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] mt-1">
             <Calendar className="w-3.5 h-3.5 text-[var(--color-muted)] shrink-0" aria-hidden="true" />
@@ -500,7 +479,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
             {/* Quick student presets */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-[var(--color-muted)] mr-1">
+              <span className="text-[12px] font-semibold text-[var(--color-muted)] mr-1">
                 Quick pick:
               </span>
               {WEEKLY_ALLOWANCE_PRESETS_CENTAVOS.map((presetCentavos) => {
@@ -514,7 +493,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       setAllowanceInput(presetPesos);
                       setAllowanceError(null);
                     }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold tabular-numbers border transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-full text-[12px] font-bold tabular-numbers border transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
                         : 'bg-[var(--color-container)]/50 text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]'
@@ -527,7 +506,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             </div>
 
             {previewAllowanceCentavos > 0 && (
-              <p className="text-[11px] font-medium text-[var(--color-muted)] tabular-numbers">
+              <p className="text-[12px] font-medium text-[var(--color-muted)] tabular-numbers">
                 Daily average:{' '}
                 <strong className="font-bold text-[var(--color-text)]">
                   ~{formatPHP(Math.round(previewAllowanceCentavos / 7))}/day
@@ -569,12 +548,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
               {hasWeeklyBudget && (
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold ${
                     isOverBudget
-                      ? 'bg-rose-100 text-[var(--color-danger)]'
+                      ? 'bg-[var(--c-alert-soft)] text-[var(--color-danger)]'
                       : isTightBudget
-                      ? 'bg-amber-100 text-[var(--color-warning)]'
-                      : 'bg-emerald-100/80 text-[var(--color-success)]'
+                      ? 'bg-[var(--c-warning-soft)] text-[var(--color-warning)]'
+                      : 'bg-[var(--c-secondary-soft)] text-[var(--color-success)]'
                   }`}
                 >
                   {isOverBudget ? (
@@ -621,7 +600,15 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-muted)] pt-0.5">
               <span>
                 Spent so far:{' '}
-                <strong className="font-semibold text-[var(--color-danger)] tabular-numbers">
+                <strong
+                  className={`font-semibold tabular-numbers ${
+                    isOverBudget
+                      ? 'text-[var(--color-danger)]'
+                      : isTightBudget
+                      ? 'text-[var(--color-warning)]'
+                      : 'text-[var(--color-text)]'
+                  }`}
+                >
                   {formatPHP(financialHealth.budgetSpentCentavos)}
                 </strong>
                 {hasWeeklyBudget ? ` (${rawSpentPercent}%)` : ''}
@@ -673,7 +660,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 style={{ width: `${barWidthPercent}%` }}
               />
             </div>
-            <p className="text-[11px] text-[var(--color-muted)] md:text-right text-balance">
+            <p className="text-[12px] text-[var(--color-muted)] md:text-right text-balance">
               Resets every Monday · leftover allowance does not carry over.
             </p>
           </div>

@@ -111,7 +111,7 @@ export const TrackersView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Year in pixels</h2>
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               Each box is one day, filled from your daily check-ins and Huawei Health.
             </p>
           </div>
@@ -145,11 +145,11 @@ export const TrackersView: React.FC = () => {
         <div className="space-y-2">
           {GROUPS.map((g) => (
             <div key={g} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-20 shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+              <span className="w-20 shrink-0 text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                 {g}
               </span>
               {g === 'Habits' && !data?.habits.length && (
-                <span className="text-[11px] font-semibold text-[var(--c-muted)]">
+                <span className="text-[12px] font-semibold text-[var(--c-muted)]">
                   Your Planner daily habits show here.
                 </span>
               )}
@@ -231,7 +231,7 @@ export const TrackersView: React.FC = () => {
                       <th
                         key={i}
                         scope="col"
-                        className="text-[10px] font-extrabold text-[var(--c-muted)] w-5 sm:w-6"
+                        className="text-[12px] font-extrabold text-[var(--c-muted)] w-5 sm:w-6"
                       >
                         <abbr title={MONTH_NAMES[i]} className="no-underline">
                           {m}
@@ -245,7 +245,7 @@ export const TrackersView: React.FC = () => {
                     <tr key={d}>
                       <th
                         scope="row"
-                        className="text-[9px] font-bold text-[var(--c-muted)] pr-1 text-right tabular-nums"
+                        className="text-[12px] font-bold text-[var(--c-muted)] pr-1 text-right tabular-nums"
                       >
                         {d + 1}
                       </th>
@@ -291,7 +291,7 @@ export const TrackersView: React.FC = () => {
               {tracker.legend.map((l) => (
                 <li
                   key={l.label}
-                  className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-tertiary)]"
+                  className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-tertiary)]"
                 >
                   <span
                     aria-hidden="true"

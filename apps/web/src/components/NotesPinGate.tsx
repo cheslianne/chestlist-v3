@@ -436,7 +436,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
 
         {/* Subtle keyboard-ready pill */}
         {!isLocked && !isUnlockedSuccess && (
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--color-muted)] mb-5">
+          <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--color-muted)] mb-5">
             <Keyboard className="w-3.5 h-3.5 text-[var(--color-primary)]" />
             <span>Keyboard ready · 0–9, Backspace, or click below</span>
           </div>

@@ -180,7 +180,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                       setNameDraft(data.companion.name);
                       setEditingName(true);
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--c-muted)] hover:text-[var(--c-primary)] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--c-muted)] hover:text-[var(--c-primary)] cursor-pointer"
                     aria-label="Rename companion"
                   >
                     <Pencil className="w-3 h-3" />
@@ -218,7 +218,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                 tone="primary"
                 label="Companion evolution progress"
               />
-              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 {data.stageInfo.caption} Spending Stars here never lowers your stage ({data.lifetimeStars} lifetime ★).
               </p>
             </div>
@@ -232,7 +232,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                   <div
                     key={st.stage}
                     className={cn(
-                      'rounded-[10px] px-1.5 py-1 text-center border text-[10px] font-extrabold',
+                      'rounded-[10px] px-1.5 py-1 text-center border text-[12px] font-extrabold',
                       current
                         ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                         : reached
@@ -300,11 +300,11 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                         <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary)] shrink-0" />
                         <span className="truncate">{item.label}</span>
                       </p>
-                      <p className="text-[11px] font-semibold text-[var(--c-muted)] mt-1 leading-snug">
+                      <p className="text-[12px] font-semibold text-[var(--c-muted)] mt-1 leading-snug">
                         {item.description}
                       </p>
                     </div>
-                    <span className="text-[11px] font-extrabold tabular-numbers px-2 py-0.5 rounded-full bg-[var(--c-card-pure)] border border-[var(--c-border)] text-[var(--c-tertiary)] shrink-0">
+                    <span className="text-[12px] font-extrabold tabular-numbers px-2 py-0.5 rounded-full bg-[var(--c-card-pure)] border border-[var(--c-border)] text-[var(--c-tertiary)] shrink-0">
                       {item.costStars === 0 ? 'Free' : `${item.costStars} ★`}
                     </span>
                   </div>
@@ -362,7 +362,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
           </div>
         ) : (
           <div className="mt-4 space-y-2">
-            <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
               <History className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
               <span>
                 Append-only Stars Ledger — every earned milestone and Closet unlock is recorded transparently.
@@ -385,7 +385,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                         <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                           {ev.label}
                         </p>
-                        <p className="text-[10px] font-semibold text-[var(--c-muted)]">
+                        <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                           {new Date(ev.createdAt).toLocaleDateString()}
                         </p>
                       </div>

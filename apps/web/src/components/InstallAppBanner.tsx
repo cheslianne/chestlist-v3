@@ -53,7 +53,7 @@ export const InstallAppBanner: React.FC<{ showToast?: (msg: string) => void }> =
       />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-extrabold text-[var(--c-tertiary)]">Install Chestlist</p>
-        <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+        <p className="text-[12px] font-semibold text-[var(--c-muted)]">
           Open it from your home screen, full screen, with reminders and offline check-ins.
         </p>
       </div>

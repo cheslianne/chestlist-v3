@@ -409,7 +409,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <section className="chest-card p-6 sm:p-8 border border-[var(--color-border)] bg-white/70 shadow-xs">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 text-center md:text-left max-w-md">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+              <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
                 How it feels
               </span>
               <h3 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -472,7 +472,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-[10px] font-bold text-[var(--color-muted)] uppercase tracking-wider">
+                  <span className="text-[12px] font-bold text-[var(--color-muted)] uppercase tracking-wider">
                     Spent
                   </span>
                   <span className="text-sm font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -482,7 +482,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </div>
 
               {/* Mini Legend */}
-              <div className="space-y-1.5 text-[11px] font-semibold text-[var(--color-text)]">
+              <div className="space-y-1.5 text-[12px] font-semibold text-[var(--color-text)]">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#F4B6A6]" />
                   <span>Food • 45%</span>
@@ -555,10 +555,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
           <span>Made with care by Chestlist</span>
         </div>
 
-        <p className="max-w-md mx-auto leading-relaxed text-[11px]">
+        <p className="max-w-md mx-auto leading-relaxed text-[12px]">
           Your data is encrypted in transit and at rest. Export or delete it anytime.
         </p>
-        <nav aria-label="Legal" className="flex items-center justify-center gap-3 text-[11px] font-bold">
+        <nav aria-label="Legal" className="flex items-center justify-center gap-3 text-[12px] font-bold">
           <a href="/privacy" className="underline hover:text-[var(--color-primary)]">
             Privacy Policy
           </a>

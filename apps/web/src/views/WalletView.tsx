@@ -389,14 +389,14 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
                     <div className="flex items-center gap-1.5">
                       {isStale && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#A84255] text-white flex items-center gap-1 shadow-xs animate-pulse">
+                        <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-[#A84255] text-white flex items-center gap-1 shadow-xs animate-pulse">
                           <AlertTriangle className="w-3 h-3" />
                           <span>Needs update</span>
                         </span>
                       )}
 
                       <span
-                        className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border border-current/20 opacity-90"
+                        className="px-2.5 py-1 rounded-full text-[12px] font-bold uppercase tracking-wider border border-current/20 opacity-90"
                       >
                         {fromDbAccountType(acc.type)}
                       </span>
@@ -430,7 +430,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                       )}
                     </div>
 
-                    <span className="text-[10px] opacity-70 tabular-numbers">
+                    <span className="text-[12px] opacity-70 tabular-numbers">
                       Updated {formatPrettyDate(acc.lastConfirmedDate)}
                     </span>
                   </div>
@@ -471,7 +471,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
                       {/* Recent Transactions List */}
                       <div className="space-y-2 pt-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider opacity-80 block">
+                        <span className="text-[12px] font-bold uppercase tracking-wider opacity-80 block">
                           Recent Activity
                         </span>
 
@@ -496,7 +496,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                       <p className="font-bold leading-tight truncate max-w-[170px]">
                                         {tx.description}
                                       </p>
-                                      <p className="text-[10px] opacity-70">
+                                      <p className="text-[12px] opacity-70">
                                         {tx.date} · {formatTransactionTypeLabel(tx.type)}
                                       </p>
                                     </div>
@@ -519,7 +519,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                       {/* Link to a Savings Goal Dropdown */}
                       <div className="pt-2 border-t border-current/10 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider opacity-80 flex items-center gap-1.5">
+                          <span className="text-[12px] font-bold uppercase tracking-wider opacity-80 flex items-center gap-1.5">
                             <PiggyBank className="w-3.5 h-3.5" />
                             <span>Backed Savings Goals ({linkedGoals.length})</span>
                           </span>
@@ -535,7 +535,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                 <span>
                                   {g.emoji} {g.title}
                                 </span>
-                                <span className="tabular-numbers opacity-80 text-[11px]">
+                                <span className="tabular-numbers opacity-80 text-[12px]">
                                   {formatPHP(g.savedCentavos)} saved
                                 </span>
                               </div>

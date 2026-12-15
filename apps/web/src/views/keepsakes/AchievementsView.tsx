@@ -243,7 +243,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
               <Trophy className="w-5 h-5 text-[var(--c-primary)]" aria-hidden="true" />
               Achievements
             </h2>
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               Certificates, courses and milestones. They all show up in your Wrapped.
             </p>
           </div>
@@ -324,7 +324,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
                           <p className="text-sm font-extrabold text-[var(--c-tertiary)] break-words">
                             {a.title}
                           </p>
-                          <p className="text-[11px] font-bold text-[var(--c-muted)]">
+                          <p className="text-[12px] font-bold text-[var(--c-muted)]">
                             {info.label} · {formatDate(a.achievedOn)}
                           </p>
                         </div>
@@ -349,7 +349,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
                         <span className="flex-1" />
                         {confirmDelete === a.id ? (
                           <>
-                            <span className="text-[11px] font-bold text-[var(--c-tertiary)]">
+                            <span className="text-[12px] font-bold text-[var(--c-tertiary)]">
                               Remove?
                             </span>
                             <StitchButton

@@ -107,7 +107,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
           </StitchMedallion>
           <div>
             <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Walking Streak</h2>
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               A day counts at {goal.toLocaleString('en-US')} steps or any recorded walk
             </p>
           </div>
@@ -152,7 +152,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
 
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-[14px] bg-[var(--c-primary-soft)] border border-[var(--c-primary-btn)]/25 p-3">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
             Current
           </span>
           <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5 flex items-center gap-1">
@@ -164,27 +164,27 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
             />
             {streak.currentStreak}
           </p>
-          <p className="text-[10px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             {streak.currentStreak === 1 ? 'day' : 'days'}
           </p>
         </div>
         <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
             Best
           </span>
           <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5">
             {streak.bestStreak}
           </p>
-          <p className="text-[10px] font-semibold text-[var(--c-muted)]">days, past year</p>
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">days, past year</p>
         </div>
         <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
             Today
           </span>
           <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5">
             {formatSteps(streak.todaySteps)}
           </p>
-          <p className="text-[10px] font-semibold text-[var(--c-muted)]">steps</p>
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">steps</p>
         </div>
       </div>
 
@@ -194,7 +194,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
           tone={streak.todayDone ? 'secondary' : 'primary'}
           label="Today's steps toward your daily goal"
         />
-        <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+        <p className="text-[12px] font-semibold text-[var(--c-muted)]">
           {streak.todayDone
             ? 'Today counts toward your streak.'
             : streak.streakAtRisk
@@ -204,7 +204,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
       </div>
 
       {nextMilestone && (
-        <p className="text-[11px] font-bold text-[var(--c-muted)] flex items-center gap-1.5">
+        <p className="text-[12px] font-bold text-[var(--c-muted)] flex items-center gap-1.5">
           <Star className="w-3.5 h-3.5 text-[var(--c-primary-btn)] fill-current shrink-0" />
           <span>
             {nextMilestone.days - streak.currentStreak} more{' '}
@@ -226,7 +226,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
             )}
             title={`${day.date}: ${formatSteps(day.steps)} steps${day.activityCount > 0 ? `, ${day.activityCount} workout` : ''}`}
           >
-            <span className="text-[10px] font-extrabold uppercase text-[var(--c-muted)]">
+            <span className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
               {shortDate(day.date, { weekday: 'narrow' })}
             </span>
             <Flame
@@ -250,7 +250,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
 
       {recentActivities.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
             Recent workouts
           </p>
           <ul className="space-y-1.5">
@@ -263,7 +263,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
                   <Footprints className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
                   {KIND_LABEL[a.kind]}
                 </span>
-                <span className="text-[11px] font-semibold tabular-numbers text-[var(--c-muted)]">
+                <span className="text-[12px] font-semibold tabular-numbers text-[var(--c-muted)]">
                   {activityLine(a)}
                 </span>
               </li>

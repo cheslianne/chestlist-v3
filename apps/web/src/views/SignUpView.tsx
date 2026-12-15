@@ -296,7 +296,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
             })}
           </div>
 
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+          <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
             Step {currentStep} of 3
           </span>
         </div>
@@ -382,7 +382,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
                 <div className="relative flex items-center justify-center">
                   <div className="border-t border-[var(--color-border)] w-full" />
-                  <span className="bg-white px-3 text-[11px] uppercase tracking-wider text-[var(--color-muted)] absolute">
+                  <span className="bg-white px-3 text-[12px] uppercase tracking-wider text-[var(--color-muted)] absolute">
                     or sign up with email
                   </span>
                 </div>
@@ -470,7 +470,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                <p className="mt-1 text-[12px] text-[var(--color-muted)]">
                   At least 8 characters, with at least one letter and one number.
                 </p>
                 {step1Errors.password && (
@@ -554,7 +554,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   />
                   <PiggyBank className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--color-muted)]">
+                <p className="mt-1 text-[12px] text-[var(--color-muted)]">
                   Creates a Cash stash account in your Wallet with a ₱0 starting balance.
                 </p>
                 {step2Errors.alkansyaName && (
@@ -587,7 +587,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                 {hasFirstAccount && (
                   <div className="p-3.5 rounded-2xl bg-slate-50 border border-[var(--color-border)] space-y-3 animate-in fade-in">
                     <div>
-                      <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
+                      <label className="block text-[12px] font-bold text-[var(--color-muted)] mb-1">
                         Account Name
                       </label>
                       <input
@@ -601,7 +601,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
+                        <label className="block text-[12px] font-bold text-[var(--color-muted)] mb-1">
                           Account Type
                         </label>
                         <select
@@ -618,7 +618,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-[var(--color-muted)] mb-1">
+                        <label className="block text-[12px] font-bold text-[var(--color-muted)] mb-1">
                           Starting Balance (₱)
                         </label>
                         <input
@@ -721,7 +721,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                             {t.title}
                           </span>
                           {isSelected && (
-                            <span className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center text-[10px]">
+                            <span className="w-5 h-5 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center text-[12px]">
                               <Check className="w-3 h-3 stroke-[3]" />
                             </span>
                           )}
@@ -738,7 +738,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   <label className="block text-xs font-bold text-[var(--color-text)]">
                     Set a Notes PIN (Optional)
                   </label>
-                  <span className="text-[11px] text-[var(--color-muted)]">4 digits</span>
+                  <span className="text-[12px] text-[var(--color-muted)]">4 digits</span>
                 </div>
                 <div className="relative">
                   <input
@@ -758,7 +758,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   />
                   <Lock className="w-4 h-4 text-[var(--color-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--color-muted)] leading-tight">
+                <p className="mt-1 text-[12px] text-[var(--color-muted)] leading-tight">
                   You can also set or change this PIN later when you first open your diary.
                 </p>
                 {pinError && (

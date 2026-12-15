@@ -93,7 +93,7 @@ export const FutureLetterCard: React.FC<{ year: number; showToast?: (m: string) 
           <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
             Letter to future me · {year}
           </h2>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             Write to the person you&apos;ll be in December. It stays sealed until{' '}
             {longDate(`${year}-12-01`)} and opens with your Wrapped.
           </p>
@@ -119,7 +119,7 @@ export const FutureLetterCard: React.FC<{ year: number; showToast?: (m: string) 
       ) : status.isOpen ? (
         status.written ? (
           <div className="space-y-2">
-            <p className="text-[11px] font-bold text-[var(--c-muted)]">
+            <p className="text-[12px] font-bold text-[var(--c-muted)]">
               Written on {longDate(status.writtenOn!)} · {status.wordCount} words
             </p>
             <div className="rounded-[14px] bg-[var(--c-primary-soft)] p-4 text-sm font-semibold text-[var(--c-tertiary)] whitespace-pre-wrap break-words leading-relaxed">
@@ -149,7 +149,7 @@ export const FutureLetterCard: React.FC<{ year: number; showToast?: (m: string) 
             placeholder={`Dear December me,\n\nRight now I'm…\nThis year I hope…\nI'm scared of…\nI want you to remember…`}
             className="w-full min-w-0 rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 py-2 text-sm font-semibold text-[var(--c-tertiary)] resize-y leading-relaxed"
           />
-          <p className="text-[10px] font-bold text-[var(--c-muted)]">
+          <p className="text-[12px] font-bold text-[var(--c-muted)]">
             {countWords(draft)} words · {draft.length}/{MAX_LETTER_LENGTH} characters
           </p>
           {confirming ? (

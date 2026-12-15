@@ -55,6 +55,7 @@
     --color-danger: var(--c-alert);
     --color-danger-hover: #8F2C20;
     --color-warning: #9A4D06;
+    --c-warning-soft: #FCEFD9;
     --color-success: var(--c-secondary);
     --shadow-tint: var(--c-shadow);
   }
@@ -198,6 +199,7 @@
     --color-danger: var(--c-alert);
     --color-danger-hover: #F59387;
     --color-warning: #E89F54;
+    --c-warning-soft: #3A2A14;
     --color-success: var(--c-secondary);
     --shadow-tint: var(--c-shadow);
   }
@@ -356,6 +358,68 @@
   color: var(--c-muted) !important;
 }
 
+/* Status tints (success / warning / alert): the light Tailwind tints stayed light in dark mode,
+   which left chips such as "On pace" unreadable. Map them onto the dark theme's soft tokens. */
+[data-mode="dark"] [class*="bg-emerald-50 "],
+[data-mode="dark"] [class*="bg-emerald-50/"],
+[data-mode="dark"] [class$="bg-emerald-50"],
+[data-mode="dark"] [class*="bg-emerald-100 "],
+[data-mode="dark"] [class*="bg-emerald-100/"],
+[data-mode="dark"] [class$="bg-emerald-100"],
+[data-mode="dark"] [class*="bg-green-50 "],
+[data-mode="dark"] [class*="bg-green-50/"],
+[data-mode="dark"] [class$="bg-green-50"],
+[data-mode="dark"] [class*="bg-green-100 "],
+[data-mode="dark"] [class*="bg-green-100/"],
+[data-mode="dark"] [class$="bg-green-100"] {
+  background-color: var(--c-secondary-soft) !important;
+}
+[data-mode="dark"] [class*="bg-amber-50 "],
+[data-mode="dark"] [class*="bg-amber-50/"],
+[data-mode="dark"] [class$="bg-amber-50"],
+[data-mode="dark"] [class*="bg-amber-100 "],
+[data-mode="dark"] [class*="bg-amber-100/"],
+[data-mode="dark"] [class$="bg-amber-100"],
+[data-mode="dark"] [class*="bg-yellow-50 "],
+[data-mode="dark"] [class*="bg-yellow-50/"],
+[data-mode="dark"] [class$="bg-yellow-50"],
+[data-mode="dark"] [class*="bg-yellow-100 "],
+[data-mode="dark"] [class*="bg-yellow-100/"],
+[data-mode="dark"] [class$="bg-yellow-100"] {
+  background-color: var(--c-warning-soft) !important;
+}
+[data-mode="dark"] [class*="bg-rose-50 "],
+[data-mode="dark"] [class*="bg-rose-50/"],
+[data-mode="dark"] [class$="bg-rose-50"],
+[data-mode="dark"] [class*="bg-rose-100 "],
+[data-mode="dark"] [class*="bg-rose-100/"],
+[data-mode="dark"] [class$="bg-rose-100"],
+[data-mode="dark"] [class*="bg-red-50 "],
+[data-mode="dark"] [class*="bg-red-50/"],
+[data-mode="dark"] [class$="bg-red-50"],
+[data-mode="dark"] [class*="bg-red-100 "],
+[data-mode="dark"] [class*="bg-red-100/"],
+[data-mode="dark"] [class$="bg-red-100"] {
+  background-color: var(--c-alert-soft) !important;
+}
+[data-mode="dark"] [class*="text-emerald-6"],
+[data-mode="dark"] [class*="text-emerald-7"],
+[data-mode="dark"] [class*="text-emerald-8"],
+[data-mode="dark"] [class*="text-emerald-9"] {
+  color: var(--c-secondary) !important;
+}
+[data-mode="dark"] [class*="text-amber-7"],
+[data-mode="dark"] [class*="text-amber-8"],
+[data-mode="dark"] [class*="text-amber-9"] {
+  color: var(--color-warning) !important;
+}
+[data-mode="dark"] [class*="text-rose-6"],
+[data-mode="dark"] [class*="text-rose-7"],
+[data-mode="dark"] [class*="text-rose-8"],
+[data-mode="dark"] [class*="text-rose-9"] {
+  color: var(--c-alert) !important;
+}
+
 [data-mode="dark"] .border-slate-200,
 [data-mode="dark"] .border-slate-100,
 [data-mode="dark"] .border-gray-200 {
@@ -437,6 +501,11 @@ select:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--c-primary-btn);
   outline-offset: 2px;
+}
+
+/* In dark mode the button colour is too dim against the canvas; use the brighter accent. */
+[data-mode="dark"] :is(button, a, input, select, textarea):focus-visible {
+  outline-color: var(--c-primary);
 }
 
 /* Forced Colors Mode (High Contrast) support per Modern Web Guidance */
