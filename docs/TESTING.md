@@ -111,7 +111,7 @@ Runs the web app alone on the Vite dev server in local Demo Mode (`ADR-011`: `VI
 | Command | Matrix |
 |---|---|
 | `npm run test:e2e` | 5 spaces (default tab) × 5 Stitch themes × light + Warm Dark × phone (390×844) + laptop (1440×900) = 100 cells, ~2.5 min |
-| `npm run test:e2e:all-tabs` | Every sub-tab (14 routes) × same matrix = 280 cells |
+| `npm run test:e2e:all-tabs` | Overview + all 14 sub-tabs (15 routes) × same matrix = 300 cells, ~7 min |
 | `npm run audit:colors` | Static list of `bg-white`, raw gray and hex colours in `apps/web/src`, marking which the dark-mode bridge in `index.css` already remaps |
 
 Each cell saves a full-page screenshot and runs axe with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`. Critical/serious findings fail the cell (soft assertion, so every cell still runs). In Warm Dark Mode it also lists surfaces that still paint near-white (report only). Output:
