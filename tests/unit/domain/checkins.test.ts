@@ -8,8 +8,8 @@ import {
   suggestedCheckinPart,
   summarizeTracker,
   toGridDay,
-} from '../../../src/domain/checkins';
-import { mergeCheckin } from '../../../server/services/checkinStore';
+} from '@chestlist/domain/checkins';
+import { mergeCheckin } from '../../../apps/api/src/services/checkinStore';
 
 const grid = (
   patch: Partial<ReturnType<typeof emptyCheckin>>,

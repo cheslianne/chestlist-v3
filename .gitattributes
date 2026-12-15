@@ -7,4 +7,5 @@ docs/** linguist-documentation
 package-lock.json linguist-generated
 dist/** linguist-generated
 dist-server/** linguist-generated
+apps/*/dist/** linguist-generated
 *.csv linguist-vendored

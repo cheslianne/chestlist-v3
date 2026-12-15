@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sleepMinutesBetween } from '../../../src/domain/energy';
+import { sleepMinutesBetween } from '@chestlist/domain/energy';
 
 describe('sleepMinutesBetween (bedtime + wake-up fill the sleep hours)', () => {
   it('crosses midnight', () => {

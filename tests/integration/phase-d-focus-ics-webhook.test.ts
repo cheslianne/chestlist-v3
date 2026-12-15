@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../../server/app.ts';
-import { loadServerConfig } from '../../server/config.ts';
+import { createApp } from '../../apps/api/src/app.ts';
+import { loadServerConfig } from '../../apps/api/src/config.ts';
 
 function createPhaseDTestApp() {
   const config = loadServerConfig({

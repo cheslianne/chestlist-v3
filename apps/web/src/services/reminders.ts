@@ -1,0 +1,173 @@
+/**
+ * Reminders client (ADR-039): settings, and turning notifications on or off for this
+ * phone or browser (Web Push through the service worker).
+ */
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { isDevDemoModeEnabled } from '../lib/demoMode';
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  normalizeReminderSettings,
+  type ReminderSettings,
+} from '@chestlist/domain/reminders';
+
+export interface RemindersInfo {
+  settings: ReminderSettings;
+  devices: number;
+  publicKey: string | null;
+  /** Demo mode can't receive real notifications. */
+  demo?: boolean;
+}
+
+const DEMO_KEY = 'chestlist_dev_demo_reminders_v1';
+
+async function token(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data } = await supabase.auth.getSession();
+  return data?.session?.access_token ?? null;
+}
+
+async function isDemo(): Promise<boolean> {
+  return isDevDemoModeEnabled() && !(await token());
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const t = await token();
+  const res = await fetch(`/api/v1/reminders${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(t ? { Authorization: `Bearer ${t}` } : {}),
+      ...(init.headers || {}),
+    },
+  });
+  const payload = (await res.json().catch(() => ({}))) as {
+    data?: T;
+    error?: { message?: string } | null;
+  };
+  if (!res.ok || !payload.data) {
+    throw new Error(payload.error?.message || 'Could not reach reminders right now.');
+  }
+  return payload.data;
+}
+
+export async function fetchReminders(): Promise<RemindersInfo> {
+  if (await isDemo()) {
+    let saved: unknown;
+    try {
+      saved = JSON.parse(localStorage.getItem(DEMO_KEY) ?? 'null');
+    } catch {
+      saved = null;
+    }
+    return {
+      settings: saved ? normalizeReminderSettings(saved) : { ...DEFAULT_REMINDER_SETTINGS },
+      devices: 0,
+      publicKey: null,
+      demo: true,
+    };
+  }
+  return api<RemindersInfo>('');
+}
+
+export async function saveReminderSettings(settings: ReminderSettings): Promise<ReminderSettings> {
+  const clean = normalizeReminderSettings(settings);
+  if (await isDemo()) {
+    try {
+      localStorage.setItem(DEMO_KEY, JSON.stringify(clean));
+    } catch {
+      // ignore
+    }
+    return clean;
+  }
+  const res = await api<{ settings: ReminderSettings }>('/settings', {
+    method: 'PUT',
+    body: JSON.stringify(clean),
+  });
+  return res.settings;
+}
+
+/** What this phone/browser supports and has allowed. */
+export type PushSupport = 'unsupported' | 'denied' | 'default' | 'granted';
+
+export function pushSupport(): PushSupport {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window) ||
+    !('Notification' in window)
+  ) {
+    return 'unsupported';
+  }
+  return Notification.permission as PushSupport;
+}
+
+function keyBytes(base64Url: string): Uint8Array {
+  const padded = (base64Url + '='.repeat((4 - (base64Url.length % 4)) % 4))
+    .replace(/-/g, '+')
+    .replace(/_/g, '/');
+  const raw = atob(padded);
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+function deviceLabel(): string {
+  const ua = navigator.userAgent;
+  const model = /Android [\d.]+; ([^;)]+)/.exec(ua)?.[1];
+  if (model) return model.trim().slice(0, 60);
+  if (/iPhone|iPad/.test(ua)) return 'iPhone or iPad';
+  return 'This browser';
+}
+
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  if (!('serviceWorker' in navigator)) return null;
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing) return existing;
+  // Not registered yet (first visit): register now so notifications can be shown.
+  return navigator.serviceWorker.register('/sw.js').catch(() => null);
+}
+
+export async function isThisDeviceOn(): Promise<boolean> {
+  if (pushSupport() !== 'granted') return false;
+  const reg = await registration();
+  return Boolean(await reg?.pushManager.getSubscription());
+}
+
+/** Asks for permission (from a tap) and adds this device. */
+export async function turnOnThisDevice(publicKey: string): Promise<void> {
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    throw new Error(
+      permission === 'denied'
+        ? 'Notifications are blocked for Chestlist. Allow them in your phone settings, then try again.'
+        : 'Chestlist needs permission to send notifications.'
+    );
+  }
+  const reg = await registration();
+  if (!reg) throw new Error('This browser cannot receive Chestlist notifications.');
+  await navigator.serviceWorker.ready;
+  const sub =
+    (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(publicKey) as BufferSource,
+    }));
+  const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+  await api('/subscribe', {
+    method: 'POST',
+    body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys, deviceLabel: deviceLabel() }),
+  });
+}
+
+export async function turnOffThisDevice(): Promise<void> {
+  const reg = await registration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  await api('/unsubscribe', {
+    method: 'POST',
+    body: JSON.stringify({ endpoint: sub.endpoint }),
+  }).catch(() => undefined);
+  await sub.unsubscribe().catch(() => undefined);
+}
+
+export async function sendTestReminder(): Promise<{ devices: number; delivered: number }> {
+  return api('/test', { method: 'POST', body: '{}' });
+}

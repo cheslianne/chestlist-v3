@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
 
 describe('Integration: Health Readiness, OpenAPI 3.1 & Atomic Finance SQL RPCs', () => {
   it('serves /api/health and /api/health/ready in test/in-memory mode', async () => {
@@ -68,9 +68,11 @@ describe('Integration: Health Readiness, OpenAPI 3.1 & Atomic Finance SQL RPCs',
     expect(res.body.paths).toHaveProperty('/api/health/ready');
     expect(res.body.paths).toHaveProperty('/api/v1/notes');
     expect(res.body.paths).toHaveProperty('/api/v1/energy-cycle/dashboard');
+    expect(res.body.paths).toHaveProperty('/api/v1/finances/snapshot');
+    expect(res.body.paths).toHaveProperty('/api/v1/finances/debts/{id}/payments');
   });
 
-  it('enforces ACID, RLS (security invoker), row locks, integer centavos, and overpayment guards in migration 0009', () => {
+  it('enforces ACID, RLS (security invoker), transfer parity, lowercase category keys, idempotency, and overpayment guards in migration 20261215000200', () => {
     const sqlPath = path.resolve(
       process.cwd(),
       'supabase/migrations/20261215000200_atomic_finance_rpcs.sql'
@@ -81,6 +83,12 @@ describe('Integration: Health Readiness, OpenAPI 3.1 & Atomic Finance SQL RPCs',
     expect(sql).toContain('record_goal_deposit_atomic');
     expect(sql).toContain('record_debt_payment_atomic');
     expect(sql).toContain('adjust_account_balance_atomic');
+    expect(sql).toContain('to_account_id');
+    expect(sql).toContain('transaction_id');
+    expect(sql).toContain('external_ref');
+    expect(sql).toContain("at time zone 'Asia/Manila'");
+    expect(sql).toContain("'others'");
+    expect(sql).toContain("'bills'");
     expect(sql).toContain('security invoker');
     expect(sql).toContain('set search_path = public');
     expect(sql).toContain('auth.uid()');

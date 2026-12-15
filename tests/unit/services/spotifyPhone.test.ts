@@ -4,7 +4,7 @@ import {
   pauseSpotifyPlayback,
   pickSpotifyAppDevice,
   playSpotifyClip,
-} from '../../../src/services/spotify';
+} from '../../../apps/web/src/services/spotify';
 
 const phoneUA = 'Mozilla/5.0 (Linux; Android 14; Infinix X6739) Chrome/131 Mobile Safari/537.36';
 

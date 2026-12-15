@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
-import { isEncryptedPayload } from '../../server/services/crypto';
-import type { HuaweiScreenshotExtractor } from '../../server/routes/energyCycle';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
+import { isEncryptedPayload } from '../../apps/api/src/services/crypto';
+import type { HuaweiScreenshotExtractor } from '../../apps/api/src/routes/energyCycle';
 
 const USERS: Record<string, { id: string; email: string }> = {
   'token-user-a': { id: 'user-a', email: 'ches@example.com' },

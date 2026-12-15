@@ -1,15 +1,15 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
 import {
   GoogleCalendarAuthError,
   type GoogleCalendarApiClient,
-} from '../../server/services/googleCalendarApi';
-import { GOOGLE_CALENDAR_SCOPES } from '../../src/domain/googleCalendar';
-import { addCalendarDays, getManilaDateString } from '../../src/domain/dates';
+} from '../../apps/api/src/services/googleCalendarApi';
+import { GOOGLE_CALENDAR_SCOPES } from '@chestlist/domain/googleCalendar';
+import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
 
 const today = getManilaDateString();
 const nextYear = addCalendarDays(today, 150);

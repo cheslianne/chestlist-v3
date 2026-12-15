@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
-import { normalizeGoogleIcalUrl } from '../../server/services/calendarFeed';
-import { addCalendarDays, getManilaDateString } from '../../src/domain/dates';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
+import { normalizeGoogleIcalUrl } from '../../apps/api/src/services/calendarFeed';
+import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
 
 const LINK =
   'https://calendar.google.com/calendar/ical/ches%40gmail.com/private-0123456789abcdef/basic.ics';

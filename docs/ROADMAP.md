@@ -78,8 +78,9 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ## PLATFORM MODERNIZATION (`ADR-043` — Render-Safe Phased Rollout)
 
-- **Phase 1 (COMPLETED ✅):** Compiled ESM server bundle (`dist-server/server.mjs`), Render Blueprint (`render.yaml`) & multi-stage `Dockerfile`, `tsconfig.strict.json` (`strict: true` across `server/`, `src/domain/`, `src/services/`, `tests/`), `/api/health/ready`, `/api/openapi.json`, atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
-- **Phase 2 (QUEUED):** `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`), Express 4 → **Hono** (end-to-end typed RPC `hc<AppType>` + Zod OpenAPI), `/api/v1/finances` backed by the PL/pgSQL RPCs, **TanStack Query** in `apps/web`, full-repo strict TS, and retiring the remaining `src/api.ts` monolith + browser `localStorage` fallback while preserving Render's root build/start contract.
+- **Phase 1 (COMPLETED ✅):** Compiled ESM server bundle, Render Blueprint (`render.yaml`) & multi-stage `Dockerfile`, `tsconfig.strict.json`, `/api/health/ready`, `/api/openapi.json`, atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
+- **Phase 2A (COMPLETED ✅):** Full `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) preserving Render's root build/start contract (`apps/api/dist/server.mjs`), native **Hono** core (`/api/health`, hardened `/api/health/ready`, `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` backed by user-JWT `SECURITY INVOKER` PL/pgSQL RPCs + `InMemoryFinanceStore`), **TanStack Query** (`QueryClientProvider`, `useFinances.ts`), end-to-end typed Hono RPC (`hc<AppType>` via `@chestlist/api/rpc`), and hardened PR #2 SQL/readiness fixes.
+- **Phase 2B (QUEUED):** Incrementally port remaining Express routers onto Hono, switch remaining Finance views from `apps/web/src/api.ts` onto `useFinances.ts`, enable full-repo strict TS on legacy views, and remove `express` & `src/api.ts`.
 
 ---
 

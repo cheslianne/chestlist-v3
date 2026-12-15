@@ -1,7 +1,7 @@
 # AI Coding Agent Instructions (AGENTS.md)
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-15
 
 Mandatory operating instructions for every AI coding agent working in `chestlist-v3`.
 
@@ -11,7 +11,7 @@ Mandatory operating instructions for every AI coding agent working in `chestlist
 
 - **Project:** Chestlist (`chestlist-v3`)
 - **Purpose:** A calm, warm matte minimalist personal finance and life operating system for Filipino students and young professionals (personal-first + close-friends rollout in `chestlist-v3`) organized into **5 cohesive UI Spaces** (`ADR-025`): **Overview** (Unified Home + Week Strip + Sunday Reset + unaccomplished history + Discrete Mode), **Planner** (`Today` unlocked Checklist & Companion + Phase D compact optional Focus Timer · `Calendar` with quiet Finance markers & `.ics` import · `Habits` Growing Tree & Daily Forest · `Goals` 6-Area Life Compass & Word of the Year), **Energy & Cycle** (`Dashboard` unified Sleep + Energy + opt-in Menstrual Cycle + Huawei Smartwatch sync · `Mood & Patterns` + Gemini Day Coach), **Finances** (`Budget` · `Savings` · `Debt & Wallet`), and **Keepsakes** (`Diary 🔒` PIN-locked, separate from Checklist · `Bookshelf` unlocked Phase E monthly photo archive).
-- **Stack:** React 19 + Vite 8 + Tailwind CSS v4 + `@fontsource/poppins` (Bold/ExtraBold) + `shadcn/ui` (Radix) + `Animate UI` (`motion` v12) + `lucide-react` + Express (TypeScript) + Supabase (PostgreSQL + Auth + RLS + Private Storage) + Google Gemini (`@google/genai`).
+- **Stack:** `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) — React 19 + Vite 8 + Tailwind CSS v4 + TanStack Query + Hono RPC (`hc<AppType>`) + `@fontsource/poppins` (Bold/ExtraBold) + `shadcn/ui` (Radix) + `Animate UI` (`motion` v12) + `lucide-react` + Hono v4 (with Express strangler bridge) + Zod v4 + Scalar OpenAPI 3.1 + Supabase (PostgreSQL + Auth + RLS + `SECURITY INVOKER` PL/pgSQL RPCs + Private Storage) + Google Gemini (`@google/genai`).
 
 ---
 
@@ -37,7 +37,7 @@ Before any non-trivial code change, inspect the relevant files inside `/docs`. N
 8. **Server-Side Secrets, Encryption & AI (`ADR-006`, `ADR-018`):** Never expose `GEMINI_API_KEY`, `DIARY_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HUAWEI_CLIENT_SECRET`, or PIN hashes to the browser. Never save raw Huawei screenshots or raw pasted SMS text.
 9. **Bookshelf Media Discipline (`ADR-017`, `R-47`):** Unlocked `Keepsakes → Bookshelf` sub-tab (Phase E), max 5 photos/day, client-compressed WebP (`<= 500 KB`), EXIF GPS stripped, private Storage signed URLs only.
 10. **Manual Accounts Only (`C4`), Truthful Copy (`C2`), No Background Audio (`C6`), Unified `80%/100%` Category Threshold (`ADR-003`), `Asia/Manila` Dates.**
-11. **Do not bloat `src/api.ts`:** Add pure calculators in `src/domain/`, client calls in `src/services/`, and trusted server routes in `server/`.
+11. **Do not bloat `apps/web/src/api.ts`:** Add pure calculators & Zod contracts in `packages/domain/src/`, typed RPC clients & TanStack Query hooks in `apps/web/src/services/` & `apps/web/src/hooks/`, and trusted Hono routes in `apps/api/src/hono/`.
 
 ---
 

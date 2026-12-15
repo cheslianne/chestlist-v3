@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryReminderStore } from '../../server/services/reminderStore';
-import { InMemoryCheckinStore } from '../../server/services/checkinStore';
-import type { PushPayload, PushResult, PushSender } from '../../server/services/pushSender';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryReminderStore } from '../../apps/api/src/services/reminderStore';
+import { InMemoryCheckinStore } from '../../apps/api/src/services/checkinStore';
+import type { PushPayload, PushResult, PushSender } from '../../apps/api/src/services/pushSender';
 
 /** 2026-12-15 is a Tuesday; 2026-12-20 a Sunday. Times are Manila (UTC+8). */
 const manila = (iso: string) => new Date(`${iso}+08:00`);

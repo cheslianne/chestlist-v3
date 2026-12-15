@@ -10,7 +10,7 @@ import {
   parseHuaweiCloudActivities,
   parseHuaweiCloudSamples,
   parseHuaweiHealthExportJson,
-} from '../../../src/domain/huawei';
+} from '@chestlist/domain/huawei';
 
 describe('Domain: Huawei Health Kit Cloud OAuth & Metrics Normalization', () => {
   it('builds Huawei OAuth URL with strictly minimal sleep, step, heart rate, and stress read scopes', () => {

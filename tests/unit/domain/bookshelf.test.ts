@@ -7,8 +7,8 @@ import {
   MAX_MEMORY_PHOTO_BYTES,
   MAX_PHOTOS_PER_DAY,
   validateMemoryPhotoUpload,
-} from '../../../src/domain/bookshelf';
-import type { MemoryBookSummary, MemoryDayRecord } from '../../../src/types';
+} from '@chestlist/domain/bookshelf';
+import type { MemoryBookSummary, MemoryDayRecord } from '@chestlist/domain/types';
 
 describe('bookshelf domain rules (Phase E — ADR-017, R-47)', () => {
   it('enforces max 5 WebP photos/day and 500 KB cap (R-47)', () => {

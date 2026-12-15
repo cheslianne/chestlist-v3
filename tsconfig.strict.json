@@ -6,11 +6,12 @@
     "noEmit": true
   },
   "include": [
-    "server.ts",
-    "server/**/*.ts",
-    "src/domain/**/*.ts",
-    "src/services/**/*.ts",
+    "packages/domain/src/**/*.ts",
+    "apps/api/src/**/*.ts",
+    "apps/web/src/services/**/*.ts",
+    "apps/web/src/lib/rpc.ts",
+    "apps/web/src/lib/queryClient.ts",
     "tests/**/*.ts"
   ],
-  "exclude": ["dist", "dist-server", "node_modules"]
+  "exclude": ["dist", "dist-server", "apps/*/dist", "node_modules"]
 }

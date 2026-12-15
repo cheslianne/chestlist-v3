@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
-import { getManilaDateString, addCalendarDays } from '../../src/domain/dates';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
+import { getManilaDateString, addCalendarDays } from '@chestlist/domain/dates';
 
 function setup() {
   const key = crypto.randomBytes(32).toString('hex');

@@ -8,7 +8,7 @@ import {
   weekdayOf,
   type DomainHabit,
   type DomainHabitLog,
-} from '../../../src/domain/habits';
+} from '@chestlist/domain/habits';
 
 const SUNDAYS_DEC_2026 = ['2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27'];
 

@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { decryptText, encryptText, isEncryptedPayload } from '../../../server/services/crypto';
+import { decryptText, encryptText, isEncryptedPayload } from '../../../apps/api/src/services/crypto';
 import {
   computeFailedPinTransition,
   hashPinScrypt,
   isValidDiaryPin,
   verifyPinScrypt,
-} from '../../../server/services/pin';
+} from '../../../apps/api/src/services/pin';
 
 const TEST_KEY = crypto.randomBytes(32).toString('hex');
 const OTHER_KEY = crypto.randomBytes(32).toString('hex');

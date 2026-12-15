@@ -4,7 +4,7 @@ import {
   classifyCycleDayPhase,
   computeCycleStatus,
   getDiscreteCycleLabel,
-} from '../../../src/domain/cycle';
+} from '@chestlist/domain/cycle';
 
 describe('domain/cycle (R-43, ADR-020, ADR-023)', () => {
   it('classifies all 4 phases cleanly across a standard 28-day / 5-day cycle', () => {

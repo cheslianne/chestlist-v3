@@ -5,7 +5,7 @@ import {
   computeYearGoalDonut,
   type DomainGoal,
   type DomainSubgoal,
-} from '../../../src/domain/goals';
+} from '@chestlist/domain/goals';
 
 describe('domain/goals (6 Areas of Life Compass & Goals)', () => {
   it('computes goal progress and suggested status from sub-goals', () => {

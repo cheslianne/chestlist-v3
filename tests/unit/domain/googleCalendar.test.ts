@@ -5,7 +5,7 @@ import {
   mapGoogleEvents,
   mergeCalendarEvents,
   pickVisibleCalendars,
-} from '../../../src/domain/googleCalendar';
+} from '@chestlist/domain/googleCalendar';
 
 const window = { fromDate: '2026-12-01', toDate: '2027-12-31' };
 const primary = { id: 'ches@gmail.com', name: 'Ches', color: '#9fe1e7', primary: true };

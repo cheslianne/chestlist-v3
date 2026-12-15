@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { addCalendarDays, getManilaDateString } from '../../src/domain/dates';
-import { computeCravingTotals, normalizeProofUrl } from '../../src/domain/achievementsCravings';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
+import { computeCravingTotals, normalizeProofUrl } from '@chestlist/domain/achievementsCravings';
 
 function setup() {
   const key = crypto.randomBytes(32).toString('hex');

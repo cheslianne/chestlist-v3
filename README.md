@@ -24,19 +24,28 @@ Chestlist brings **money, time, habits, energy/sleep/cycle rhythm, long-term goa
 
 ---
 
-## System Architecture
+## Monorepo & System Architecture
+
+```text
+chestlist-v3/
+├── packages/domain/   # @chestlist/domain — Pure zero-I/O TS calculators, types & shared Zod contracts (strict: true)
+├── apps/api/          # @chestlist/api    — Hono + Zod typed RPC (/api/v1/finances, /api/docs, /api/health/ready) + BFF routers -> dist/server.mjs
+├── apps/web/          # @chestlist/web    — React 19 + Vite 8 + Tailwind v4 + TanStack Query + Hono hc<AppType> SPA
+├── supabase/          # Versioned PostgreSQL 15+ migrations, strict RLS policies & SECURITY INVOKER PL/pgSQL ACID RPCs
+└── tests/             # 42+ unit suites + 25 integration suites (Hono app.request & Supertest)
+```
 
 ```mermaid
 flowchart TD
     User["User (Desktop 1440 / Tablet 834 / Mobile 390)"]
-    SPA["React 19 + Vite 8 + Tailwind v4 SPA\n(5 Stitch Themes · Light + Warm Dark · Bold Poppins)"]
-    API["Node.js 22 Compiled TypeScript BFF / API\n(JWT Verify · Zod · Rate Limits · Helmet CSP · OpenAPI)"]
-    Domain["Pure Zero-I/O Domain Engine (src/domain/*)\nInteger Centavos · Cycle · Energy · Habits · ICS · Songs"]
+    SPA["@chestlist/web — React 19 + Vite 8 + Tailwind v4 + TanStack Query\n(5 Stitch Themes · Light + Warm Dark · Typed Hono hc<AppType> RPC)"]
+    API["@chestlist/api — Node.js 22 Hono + BFF Server (apps/api/dist/server.mjs)\n(JWT Verify · Zod · Rate Limits · Helmet CSP · OpenAPI 3.1 · Scalar /api/docs)"]
+    Domain["@chestlist/domain — Pure Zero-I/O TypeScript Core\nInteger Centavos · Cycle · Energy · Habits · ICS · Songs · Zod Contracts"]
     SupaAuth["Supabase Auth (Email, Google, Apple)"]
-    SupaDB["Supabase PostgreSQL 15+\n39 Tables · Strict Per-User RLS · Atomic PL/pgSQL RPCs"]
+    SupaDB["Supabase PostgreSQL 15+\nStrict Per-User RLS · SECURITY INVOKER PL/pgSQL ACID RPCs"]
     SupaStore["Supabase Private Storage\n(memories / exports / vision · Expiring Signed URLs)"]
-    Gemini["Google Gemini API\n(Categorize · Mood · Huawei Vision · Day Coach · Songs)"]
-    Huawei["Huawei Health Kit Cloud REST API (OAuth 2.0)"]
+    Gemini["AI Providers (Groq / Google Gemini)\n(Categorize · Mood · Huawei Vision · Day Coach · Songs)"]
+    Huawei["Huawei Health Kit & Google Calendar APIs"]
     Music["Music Catalog Adapters\n(iTunes · Deezer · LRCLIB · Spotify PKCE)"]
 
     User --> SPA
@@ -44,7 +53,7 @@ flowchart TD
     SPA -->|"Same-Origin /api/v1/* + HttpOnly Unlock Cookie"| API
     SPA --> Domain
     API --> Domain
-    API -->|"Service Role + Verified JWT + PL/pgSQL RPCs"| SupaDB
+    API -->|"User-JWT RLS RPCs & Service Role"| SupaDB
     API -->|"Signed Upload / Read URLs"| SupaStore
     API -->|"Server-Only Secrets"| Gemini
     API -->|"AES-256-GCM Encrypted OAuth Tokens"| Huawei
@@ -57,12 +66,12 @@ flowchart TD
 
 | Layer | Technologies | Engineering Purpose |
 |---|---|---|
-| **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 5-space SPA with 5 Stitch Light + 5 Warm Dark themes, WCAG 2.1 AA contrast tokens, client `<canvas>` WebP compression & EXIF GPS stripping |
-| **Domain Core** | Pure TypeScript (`src/domain/*`, 21 modules), ESLint import boundary guard | 100% pure zero-I/O calculators for PHP integer centavos, weekly rollovers (`Asia/Manila`), cycle phases, habit streaks, `.ics` parsing, and song matching |
-| **Backend / BFF** | Node.js 22, TypeScript (`esbuild` compiled `dist-server/server.mjs`), Express, Zod 4, Helmet CSP, `express-rate-limit`, OpenAPI 3.1 (`/api/openapi.json`) | Same-origin BFF isolating all server-only secrets, JWT verification, Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, Huawei OAuth, Spotify PKCE bridge, and `/api/health/ready` |
-| **Database & Storage** | Supabase PostgreSQL 15+, 39 tables, 9 versioned SQL migrations, PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic multi-table ledger RPCs with `FOR UPDATE` locks |
-| **AI & Integrations** | Google Gemini (`@google/genai`), Apple iTunes / Deezer / LRCLIB, Spotify Web Playback SDK (PKCE), Huawei Health Kit Cloud API | Structured JSON outputs with hedged model fallback, RAM-only Huawei screenshot extraction, and non-medical pattern coaching |
-| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, Strict TypeScript (`tsconfig.strict.json`), GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 20 unit test suites + integration security & isolation suites, strict core typecheck, production build gate |
+| **Monorepo** | `npm workspaces` (`@chestlist/domain`, `@chestlist/api`, `@chestlist/web`), Strict TypeScript (`tsconfig.strict.json`) | Physical dependency boundaries between pure domain logic, backend secrets, and browser UI |
+| **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, **TanStack Query**, **Hono Typed RPC (`hc<AppType>`)**, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 5-space SPA with 5 Stitch Light + 5 Warm Dark themes, WCAG 2.1 AA contrast tokens, PWA support, and EXIF-stripping WebP compression |
+| **Domain Core** | Pure TypeScript (`packages/domain/src/*`), Zod 4 schemas, ESLint import boundary guard | 100% pure zero-I/O calculators for PHP integer centavos, weekly rollovers (`Asia/Manila`), cycle phases, habit streaks, `.ics` parsing, and shared API contracts |
+| **Backend / BFF** | Node.js 22, **Hono (`@hono/node-server`, `@hono/zod-validator`)**, Express strangler bridge, `esbuild` bundle (`apps/api/dist/server.mjs`), Helmet CSP, `express-rate-limit`, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Same-origin BFF isolating all server-only secrets, JWT verification, ACID `/api/v1/finances` RPCs, Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges, Web Push, and `/api/health/ready` |
+| **Database & Storage** | Supabase PostgreSQL 15+, 24 versioned SQL migrations, `SECURITY INVOKER` PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic ledger transfers & overpayment-guarded debt payments (`FOR UPDATE` locks) |
+| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 67 test suites (320+ automated tests), strict core typecheck, production build gate |
 
 ---
 
@@ -111,7 +120,10 @@ Chestlist deploys as a **single same-origin Node 22 service** (serving both the 
 - **Render (Native Node or Blueprint):** Use [`render.yaml`](render.yaml) or configure Build Command `npm ci && npm run build`, Start Command `npm start`, and Health Check Path `/api/health/ready`.
 - **Docker:**
   ```bash
-  docker build -t chestlist .
+  docker build \
+    --build-arg VITE_SUPABASE_URL="https://your-project-ref.supabase.co" \
+    --build-arg VITE_SUPABASE_ANON_KEY="your-supabase-anon-key" \
+    -t chestlist .
   docker run -p 3000:3000 --env-file .env.production chestlist
   ```
 

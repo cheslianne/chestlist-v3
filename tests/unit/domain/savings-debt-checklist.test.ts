@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { computeSavingsProgress } from '../../../src/domain/savings';
-import { computeDebtStatus, validateDebtPaymentAmount } from '../../../src/domain/debt';
-import { computeChecklistProgress } from '../../../src/domain/checklist';
+import { computeSavingsProgress } from '@chestlist/domain/savings';
+import { computeDebtStatus, validateDebtPaymentAmount } from '@chestlist/domain/debt';
+import { computeChecklistProgress } from '@chestlist/domain/checklist';
 
 describe('src/domain/savings (R-12 to R-16)', () => {
   it('computes dynamic required daily/weekly pace and off-pace detection', () => {
