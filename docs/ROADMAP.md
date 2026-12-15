@@ -1,7 +1,7 @@
 # Roadmap
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-15
 
 Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in **DEFERRED** and **NOT PLANNED** MUST NOT be built unless explicitly promoted by the user.
 
@@ -76,11 +76,48 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 
 ---
 
+## NOW — Launch Plan for January 1, 2027
+
+Ches starts using Chestlist daily on **January 1, 2027**; everything below "Needed by January 1" must be done by **December 31, 2026**. The launch is the installable web app; the React Native (Expo) phone app moves to 2027.
+
+### Done (live)
+- Daily morning/night check-ins, year grids (Energy & Cycle → Trackers) and the shared check-in streak (`ADR-030`).
+- Focus timer labels, Achievements, Cravings (`ADR-031`); Cravings linked to expenses (`ADR-042`).
+- Yearly goals + Letter to future me (`ADR-032`).
+- Installable web app with shortcuts and offline check-ins (`ADR-037`); push reminders (`ADR-039`); first-use setup (`ADR-040`); habit pick days (`ADR-041`).
+- Google Calendar via Google sign-in (`ADR-029`), with calendars read in parallel.
+- Pages have their own URLs (`ADR-044`); faster first load (parallel reads, Overview shows before Planner data).
+
+### Needed by January 1
+| When | What | Status |
+|---|---|---|
+| Dec 16–18 | Pick the redesign direction (`claude/REDESIGN_BRIEF.md`) | **Not decided yet** — the latest canvas tries a glow look that differs from the brief's "avoid" list (glass/blur, glowing orbs); decide before Dec 19 |
+| Dec 19–23 | Apply the chosen design space by space (phone first, laptop wider) | Waiting on the direction |
+| Dec 21 | Ches's original mood icons (11 colours) | To do |
+| Dec 24 | Full check (desktop + phone, light + dark, accessibility) | To do |
+| Dec 26–30 | Real-account test week | To do |
+| Dec 31 | Backup and launch check | To do |
+| Anytime | Huawei Health Kit automatic sleep sync (`ADR-018`) | Waiting on Huawei developer identity verification |
+| Optional | Photo analyzer for the Bookshelf | Optional for Jan 1 |
+
+### During 2027 (data collects from January 1 anyway)
+- **Chestlist Wrapped** and extras — must be ready before **December 1, 2027**.
+- Insights / patterns and the monthly mini-Wrapped (need a few weeks of data first).
+- React Native (Expo) phone app; automatic screen time there.
+- On this day, positive jar, Chesty reacts; Career module (2027–2028).
+
+### Considered and not needed before launch
+- A second backend language (e.g. a Python insights service): insights are a 2027 item, and a second service adds hosting cost to the ₱0 setup. Revisit with the insights work.
+
+---
+
 ## PLATFORM MODERNIZATION (`ADR-043` — Render-Safe Phased Rollout)
 
 - **Phase 1 (COMPLETED ✅):** Compiled ESM server bundle, Render Blueprint (`render.yaml`) & multi-stage `Dockerfile`, `tsconfig.strict.json`, `/api/health/ready`, `/api/openapi.json`, atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
 - **Phase 2A (COMPLETED ✅):** Full `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) preserving Render's root build/start contract (`apps/api/dist/server.mjs`), native **Hono** core (`/api/health`, hardened `/api/health/ready`, `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` backed by user-JWT `SECURITY INVOKER` PL/pgSQL RPCs + `InMemoryFinanceStore`), **TanStack Query** (`QueryClientProvider`, `useFinances.ts`), end-to-end typed Hono RPC (`hc<AppType>` via `@chestlist/api/rpc`), and hardened PR #2 SQL/readiness fixes.
-- **Phase 2B (QUEUED):** Incrementally port remaining Express routers onto Hono, switch remaining Finance views from `apps/web/src/api.ts` onto `useFinances.ts`, enable full-repo strict TS on legacy views, and remove `express` & `src/api.ts`.
+- **Phase 2B (COMPLETED ✅):** Migrated 6 additional Express routers (`companion`, `extras`, `reminders`, `habits`, `compass`, `checkins`) onto native Hono v4 with shared auth/validation/`64 KB` bodyLimit middleware and retired 7 legacy Express files; wired live Finance mutations through typed Hono `/api/v1/finances/*` RPCs (with `501 RPC_NOT_DEPLOYED` pre-migration fallback) + TanStack Query cache sync/logout wipe; upgraded `companion`, `extras`, and `reminders` web services to `hc<AppType>` RPC; extracted pure `debtChannels.ts` and `smsParser.ts` from `apps/web/src/api.ts` into `@chestlist/domain`.
+- **Phase 2C (COMPLETED ✅):** Migrated all remaining 7 Express routers (`notes`, `bookshelf`, `spotifyAuth`, `huawei`, `planner`, `energyCycle`, `ai`) onto native Hono v4, replaced `helmet`, `cors`, `cookie-parser`, and `express-rate-limit` with native Hono middleware, rewrote `apps/api/src/server.ts` on native Node HTTP + Hono, deleted all 11 legacy Express route/middleware files, and uninstalled Express (66 packages removed).
+- **Phase 3 (OPTIONAL FOLLOW-UP):** Finish decomposing remaining legacy client queries in `apps/web/src/api.ts` into modular TanStack Query hooks and enable full-repo `strict: true` across legacy React views.
 
 ---
 
@@ -91,7 +128,7 @@ Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in 
 - WebAuthn passkeys for sign-in & Diary unlock.
 - Debt Snowball vs. Avalanche payoff comparator.
 - Configurable pay-cycle budgets (15th/30th) alongside weekly mode.
-- Installable PWA with Web Push notifications.
+- ~~Installable PWA with Web Push notifications.~~ Shipped (`ADR-037`, `ADR-039`).
 
 ---
 

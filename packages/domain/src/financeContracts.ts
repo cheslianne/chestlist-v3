@@ -15,6 +15,12 @@ export const positiveCentavosSchema = z
   .positive('Amount must be greater than zero centavos.')
   .max(999_999_999_999, 'Amount exceeds supported range.');
 
+export const nonNegativeCentavosSchema = z
+  .number()
+  .int('Amount must be integer centavos.')
+  .min(0, 'Amount cannot be negative.')
+  .max(999_999_999_999, 'Amount exceeds supported range.');
+
 export const signedCentavosSchema = z
   .number()
   .int('Amount must be integer centavos.')
@@ -69,7 +75,7 @@ export const createTransactionInputSchema = z.object({
 });
 
 export const updateWeeklyBudgetInputSchema = z.object({
-  weeklyBudgetCentavos: positiveCentavosSchema,
+  weeklyBudgetCentavos: nonNegativeCentavosSchema,
 });
 
 export const createSavingsGoalInputSchema = z.object({

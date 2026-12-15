@@ -9,15 +9,16 @@
 
 Chestlist is a single-repository `npm workspaces` full-stack monorepo (`packages/domain`, `apps/api`, `apps/web`) uniting **Personal Finance** and **Life OS** modules across three clean tiers:
 1. **React 19 Single-Page Application (`apps/web`)** with Tailwind CSS v4, **TanStack Query** + end-to-end typed **Hono RPC (`hc<AppType>`)**, **5 Stitch UI Kit Light Themes** (`Sand & Terracotta` default; Warm Dark Mode), **Bold/ExtraBold Poppins** (`@fontsource/poppins`), **`shadcn/ui` + `Animate UI`** primitives, collapsible Left Vertical Sidebar (`5` cohesive UI Spaces) + Mobile Floating 5-Icon Capsule Dock, and Horizontal Module Sub-Tabs (`ADR-025`, `ADR-043`).
-2. **Hono v4 + Express Strangler TypeScript Server (`apps/api`)** serving the built SPA on the same origin (required for `HttpOnly` Diary cookies on Render) and owning all server-only operations:
-   - **Hono v4 Core (`apps/api/src/hono/`):** `/api/health`, `/api/health/ready`, `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` endpoints backed by shared Zod contracts (`@chestlist/domain/financeContracts`) and atomic PostgreSQL RPCs.
-   - **Legacy Express Routers (strangler bridge):** remaining `/api/v1/*` modules being migrated incrementally to Hono (`ADR-043`):
-     - Google Gemini / Groq AI (expense categorization, diary mood analysis, Huawei Health screenshot Vision extraction, energy-based daily planning, 14–60 day pattern insights).
-     - Diary PIN verification (Argon2id/scrypt) & AES-256-GCM field-level encryption for diary entries and sensitive cycle notes.
-     - Music catalog adapter (Deezer + Spotify Search verification).
-     - OTP-stripping SMS/CSV import parsing.
-     - Progressive Huawei Smartwatch sync (Vision screenshot → Webhook → Huawei Health Kit Cloud REST API OAuth 2.0) & Google Calendar OAuth sync.
-     - Signed private Supabase Storage upload/download URLs (Bookshelf photos, Exports, Calm Reset snapshots).
+2. **100% Native Hono v4 TypeScript Server (`apps/api`, zero Express)** serving the built SPA on the same origin (required for `HttpOnly` Diary cookies on Render) via native Node 22 HTTP + `@hono/node-server` and owning all server-only operations:
+   - **Core Ops & Docs (`apps/api/src/hono/app.ts`):** `/api/health`, `/api/health/ready`, `/api/openapi.json`, Scalar `/api/docs`, native security headers/CSP/CORS (`hono/security.ts`), Render proxy-aware RFC draft-7 rate limiting (`hono/rateLimit.ts`), and adaptive body limits (`64 KB` default, `1.5 MB` Bookshelf/ICS, `5 MB` Huawei screenshot/export JSON).
+   - **All 14 Domain Routers (`apps/api/src/hono/routes/`):**
+     - **Finances** (`/api/v1/finances/*` backed by `@chestlist/domain/financeContracts` + atomic PL/pgSQL RPCs).
+     - **Companion, Habits, Compass/Vision, Daily Check-ins, Achievements/Cravings/Sealed Letters, Reminders** (Web Push + `X-Cron-Token`).
+     - **Diary Notes** (`/api/v1/notes/*`: scrypt PIN, 5-attempt escalating lockout, 10-minute sliding `HttpOnly` cookie via `hono/cookie`, AES-256-GCM encryption).
+     - **Bookshelf** (`/api/v1/bookshelf/*`: WebP magic-byte verification, 5 photos/day cap, private Supabase Storage signed URLs).
+     - **Planner & Google Calendar** (`/api/v1/planner/*`, `/api/v1/tasks`, `/api/v1/projects`, `/api/v1/reviews/*`, `.ics` import, Google Calendar OAuth/iCal).
+     - **Energy & Cycle + Huawei Cloud** (`/api/v1/energy-cycle/*`, `/api/v1/integrations/huawei/*`: sleep/cycle/fitness, RAM-only Vision screenshot, MacroDroid/Tasker webhook, Huawei Health Kit OAuth 2.0).
+     - **AI & Music Bridges** (`/api/v1/ai/*` + legacy `/api/*` aliases + `/api/spotify/*` PKCE OAuth bridge: Groq/Gemini categorization, mood analysis, song recommendations, iTunes/Deezer/LRCLIB adapters).
 3. **Pure Shared Domain Package (`packages/domain`, `@chestlist/domain`)** holding 100% pure integer-centavo calculators, domain types, and Zod contracts with zero React, DOM, Supabase, or HTTP server imports (enforced by ESLint).
 4. **Supabase Managed Platform** providing PostgreSQL 15+ with strict per-user Row-Level Security (RLS), Supabase Auth, `SECURITY INVOKER` atomic PL/pgSQL RPCs, and private Object Storage buckets (`exports`, `memories`, `vision`).
 
@@ -25,10 +26,10 @@ Chestlist is a single-repository `npm workspaces` full-stack monorepo (`packages
 
 ## 2. Architecture Pattern
 
-**Pattern:** Workspace-Separated Full-Stack Monolith (`packages/domain` + `apps/web` React SPA + `apps/api` Hono/Express BFF + Managed Supabase Postgres/Auth/RLS/Storage, deployed as one Render service)
+**Pattern:** Workspace-Separated Full-Stack Monolith (`packages/domain` + `apps/web` React SPA + `apps/api` 100% Hono v4 BFF + Managed Supabase Postgres/Auth/RLS/Storage, deployed as one Render service)
 
 **Reason:**
-- One TypeScript language with compile-time RPC contracts (`@chestlist/api/rpc`) and shared Zod schemas (`@chestlist/domain/financeContracts`) across web, domain math, and API.
+- One TypeScript language with compile-time RPC contracts (`@chestlist/api/rpc`), repository-wide `strictNullChecks`, and shared Zod schemas (`@chestlist/domain/financeContracts`) across web, domain math, and API.
 - Strict server isolation for secrets (`GEMINI_API_KEY`, `DIARY_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HUAWEI_CLIENT_SECRET`, `HEALTH_TOKEN_ENCRYPTION_KEY`).
 - Database-enforced tenant isolation via PostgreSQL RLS and `SECURITY INVOKER` PL/pgSQL RPCs as defense-in-depth alongside API JWT verification.
 - Single same-origin Render deployment (`npm ci && npm run build` → `node apps/api/dist/server.mjs`) keeps `HttpOnly` Diary unlock cookies and deployment ops simple.
@@ -42,12 +43,12 @@ Chestlist is a single-repository `npm workspaces` full-stack monorepo (`packages
 | Monorepo | `npm workspaces` (`packages/domain`, `apps/api`, `apps/web`) | Strict compile-time & ESLint boundaries with zero extra build tooling required on Render |
 | Frontend (`apps/web`) | React `19`, Vite `8`, TypeScript, Tailwind CSS v4, `@tanstack/react-query`, `hono/client` (`hc<AppType>`), `@fontsource/poppins` | Warm matte minimalist SPA, typed RPC + query cache, 5 Stitch Themes, client WebP photo compression + EXIF strip |
 | UI Primitives & Motion | `shadcn/ui` (Radix UI), **`Animate UI`** (`motion` `^12.23.24`), `lucide-react` | Accessible Radix dialogs/tabs/controls, smooth gliding spring indicators, circular Stitch medallions, original SVGs, reduced-motion safe animations |
-| Backend Runtime (`apps/api`) | Node.js 22 + **Hono v4** (`@hono/node-server`, `@hono/zod-validator`) + Express strangler + `esbuild` (`apps/api/dist/server.mjs`) | Typed API routes, OpenAPI 3.1 + Scalar `/api/docs`, middleware (`authJwt`, `notesUnlock`, `helmet`, `cors`, `express-rate-limit`), `zod` v4 validation |
+| Backend Runtime (`apps/api`) | Node.js 22 + **100% Hono v4** (`@hono/node-server`, `@hono/zod-validator`, `hono/cookie`, `hono/body-limit`) + `esbuild` (`apps/api/dist/server.mjs`) | Typed API routes, OpenAPI 3.1 + Scalar `/api/docs`, native Hono middleware (`auth`, `notesUnlock`, CSP/CORS `security`, draft-7 `rateLimit`, adaptive `bodyLimit`), `zod` v4 validation |
 | Database & Auth | Supabase PostgreSQL 15+ (`pgcrypto`) + Supabase Auth | Strict integer centavos (`BIGINT`), per-user RLS, `SECURITY INVOKER` atomic PL/pgSQL RPCs, Email/Google Auth |
 | Storage | Supabase Storage (Private Buckets: `exports`, `memories`, `vision`) | Expiring signed URLs (`15m` exports, `1h` photo display); strict `storage.objects` per-user RLS |
 | AI Services | Google Gemini (`@google/genai`) + Groq fallback | Fast JSON categorization/mood/coach + Vision for Huawei sleep screenshots |
 | Wearable & Calendar Sync | 3-Tier Huawei Adapter (Vision Screenshot → Webhook → OAuth) + Google Calendar OAuth / iCal | Sleep duration/stages/score, resting HR, stress, steps (`ADR-018`), external calendar sync (`ADR-029`) |
-| Music Adapter | Deezer public catalog + Spotify Search API | Provider-agnostic song verification, 30s preview, optional Spotify embed |
+| Music Adapter | Deezer public catalog + iTunes + LRCLIB + Spotify PKCE | Provider-agnostic song verification, 30s preview, synced lyrics, optional Spotify streaming |
 | Scheduling | Supabase `pg_cron` (`keep-render-awake`) + Web Push / Reminders | Render keep-awake & scheduled reminders |
 
 ---
@@ -58,28 +59,28 @@ Chestlist is a single-repository `npm workspaces` full-stack monorepo (`packages
 flowchart TD
     User["User (Desktop 1440 / Tablet 834 / Mobile 390)"]
     SPA["React 19 + Tailwind v4 SPA (5-UI Stitch Shell + Sub-Tabs)"]
-    Express["Express BFF / API Server (Node 22)"]
+    Hono["100% Native Hono v4 BFF / API Server (Node 22)"]
     SupaAuth["Supabase Auth (Email, Google, Apple)"]
     SupaDB["Supabase PostgreSQL + Strict RLS"]
     SupaStore["Supabase Storage (Private: exports, memories, vision)"]
-    Gemini["Google Gemini API (JSON + Vision + Pattern Coach)"]
+    Gemini["Groq & Google Gemini AI (JSON + Vision + Pattern Coach)"]
     Huawei["Huawei Health Kit Cloud REST API (Phase F OAuth)"]
-    Music["Music Adapter (Deezer + Spotify Search)"]
-    Email["Transactional Email"]
-    Cron["Scheduled Jobs (Sunday Reset / Rollover / Reminders / Cleanup)"]
+    Music["Music Adapter (iTunes + Deezer + LRCLIB + Spotify PKCE)"]
+    Email["Web Push & Reminders"]
+    Cron["Scheduled Jobs (Supabase pg_cron Reminders / Keep-Awake)"]
 
     User --> SPA
     SPA -->|"Auth / JWT"| SupaAuth
-    SPA -->|"JWT + Unlock Cookie (/api/v1/*)"| Express
+    SPA -->|"JWT + Unlock Cookie (/api/v1/*)"| Hono
     SPA -->|"Signed URL Direct Upload (WebP, EXIF-stripped)"| SupaStore
     SPA -->|"RLS-Protected Reads"| SupaDB
-    Express -->|"JWT Verify & Service Role"| SupaDB
-    Express -->|"Mint Signed URLs"| SupaStore
-    Express -->|"Categorize / Mood / Vision / Day Coach / Patterns"| Gemini
-    Express -->|"OAuth 2.0 Sleep/HR/Stress Pull"| Huawei
-    Express -->|"Catalog Lookup & Verification"| Music
-    Express -->|"Opt-in Reminders & Recaps"| Email
-    Cron -->|"X-Jobs-Secret"| Express
+    Hono -->|"JWT Verify & Service Role"| SupaDB
+    Hono -->|"Mint Signed URLs"| SupaStore
+    Hono -->|"Categorize / Mood / Vision / Day Coach / Patterns"| Gemini
+    Hono -->|"OAuth 2.0 Sleep/HR/Stress Pull"| Huawei
+    Hono -->|"Catalog Lookup & Verification"| Music
+    Hono -->|"Opt-in Web Push Reminders"| Email
+    Cron -->|"X-Cron-Token"| Hono
 ```
 
 ---
@@ -110,8 +111,9 @@ flowchart TD
 
 ### Flow E — Sign-In Data Load
 1. `api.getSession()` → `loadUserData` starts every Supabase table read at once (accounts, transactions, goals, deposits, debts, payments, checklist) and then maps them in order; categories still resolve first so expenses map correctly. The reads used to run one section after another, adding a round trip to Sydney for each.
-2. `reloadData` starts the Planner/Energy, Habits, Goals and Chesty reloads together with the finance reads. During the first load only, a repeated reload of the same data shares the request already running (sign-in used to fetch each of these twice); later reloads always fetch fresh.
+2. `reloadData` starts the Planner/Energy, Habits, Goals and Chesty reloads together with the finance reads. On the first load the page shows as soon as the finance reads finish; those cards say "Loading…" until their data arrives. Reloads after a save still wait for everything. During the first load only, a repeated reload of the same data shares the request already running (sign-in used to fetch each of these twice); later reloads always fetch fresh.
 3. The keep-awake pg_cron job (`20261213000100`) pings `/api/health` every 10 minutes, so slow first loads come from the reads above, not from Render sleeping.
+4. Google Calendar sync (`fetchGoogleCalendarSnapshot`) reads up to 6 calendars at a time and merges them in calendar order (primary first). Read one by one, 25 calendars took 6–12 s, and `/planner/dashboard` waits up to 5 s for a stale feed to refresh.
 
 ---
 

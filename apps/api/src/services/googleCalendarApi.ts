@@ -24,6 +24,26 @@ const SYNC_FUTURE_DAYS = 400; // birthdays and holidays a year ahead
 const MAX_CALENDARS = 25;
 const MAX_PAGES_PER_CALENDAR = 10;
 const MAX_EVENTS_TOTAL = 5000;
+/** Calendars read at the same time. One by one, 25 calendars took 6–12 s and held up Planner. */
+const CALENDAR_FETCH_CONCURRENCY = 6;
+
+/** Runs `work` over `items` with at most `limit` running at once; results keep the input order. */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await work(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 export class GoogleCalendarAuthError extends Error {
   constructor() {
@@ -186,27 +206,48 @@ export async function fetchGoogleCalendarSnapshot(input: {
     MAX_CALENDARS
   );
 
+  // Calendars are read in parallel; pages within one calendar stay in order.
+  const perCalendar = await mapWithConcurrency(
+    calendars,
+    CALENDAR_FETCH_CONCURRENCY,
+    async (calendar) => {
+      const pages: ExternalCalendarEvent[][] = [];
+      let count = 0;
+      let pageToken: string | undefined;
+      try {
+        for (let page = 0; page < MAX_PAGES_PER_CALENDAR; page += 1) {
+          const payload = (await input.client.listEvents(accessToken, calendar.id, {
+            timeMin,
+            timeMax,
+            pageToken,
+          })) as { nextPageToken?: string };
+          const mapped = mapGoogleEvents(calendar, payload, { fromDate, toDate });
+          pages.push(mapped);
+          count += mapped.length;
+          pageToken =
+            typeof payload?.nextPageToken === 'string' ? payload.nextPageToken : undefined;
+          if (!pageToken || count >= MAX_EVENTS_TOTAL) break;
+        }
+        return pages;
+      } catch (err) {
+        if (err instanceof GoogleCalendarAuthError) throw err;
+        return null; // one broken calendar shouldn't hide the others
+      }
+    }
+  );
+
+  // Merge in calendar order (primary first) so duplicates resolve as before.
   const lists: ExternalCalendarEvent[][] = [];
   let total = 0;
   let failedCalendars = 0;
-  for (const calendar of calendars) {
-    let pageToken: string | undefined;
-    try {
-      for (let page = 0; page < MAX_PAGES_PER_CALENDAR; page += 1) {
-        const payload = (await input.client.listEvents(accessToken, calendar.id, {
-          timeMin,
-          timeMax,
-          pageToken,
-        })) as { nextPageToken?: string };
-        const mapped = mapGoogleEvents(calendar, payload, { fromDate, toDate });
-        lists.push(mapped);
-        total += mapped.length;
-        pageToken = typeof payload?.nextPageToken === 'string' ? payload.nextPageToken : undefined;
-        if (!pageToken || total >= MAX_EVENTS_TOTAL) break;
-      }
-    } catch (err) {
-      if (err instanceof GoogleCalendarAuthError) throw err;
-      failedCalendars += 1; // one broken calendar shouldn't hide the others
+  for (const pages of perCalendar) {
+    if (!pages) {
+      failedCalendars += 1;
+      continue;
+    }
+    for (const mapped of pages) {
+      lists.push(mapped);
+      total += mapped.length;
     }
     if (total >= MAX_EVENTS_TOTAL) break;
   }

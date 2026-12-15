@@ -1,4 +1,4 @@
-import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { Hono, type Context } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import {
@@ -12,105 +12,14 @@ import {
   updateWeeklyBudgetInputSchema,
 } from '@chestlist/domain/financeContracts';
 import type { TokenVerifier } from '../../middleware/authJwt.ts';
-import {
-  FinanceDomainError,
-  type FinanceAuthContext,
-  type FinanceStore,
-} from '../../services/financeStore.ts';
+import { FinanceDomainError, type FinanceStore } from '../../services/financeStore.ts';
+import { createHonoAuthMiddleware, zodErrorHook, type HonoAuthEnv } from '../middleware.ts';
 
-export interface HonoFinanceEnv {
-  Variables: {
-    auth: FinanceAuthContext;
-  };
-}
+export type HonoFinanceEnv = HonoAuthEnv;
 
 const uuidParamSchema = z.object({
   id: z.string().uuid('Invalid resource identifier.'),
 });
-
-function createHonoAuthMiddleware(verifyToken: TokenVerifier): MiddlewareHandler<HonoFinanceEnv> {
-  return async (c, next) => {
-    const authHeader = c.req.header('authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return c.json(
-        {
-          data: null,
-          error: { code: 'UNAUTHORIZED', message: 'Please sign in to continue.' },
-        },
-        401
-      );
-    }
-
-    const token = authHeader.slice('Bearer '.length).trim();
-    if (!token) {
-      return c.json(
-        {
-          data: null,
-          error: { code: 'UNAUTHORIZED', message: 'Please sign in to continue.' },
-        },
-        401
-      );
-    }
-
-    try {
-      const user = await verifyToken(token);
-      if (!user) {
-        return c.json(
-          {
-            data: null,
-            error: {
-              code: 'INVALID_SESSION',
-              message: 'Your session expired. Please sign in again.',
-            },
-          },
-          401
-        );
-      }
-
-      c.set('auth', { userId: user.id, accessToken: token });
-      await next();
-    } catch {
-      return c.json(
-        {
-          data: null,
-          error: {
-            code: 'INVALID_SESSION',
-            message: 'Could not verify your session. Please sign in again.',
-          },
-        },
-        401
-      );
-    }
-  };
-}
-
-interface ValidationIssueLike {
-  path: ReadonlyArray<PropertyKey>;
-  message: string;
-}
-
-type ValidationHookResult =
-  | { success: true; data: unknown }
-  | { success: false; error: { issues: ReadonlyArray<ValidationIssueLike> }; data?: unknown };
-
-function zodErrorHook(result: ValidationHookResult, c: Context) {
-  if (!result.success && 'error' in result) {
-    return c.json(
-      {
-        data: null,
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: result.error.issues[0]?.message ?? 'Invalid request payload.',
-          issues: result.error.issues.map((issue) => ({
-            path: issue.path.map((segment) => String(segment)),
-            message: issue.message,
-          })),
-        },
-      },
-      400
-    );
-  }
-}
 
 function parseUuidParam(c: Context) {
   const parsed = uuidParamSchema.safeParse({ id: c.req.param('id') });

@@ -1,16 +1,83 @@
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import type { ServerConfig } from '../config.ts';
 import type { TokenVerifier } from '../middleware/authJwt.ts';
-import type { DatabaseReadinessCheck } from '../routes/health.ts';
 import { buildOpenApiSpec } from '../routes/openapi.ts';
+import type { BookshelfStore } from '../services/bookshelfStore.ts';
+import type { CalendarFeedFetcher, GoogleCalendarApiDeps } from '../services/calendarFeed.ts';
+import type { CheckinStore } from '../services/checkinStore.ts';
+import type { ExtrasStore } from '../services/extrasStore.ts';
 import type { FinanceStore } from '../services/financeStore.ts';
+import type { GrowthStore } from '../services/growthStore.ts';
+import type { LifeStore } from '../services/lifeStore.ts';
+import type { NotesSecurityStore } from '../services/notesStore.ts';
+import type { PhaseFStore } from '../services/phaseFStore.ts';
+import type { PushSender } from '../services/pushSender.ts';
+import type { ReminderStore } from '../services/reminderStore.ts';
+import {
+  createAdaptiveBodyLimitMiddleware,
+  createHonoAuthMiddleware,
+  createNormalizeEmptyJsonMiddleware,
+} from './middleware.ts';
+import { createHonoRateLimiters } from './rateLimit.ts';
+import { createHonoAiRouter } from './routes/ai.ts';
+import { createHonoBookshelfRouter } from './routes/bookshelf.ts';
+import { createHonoCheckinsRouter } from './routes/checkins.ts';
+import { createHonoCompanionRouter } from './routes/companion.ts';
+import { createHonoCompassRouter } from './routes/compass.ts';
+import {
+  createHonoEnergyCycleRouter,
+  type HuaweiScreenshotExtractor,
+} from './routes/energyCycle.ts';
+import { createHonoExtrasRouter } from './routes/extras.ts';
 import { createHonoFinancesRouter } from './routes/finances.ts';
+import { createHonoHabitsRouter } from './routes/habits.ts';
+import { createHonoHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
+import { createHonoNotesRouter, type PasswordVerifier } from './routes/notes.ts';
+import { createHonoPlannerRouter } from './routes/planner.ts';
+import { createHonoRemindersRouter } from './routes/reminders.ts';
+import { createHonoSpotifyAuthRouter } from './routes/spotifyAuth.ts';
+import { createHonoSecurityMiddleware, SCALAR_DOCS_CSP } from './security.ts';
+
+export type DatabaseReadinessCheck = () => Promise<boolean>;
+
+export class AppError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
+    super(message);
+    this.name = 'AppError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
 
 export interface CreateHonoAppOptions {
   config: ServerConfig;
   financeStore: FinanceStore;
+  notesStore: NotesSecurityStore;
+  bookshelfStore: BookshelfStore;
+  phaseFStore: PhaseFStore;
+  extrasStore: ExtrasStore;
+  reminderStore: ReminderStore;
+  pushSender: PushSender;
+  checkinStore: CheckinStore;
+  lifeStore: LifeStore;
+  growthStore: GrowthStore;
   verifyToken: TokenVerifier;
+  verifyPassword?: PasswordVerifier;
   checkDatabase?: DatabaseReadinessCheck;
+  calendarFeedFetcher?: CalendarFeedFetcher;
+  googleCalendarApi?: GoogleCalendarApiDeps | null;
+  huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
+  huaweiCloudClient?: HuaweiCloudClient;
+  remindersNow?: () => Date;
+  nowFn?: () => number;
+  enableRateLimits?: boolean;
+  enforceAiAuth?: boolean;
 }
 
 function createDefaultDatabaseCheck(config: ServerConfig): DatabaseReadinessCheck {
@@ -60,12 +127,104 @@ const SCALAR_DOCS_HTML = `<!doctype html>
 </html>`;
 
 export function createHonoApp(options: CreateHonoAppOptions) {
-  const { config, financeStore, verifyToken } = options;
+  const {
+    config,
+    financeStore,
+    notesStore,
+    bookshelfStore,
+    phaseFStore,
+    extrasStore,
+    reminderStore,
+    pushSender,
+    checkinStore,
+    lifeStore,
+    growthStore,
+    verifyToken,
+    verifyPassword,
+    remindersNow,
+    nowFn,
+  } = options;
   const verifyDb = options.checkDatabase ?? createDefaultDatabaseCheck(config);
   const openApiSpec = buildOpenApiSpec();
-  const financesRouter = createHonoFinancesRouter({ store: financeStore, verifyToken });
 
-  const app = new Hono()
+  const { apiLimiter, aiLimiter, pinLimiter } = createHonoRateLimiters(
+    options.enableRateLimits ?? config.nodeEnv !== 'test',
+    config.isProd
+  );
+
+  const devDemoEnabled = !config.isProd && process.env.VITE_ENABLE_DEMO_MODE === 'true';
+  const shouldProtectAi =
+    options.enforceAiAuth ??
+    (config.isProd || (!devDemoEnabled && Boolean(config.supabaseUrl && config.supabaseAnonKey)));
+
+  const spotifyAuthRouter = createHonoSpotifyAuthRouter(config);
+  const financesRouter = createHonoFinancesRouter({ store: financeStore, verifyToken });
+  const companionRouter = createHonoCompanionRouter({ store: phaseFStore, verifyToken });
+  const extrasRouter = createHonoExtrasRouter({ store: extrasStore, verifyToken });
+  const remindersRouter = createHonoRemindersRouter({
+    store: reminderStore,
+    sender: pushSender,
+    checkinStore,
+    lifeStore,
+    phaseFStore,
+    verifyToken,
+    now: remindersNow,
+  });
+  const habitsRouter = createHonoHabitsRouter({ growthStore, lifeStore, verifyToken });
+  const compassRouter = createHonoCompassRouter({ growthStore, verifyToken });
+  const checkinsRouter = createHonoCheckinsRouter({
+    checkinStore,
+    lifeStore,
+    phaseFStore,
+    growthStore,
+    verifyToken,
+  });
+  const notesRouter = createHonoNotesRouter({
+    config,
+    store: notesStore,
+    verifyToken,
+    pinLimiter,
+    verifyPassword,
+    nowFn,
+  });
+  const bookshelfRouter = createHonoBookshelfRouter({ store: bookshelfStore, verifyToken });
+  const energyCycleRouter = createHonoEnergyCycleRouter({
+    config,
+    store: lifeStore,
+    verifyToken,
+    aiLimiter,
+    huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
+    rewardStore: phaseFStore,
+    checkinStore,
+  });
+  const huaweiRouter = createHonoHuaweiRouter({
+    config,
+    phaseFStore,
+    lifeStore,
+    verifyToken,
+    huaweiClient: options.huaweiCloudClient,
+  });
+  const plannerRouter = createHonoPlannerRouter({
+    store: lifeStore,
+    verifyToken,
+    calendarFetcher: options.calendarFeedFetcher,
+    googleCalendarApi: options.googleCalendarApi,
+    oauthStateSecret: config.healthTokenEncryptionKey,
+    appUrl: config.appUrl,
+  });
+  const aiRouter = createHonoAiRouter({
+    config,
+    aiLimiter,
+    authGuard: shouldProtectAi ? createHonoAuthMiddleware(verifyToken) : undefined,
+  });
+
+  const app = new Hono({ strict: false })
+    .use('*', createHonoSecurityMiddleware(config))
+    // Spotify PKCE OAuth bridge runs before general API rate limiting so handoff polling never exhausts quota
+    .route('/', spotifyAuthRouter)
+    .use('/api/*', apiLimiter)
+    .use('/api/*', createAdaptiveBodyLimitMiddleware())
+    .use('/api/*', createNormalizeEmptyJsonMiddleware())
     .get('/api/health', (c) => {
       return c.json({
         ok: true,
@@ -116,9 +275,71 @@ export function createHonoApp(options: CreateHonoAppOptions) {
       return c.json(openApiSpec);
     })
     .get('/api/docs', (c) => {
+      c.header('Content-Security-Policy', SCALAR_DOCS_CSP);
       return c.html(SCALAR_DOCS_HTML);
     })
-    .route('/api/v1/finances', financesRouter);
+    .route('/api/v1/finances', financesRouter)
+    .route('/api/v1/companion', companionRouter)
+    .route('/api/v1/reminders', remindersRouter)
+    .route('/api/v1/habits', habitsRouter)
+    .route('/api/v1/checkins', checkinsRouter)
+    .route('/api/v1/notes', notesRouter)
+    .route('/api/v1/bookshelf', bookshelfRouter)
+    .route('/api/v1/energy-cycle', energyCycleRouter)
+    .route('/api/v1/integrations/huawei', huaweiRouter)
+    .route('/api/v1/ai', aiRouter)
+    .route('/api/v1', extrasRouter)
+    .route('/api/v1', compassRouter)
+    .route('/api/v1', plannerRouter)
+    // Backwards-compatible legacy mount for /api/categorize-expense, /api/analyze-note, /api/recommend-songs, etc.
+    .route('/api', aiRouter);
+
+  app.onError((err, c) => {
+    if (err instanceof AppError) {
+      return c.json(
+        {
+          data: null,
+          error: {
+            code: err.code,
+            message: err.message,
+            ...(err.details ? { details: err.details } : {}),
+          },
+        },
+        err.status as 400 | 401 | 403 | 404 | 409 | 422 | 423 | 429 | 500 | 502 | 503
+      );
+    }
+
+    if (err instanceof HTTPException) {
+      const status = err.status;
+      return c.json(
+        {
+          data: null,
+          error: {
+            code: status === 400 ? 'INVALID_JSON' : 'REQUEST_ERROR',
+            message: err.message || 'Invalid request.',
+          },
+        },
+        status
+      );
+    }
+
+    // Never log raw secrets, PINs, or diary prose
+    console.error('[Chestlist][ServerError]', {
+      status: 500,
+      name: err instanceof Error ? err.name : 'UnknownError',
+    });
+
+    return c.json(
+      {
+        data: null,
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: 'Something went wrong on our end. Please try again.',
+        },
+      },
+      500
+    );
+  });
 
   return app;
 }

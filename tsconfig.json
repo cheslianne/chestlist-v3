@@ -24,6 +24,7 @@
       "@chestlist/api/*": ["./apps/api/src/*.ts"]
     },
     "allowImportingTsExtensions": true,
+    "strictNullChecks": true,
     "noEmit": true
   },
   "include": [

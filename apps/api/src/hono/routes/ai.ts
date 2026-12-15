@@ -1,7 +1,7 @@
-import { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
-import type { ServerConfig } from '../config.ts';
+import type { ServerConfig } from '../../config.ts';
 import { classifyExpenseLocally } from '@chestlist/domain/categorizer';
 import {
   buildSpotifySearchUrl,
@@ -15,9 +15,10 @@ import { parseLrcLyrics, parsePlainLyrics } from '@chestlist/domain/lyrics';
 import {
   generateJsonWithFallbackProvider,
   isFallbackLlmConfigured,
-} from '../services/llmFallback.ts';
-import { fetchSimilarTracks, fetchTagTopTracks } from '../services/lastfm.ts';
-import { getTrendingPh, type TrendingTrack } from '../services/charts.ts';
+} from '../../services/llmFallback.ts';
+import { fetchSimilarTracks, fetchTagTopTracks } from '../../services/lastfm.ts';
+import { getTrendingPh, type TrendingTrack } from '../../services/charts.ts';
+import { readJsonBodySafe } from '../middleware.ts';
 import {
   buildListeningPool,
   buildTasteSignals,
@@ -203,13 +204,13 @@ function classifyGeminiError(err: unknown): {
   return { status: 502, code: 'server_error', message: 'AI service failed.' };
 }
 
-export function createAiRouter(options: {
+export function createHonoAiRouter(options: {
   config: ServerConfig;
-  aiLimiter: RequestHandler;
-  authGuard?: RequestHandler;
-}): Router {
+  aiLimiter: MiddlewareHandler;
+  authGuard?: MiddlewareHandler;
+}) {
   const { config, aiLimiter, authGuard } = options;
-  const router = Router();
+  const router = new Hono();
 
   let cachedClient: GoogleGenAI | null = null;
   const getAiClient = (): GoogleGenAI | null => {
@@ -232,7 +233,7 @@ export function createAiRouter(options: {
       model: string,
       abortSignal: AbortSignal
     ) => Parameters<GoogleGenAI['models']['generateContent']>[0],
-    res: Response,
+    requestSignal: AbortSignal | undefined,
     opts?: { totalTimeoutMs?: number; hedgeDelayMs?: number }
   ) {
     const totalTimeoutMs = opts?.totalTimeoutMs ?? DEFAULT_TOTAL_TIMEOUT_MS;
@@ -242,7 +243,9 @@ export function createAiRouter(options: {
     const canFallback = secondaryModel !== primaryModel;
 
     type GenResponse = Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
-    type LaunchResult = { ok: true; response: GenResponse; err?: never } | { ok: false; response?: never; err: unknown };
+    type LaunchResult =
+      | { ok: true; response: GenResponse; err?: never }
+      | { ok: false; response?: never; err: unknown };
 
     return new Promise<{ response: GenResponse; model: string }>((resolve, reject) => {
       let settled = false;
@@ -262,7 +265,7 @@ export function createAiRouter(options: {
       const cleanup = () => {
         if (hedgeTimer) clearTimeout(hedgeTimer);
         if (totalTimer) clearTimeout(totalTimer);
-        res.off('close', onClose);
+        requestSignal?.removeEventListener('abort', onAbort);
         for (const ctrl of controllers) {
           if (!ctrl.signal.aborted) ctrl.abort();
         }
@@ -283,15 +286,17 @@ export function createAiRouter(options: {
         reject(err);
       };
 
-      const onClose = () => {
-        if (!res.writableEnded) {
-          clientClosed = true;
-          const closeErr = new Error('Client disconnected');
-          closeErr.name = 'AbortError';
-          finishError(closeErr);
-        }
+      const onAbort = () => {
+        clientClosed = true;
+        const closeErr = new Error('Client disconnected');
+        closeErr.name = 'AbortError';
+        finishError(closeErr);
       };
-      res.on('close', onClose);
+      if (requestSignal?.aborted) {
+        onAbort();
+        return;
+      }
+      requestSignal?.addEventListener('abort', onAbort, { once: true });
 
       totalTimer = setTimeout(() => {
         totalTimedOut = true;
@@ -363,48 +368,69 @@ export function createAiRouter(options: {
     });
   }
 
-  const guards: RequestHandler[] = [aiLimiter];
-  if (authGuard) guards.unshift(authGuard);
-
-  router.post('/categorize-expense', ...guards, async (req: Request, res: Response) => {
-    const startedAt = Date.now();
-    const parsedBody = categorizeBodySchema.safeParse(req.body);
-    if (!parsedBody.success) {
-      res.status(400).json({
-        error: 'bad_request',
-        message: 'Description and categories are required.',
+  const aiGuard: MiddlewareHandler = async (c, next) => {
+    if (authGuard) {
+      let authed = false;
+      const authRes = await authGuard(c, async () => {
+        authed = true;
       });
-      return;
+      if (!authed) return authRes;
+    }
+    return aiLimiter(c, next);
+  };
+
+  router.post('/categorize-expense', aiGuard, async (c) => {
+    const startedAt = Date.now();
+    const rawBody = await readJsonBodySafe(c);
+    const parsedBody = categorizeBodySchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return c.json(
+        {
+          error: 'bad_request',
+          message: 'Description and categories are required.',
+        },
+        400
+      );
     }
 
-    const { description, merchant, amountCentavos, useSubcategories, isRetry, examples, categories } =
-      parsedBody.data;
+    const {
+      description,
+      merchant,
+      amountCentavos,
+      useSubcategories,
+      isRetry,
+      examples,
+      categories,
+    } = parsedBody.data;
 
-    const respondWithLocalFallback = (): boolean => {
+    const buildLocalFallbackResponse = (): Response | null => {
       const localMatch = classifyExpenseLocally({
         description,
         merchant,
         useSubcategories,
         categories,
       });
-      if (!localMatch) return false;
-      res.status(200).json({
-        category: localMatch.categoryKey,
-        category_confidence: localMatch.categoryConfidence,
-        subcategory: localMatch.subcategoryKey,
-        subcategory_confidence: localMatch.subcategoryConfidence,
-        new_subcategory_suggestion: null,
-        source: 'smart_local',
-      });
-      return true;
+      if (!localMatch) return null;
+      return c.json(
+        {
+          category: localMatch.categoryKey,
+          category_confidence: localMatch.categoryConfidence,
+          subcategory: localMatch.subcategoryKey,
+          subcategory_confidence: localMatch.subcategoryConfidence,
+          new_subcategory_suggestion: null,
+          source: 'smart_local',
+        },
+        200
+      );
     };
 
-    const categoryKeys = categories.map((c) => c.key);
+    const categoryKeys = categories.map((cat) => cat.key);
     const categoryListText = categories
-      .map((c) => {
-        if (!useSubcategories || c.subcategories.length === 0) return `- ${c.key} (${c.label})`;
-        const subsText = c.subcategories.map((s) => `${s.key} (${s.label})`).join(', ');
-        return `- ${c.key} (${c.label}): [${subsText}]`;
+      .map((cat) => {
+        if (!useSubcategories || cat.subcategories.length === 0)
+          return `- ${cat.key} (${cat.label})`;
+        const subsText = cat.subcategories.map((s) => `${s.key} (${s.label})`).join(', ');
+        return `- ${cat.key} (${cat.label}): [${subsText}]`;
       })
       .join('\n');
 
@@ -431,17 +457,17 @@ export function createAiRouter(options: {
     }
     const userPrompt = promptParts.join('\n');
 
-    /** Validates any model's JSON against the user's real categories, then responds. */
-    const respondWithModelResult = (
+    /** Validates any model's JSON against the user's real categories, then returns the response. */
+    const buildModelResponse = (
       parsed: Record<string, unknown>,
       source: 'gemini' | 'fallback_ai',
       usedModel: string
-    ): boolean => {
+    ): Response | null => {
       const rawCat = typeof parsed.category === 'string' ? parsed.category.trim() : '';
       const matchedCat =
-        categories.find((c) => c.key.toLowerCase() === rawCat.toLowerCase()) ||
-        categories.find((c) => c.label.toLowerCase() === rawCat.toLowerCase());
-      if (!matchedCat) return false;
+        categories.find((cat) => cat.key.toLowerCase() === rawCat.toLowerCase()) ||
+        categories.find((cat) => cat.label.toLowerCase() === rawCat.toLowerCase());
+      if (!matchedCat) return null;
 
       let validatedSubcategoryKey: string | null = null;
       let subcategoryConfidence = 0;
@@ -466,19 +492,21 @@ export function createAiRouter(options: {
         status: 'ok',
       });
 
-      res.status(200).json({
-        category: matchedCat.key,
-        category_confidence: clampConfidence(parsed.category_confidence),
-        subcategory: validatedSubcategoryKey,
-        subcategory_confidence: subcategoryConfidence,
-        new_subcategory_suggestion: null,
-        source,
-      });
-      return true;
+      return c.json(
+        {
+          category: matchedCat.key,
+          category_confidence: clampConfidence(parsed.category_confidence),
+          subcategory: validatedSubcategoryKey,
+          subcategory_confidence: subcategoryConfidence,
+          new_subcategory_suggestion: null,
+          source,
+        },
+        200
+      );
     };
 
     /** Expense text is not private diary content, so the backup provider may see it. */
-    const tryFallbackProvider = async (): Promise<boolean> => {
+    const tryFallbackProvider = async (): Promise<Response | null> => {
       const fallback = await generateJsonWithFallbackProvider(config.fallbackLlm, {
         system: `${CATEGORIZE_SYSTEM_PROMPT}\nReturn JSON with keys: category (one of: ${categoryKeys.join(', ')}), category_confidence (0-1), subcategory (a subcategory key or null), subcategory_confidence (0-1).`,
         user: userPrompt,
@@ -486,19 +514,23 @@ export function createAiRouter(options: {
         maxTokens: 200,
         timeoutMs: isRetry ? 9000 : 6000,
       });
-      if (!fallback) return false;
-      return respondWithModelResult(fallback.json, 'fallback_ai', fallback.model);
+      if (!fallback) return null;
+      return buildModelResponse(fallback.json, 'fallback_ai', fallback.model);
     };
 
     const ai = getAiClient();
     if (!ai) {
-      if (await tryFallbackProvider()) return;
-      if (respondWithLocalFallback()) return;
-      res.status(503).json({
-        error: 'missing_api_key',
-        message: 'No AI provider is configured on the server.',
-      });
-      return;
+      const fallbackRes = await tryFallbackProvider();
+      if (fallbackRes) return fallbackRes;
+      const localRes = buildLocalFallbackResponse();
+      if (localRes) return localRes;
+      return c.json(
+        {
+          error: 'missing_api_key',
+          message: 'No AI provider is configured on the server.',
+        },
+        503
+      );
     }
 
     const responseSchema = {
@@ -530,7 +562,7 @@ export function createAiRouter(options: {
             },
           };
         },
-        res,
+        c.req.raw.signal,
         {
           totalTimeoutMs: isRetry ? RETRY_TOTAL_TIMEOUT_MS : DEFAULT_TOTAL_TIMEOUT_MS,
           hedgeDelayMs: PRIMARY_HEDGE_DELAY_MS,
@@ -544,44 +576,60 @@ export function createAiRouter(options: {
         parsed = null;
       }
 
-      if (parsed && typeof parsed === 'object' && respondWithModelResult(parsed, 'gemini', usedModel)) {
-        return;
+      if (parsed && typeof parsed === 'object') {
+        const modelRes = buildModelResponse(parsed, 'gemini', usedModel);
+        if (modelRes) return modelRes;
       }
-      if (await tryFallbackProvider()) return;
-      if (respondWithLocalFallback()) return;
-      res.status(200).json({
-        category: null,
-        category_confidence: 0,
-        subcategory: null,
-        subcategory_confidence: 0,
-        new_subcategory_suggestion: null,
-      });
+      const fallbackRes = await tryFallbackProvider();
+      if (fallbackRes) return fallbackRes;
+      const localRes = buildLocalFallbackResponse();
+      if (localRes) return localRes;
+      return c.json(
+        {
+          category: null,
+          category_confidence: 0,
+          subcategory: null,
+          subcategory_confidence: 0,
+          new_subcategory_suggestion: null,
+        },
+        200
+      );
     } catch (err) {
       const classified = classifyGeminiError(err);
-      if (res.headersSent || res.writableEnded) return;
+      if (c.req.raw.signal.aborted) {
+        return c.body(null, 504);
+      }
       console.warn('[Chestlist][AI] Gemini categorize fallback triggered:', {
         code: classified.code,
         status: classified.status,
         primaryModel: config.geminiPrimaryModel,
       });
-      if (await tryFallbackProvider()) return;
-      if (respondWithLocalFallback()) return;
-      res.status(classified.status).json({
-        error: classified.code,
-        message: classified.message,
-      });
+      const fallbackRes = await tryFallbackProvider();
+      if (fallbackRes) return fallbackRes;
+      const localRes = buildLocalFallbackResponse();
+      if (localRes) return localRes;
+      return c.json(
+        {
+          error: classified.code,
+          message: classified.message,
+        },
+        classified.status as 403 | 429 | 502 | 504
+      );
     }
   });
 
-  router.post('/analyze-note', ...guards, async (req: Request, res: Response) => {
+  router.post('/analyze-note', aiGuard, async (c) => {
     const startedAt = Date.now();
-    const parsedBody = analyzeNoteBodySchema.safeParse(req.body);
+    const rawBody = await readJsonBodySafe(c);
+    const parsedBody = analyzeNoteBodySchema.safeParse(rawBody);
     if (!parsedBody.success) {
-      res.status(400).json({
-        error: 'bad_request',
-        message: 'Diary note content is required.',
-      });
-      return;
+      return c.json(
+        {
+          error: 'bad_request',
+          message: 'Diary note content is required.',
+        },
+        400
+      );
     }
 
     const notePrompt = parsedBody.data.personalContext
@@ -590,7 +638,7 @@ export function createAiRouter(options: {
     const analyzeInstruction =
       'Read a short diary entry (English, Tagalog, or Taglish). Return JSON with mood (enum), language, energy (low/medium/high), 1-3 short themes (distinguish warm mutual kilig/affection from heartbreak), and one warm concise reflection sentence.';
 
-    const sendAnalysis = (parsed: Record<string, unknown>, usedModel: string) => {
+    const buildAnalysisResponse = (parsed: Record<string, unknown>, usedModel: string) => {
       console.info('[Chestlist][AI]', {
         feature: 'analyze_note',
         model: usedModel,
@@ -602,15 +650,18 @@ export function createAiRouter(options: {
       const langStr = typeof parsed.language === 'string' ? parsed.language : '';
       const energyStr = typeof parsed.energy === 'string' ? parsed.energy : '';
 
-      res.status(200).json({
-        mood: (ALLOWED_MOODS as readonly string[]).includes(moodStr) ? moodStr : 'Calm',
-        language: ['English', 'Tagalog', 'Taglish'].includes(langStr) ? langStr : 'English',
-        summary: typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 180) : '',
-        energy: ['low', 'medium', 'high'].includes(energyStr) ? energyStr : 'medium',
-        themes: Array.isArray(parsed.themes)
-          ? parsed.themes.filter((t): t is string => typeof t === 'string').slice(0, 3)
-          : [],
-      });
+      return c.json(
+        {
+          mood: (ALLOWED_MOODS as readonly string[]).includes(moodStr) ? moodStr : 'Calm',
+          language: ['English', 'Tagalog', 'Taglish'].includes(langStr) ? langStr : 'English',
+          summary: typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 180) : '',
+          energy: ['low', 'medium', 'high'].includes(energyStr) ? energyStr : 'medium',
+          themes: Array.isArray(parsed.themes)
+            ? parsed.themes.filter((t): t is string => typeof t === 'string').slice(0, 3)
+            : [],
+        },
+        200
+      );
     };
 
     // 1. Groq first: Zero Data Retention account, so it may read the entry.
@@ -623,21 +674,22 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
         maxTokens: 300,
         timeoutMs: 6000,
       });
-      if (res.writableEnded) return;
+      if (c.req.raw.signal.aborted) return c.body(null, 504);
       if (groq && typeof groq.json.mood === 'string') {
-        sendAnalysis(groq.json, `groq:${groq.model}`);
-        return;
+        return buildAnalysisResponse(groq.json, `groq:${groq.model}`);
       }
     }
 
     // 2. Gemini as the backup.
     const ai = getAiClient();
     if (!ai) {
-      res.status(503).json({
-        error: 'missing_api_key',
-        message: 'No AI service is available right now.',
-      });
-      return;
+      return c.json(
+        {
+          error: 'missing_api_key',
+          message: 'No AI service is available right now.',
+        },
+        503
+      );
     }
 
     const analyzeSchema = {
@@ -671,7 +723,7 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
             },
           };
         },
-        res,
+        c.req.raw.signal,
         {
           totalTimeoutMs: 7500,
           hedgeDelayMs: 1800,
@@ -686,14 +738,16 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
       }
 
       if (!parsed || typeof parsed !== 'object') {
-        res.status(502).json({
-          error: 'bad_response',
-          message: 'Invalid JSON returned from AI model.',
-        });
-        return;
+        return c.json(
+          {
+            error: 'bad_response',
+            message: 'Invalid JSON returned from AI model.',
+          },
+          502
+        );
       }
 
-      sendAnalysis(parsed, usedModel);
+      return buildAnalysisResponse(parsed, usedModel);
     } catch (err) {
       const classified = classifyGeminiError(err);
       console.warn('[Chestlist][AI] Gemini analyze-note failed:', {
@@ -701,10 +755,13 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
         status: classified.status,
         primaryModel: config.geminiPrimaryModel,
       });
-      res.status(classified.status).json({
-        error: classified.code,
-        message: classified.message,
-      });
+      return c.json(
+        {
+          error: classified.code,
+          message: classified.message,
+        },
+        classified.status as 403 | 429 | 502 | 504
+      );
     }
   });
 
@@ -864,7 +921,8 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
           artist: String(item.artistName),
           album: String(item.collectionName || 'Single'),
           durationMs: Number(item.trackTimeMillis) || 210000,
-          previewUrl: typeof item.previewUrl === 'string' && item.previewUrl ? item.previewUrl : null,
+          previewUrl:
+            typeof item.previewUrl === 'string' && item.previewUrl ? item.previewUrl : null,
           artworkUrl: typeof item.artworkUrl100 === 'string' ? item.artworkUrl100 : null,
           externalUrl:
             typeof item.trackViewUrl === 'string'
@@ -885,7 +943,10 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
       const url = `https://api.deezer.com/search?limit=${limit}&q=${encodeURIComponent(query)}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
       if (!r.ok) return null;
-      const body = (await r.clone().json().catch(() => null)) as { error?: unknown } | null;
+      const body = (await r
+        .clone()
+        .json()
+        .catch(() => null)) as { error?: unknown } | null;
       if (body && body.error) return null; // Deezer reports quota errors with HTTP 200
       const json = (await r.json()) as {
         data?: Array<{
@@ -908,8 +969,7 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
           album: String(item.album?.title || 'Single'),
           durationMs: (Number(item.duration) || 210) * 1000,
           previewUrl: typeof item.preview === 'string' && item.preview ? item.preview : null,
-          artworkUrl:
-            typeof item.album?.cover_medium === 'string' ? item.album.cover_medium : null,
+          artworkUrl: typeof item.album?.cover_medium === 'string' ? item.album.cover_medium : null,
           externalUrl:
             typeof item.link === 'string'
               ? item.link
@@ -921,9 +981,9 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
   }
 
   function getPrimaryArtist(artist: string): string {
-    return artist
-      .replace(/\s*(?:feat\.?|ft\.?|featuring|with|&|,|x)\s+.*/i, '')
-      .trim() || artist.trim();
+    return (
+      artist.replace(/\s*(?:feat\.?|ft\.?|featuring|with|&|,|x)\s+.*/i, '').trim() || artist.trim()
+    );
   }
 
   /**
@@ -1012,14 +1072,17 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
     return merged;
   }
 
-  router.post('/recommend-songs', ...guards, async (req: Request, res: Response) => {
-    const parsedBody = recommendSongsSchema.safeParse(req.body ?? {});
+  router.post('/recommend-songs', aiGuard, async (c) => {
+    const rawBody = await readJsonBodySafe(c);
+    const parsedBody = recommendSongsSchema.safeParse(rawBody ?? {});
     if (!parsedBody.success) {
-      res.status(400).json({
-        error: 'bad_request',
-        message: 'Invalid song recommendation request.',
-      });
-      return;
+      return c.json(
+        {
+          error: 'bad_request',
+          message: 'Invalid song recommendation request.',
+        },
+        400
+      );
     }
 
     const {
@@ -1060,8 +1123,7 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
     if (cacheKey) {
       const cachedRec = songRecCache.get(cacheKey);
       if (cachedRec && cachedRec.expiresAt > Date.now()) {
-        res.status(200).json(cachedRec.payload);
-        return;
+        return c.json(cachedRec.payload, 200);
       }
     }
 
@@ -1128,7 +1190,11 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
         : []),
     ]);
     const blockedSongKeys = new Set(dislikedSongs.map((d) => songKey(d.title, d.artist)));
-    const listeningPool: PoolTrack[] = buildListeningPool(lastfmPools, blockedSongKeys, blockedTitles);
+    const listeningPool: PoolTrack[] = buildListeningPool(
+      lastfmPools,
+      blockedSongKeys,
+      blockedTitles
+    );
     const trending = trendingAll
       .filter((t) => isWideMix || t.language === 'Global' || t.language === songLanguagePreference)
       .filter(
@@ -1165,7 +1231,8 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
       `Music scope: ${langInstruction}`,
       // Trending songs are NOT offered here: popularity pulled love songs into unrelated entries.
       // They have their own "Trending in PH" tab.
-      listeningTaste && (listeningTaste.topArtists.length > 0 || listeningTaste.topTracks.length > 0)
+      listeningTaste &&
+      (listeningTaste.topArtists.length > 0 || listeningTaste.topTracks.length > 0)
         ? `What this user actually plays on Spotify lately (taste hint, secondary to the entry): artists ${listeningTaste.topArtists
             .slice(0, 10)
             .join(', ')}; songs ${listeningTaste.topTracks
@@ -1190,7 +1257,9 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
         ? `Secondary taste hint (tie-breaker only): ${favoriteArtists.join(', ')}`
         : '',
       favoriteGenres.length > 0 ? `Secondary genre hint: ${favoriteGenres.join(', ')}` : '',
-      favoriteSongs.length > 0 ? `Secondary vibe reference: ${favoriteSongs.slice(0, 10).join('; ')}` : '',
+      favoriteSongs.length > 0
+        ? `Secondary vibe reference: ${favoriteSongs.slice(0, 10).join('; ')}`
+        : '',
       likedSongs.length > 0
         ? `Songs this user loved before (with the mood they were in): ${likedSongs
             .slice(-8)
@@ -1214,7 +1283,12 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       const seen = new Set<string>();
       const out: SongCandidate[] = [];
       for (const raw of rawSongs) {
-        const s = raw as { title?: unknown; artist?: unknown; language?: unknown; whyItFits?: unknown };
+        const s = raw as {
+          title?: unknown;
+          artist?: unknown;
+          language?: unknown;
+          whyItFits?: unknown;
+        };
         if (typeof s?.title !== 'string' || typeof s?.artist !== 'string') continue;
         const title = s.title.trim();
         const artist = s.artist.trim();
@@ -1279,7 +1353,12 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
 
     // 2. Gemini as the backup.
     const ai = getAiClient();
-    if (candidates.length === 0 && !res.writableEnded && ai && (content.trim().length > 0 || mood)) {
+    if (
+      candidates.length === 0 &&
+      !c.req.raw.signal.aborted &&
+      ai &&
+      (content.trim().length > 0 || mood)
+    ) {
       const songRecSchema = {
         type: Type.OBJECT,
         properties: {
@@ -1301,7 +1380,6 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
         required: ['summary', 'songs'],
       };
 
-
       try {
         const { response } = await generateWithTimeoutAndFallback(
           ai,
@@ -1321,7 +1399,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
               },
             };
           },
-          res,
+          c.req.raw.signal,
           // Song knowledge is much better on the main model; give it time before the lite one.
           { totalTimeoutMs: 13000, hedgeDelayMs: 8000 }
         );
@@ -1341,7 +1419,11 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       }
     }
 
-    if (candidates.length === 0 && !res.writableEnded && (summary?.trim() || themes.length > 0 || mood)) {
+    if (
+      candidates.length === 0 &&
+      !c.req.raw.signal.aborted &&
+      (summary?.trim() || themes.length > 0 || mood)
+    ) {
       // 3. Privacy: the generic backup provider only sees mood, themes and the short summary,
       //    never the diary text.
       const fallbackPrompt = [
@@ -1483,13 +1565,14 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
     const payload = {
       songs: finalSongs,
       summary:
-        resolvedSummary || `Real songs hand-picked for your ${mood.toLowerCase()} diary reflection.`,
+        resolvedSummary ||
+        `Real songs hand-picked for your ${mood.toLowerCase()} diary reflection.`,
       source,
       personalized: Boolean(
         (tasteProfile?.favoriteArtists?.length ?? 0) > 0 ||
-          (tasteProfile?.favoriteGenres?.length ?? 0) > 0 ||
-          (tasteProfile?.favoriteSongs?.length ?? 0) > 0 ||
-          likedSongs.length > 0
+        (tasteProfile?.favoriteGenres?.length ?? 0) > 0 ||
+        (tasteProfile?.favoriteSongs?.length ?? 0) > 0 ||
+        likedSongs.length > 0
       ),
     };
 
@@ -1501,10 +1584,10 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       songRecCache.set(cacheKey, { payload, expiresAt: Date.now() + REC_CACHE_TTL_MS });
     }
 
-    res.status(200).json(payload);
+    return c.json(payload, 200);
   });
 
-  router.get('/trending-songs', ...guards, async (_req: Request, res: Response) => {
+  router.get('/trending-songs', aiGuard, async (c) => {
     const tracks = config.nodeEnv === 'test' ? [] : await getTrendingPh();
     const songs: CatalogSong[] = tracks.map((t, idx) => ({
       id: `itunes-${t.appleId}`,
@@ -1522,14 +1605,13 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
       externalUrl: t.url || buildSpotifySearchUrl(t.title, t.artist),
       provider: 'itunes',
     }));
-    res.status(200).json({ songs, updatedAt: Date.now() });
+    return c.json({ songs, updatedAt: Date.now() }, 200);
   });
 
-  router.get('/search-songs', ...guards, async (req: Request, res: Response) => {
-    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+  router.get('/search-songs', aiGuard, async (c) => {
+    const q = (c.req.query('q') ?? '').trim().slice(0, 120);
     if (!q) {
-      res.status(200).json({ songs: [...CURATED_REAL_SONGS.slice(0, 8)] });
-      return;
+      return c.json({ songs: [...CURATED_REAL_SONGS.slice(0, 8)] }, 200);
     }
 
     const liveHits = await searchLiveCatalog(q, 10);
@@ -1550,8 +1632,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
         externalUrl: hit.externalUrl,
         provider: hit.provider,
       }));
-      res.status(200).json({ songs: mapped });
-      return;
+      return c.json({ songs: mapped }, 200);
     }
 
     const lower = q.toLowerCase();
@@ -1561,7 +1642,7 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
         s.artist.toLowerCase().includes(lower) ||
         s.album.toLowerCase().includes(lower)
     );
-    res.status(200).json({ songs: localMatches });
+    return c.json({ songs: localMatches }, 200);
   });
 
   // 24-hour LRU cache for song lyrics (LRCLIB — free public synced & plain lyrics)
@@ -1662,8 +1743,13 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
               const normHArtist = normalizeTrackText(h.artistName || '');
               let score = 0;
               if (normHTitle === cleanTitle) score += 40;
-              else if (normHTitle.includes(cleanTitle) || cleanTitle.includes(normHTitle)) score += 20;
-              if (normHArtist === cleanArtist || normHArtist.includes(cleanArtist) || cleanArtist.includes(normHArtist)) {
+              else if (normHTitle.includes(cleanTitle) || cleanTitle.includes(normHTitle))
+                score += 20;
+              if (
+                normHArtist === cleanArtist ||
+                normHArtist.includes(cleanArtist) ||
+                cleanArtist.includes(normHArtist)
+              ) {
                 score += 35;
               }
               if (h.syncedLyrics) score += 15;
@@ -1690,43 +1776,51 @@ Return JSON: {"summary": string, "songs": [{"title", "artist", "language" (one o
     return empty;
   }
 
-  router.get('/song-lyrics', ...guards, async (req: Request, res: Response) => {
-    const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
-    const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 140) : '';
-    const album = typeof req.query.album === 'string' ? req.query.album.trim().slice(0, 140) : undefined;
+  router.get('/song-lyrics', aiGuard, async (c) => {
+    const title = (c.req.query('title') ?? '').trim().slice(0, 140);
+    const artist = (c.req.query('artist') ?? '').trim().slice(0, 140);
+    const rawAlbum = (c.req.query('album') ?? '').trim().slice(0, 140);
+    const album = rawAlbum || undefined;
 
     if (!title || !artist) {
-      res.status(400).json({
-        error: 'bad_request',
-        message: 'Song title and artist are required.',
-      });
-      return;
+      return c.json(
+        {
+          error: 'bad_request',
+          message: 'Song title and artist are required.',
+        },
+        400
+      );
     }
 
     const result = await fetchLyricsFromLrcLib(title, artist, album);
-    res.status(200).json(result);
+    return c.json(result, 200);
   });
 
-  router.get('/song-preview', ...guards, async (req: Request, res: Response) => {
-    const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 140) : '';
-    const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 140) : '';
+  router.get('/song-preview', aiGuard, async (c) => {
+    const title = (c.req.query('title') ?? '').trim().slice(0, 140);
+    const artist = (c.req.query('artist') ?? '').trim().slice(0, 140);
 
     if (!title || !artist) {
-      res.status(400).json({
-        error: 'bad_request',
-        message: 'Song title and artist are required.',
-      });
-      return;
+      return c.json(
+        {
+          error: 'bad_request',
+          message: 'Song title and artist are required.',
+        },
+        400
+      );
     }
 
     const best = await resolveVerifiedTrack(title, artist, undefined, 3200);
-    res.status(200).json({
-      previewUrl: best?.previewUrl ?? null,
-      artworkUrl: best?.artworkUrl ?? null,
-      externalUrl: best?.externalUrl ?? null,
-      durationMs: best?.durationMs ?? null,
-      provider: best?.provider ?? null,
-    });
+    return c.json(
+      {
+        previewUrl: best?.previewUrl ?? null,
+        artworkUrl: best?.artworkUrl ?? null,
+        externalUrl: best?.externalUrl ?? null,
+        durationMs: best?.durationMs ?? null,
+        provider: best?.provider ?? null,
+      },
+      200
+    );
   });
 
   return router;
