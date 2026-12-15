@@ -44,7 +44,7 @@ Public Landing (5 Stitch Light Themes) ─┬─► 3-Step Sign Up & Onboarding 
 5. **Energy & Cycle Card:** Displays last night's sleep (or `"Import Huawei Screenshot"`), interactive **Energy Arc Scrubber** (`Rest / 30% / 50% / 100%`), current Cycle phase badge (or calm `"Rest day · Gentle pace"` when **Discrete Mode** is active), and 1-tap `"Apply to today"` AI Day Coach recommendation.
 6. **Top Priorities & Habit Tree:** Inline quick-add task input, Top Priorities checklist with live companion progress, and **Today's Habit Tree** 1-tap bloom toggles.
 7. **Money Pulse Tile:** Computed weekly budget left (`R-36`, masked as `₱••••` when **Discrete Mode** is toggled), interactive 7-day hover spend chart, 3-track Stitch progress pulse, Alkansya quick deposit, and conditional 3-day debt reminder banner.
-- **Loading / Error:** A skeleton of the Overview layout shows while data loads (also before sign-in finishes); after 4 s it adds "Still loading. After a quiet spell the server can take up to a minute to wake up." Non-destructive retry banner on failure.
+- **Loading / Error:** A skeleton of the Overview layout shows while data loads (also before sign-in finishes); after 4 s it adds "Still loading. After a quiet spell the server can take up to a minute to wake up." The page appears once money data is in; Today's Priorities, Time Blocks and the Habit Tree show "Loading…" until their data arrives. Non-destructive retry banner on failure.
 
 ### Flow 3 — Sunday Reset Ritual & Unaccomplished History (`R-38`, `R-39`)
 1. Anytime on **Sunday** (or clicking `"Sunday Reset"` in Overview/Planner), the **Sunday Reset** modal opens without prematurely locking out Sunday evening expenses (Finance cutoff occurs strictly at Sunday `23:59:59 Asia/Manila`):

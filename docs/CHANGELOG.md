@@ -23,6 +23,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Cravings linked to expenses (`ADR-042`):** expenses under Food › Cravings count as Bought in Cravings, without double counting; tapping Bought on a craving offers to log it as an expense.
 
 ### Changed
+- **Overview shows sooner:** the page appears as soon as your money data loads; Priorities, Time Blocks and the Habit Tree fill in after (with a "Loading…" line instead of a wrong "list is clear").
+- **Google Calendar sync is faster:** up to 6 calendars are read at once instead of one by one (25 calendars took 6–12 s and held up Planner).
 - **Faster sign-in:** Supabase table reads run in parallel instead of one section at a time, Planner/Habits/Goals/Chesty load alongside the finances, and the duplicate first-load requests are gone.
 - **Calmer Overview:** the daily check-in is collapsed to one line with a button for the next part; Money Pulse leads the right column; the walking streak moved into the Energy card; Sunday Reset shows in the header Fri–Sun only (a small "Weekly reset" link otherwise); priority badges show only when they differ; clearer priorities and checklist text.
 - **Finances:** the weekly allowance shows once (the header chip is gone); "Spent so far" is red only when over budget, amber when tight.

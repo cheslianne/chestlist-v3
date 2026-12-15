@@ -427,9 +427,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     Today’s Priorities
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                    {topTasks.length > 0
-                      ? `${topTasks.length} open · tap to mark done`
-                      : 'Nothing open for today'}
+                    {!plannerData
+                      ? 'Loading…'
+                      : topTasks.length > 0
+                        ? `${topTasks.length} open · tap to mark done`
+                        : 'Nothing open for today'}
                   </p>
                 </div>
               </div>
@@ -466,7 +468,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </StitchButton>
             </form>
 
-            {topTasks.length === 0 ? (
+            {!plannerData ? (
+              <p role="status" className="text-xs font-semibold text-[var(--c-muted)] py-2">
+                Loading today’s priorities…
+              </p>
+            ) : topTasks.length === 0 ? (
               <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-4 text-center">
                 <p className="text-xs font-bold text-[var(--c-muted)]">
                   Your priority list is clear! Add a task above or head to Planner.
@@ -569,7 +575,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             </div>
 
-            {plannerData && plannerData.todayBlocks.length > 0 ? (
+            {!plannerData ? (
+              <p role="status" className="text-xs font-semibold text-[var(--c-muted)]">
+                Loading today’s schedule…
+              </p>
+            ) : plannerData.todayBlocks.length > 0 ? (
               <div className="space-y-2">
                 {plannerData.todayBlocks.slice(0, 4).map((block) => (
                   <div
@@ -638,6 +648,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
 
             {(() => {
+              if (!habitsData) {
+                return (
+                  <p role="status" className="text-xs font-semibold text-[var(--c-muted)]">
+                    Loading your habits…
+                  </p>
+                );
+              }
               const todayKey = habitsData?.todayStr ?? selectedDate;
               const dailyHabits = (habitsData?.habits ?? []).filter(
                 (h) => h.cadence === 'daily' && !h.isArchived && isHabitDueOn(h, todayKey)
