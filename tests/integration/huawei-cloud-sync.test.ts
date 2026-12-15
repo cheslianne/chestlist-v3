@@ -5,7 +5,7 @@ import { createApp } from '../../apps/api/src/app';
 import { loadServerConfig } from '../../apps/api/src/config';
 import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
 import { InMemoryPhaseFStore } from '../../apps/api/src/services/phaseFStore';
-import type { HuaweiCloudClient } from '../../apps/api/src/routes/huawei';
+import type { HuaweiCloudClient } from '../../apps/api/src/hono/routes/huawei';
 import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
 
 const MANILA = 8 * 60 * 60 * 1000;

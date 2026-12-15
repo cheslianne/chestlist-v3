@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
+import { getAuthHeaders, rpcClient, unwrapRpcEnvelope } from '../lib/rpc';
 import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
 import {
   CHESTY_CLOSET_CATALOG,
@@ -129,35 +130,13 @@ function buildDemoDashboard(state: DemoCompanionState): CompanionDashboardPayloa
   };
 }
 
-async function companionApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getBearerToken();
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const res = await fetch(`/api/v1/companion${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: { ...headers, ...(init.headers || {}) },
-  });
-
-  let payload: { data?: T | null; error?: { code?: string; message?: string } | null } = {};
-  try {
-    payload = (await res.json()) as typeof payload;
-  } catch {
-    payload = {};
-  }
-
-  if (!res.ok || !payload.data) {
-    throw new Error(payload.error?.message || 'Could not update Chesty right now.');
-  }
-  return payload.data;
-}
-
 export async function fetchCompanionDashboard(): Promise<CompanionDashboardPayload> {
   if (await shouldUseDevDemoStore()) {
     return buildDemoDashboard(loadDemoState());
   }
-  return companionApiRequest<CompanionDashboardPayload>('/');
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.companion.$get(undefined, { headers });
+  return unwrapRpcEnvelope<CompanionDashboardPayload>(res, 'Could not update Chesty right now.');
 }
 
 export async function checkinCompanion(): Promise<{
@@ -205,7 +184,13 @@ export async function checkinCompanion(): Promise<{
     };
   }
 
-  return companionApiRequest('/checkin', { method: 'POST' });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.companion.checkin.$post(undefined, { headers });
+  return unwrapRpcEnvelope<{
+    alreadyCheckedIn: boolean;
+    starsAwarded: number;
+    dashboard: CompanionDashboardPayload;
+  }>(res, 'Could not update Chesty right now.');
 }
 
 const MILESTONE_META: Record<CompanionMilestoneKind, { stars: number; label: string }> = {
@@ -247,10 +232,16 @@ export async function awardCompanionMilestone(
     };
   }
 
-  return companionApiRequest('/reward', {
-    method: 'POST',
-    body: JSON.stringify({ kind, date: dateStr }),
-  });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.companion.reward.$post(
+    { json: { kind, date: dateStr } },
+    { headers }
+  );
+  return unwrapRpcEnvelope<{
+    awarded: boolean;
+    starsAwarded: number;
+    dashboard: CompanionDashboardPayload;
+  }>(res, 'Could not update Chesty right now.');
 }
 
 export async function updateCompanionProfile(patch: {
@@ -263,7 +254,10 @@ export async function updateCompanionProfile(patch: {
     const state = loadDemoState();
     const unlocked = new Set(['hat-beret', ...state.unlockedItemIds]);
 
-    const validateSlot = (itemId: string | null | undefined, slot: 'hat' | 'accessory' | 'aura') => {
+    const validateSlot = (
+      itemId: string | null | undefined,
+      slot: 'hat' | 'accessory' | 'aura'
+    ) => {
       if (itemId == null) return true;
       const item = CHESTY_CLOSET_CATALOG.find((c) => c.id === itemId && c.slot === slot);
       return Boolean(item && unlocked.has(itemId));
@@ -281,8 +275,7 @@ export async function updateCompanionProfile(patch: {
     state.profile = {
       ...state.profile,
       name: nextName || 'Chesty',
-      equippedHat:
-        patch.equippedHat !== undefined ? patch.equippedHat : state.profile.equippedHat,
+      equippedHat: patch.equippedHat !== undefined ? patch.equippedHat : state.profile.equippedHat,
       equippedAccessory:
         patch.equippedAccessory !== undefined
           ? patch.equippedAccessory
@@ -294,11 +287,13 @@ export async function updateCompanionProfile(patch: {
     return buildDemoDashboard(state);
   }
 
-  const res = await companionApiRequest<{ dashboard: CompanionDashboardPayload }>('/profile', {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
-  });
-  return res.dashboard;
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.companion.profile.$patch({ json: patch }, { headers });
+  const data = await unwrapRpcEnvelope<{ dashboard: CompanionDashboardPayload }>(
+    res,
+    'Could not update Chesty right now.'
+  );
+  return data.dashboard;
 }
 
 export async function unlockCompanionItem(itemId: string): Promise<{
@@ -344,7 +339,13 @@ export async function unlockCompanionItem(itemId: string): Promise<{
     return { alreadyUnlocked: false, dashboard: buildDemoDashboard(state) };
   }
 
-  return companionApiRequest(`/closet/${encodeURIComponent(itemId)}/unlock`, {
-    method: 'POST',
-  });
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.companion.closet[':itemId'].unlock.$post(
+    { param: { itemId } },
+    { headers }
+  );
+  return unwrapRpcEnvelope<{
+    alreadyUnlocked: boolean;
+    dashboard: CompanionDashboardPayload;
+  }>(res, 'Could not update Chesty right now.');
 }

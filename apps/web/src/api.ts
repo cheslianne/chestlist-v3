@@ -19,6 +19,17 @@ import {
   unlockServerNotesWithPin,
 } from './services/notes';
 import { getSpotifyListeningTaste } from './services/spotify';
+import { tryFinanceRpc } from './services/financeRpcBridge';
+import {
+  adjustFinanceAccountBalance,
+  createFinanceAccount,
+  createFinanceDebt,
+  createFinanceGoal,
+  deleteFinanceTransaction,
+  recordFinanceDebtPayment,
+  recordFinanceGoalDeposit,
+  updateFinanceWeeklyBudget,
+} from './services/finances';
 import { classifyExpenseLocally } from '@chestlist/domain/categorizer';
 import {
   matchLearnedRule,
@@ -28,6 +39,14 @@ import {
   type LearningHistoryItem,
 } from '@chestlist/domain/categoryLearning';
 import { sanitizeWeeklyAllowanceCentavos } from '@chestlist/domain/budget';
+import {
+  doesAccountMatchChannel,
+  filterAccountsByChannel,
+  getChannelDisplayLabel,
+  getMatchingChannelForAccount,
+  validatePaymentChannelAccountMatch,
+} from '@chestlist/domain/debtChannels';
+import { parseBankOrWalletMessagePure } from '@chestlist/domain/smsParser';
 import {
   DEFAULT_WATER_GOAL,
   cleanDisplayName,
@@ -2497,9 +2516,19 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         const fbAcc = fbAccMap.get(row.id);
         const latestAdj = txs.find((t) => t.type === 'adjustment');
         const createdDay = row.created_at ? getManilaDateString(row.created_at) : getManilaDateString();
-        const confirmedDay = row.balance_confirmed_at
+        const confirmedFromTs = row.balance_confirmed_at
           ? getManilaDateString(row.balance_confirmed_at)
-          : row.last_confirmed_date;
+          : undefined;
+        const confirmedFromDate =
+          typeof row.last_confirmed_date === 'string' && row.last_confirmed_date
+            ? row.last_confirmed_date.slice(0, 10)
+            : undefined;
+        const confirmedDay =
+          confirmedFromTs && confirmedFromDate
+            ? confirmedFromTs >= confirmedFromDate
+              ? confirmedFromTs
+              : confirmedFromDate
+            : confirmedFromTs || confirmedFromDate;
 
         return {
           id: row.id,
@@ -2599,11 +2628,18 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           paysByDebt[pay.debtId].push(pay);
         }
       }
+      const normalizeDebtType = (rawType: unknown): DebtType => {
+        const key = String(rawType ?? '').trim().toLowerCase();
+        if (key === 'paylater' || key === 'pay later') return 'Pay later';
+        if (key === 'loan') return 'Loan';
+        if (key === 'other') return 'Other';
+        return 'Personal';
+      };
       nextState.debts = debtsRes.data.map((d: any) => ({
         id: d.id,
         title: d.title,
         creditor: d.creditor || undefined,
-        type: d.type as DebtType,
+        type: normalizeDebtType(d.type),
         totalCentavos: Number(d.total_centavos),
         dueDate: d.due_date,
         dueTime: d.due_time || undefined,
@@ -4142,6 +4178,15 @@ export async function completeFirstUseSetup(): Promise<void> {
 export async function setWeeklyBudget(amountCentavos: number): Promise<number> {
   const userId = await ensureStateLoaded();
   const safeBudget = sanitizeWeeklyAllowanceCentavos(amountCentavos);
+  const rpc = await tryFinanceRpc(
+    () => updateFinanceWeeklyBudget(safeBudget),
+    (err) => new UserSafeError(err.message)
+  );
+  if (rpc.usedRpc) {
+    state.weeklyBudgetCentavos = rpc.value.weeklyBudgetCentavos;
+    writeFallbackData(userId);
+    return state.weeklyBudgetCentavos;
+  }
   state.weeklyBudgetCentavos = safeBudget;
   await updateProfileFields(userId, { weekly_budget_centavos: safeBudget });
   return safeBudget;
@@ -4528,9 +4573,18 @@ export async function updateExpense(
   return updated;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function deleteExpense(id: string): Promise<boolean> {
   const userId = await ensureStateLoaded();
-  if (isSupabaseConfigured) {
+  const rpc = UUID_RE.test(id)
+    ? await tryFinanceRpc(
+        () => deleteFinanceTransaction(id),
+        (err) => new UserSafeError(err.message)
+      )
+    : { usedRpc: false as const };
+
+  if (!rpc.usedRpc && isSupabaseConfigured) {
     const { error } = await supabase
       .from('transactions')
       .update({ deleted_at: new Date().toISOString() })
@@ -4620,8 +4674,48 @@ export async function addSavingsDeposit(
   const now = Date.now();
   const depDate = date || getManilaDateString();
 
+  let transferSrcAcc: RawAccount | undefined;
+  let transferDestAcc: RawAccount | undefined;
+  if (fromAccount) {
+    const fromKey = fromAccount.trim().toLowerCase();
+    transferSrcAcc = state.accounts.find(
+      (a) => a.id === fromAccount || a.name.trim().toLowerCase() === fromKey
+    );
+  }
+  const backKey = rawGoal.backingAccount.trim().toLowerCase();
+  transferDestAcc = state.accounts.find(
+    (a) => a.id === rawGoal.backingAccount || a.name.trim().toLowerCase() === backKey
+  );
+
+  const isCrossAccountTransfer = Boolean(
+    fromAccount &&
+      fromAccount.trim().toLowerCase() !== backKey &&
+      transferSrcAcc &&
+      transferDestAcc &&
+      transferSrcAcc.id !== transferDestAcc.id
+  );
+
+  const depositExternalRef = crypto.randomUUID();
+  const rpc = UUID_RE.test(goalId)
+    ? await tryFinanceRpc(
+        () =>
+          recordFinanceGoalDeposit(goalId, {
+            amountCentavos: Math.round(amountCentavos),
+            date: depDate,
+            fromAccountName: fromAccount || rawGoal.backingAccount,
+            fromAccountId:
+              transferSrcAcc && UUID_RE.test(transferSrcAcc.id) ? transferSrcAcc.id : undefined,
+            backingAccountId:
+              transferDestAcc && UUID_RE.test(transferDestAcc.id) ? transferDestAcc.id : undefined,
+            externalRef: depositExternalRef,
+          }),
+        (err) => new UserSafeError(err.message),
+        { retryOnNetworkError: true, fallbackOnNetworkError: false }
+      )
+    : { usedRpc: false as const };
+
   const newDeposit: GoalDeposit = {
-    id: crypto.randomUUID(),
+    id: rpc.usedRpc ? rpc.value.depositId : crypto.randomUUID(),
     goalId,
     amountCentavos,
     date: depDate,
@@ -4629,17 +4723,16 @@ export async function addSavingsDeposit(
     createdAt: now,
   };
 
-  const depositPayload = {
-    id: newDeposit.id,
-    user_id: userId,
-    goal_id: goalId,
-    amount_centavos: amountCentavos,
-    date: depDate,
-    from_account: newDeposit.fromAccount || null,
-    created_at: now,
-  };
-
-  if (isSupabaseConfigured) {
+  if (!rpc.usedRpc && isSupabaseConfigured) {
+    const depositPayload = {
+      id: newDeposit.id,
+      user_id: userId,
+      goal_id: goalId,
+      amount_centavos: amountCentavos,
+      date: depDate,
+      from_account: newDeposit.fromAccount || null,
+      created_at: now,
+    };
     let { error } = await supabase.from('goal_deposits').insert(depositPayload);
     if (error && isTimestampTypeError(error)) {
       ({ error } = await supabase.from('goal_deposits').insert(withIsoTimestamps(depositPayload)));
@@ -4652,48 +4745,35 @@ export async function addSavingsDeposit(
 
   let createdTransferOut: AccountTransaction | null = null;
   let createdTransferIn: AccountTransaction | null = null;
-  let transferSrcAcc: RawAccount | undefined;
-  let transferDestAcc: RawAccount | undefined;
 
-  if (
-    fromAccount &&
-    fromAccount.trim().toLowerCase() !== rawGoal.backingAccount.trim().toLowerCase()
-  ) {
-    const fromKey = fromAccount.trim().toLowerCase();
-    const backKey = rawGoal.backingAccount.trim().toLowerCase();
-    transferSrcAcc = state.accounts.find(
-      (a) => a.id === fromAccount || a.name.trim().toLowerCase() === fromKey
-    );
-    transferDestAcc = state.accounts.find(
-      (a) => a.id === rawGoal.backingAccount || a.name.trim().toLowerCase() === backKey
-    );
-    if (transferSrcAcc && transferDestAcc && transferSrcAcc.id !== transferDestAcc.id) {
-      const txId = crypto.randomUUID();
-      createdTransferOut = {
-        id: txId,
-        accountId: transferSrcAcc.id,
-        toAccountId: transferDestAcc.id,
-        type: 'transfer_out',
-        direction: 'outflow',
-        amountCentavos,
-        description: `Transfer to ${transferDestAcc.name} for ${rawGoal.title}`,
-        source: 'Manual',
-        date: depDate,
-        createdAt: now,
-      };
-      createdTransferIn = {
-        id: `${txId}-in`,
-        accountId: transferDestAcc.id,
-        toAccountId: transferDestAcc.id,
-        type: 'transfer_in',
-        direction: 'inflow',
-        amountCentavos,
-        description: `Transfer from ${transferSrcAcc.name} for ${rawGoal.title}`,
-        source: 'Manual',
-        date: depDate,
-        createdAt: now,
-      };
+  if (isCrossAccountTransfer && transferSrcAcc && transferDestAcc) {
+    const txId = (rpc.usedRpc && rpc.value.transactionId) || crypto.randomUUID();
+    createdTransferOut = {
+      id: txId,
+      accountId: transferSrcAcc.id,
+      toAccountId: transferDestAcc.id,
+      type: 'transfer_out',
+      direction: 'outflow',
+      amountCentavos,
+      description: `Transfer to ${transferDestAcc.name} for ${rawGoal.title}`,
+      source: 'Manual',
+      date: depDate,
+      createdAt: now,
+    };
+    createdTransferIn = {
+      id: `${txId}-in`,
+      accountId: transferDestAcc.id,
+      toAccountId: transferDestAcc.id,
+      type: 'transfer_in',
+      direction: 'inflow',
+      amountCentavos,
+      description: `Transfer from ${transferSrcAcc.name} for ${rawGoal.title}`,
+      source: 'Manual',
+      date: depDate,
+      createdAt: now,
+    };
 
+    if (!rpc.usedRpc) {
       await insertTransactionRow(userId, createdTransferOut, true);
     }
   }
@@ -4705,11 +4785,13 @@ export async function addSavingsDeposit(
   }
 
   const afterMetrics = computeGoalMetrics(rawGoal);
-  const isNewlyCompleted = Boolean(!wasCompleted && afterMetrics.isCompleted);
+  const isNewlyCompleted = Boolean(
+    !wasCompleted && (rpc.usedRpc ? rpc.value.goalCompleted : afterMetrics.isCompleted)
+  );
 
   if (isNewlyCompleted) {
     rawGoal.isCompleted = true;
-    if (isSupabaseConfigured) {
+    if (!rpc.usedRpc && isSupabaseConfigured) {
       const { error: upErr } = await supabase
         .from('savings_goals')
         .update({ is_completed: true })
@@ -4745,8 +4827,24 @@ export async function createSavingsGoal(data: {
   }
 
   const now = Date.now();
+  const resolvedEmoji = data.emoji || (data.containerSkin === 'piggy bank' ? '🐷' : '✨');
+  const rpc = await tryFinanceRpc(
+    () =>
+      createFinanceGoal({
+        title: data.title.trim(),
+        targetCentavos: Math.round(data.targetCentavos),
+        startDate: todayStr,
+        deadline: data.deadline,
+        backingAccount: data.backingAccount,
+        containerSkin: data.containerSkin,
+        note: data.note?.trim() || undefined,
+        emoji: resolvedEmoji,
+      }),
+    (err) => new UserSafeError(err.message)
+  );
+
   const newRaw: RawSavingsGoal = {
-    id: crypto.randomUUID(),
+    id: rpc.usedRpc ? rpc.value.id : crypto.randomUUID(),
     title: data.title.trim(),
     targetCentavos: data.targetCentavos,
     startDate: todayStr,
@@ -4755,26 +4853,25 @@ export async function createSavingsGoal(data: {
     containerSkin: data.containerSkin,
     deposits: [],
     note: data.note?.trim(),
-    emoji: data.emoji || (data.containerSkin === 'piggy bank' ? '🐷' : '✨'),
+    emoji: resolvedEmoji,
     createdAt: now,
   };
 
-  const goalPayload = {
-    id: newRaw.id,
-    user_id: userId,
-    title: newRaw.title,
-    target_centavos: newRaw.targetCentavos,
-    start_date: newRaw.startDate,
-    deadline: newRaw.deadline,
-    backing_account: newRaw.backingAccount,
-    container_skin: newRaw.containerSkin,
-    is_completed: false,
-    note: newRaw.note || null,
-    emoji: newRaw.emoji || null,
-    created_at: now,
-  };
-
-  if (isSupabaseConfigured) {
+  if (!rpc.usedRpc && isSupabaseConfigured) {
+    const goalPayload = {
+      id: newRaw.id,
+      user_id: userId,
+      title: newRaw.title,
+      target_centavos: newRaw.targetCentavos,
+      start_date: newRaw.startDate,
+      deadline: newRaw.deadline,
+      backing_account: newRaw.backingAccount,
+      container_skin: newRaw.containerSkin,
+      is_completed: false,
+      note: newRaw.note || null,
+      emoji: newRaw.emoji || null,
+      created_at: now,
+    };
     let { error } = await supabase.from('savings_goals').insert(goalPayload);
     if (error && isTimestampTypeError(error)) {
       ({ error } = await supabase.from('savings_goals').insert(withIsoTimestamps(goalPayload)));
@@ -4896,8 +4993,31 @@ export async function createDebt(data: {
   }
 
   const now = Date.now();
+  const normalizedType: 'paylater' | 'personal' | 'loan' | 'other' =
+    data.type === 'Pay later'
+      ? 'paylater'
+      : data.type === 'Personal'
+        ? 'personal'
+        : data.type === 'Loan'
+          ? 'loan'
+          : 'other';
+  const rpc = await tryFinanceRpc(
+    () =>
+      createFinanceDebt({
+        title: data.title.trim(),
+        creditor: data.creditor?.trim() || data.title.trim(),
+        type: normalizedType,
+        totalCentavos: Math.round(data.totalCentavos),
+        dueDate: data.dueDate,
+        dueTime: data.dueTime || '09:00',
+        remindersEnabled: data.remindersEnabled !== false,
+        notes: data.notes?.trim() || undefined,
+      }),
+    (err) => new UserSafeError(err.message)
+  );
+
   const newRaw: RawDebtItem = {
-    id: crypto.randomUUID(),
+    id: rpc.usedRpc ? rpc.value.id : crypto.randomUUID(),
     title: data.title.trim(),
     creditor: data.creditor?.trim() || data.title.trim(),
     type: data.type,
@@ -4912,23 +5032,22 @@ export async function createDebt(data: {
     createdAt: now,
   };
 
-  const debtPayload = {
-    id: newRaw.id,
-    user_id: userId,
-    title: newRaw.title,
-    creditor: newRaw.creditor || null,
-    type: newRaw.type,
-    total_centavos: newRaw.totalCentavos,
-    due_date: newRaw.dueDate,
-    due_time: newRaw.dueTime || null,
-    reminders_enabled: newRaw.remindersEnabled,
-    notes: newRaw.notes || null,
-    is_archived: false,
-    was_completed: false,
-    created_at: now,
-  };
-
-  if (isSupabaseConfigured) {
+  if (!rpc.usedRpc && isSupabaseConfigured) {
+    const debtPayload = {
+      id: newRaw.id,
+      user_id: userId,
+      title: newRaw.title,
+      creditor: newRaw.creditor || null,
+      type: newRaw.type,
+      total_centavos: newRaw.totalCentavos,
+      due_date: newRaw.dueDate,
+      due_time: newRaw.dueTime || null,
+      reminders_enabled: newRaw.remindersEnabled,
+      notes: newRaw.notes || null,
+      is_archived: false,
+      was_completed: false,
+      created_at: now,
+    };
     let { error } = await supabase.from('debts').insert(debtPayload);
     if (error && isTimestampTypeError(error)) {
       ({ error } = await supabase.from('debts').insert(withIsoTimestamps(debtPayload)));
@@ -4944,73 +5063,13 @@ export async function createDebt(data: {
   return computeDebtMetrics(newRaw);
 }
 
-export function getChannelDisplayLabel(channel: DebtPayment['channel']): string {
-  if (channel === 'Bank') return 'Bank Transfer';
-  if (channel === 'Cash') return 'Cash on Hand';
-  return channel;
-}
-
-export function getMatchingChannelForAccount(account: {
-  name: string;
-  type: AccountType | string;
-}): DebtPayment['channel'] {
-  const dbType = accountTypeToDb(account.type);
-  if (dbType === 'cash_stash') return 'Cash';
-  if (dbType === 'bank' || dbType === 'digital_bank') return 'Bank';
-
-  const nameLower = (account.name || '').trim().toLowerCase();
-  if (nameLower.includes('gcash')) return 'GCash';
-  if (nameLower.includes('maya')) return 'Maya';
-  return 'Other';
-}
-
-export function doesAccountMatchChannel(
-  account: { name: string; type: AccountType | string },
-  channel: DebtPayment['channel']
-): boolean {
-  if (channel === 'Other') return true;
-  return getMatchingChannelForAccount(account) === channel;
-}
-
-export function filterAccountsByChannel<
-  T extends { name: string; type: AccountType | string }
->(accounts: T[], channel: DebtPayment['channel']): T[] {
-  return accounts.filter((acc) => doesAccountMatchChannel(acc, channel));
-}
-
-export function validatePaymentChannelAccountMatch(
-  channel: DebtPayment['channel'],
-  account?: { name: string; type: AccountType | string } | null
-): string | null {
-  if (!account) return null;
-  if (channel === 'Other') return null;
-
-  const expectedChannel = getMatchingChannelForAccount(account);
-  if (channel === expectedChannel) return null;
-
-  const dbType = accountTypeToDb(account.type);
-  const accountTypeDesc =
-    dbType === 'cash_stash'
-      ? 'a cash account'
-      : dbType === 'bank'
-      ? 'a bank account'
-      : dbType === 'digital_bank'
-      ? 'a digital bank account'
-      : 'an e-wallet';
-
-  const channelLabel = channel === 'Bank' ? 'Bank Transfer' : channel;
-
-  const channelRule =
-    channel === 'Cash'
-      ? 'Choose Cash only for a cash account, or change the account.'
-      : channel === 'Bank'
-      ? 'Choose Bank Transfer only for a bank or digital bank account, or change the account.'
-      : channel === 'GCash'
-      ? 'Choose GCash only for a GCash e-wallet, or change the account.'
-      : 'Choose Maya only for a Maya e-wallet, or change the account.';
-
-  return `${account.name} is ${accountTypeDesc}, so it can't be paid through ${channelLabel}. ${channelRule}`;
-}
+export {
+  getChannelDisplayLabel,
+  getMatchingChannelForAccount,
+  doesAccountMatchChannel,
+  filterAccountsByChannel,
+  validatePaymentChannelAccountMatch,
+};
 
 export async function logDebtPayment(
   debtId: string,
@@ -5039,6 +5098,7 @@ export async function logDebtPayment(
 
   const now = Date.now();
   const payDate = options?.date || getManilaDateString();
+  const payTime = options?.time || '12:00';
   const paidAcc = options?.paidFromAccount
     ? state.accounts.find(
         (a) =>
@@ -5054,7 +5114,29 @@ export async function logDebtPayment(
     throw new UserSafeError(channelMismatchError);
   }
 
-  const linkedTxId = paidAcc ? crypto.randomUUID() : undefined;
+  const paymentExternalRef = crypto.randomUUID();
+  const rpc = UUID_RE.test(debtId)
+    ? await tryFinanceRpc(
+        () =>
+          recordFinanceDebtPayment(debtId, {
+            amountCentavos: Math.round(amountCentavos),
+            date: payDate,
+            time: payTime,
+            channel: resolvedChannel,
+            paidFromAccount: paidAcc ? paidAcc.name : options?.paidFromAccount,
+            accountId: paidAcc && UUID_RE.test(paidAcc.id) ? paidAcc.id : undefined,
+            externalRef: paymentExternalRef,
+          }),
+        (err) => new UserSafeError(err.message),
+        { retryOnNetworkError: true, fallbackOnNetworkError: false }
+      )
+    : { usedRpc: false as const };
+
+  const linkedTxId = rpc.usedRpc
+    ? rpc.value.transactionId || undefined
+    : paidAcc
+      ? crypto.randomUUID()
+      : undefined;
 
   let outflowTx: AccountTransaction | null = null;
   if (paidAcc && linkedTxId) {
@@ -5070,35 +5152,36 @@ export async function logDebtPayment(
       time: options?.time,
       createdAt: now,
     };
-    await insertTransactionRow(userId, outflowTx, true);
+    if (!rpc.usedRpc) {
+      await insertTransactionRow(userId, outflowTx, true);
+    }
   }
 
   const newPayment: DebtPayment = {
-    id: crypto.randomUUID(),
+    id: rpc.usedRpc ? rpc.value.paymentId : crypto.randomUUID(),
     debtId,
     amountCentavos,
     date: payDate,
-    time: options?.time || '12:00',
+    time: payTime,
     channel: resolvedChannel,
     paidFromAccount: paidAcc ? paidAcc.name : options?.paidFromAccount,
     transactionId: linkedTxId,
     createdAt: now,
   };
 
-  const paymentInsertPayload = {
-    id: newPayment.id,
-    user_id: userId,
-    debt_id: debtId,
-    amount_centavos: amountCentavos,
-    date: newPayment.date,
-    time: newPayment.time || null,
-    channel: newPayment.channel,
-    paid_from_account: newPayment.paidFromAccount || null,
-    transaction_id: linkedTxId || null,
-    created_at: now,
-  };
-
-  if (isSupabaseConfigured) {
+  if (!rpc.usedRpc && isSupabaseConfigured) {
+    const paymentInsertPayload = {
+      id: newPayment.id,
+      user_id: userId,
+      debt_id: debtId,
+      amount_centavos: amountCentavos,
+      date: newPayment.date,
+      time: newPayment.time || null,
+      channel: newPayment.channel,
+      paid_from_account: newPayment.paidFromAccount || null,
+      transaction_id: linkedTxId || null,
+      created_at: now,
+    };
     let { error } = await supabase.from('debt_payments').insert(paymentInsertPayload);
     if (error && isTimestampTypeError(error)) {
       ({ error } = await supabase
@@ -5123,11 +5206,13 @@ export async function logDebtPayment(
   }
 
   const afterMetrics = computeDebtMetrics(raw);
-  const isNewlyCompleted = Boolean(!raw.wasCompleted && afterMetrics.remainingCentavos === 0);
+  const isNewlyCompleted = Boolean(
+    !raw.wasCompleted && (rpc.usedRpc ? rpc.value.debtSettled : afterMetrics.remainingCentavos === 0)
+  );
 
   if (isNewlyCompleted) {
     raw.wasCompleted = true;
-    if (isSupabaseConfigured) {
+    if (!rpc.usedRpc && isSupabaseConfigured) {
       const { error: upErr } = await supabase
         .from('debts')
         .update({ was_completed: true })
@@ -5379,10 +5464,25 @@ export async function addAccount(data: {
     last4 = data.accountNumber.trim().slice(-4);
   }
 
-  const accId = crypto.randomUUID();
   const todayStr = getManilaDateString();
-  const now = Date.now();
   const normalizedType = fromDbAccountType(data.type);
+  const rpcLast4 = /^\d{1,4}$/.test(last4) ? last4 : undefined;
+
+  const rpc = await tryFinanceRpc(
+    () =>
+      createFinanceAccount({
+        name: data.name.trim(),
+        nickname: data.nickname?.trim() || undefined,
+        type: accountTypeToDb(data.type),
+        openingBalanceCentavos: Math.round(data.startingBalanceCentavos),
+        last4: rpcLast4,
+        cardColor: data.color || '#EFECE6',
+        textColor: data.textColor || undefined,
+      }),
+    (err) => new UserSafeError(err.message)
+  );
+
+  const accId = rpc.usedRpc ? rpc.value.id : crypto.randomUUID();
 
   const newRaw: RawAccount = {
     id: accId,
@@ -5399,7 +5499,9 @@ export async function addAccount(data: {
     transactions: [],
   };
 
-  await insertAccountRow(userId, newRaw, state.accounts.length);
+  if (!rpc.usedRpc) {
+    await insertAccountRow(userId, newRaw, state.accounts.length);
+  }
 
   state.accounts = [...state.accounts, newRaw];
   writeFallbackData(userId);
@@ -5415,17 +5517,32 @@ export async function updateAccountBalance(
   if (!raw) throw new UserSafeError(GENERIC_USER_ERROR);
 
   const currentMetrics = computeAccountMetrics(raw);
-  const difference = actualBalanceCentavos - currentMetrics.balanceCentavos;
   const todayStr = getManilaDateString();
   const confirmedAtIso = new Date().toISOString();
   const now = Date.now();
+
+  const rpc = UUID_RE.test(id)
+    ? await tryFinanceRpc(
+        () =>
+          adjustFinanceAccountBalance(id, {
+            targetBalanceCentavos: Math.round(actualBalanceCentavos),
+            confirmedDate: todayStr,
+          }),
+        (err) => new UserSafeError(err.message),
+        { retryOnNetworkError: true, fallbackOnNetworkError: false }
+      )
+    : { usedRpc: false as const };
+
+  const difference = rpc.usedRpc
+    ? rpc.value.deltaCentavos
+    : actualBalanceCentavos - currentMetrics.balanceCentavos;
 
   let adjustment: AccountTransaction | null = null;
 
   if (difference !== 0) {
     const absDifference = Math.abs(difference);
     adjustment = {
-      id: crypto.randomUUID(),
+      id: (rpc.usedRpc && rpc.value.adjustmentTransactionId) || crypto.randomUUID(),
       accountId: id,
       type: 'adjustment',
       direction: difference > 0 ? 'inflow' : 'outflow',
@@ -5440,7 +5557,9 @@ export async function updateAccountBalance(
       createdAt: now,
     };
 
-    await insertTransactionRow(userId, adjustment, true);
+    if (!rpc.usedRpc) {
+      await insertTransactionRow(userId, adjustment, true);
+    }
   }
 
   if (isSupabaseConfigured) {
@@ -5449,8 +5568,23 @@ export async function updateAccountBalance(
       .update({ balance_confirmed_at: confirmedAtIso })
       .eq('id', id)
       .eq('user_id', userId);
-    if (accErr && !isMissingColumnError(accErr)) {
+    if (!rpc.usedRpc && accErr && !isMissingColumnError(accErr)) {
       throwUserSafeError('updateAccountBalance.balanceConfirmedAt', accErr);
+    }
+  }
+
+  if (rpc.usedRpc && currentMetrics.balanceCentavos !== rpc.value.previousBalanceCentavos) {
+    // Another tab or device modified this account since our last load; reload authoritative ledger
+    // so the displayed balance matches the server's reconciled targetBalanceCentavos.
+    await loadUserData(userId);
+    const refreshedRaw = state.accounts.find((a) => a.id === id);
+    if (refreshedRaw) {
+      refreshedRaw.lastConfirmedDate = todayStr;
+      writeFallbackData(userId);
+      return {
+        account: computeAccountMetrics(refreshedRaw),
+        adjustment,
+      };
     }
   }
 
@@ -5550,121 +5684,32 @@ export async function deleteAccount(id: string): Promise<boolean> {
 }
 
 /**
- * PASTE IMPORT PARSER (Local rules, no raw message stored, OTPs stripped)
+ * PASTE IMPORT PARSER (Delegates to pure @chestlist/domain/smsParser; OTPs stripped, zero raw message storage)
  */
 export function parseBankOrWalletMessage(
   rawMessage: string,
   accounts: AccountWallet[],
   recordedReferences?: string[]
 ): { parsed: ParsedMessageResult | null; error?: string } {
-  if (!rawMessage || !rawMessage.trim()) {
-    return { parsed: null, error: 'Please paste a message.' };
+  const knownRefs = new Set<string>(recordedReferences || state.recordedReferenceNumbers || []);
+  for (const acc of state.accounts || []) {
+    for (const tx of acc.transactions || []) {
+      if (tx.referenceNumber) knownRefs.add(tx.referenceNumber);
+    }
   }
-
-  let cleaned = rawMessage
-    .replace(
-      /(?:OTP|one-time\s*pin|verification\s*code|auth\s*code|pin\s*code|security\s*code|code)\s*[:is\-]*\s*([0-9]{4,8})/gi,
-      ''
-    )
-    .replace(/\b(?:code|pin|otp)\s+is\s+([0-9]{4,8})/gi, '')
-    .replace(/\b[0-9]{4,8}\s+is\s+your\s+(?:otp|code|verification|pin)/gi, '')
-    .replace(/\b\d{12,19}\b/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const amountMatch = cleaned.match(
-    /(?:PHP|Php|php|₱|amount\s*(?:of)?|paid|received|sent|debited|credited|transferred)\s*[:\s]*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i
-  );
-
-  if (!amountMatch) {
-    return { parsed: null, error: 'No transaction found in this message.' };
+  const result = parseBankOrWalletMessagePure({
+    rawMessage,
+    accounts,
+    knownReferences: Array.from(knownRefs),
+    suggestCategory: suggestCategoryFromTitle,
+  });
+  if (result.parsed && result.parsed.referenceNumber && !result.parsed.isDuplicate) {
+    const ref = result.parsed.referenceNumber;
+    if ((state.expenses || []).some((e) => e.note?.includes(ref))) {
+      result.parsed.isDuplicate = true;
+    }
   }
-
-  const rawAmountStr = amountMatch[1].replace(/,/g, '');
-  const numericPesos = parseFloat(rawAmountStr);
-  if (isNaN(numericPesos) || numericPesos <= 0) {
-    return { parsed: null, error: 'No transaction found in this message.' };
-  }
-  const amountCentavos = pesosToCentavos(numericPesos);
-
-  const isCredit =
-    /(?:received|credited|cash\s*in|incoming|deposit|refund|has\s+sent\s+you|transfer\s+from)/i.test(
-      cleaned
-    );
-  const direction: 'debit' | 'credit' = isCredit ? 'credit' : 'debit';
-
-  let merchant = '';
-  const toMatch = cleaned.match(
-    /(?:to|at|paid to)\s+([A-Za-z0-9\s.,&'-]+?)(?:\s+(?:on|via|ref|using|with|balance|amount|\.|\n)|$)/i
-  );
-  const fromMatch = cleaned.match(
-    /(?:from|received from)\s+([A-Za-z0-9\s.,&'-]+?)(?:\s+(?:on|via|ref|using|with|balance|amount|\.|\n)|$)/i
-  );
-
-  if (direction === 'credit' && fromMatch) {
-    merchant = fromMatch[1].trim();
-  } else if (toMatch) {
-    merchant = toMatch[1].trim();
-  } else {
-    merchant = direction === 'credit' ? 'Incoming transfer' : 'Store purchase';
-  }
-
-  merchant = merchant.replace(/^[.\s]+|[.\s]+$/g, '');
-  if (merchant.length > 30) {
-    merchant = merchant.slice(0, 30).trim();
-  }
-
-  let referenceNumber = '';
-  const refMatch = cleaned.match(
-    /(?:Ref\.?\s*(?:No\.?)?|Reference(?:\s*No\.?)?|Trace\s*ID|Txn\s*ID)[:\s#]*([A-Za-z0-9]{5,20})/i
-  );
-  if (refMatch) {
-    referenceNumber = refMatch[1].trim();
-  }
-
-  const knownRefs = recordedReferences || state.recordedReferenceNumbers || [];
-  const isDuplicate = Boolean(
-    referenceNumber &&
-      (knownRefs.includes(referenceNumber) ||
-        (state.expenses || []).some((e) => e.note?.includes(referenceNumber)) ||
-        (state.accounts || []).some((a) =>
-          (a.transactions || []).some((t) => t.referenceNumber === referenceNumber)
-        ))
-  );
-
-  let suggestedAccount = accounts[0];
-  const lowerCleaned = cleaned.toLowerCase();
-  if (lowerCleaned.includes('gcash')) {
-    const match = accounts.find((a) => a.name.toLowerCase().includes('gcash'));
-    if (match) suggestedAccount = match;
-  } else if (lowerCleaned.includes('maya') || lowerCleaned.includes('paymaya')) {
-    const match = accounts.find((a) => a.name.toLowerCase().includes('maya'));
-    if (match) suggestedAccount = match;
-  } else if (lowerCleaned.includes('bpi')) {
-    const match = accounts.find((a) => a.name.toLowerCase().includes('bpi'));
-    if (match) suggestedAccount = match;
-  } else if (lowerCleaned.includes('gotyme')) {
-    const match = accounts.find((a) => a.name.toLowerCase().includes('gotyme'));
-    if (match) suggestedAccount = match;
-  } else if (lowerCleaned.includes('unionbank') || lowerCleaned.includes('ubp')) {
-    const match = accounts.find((a) => a.name.toLowerCase().includes('unionbank'));
-    if (match) suggestedAccount = match;
-  }
-
-  const category = suggestCategoryFromTitle(merchant);
-
-  return {
-    parsed: {
-      amountCentavos,
-      merchant,
-      direction,
-      category,
-      suggestedAccountId: suggestedAccount?.id,
-      suggestedAccountName: suggestedAccount?.name || 'GCash',
-      referenceNumber,
-      isDuplicate,
-    },
-  };
+  return result;
 }
 
 export async function confirmImportedTransaction(params: {
