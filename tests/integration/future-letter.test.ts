@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { canWriteLetterFor, isNewYearWindow } from '../../src/domain/achievementsCravings';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { canWriteLetterFor, isNewYearWindow } from '@chestlist/domain/achievementsCravings';
 
 function setup() {
   const key = crypto.randomBytes(32).toString('hex');

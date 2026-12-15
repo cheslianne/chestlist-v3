@@ -6,7 +6,7 @@ import {
   getHabitTreeStage,
   type DomainHabit,
   type DomainHabitLog,
-} from '../../../src/domain/habits';
+} from '@chestlist/domain/habits';
 
 const HABITS: DomainHabit[] = [
   {

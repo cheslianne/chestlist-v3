@@ -4,7 +4,7 @@ import {
   classifySleepQuality,
   computeDailyFocusCapacityMinutes,
   computePersonalPatternStats,
-} from '../../../src/domain/energy';
+} from '@chestlist/domain/energy';
 
 describe('domain/energy (R-45, ADR-018)', () => {
   it('classifies all four sleep quality bands accurately', () => {

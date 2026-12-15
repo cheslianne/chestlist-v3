@@ -3,13 +3,13 @@ import {
   languageFromAppleGenres,
   parseAppleChartFeed,
   parseItunesLookup,
-} from '../../../src/domain/charts';
+} from '@chestlist/domain/charts';
 import {
   mergeListeningTaste,
   parseSpotifyTopArtists,
   parseSpotifyTracks,
-} from '../../../src/domain/spotify';
-import { buildTasteSignals, rankSongs } from '../../../src/domain/songRanking';
+} from '@chestlist/domain/spotify';
+import { buildTasteSignals, rankSongs } from '@chestlist/domain/songRanking';
 
 describe('Apple Music PH chart parsing', () => {
   it('reads rank, title, artist and language from the feed', () => {

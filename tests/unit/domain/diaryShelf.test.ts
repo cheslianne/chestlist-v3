@@ -6,8 +6,8 @@ import {
   monthCalendar,
   sampleEvenly,
   shelfYears,
-} from '../../../src/domain/diaryShelf';
-import type { DiaryMood } from '../../../src/types';
+} from '@chestlist/domain/diaryShelf';
+import type { DiaryMood } from '@chestlist/domain/types';
 
 const e = (id: string, date: string, mood: DiaryMood, createdAt = 0) => ({
   id,

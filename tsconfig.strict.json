@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "noEmit": true
+  },
+  "include": [
+    "packages/domain/src/**/*.ts",
+    "apps/api/src/**/*.ts",
+    "apps/web/src/services/**/*.ts",
+    "apps/web/src/lib/rpc.ts",
+    "apps/web/src/lib/queryClient.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": ["dist", "dist-server", "apps/*/dist", "node_modules"]
+}

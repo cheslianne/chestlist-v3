@@ -1,37 +1,37 @@
 # Architecture
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-15
 
 ---
 
 ## 1. System Overview
 
-Chestlist is a single-repository, modular full-stack web application uniting **Personal Finance** and **Life OS** modules across three clean tiers:
-1. **React 19 Single-Page Application (SPA)** with Tailwind CSS v4, **5 Stitch UI Kit Light Themes** (`Sand & Terracotta` default; Warm Dark Mode in Phase D), **Bold/ExtraBold Poppins** (`@fontsource/poppins`), **`shadcn/ui` + `Animate UI`** primitives, collapsible Left Vertical Sidebar (`5` cohesive UI Spaces) + Mobile Floating 5-Icon Capsule Dock, and Horizontal Module Sub-Tabs (`ADR-025`).
-2. **Express TypeScript Server (BFF / API Layer)** serving the SPA and owning all server-only operations:
-   - Google Gemini AI (expense categorization, diary mood analysis, Huawei Health screenshot Vision extraction, energy-based daily planning, 14–60 day pattern insights).
-   - Diary PIN verification (Argon2id/scrypt) & AES-256-GCM field-level encryption for diary entries and sensitive cycle notes.
-   - Music catalog adapter (Deezer + Spotify Search verification).
-   - OTP-stripping SMS/CSV import parsing.
-   - Progressive Huawei Smartwatch sync (Vision screenshot → Webhook → Huawei Health Kit Cloud REST API OAuth 2.0).
-   - Signed private Supabase Storage upload/download URLs (Bookshelf photos, Exports, Calm Reset snapshots).
-   - Authenticated scheduled jobs (Sunday Reset / Monday rollover, 9:00 AM PHT debt reminders, Huawei periodic pull, storage & account cleanup).
-3. **Supabase Managed Platform** providing PostgreSQL 15+ with strict per-user Row-Level Security (RLS), Supabase Auth, atomic Postgres RPCs, and private Object Storage buckets (`exports`, `memories`, `vision`).
-
-> **Current v3 Baseline vs. Target v4 Modular Architecture:**
-> Today, `server.ts` serves `/api/health`, `/api/categorize-expense`, and `/api/analyze-note`, while `src/api.ts` (7,966 lines) handles Finance/Notes client-side. All hardening and Life OS modules follow the modular structure below (`ADR-012`).
+Chestlist is a single-repository `npm workspaces` full-stack monorepo (`packages/domain`, `apps/api`, `apps/web`) uniting **Personal Finance** and **Life OS** modules across three clean tiers:
+1. **React 19 Single-Page Application (`apps/web`)** with Tailwind CSS v4, **TanStack Query** + end-to-end typed **Hono RPC (`hc<AppType>`)**, **5 Stitch UI Kit Light Themes** (`Sand & Terracotta` default; Warm Dark Mode), **Bold/ExtraBold Poppins** (`@fontsource/poppins`), **`shadcn/ui` + `Animate UI`** primitives, collapsible Left Vertical Sidebar (`5` cohesive UI Spaces) + Mobile Floating 5-Icon Capsule Dock, and Horizontal Module Sub-Tabs (`ADR-025`, `ADR-043`).
+2. **Hono v4 + Express Strangler TypeScript Server (`apps/api`)** serving the built SPA on the same origin (required for `HttpOnly` Diary cookies on Render) and owning all server-only operations:
+   - **Hono v4 Core (`apps/api/src/hono/`):** `/api/health`, `/api/health/ready`, `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` endpoints backed by shared Zod contracts (`@chestlist/domain/financeContracts`) and atomic PostgreSQL RPCs.
+   - **Legacy Express Routers (strangler bridge):** remaining `/api/v1/*` modules being migrated incrementally to Hono (`ADR-043`):
+     - Google Gemini / Groq AI (expense categorization, diary mood analysis, Huawei Health screenshot Vision extraction, energy-based daily planning, 14–60 day pattern insights).
+     - Diary PIN verification (Argon2id/scrypt) & AES-256-GCM field-level encryption for diary entries and sensitive cycle notes.
+     - Music catalog adapter (Deezer + Spotify Search verification).
+     - OTP-stripping SMS/CSV import parsing.
+     - Progressive Huawei Smartwatch sync (Vision screenshot → Webhook → Huawei Health Kit Cloud REST API OAuth 2.0) & Google Calendar OAuth sync.
+     - Signed private Supabase Storage upload/download URLs (Bookshelf photos, Exports, Calm Reset snapshots).
+3. **Pure Shared Domain Package (`packages/domain`, `@chestlist/domain`)** holding 100% pure integer-centavo calculators, domain types, and Zod contracts with zero React, DOM, Supabase, or HTTP server imports (enforced by ESLint).
+4. **Supabase Managed Platform** providing PostgreSQL 15+ with strict per-user Row-Level Security (RLS), Supabase Auth, `SECURITY INVOKER` atomic PL/pgSQL RPCs, and private Object Storage buckets (`exports`, `memories`, `vision`).
 
 ---
 
 ## 2. Architecture Pattern
 
-**Pattern:** Modular Full-Stack Monolith (React SPA + Express BFF/API + Managed Supabase Postgres/Auth/RLS/Storage)
+**Pattern:** Workspace-Separated Full-Stack Monolith (`packages/domain` + `apps/web` React SPA + `apps/api` Hono/Express BFF + Managed Supabase Postgres/Auth/RLS/Storage, deployed as one Render service)
 
 **Reason:**
-- One TypeScript language across frontend, domain math, and Express backend.
+- One TypeScript language with compile-time RPC contracts (`@chestlist/api/rpc`) and shared Zod schemas (`@chestlist/domain/financeContracts`) across web, domain math, and API.
 - Strict server isolation for secrets (`GEMINI_API_KEY`, `DIARY_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HUAWEI_CLIENT_SECRET`, `HEALTH_TOKEN_ENCRYPTION_KEY`).
-- Database-enforced tenant isolation via PostgreSQL RLS as defense-in-depth alongside Express JWT verification.
+- Database-enforced tenant isolation via PostgreSQL RLS and `SECURITY INVOKER` PL/pgSQL RPCs as defense-in-depth alongside API JWT verification.
+- Single same-origin Render deployment (`npm ci && npm run build` → `node apps/api/dist/server.mjs`) keeps `HttpOnly` Diary unlock cookies and deployment ops simple.
 
 ---
 
@@ -39,15 +39,16 @@ Chestlist is a single-repository, modular full-stack web application uniting **P
 
 | Layer | Technology | Role |
 |---|---|---|
-| Frontend | React `19.0.1`, Vite `8.3.0`, TypeScript, Tailwind CSS v4, `@fontsource/poppins` | Warm matte minimalist SPA, 5 Stitch Light Themes (`Sand & Terracotta` default; Dark Mode Phase D), client WebP photo compression + EXIF strip |
-| UI Primitives & Motion | `shadcn/ui` (Radix UI), **`Animate UI`** (`motion` `^12.23.24`), `lucide-react` | Accessible Radix dialogs/tabs/controls, smooth gliding spring indicators, circular Stitch medallions, original SVGs (Habit Tree, Companion, Alkansya), reduced-motion safe animations |
-| Backend Runtime | Node.js 22 + Express `^4.21` + `tsx` | BFF/API, middleware (`authJwt`, `notesUnlock`, `helmet`, `cors`, `express-rate-limit`), `zod` validation |
-| Database & Auth | Supabase PostgreSQL 15+ (`pgcrypto`) + Supabase Auth | Strict integer centavos (`BIGINT`), per-user RLS, atomic RPCs, Email/Google/Apple Auth |
+| Monorepo | `npm workspaces` (`packages/domain`, `apps/api`, `apps/web`) | Strict compile-time & ESLint boundaries with zero extra build tooling required on Render |
+| Frontend (`apps/web`) | React `19`, Vite `8`, TypeScript, Tailwind CSS v4, `@tanstack/react-query`, `hono/client` (`hc<AppType>`), `@fontsource/poppins` | Warm matte minimalist SPA, typed RPC + query cache, 5 Stitch Themes, client WebP photo compression + EXIF strip |
+| UI Primitives & Motion | `shadcn/ui` (Radix UI), **`Animate UI`** (`motion` `^12.23.24`), `lucide-react` | Accessible Radix dialogs/tabs/controls, smooth gliding spring indicators, circular Stitch medallions, original SVGs, reduced-motion safe animations |
+| Backend Runtime (`apps/api`) | Node.js 22 + **Hono v4** (`@hono/node-server`, `@hono/zod-validator`) + Express strangler + `esbuild` (`apps/api/dist/server.mjs`) | Typed API routes, OpenAPI 3.1 + Scalar `/api/docs`, middleware (`authJwt`, `notesUnlock`, `helmet`, `cors`, `express-rate-limit`), `zod` v4 validation |
+| Database & Auth | Supabase PostgreSQL 15+ (`pgcrypto`) + Supabase Auth | Strict integer centavos (`BIGINT`), per-user RLS, `SECURITY INVOKER` atomic PL/pgSQL RPCs, Email/Google Auth |
 | Storage | Supabase Storage (Private Buckets: `exports`, `memories`, `vision`) | Expiring signed URLs (`15m` exports, `1h` photo display); strict `storage.objects` per-user RLS |
-| AI Services | Google Gemini (`@google/genai` `^3.3`) | `gemini-3.1-flash-lite` + hedged `gemini-4-hydrogen` (fast JSON) + stronger Gemini Vision/Pro model (Huawei sleep screenshot & pattern analysis) |
-| Wearable Sync | 3-Tier Adapter: Gemini Vision Screenshot → Webhook → Huawei Health Kit Cloud REST API (`health-api.cloud.huawei.com`) | Sleep duration/stages/score, resting HR, stress, steps (`ADR-018`) |
+| AI Services | Google Gemini (`@google/genai`) + Groq fallback | Fast JSON categorization/mood/coach + Vision for Huawei sleep screenshots |
+| Wearable & Calendar Sync | 3-Tier Huawei Adapter (Vision Screenshot → Webhook → OAuth) + Google Calendar OAuth / iCal | Sleep duration/stages/score, resting HR, stress, steps (`ADR-018`), external calendar sync (`ADR-029`) |
 | Music Adapter | Deezer public catalog + Spotify Search API | Provider-agnostic song verification, 30s preview, optional Spotify embed |
-| Email & Cron | Resend/Postmark + Railway Cron / GitHub Actions (`X-Jobs-Secret`) | Reminders, opt-in recaps, Sunday Reset / Monday rollover, cleanup |
+| Scheduling | Supabase `pg_cron` (`keep-render-awake`) + Web Push / Reminders | Render keep-awake & scheduled reminders |
 
 ---
 
@@ -109,59 +110,52 @@ flowchart TD
 
 ---
 
-## 6. Target Modular Project Structure (`ADR-012`, `ADR-025`)
+## 6. Modular Workspace Project Structure (`ADR-012`, `ADR-025`, `ADR-043`)
 
 ```text
 chestlist-v3/
-├── docs/                        # 17 blueprint docs (canonical source of truth)
-├── server/
-│   ├── index.ts                 # Express bootstrap & graceful shutdown
-│   ├── config.ts                # Zod-validated env config (fail-fast in prod)
-│   ├── middleware/              # authJwt.ts, notesUnlock.ts, rateLimit.ts, securityHeaders.ts, errorHandler.ts
-│   ├── routes/
-│   │   ├── health.ts            # /api/health, /api/health/ready
-│   │   ├── ai.ts                # /api/categorize-expense, /api/analyze-note (aliased to /api/v1/ai/*)
-│   │   ├── notes.ts             # /api/v1/notes/* (PIN security + encrypted diary + weather)
-│   │   ├── songs.ts             # /api/v1/songs/* (Deezer + Spotify pipeline)
-│   │   ├── finances.ts          # /api/v1/transactions, /budgets, /goals, /debts, /import
-│   │   ├── planner.ts           # /api/v1/planner/* (incl. .ics import), /tasks/*, /projects/*, /reviews/*
-│   │   ├── habits.ts            # /api/v1/habits/*, /yearly/*
-│   │   ├── energyCycle.ts       # /api/v1/energy-cycle/* (sleep, cycle, Huawei screenshot vision, day-plan, patterns)
-│   │   ├── integrations.ts      # /api/v1/integrations/huawei/* (Phase F OAuth)
-│   │   ├── bookshelf.ts         # /api/v1/bookshelf/* (signed upload/read URLs)
-│   │   ├── exports.ts           # /api/v1/exports, /reset/calm, /me
-│   │   └── jobs.ts              # /api/v1/jobs/* (X-Jobs-Secret)
-│   └── services/                # gemini.ts, crypto.ts, pin.ts, musicAdapter.ts, smsParser.ts, icsParser.ts, huaweiHealth.ts, rollover.ts
-├── src/
-│   ├── domain/                  # 100% Pure TypeScript calculators (ZERO I/O):
-│   │                            # money.ts, dates.ts, budget.ts, savings.ts, debt.ts,
-│   │                            # checklist.ts, planner.ts, habits.ts, cycle.ts, energy.ts
-│   ├── services/                # Modular API/Supabase clients replacing src/api.ts
-│   ├── hooks/                   # useTheme, useDiscreteMode, useNotesLock, useSundayReset, useToast
-│   ├── layout/                  # AppShell.tsx, VerticalSidebar.tsx, ModuleTabs.tsx, MobileCapsuleDock.tsx
-│   ├── components/
-│   │   ├── ui/                  # shadcn/ui (Radix) + Animate UI Stitch-styled primitives
-│   │   └── ...                  # Shared charts, modals, Stitch medallions, HabitTree, DailyCompanion, Alkansya
-│   ├── views/
-│   │   ├── overview/            # Unified Overview Dashboard + SundayResetModal
-│   │   ├── planner/             # TodayView (+ Phase D FocusTimer), CalendarView, HabitsView, GoalsView
-│   │   ├── energy-cycle/        # EnergyCycleDashboard, MoodPatternsView
-│   │   ├── finances/            # BudgetView, SavingsView, DebtWalletView
-│   │   ├── keepsakes/           # NotesPinGate, DiaryView, EmotionalWeather, BookshelfView (Phase E)
-│   │   └── auth/                # LandingView, LoginView, SignUpView
-│   └── lib/                     # supabase.ts, imageCompression.ts, formatters.ts, cn.ts
-├── supabase/migrations/         # Sequential SQL migrations with strict RLS
-└── tests/                       # unit/, integration/, e2e/, evals/, fixtures/
+├── docs/                        # Blueprint docs (canonical source of truth)
+├── packages/
+│   └── domain/                  # @chestlist/domain — 100% pure TypeScript (ZERO I/O/UI/server imports)
+│       └── src/                 # types.ts, financeContracts.ts (Zod), money.ts, dates.ts, budget.ts,
+│                                # savings.ts, debt.ts, checklist.ts, planner.ts, habits.ts, cycle.ts, energy.ts, ...
+├── apps/
+│   ├── api/                     # @chestlist/api — Hono v4 + Express strangler BFF/API
+│   │   ├── scripts/build.mjs    # esbuild bundler -> apps/api/dist/server.mjs (Render-safe single file)
+│   │   └── src/
+│   │       ├── server.ts        # HTTP bootstrap, SPA static serving (dist/), PWA headers, graceful shutdown
+│   │       ├── app.ts           # Composes Hono v4 core + Express strangler middleware & legacy routers
+│   │       ├── rpc.ts           # Type-only @chestlist/api/rpc export (AppType + Finance DTOs)
+│   │       ├── config.ts        # Zod-validated env config (fail-fast in prod)
+│   │       ├── hono/
+│   │       │   ├── app.ts       # /api/health, /api/health/ready, /api/openapi.json, Scalar /api/docs, /api/v1/finances
+│   │       │   └── routes/finances.ts # Typed Hono + Zod finances endpoints
+│   │       ├── middleware/      # authJwt.ts, notesUnlock.ts, rateLimit.ts, securityHeaders.ts, errorHandler.ts
+│   │       ├── routes/          # Express strangler routers (ai, notes, songs, planner, habits, energyCycle, integrations, bookshelf, exports, ...)
+│   │       └── services/        # financeStore.ts (InMemory + user-JWT Supabase RPC), gemini.ts, crypto.ts, pin.ts, ...
+│   └── web/                     # @chestlist/web — React 19 + Vite 8 + Tailwind v4 SPA (builds -> root dist/)
+│       ├── index.html
+│       ├── vite.config.ts
+│       ├── public/              # PWA icons, manifest.webmanifest, sw.js
+│       └── src/
+│           ├── lib/             # queryClient.ts (TanStack Query), rpc.ts (hc<AppType>), supabase.ts, formatters.ts
+│           ├── services/        # finances.ts (typed Hono RPC client) + modular clients
+│           ├── hooks/           # useFinances.ts (TanStack Query), useTheme, useDiscreteMode, useNotesLock, ...
+│           ├── layout/          # AppShell.tsx, VerticalSidebar.tsx, ModuleTabs.tsx, MobileCapsuleDock.tsx
+│           ├── components/      # shadcn/ui (Radix) + Animate UI + shared modals/SVGs
+│           └── views/           # overview/, planner/, energy-cycle/, finances/, keepsakes/, auth/
+├── supabase/migrations/         # Sequential SQL migrations with strict RLS & SECURITY INVOKER RPCs
+└── tests/                       # unit/, integration/, fixtures/
 ```
 
 ---
 
 ## 7. Dependency Rules (Hard Boundaries)
 
-1. **`src/domain/` MUST stay 100% pure:** zero imports from React, DOM, `fetch`, `localStorage`, `supabase`, or `server/`.
-2. **`src/views/` and `src/components/` MUST NOT import `supabase` directly.**
-3. **Private secrets NEVER touch `src/`** (`GEMINI_API_KEY`, `DIARY_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HUAWEI_CLIENT_SECRET`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `JOBS_SECRET`).
-4. **Diary PIN verification, diary/cycle encryption, and Huawei OAuth token refresh NEVER run in the browser.**
+1. **`packages/domain/src/` MUST stay 100% pure:** zero imports from React, DOM, `fetch`, `localStorage`, Supabase, Hono, Express, or `apps/api` (enforced via ESLint `no-restricted-imports`).
+2. **`apps/web` imports only types from `@chestlist/api/rpc`** — zero server runtime code enters the browser bundle.
+3. **Private secrets NEVER touch `apps/web/`** (`GEMINI_API_KEY`, `DIARY_ENCRYPTION_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `HUAWEI_CLIENT_SECRET`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `JOBS_SECRET`).
+4. **Diary PIN verification, diary/cycle encryption, and Huawei/Google OAuth token refresh NEVER run in the browser.**
 5. **Images uploaded to Bookshelf or Vision Board MUST be compressed & EXIF-stripped before reaching Storage.**
 
 ---

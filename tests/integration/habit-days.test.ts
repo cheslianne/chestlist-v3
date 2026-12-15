@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
-import { InMemoryGrowthStore } from '../../server/services/growthStore';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
+import { InMemoryGrowthStore } from '../../apps/api/src/services/growthStore';
 
 const USERS: Record<string, { id: string; email: string }> = {
   'token-user-a': { id: 'user-a', email: 'ches@example.com' },

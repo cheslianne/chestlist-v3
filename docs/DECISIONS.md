@@ -177,7 +177,6 @@ This log is the permanent record of every product and technical decision. Do not
   5. **UI & Motion Library Stack:** Use **`shadcn/ui`** (Radix UI accessible primitives) + **`Animate UI`** (open-source copy-paste animated components & icons powered by our existing `motion` `^12.23.24` dependency) + `lucide-react` inside Stitch circular medallions. Skip GSAP (redundant) and UI Lora (freemium/React Native).
   6. **Compact Optional Focus Timer:** Retain a minimal, unobtrusive Focus Timer (`Start / Pause / Reset`) tucked inside `Planner → Today` (Phase D).
 
-
 ### ADR-026 — Instagram-Style Song Suggestions, Spotify Listening Taste & Backup AI Provider
 - **Date:** 2026-12-12
 - **Status:** Accepted (Supersedes the "Spotify user-library OAuth linking" item on the `ROADMAP.md` anti-roadmap)
@@ -336,3 +335,12 @@ This log is the permanent record of every product and technical decision. Do not
   1. **No double counting** (`combineCravingsWithExpenses`, pure): a craving marked Bought and an expense with the same name (case and spaces ignored) and amount, within 14 days, are one purchase. Each expense matches at most one craving.
   2. **Bought button:** on a waiting craving it opens "Log ₱X as an expense under Food › Cravings?" with Paid via, **Log expense** (logs the expense first, then marks the craving Bought, so a failed log leaves it waiting), **Just mark bought**, or Cancel.
   3. No database change; computed on the device from the loaded expenses.
+
+### ADR-043 — Render-Safe Phased Full-Stack TypeScript Modernization (Compiled Server, Strict Core, PL/pgSQL RPCs, & Hono/Monorepo Architecture)
+- **Date:** 2026-12-14 *(Updated 2026-12-15)*
+- **Status:** Accepted (Extends `ADR-001` & `ADR-012`)
+- **Context:** Chestlist (`chestlist-v3`) is deployed live on **Render** as a single same-origin service (`npm ci && npm run build` → `npm start`). Auditing the stack surfaced four concrete gaps: uncompiled production execution (`node server.ts`), disabled `strict` mode in `tsconfig.json`, client-side Finance mutations in `src/api.ts` lacking atomic SQL transactions, and third-party `.claude/skills/` scripts skewing GitHub's language bar with Python/Shell.
+- **Decision:** Keep full-stack TypeScript (no polyglot rewrite overhead) and execute modernization in Render-safe, zero-downtime phases:
+  1. **Phase 1 (Implemented):** Compiled ESM server bundling, multi-stage `Dockerfile` + `render.yaml` Blueprint, `tsconfig.strict.json`, `/api/health/ready` + `/api/openapi.json`, atomic `SECURITY INVOKER` PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist UI/UX skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
+  2. **Phase 2A (Implemented):** Converted repository into an `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) while preserving Render's root `npm ci && npm run build` / `npm start` (`node apps/api/dist/server.mjs`) contract; introduced **Hono** (`apps/api/src/hono/`) owning `/api/health`, hardened `/api/health/ready` (requiring 2xx authenticated PostgREST response), `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` backed by user-JWT `SupabaseFinanceStore` (invoking hardened PL/pgSQL RPCs with transfer credits, lowercase category keys, durable `transaction_id`, and idempotent replays) + `InMemoryFinanceStore`; wired **TanStack Query** (`QueryClientProvider`, `useFinances.ts`) and end-to-end typed Hono RPC (`hc<AppType>` via type-only `@chestlist/api/rpc`) in `apps/web`; bridged remaining Express routers via `@hono/node-server` (`getRequestListener`) for zero-regression incremental migration.
+  3. **Phase 2B (Queued):** Incrementally migrate remaining Express routers into Hono and switch legacy Finance view calls off `apps/web/src/api.ts` onto `useFinances.ts` so `express` and `src/api.ts` can be retired completely.

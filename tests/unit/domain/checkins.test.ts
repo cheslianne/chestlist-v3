@@ -8,12 +8,12 @@ import {
   suggestedCheckinPart,
   summarizeTracker,
   toGridDay,
-} from '../../../src/domain/checkins';
-import { mergeCheckin } from '../../../server/services/checkinStore';
+} from '@chestlist/domain/checkins';
+import { mergeCheckin } from '../../../apps/api/src/services/checkinStore';
 
 const grid = (
   patch: Partial<ReturnType<typeof emptyCheckin>>,
-  auto = { sleepMinutes: null, steps: null }
+  auto: Parameters<typeof toGridDay>[1] = { sleepMinutes: null, steps: null }
 ) => toGridDay({ ...emptyCheckin('2026-12-14'), ...patch }, auto);
 
 describe('daily check-ins domain (ADR-030)', () => {

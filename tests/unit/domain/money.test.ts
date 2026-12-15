@@ -4,7 +4,7 @@ import {
   formatPHP,
   parsePesoToCentavos,
   sumCentavos,
-} from '../../../src/domain/money';
+} from '@chestlist/domain/money';
 
 describe('src/domain/money (R-1 to R-5, R-36)', () => {
   it('parses peso strings and numbers to exact integer centavos without float drift', () => {

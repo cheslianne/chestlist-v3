@@ -17,12 +17,23 @@
     "allowJs": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": [
-        "./*"
-      ]
+      "@/*": ["./apps/web/src/*"],
+      "@chestlist/domain": ["./packages/domain/src/index.ts"],
+      "@chestlist/domain/*": ["./packages/domain/src/*.ts"],
+      "@chestlist/api/rpc": ["./apps/api/src/rpc.ts"],
+      "@chestlist/api/*": ["./apps/api/src/*.ts"]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist"]
+  "include": [
+    "packages/domain/src/**/*.ts",
+    "apps/api/src/**/*.ts",
+    "apps/web/src/**/*.ts",
+    "apps/web/src/**/*.tsx",
+    "apps/web/vite.config.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx"
+  ],
+  "exclude": ["dist", "dist-server", "apps/*/dist", "node_modules"]
 }

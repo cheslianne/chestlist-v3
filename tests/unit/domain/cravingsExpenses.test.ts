@@ -3,8 +3,8 @@ import {
   CRAVINGS_SUBCATEGORY_ID,
   combineCravingsWithExpenses,
   isCravingExpense,
-} from '../../../src/domain/achievementsCravings';
-import type { Craving } from '../../../src/types';
+} from '@chestlist/domain/achievementsCravings';
+import type { Craving } from '@chestlist/domain/types';
 
 const craving = (over: Partial<Craving>): Craving => ({
   id: 'c1',

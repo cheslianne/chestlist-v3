@@ -4,7 +4,7 @@ import {
   parseIcsCalendar,
   parseIcsDateTime,
   unfoldIcsLines,
-} from '../../../src/domain/ics';
+} from '@chestlist/domain/ics';
 
 describe('RFC 5545 .ics calendar parser (Phase D)', () => {
   it('unfolds continuation lines and shifts UTC Z times into Asia/Manila (+08:00)', () => {

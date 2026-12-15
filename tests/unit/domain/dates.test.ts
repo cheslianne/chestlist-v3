@@ -4,7 +4,7 @@ import {
   diffCalendarDays,
   getManilaDateString,
   getManilaWeekBounds,
-} from '../../../src/domain/dates';
+} from '@chestlist/domain/dates';
 
 describe('src/domain/dates (Asia/Manila & Sunday Reset ADR-014)', () => {
   it('computes Manila calendar date across UTC midnight boundaries', () => {

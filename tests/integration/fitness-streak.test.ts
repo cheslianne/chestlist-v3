@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
-import { InMemoryPhaseFStore } from '../../server/services/phaseFStore';
-import { addCalendarDays, getManilaDateString } from '../../src/domain/dates';
-import { HUAWEI_SUMMARY_FORMAT } from '../../src/domain/huaweiExport';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
+import { InMemoryPhaseFStore } from '../../apps/api/src/services/phaseFStore';
+import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
+import { HUAWEI_SUMMARY_FORMAT } from '@chestlist/domain/huaweiExport';
 
 const USERS: Record<string, { id: string; email: string }> = {
   'token-user-a': { id: 'user-a', email: 'ches@example.com' },

@@ -3,26 +3,40 @@
   "private": true,
   "version": "4.0.0-alpha.1",
   "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "dev": "tsx apps/api/src/server.ts",
+    "start": "node apps/api/dist/server.mjs",
+    "build:web": "npm run build --workspace=@chestlist/web",
+    "build:api": "npm run build --workspace=@chestlist/api",
+    "build:server": "npm run build:api",
+    "build": "npm run typecheck && npm run build:web && npm run build:api",
+    "preview": "npm run preview --workspace=@chestlist/web",
+    "clean": "rm -rf dist dist-server apps/api/dist apps/web/dist server.js",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src/domain src/services src/lib/photoCompress.ts src/lib/huaweiExportReader.ts src/lib/pwa.ts src/components/InstallAppBanner.tsx src/components/QuickActionsButton.tsx src/components/RemindersModal.tsx src/components/FirstUseSetup.tsx src/components/HabitDayPicker.tsx src/domain/firstUse.ts src/components/ui src/components/FitnessStreakChip.tsx src/components/HabitTreeIllustration.tsx src/components/CompactFocusTimer.tsx src/components/ChestyIllustration.tsx src/components/ChestyClosetModal.tsx src/layout src/hooks src/views/overview src/views/planner src/views/energy-cycle src/views/finances src/views/keepsakes server tests",
-    "format:check": "prettier --check \"src/domain/**/*.ts\" \"src/services/**/*.ts\" \"src/components/ui/**/*.tsx\" \"src/layout/**/*.{ts,tsx}\" \"src/hooks/**/*.ts\" \"server/**/*.ts\" \"tests/**/*.ts\"",
+    "typecheck:strict": "tsc -p tsconfig.strict.json --noEmit",
+    "lint": "eslint packages/domain/src apps/api/src apps/web/src/services apps/web/src/lib/photoCompress.ts apps/web/src/lib/huaweiExportReader.ts apps/web/src/lib/pwa.ts apps/web/src/lib/rpc.ts apps/web/src/lib/queryClient.ts apps/web/src/components/InstallAppBanner.tsx apps/web/src/components/QuickActionsButton.tsx apps/web/src/components/RemindersModal.tsx apps/web/src/components/FirstUseSetup.tsx apps/web/src/components/HabitDayPicker.tsx apps/web/src/components/ui apps/web/src/components/FitnessStreakChip.tsx apps/web/src/components/HabitTreeIllustration.tsx apps/web/src/components/CompactFocusTimer.tsx apps/web/src/components/ChestyIllustration.tsx apps/web/src/components/ChestyClosetModal.tsx apps/web/src/layout apps/web/src/hooks apps/web/src/views/overview apps/web/src/views/planner apps/web/src/views/energy-cycle apps/web/src/views/finances apps/web/src/views/keepsakes tests",
+    "format:check": "prettier --check \"packages/domain/src/**/*.ts\" \"apps/web/src/services/**/*.ts\" \"apps/web/src/components/ui/**/*.tsx\" \"apps/web/src/layout/**/*.{ts,tsx}\" \"apps/web/src/hooks/**/*.ts\" \"apps/api/src/**/*.ts\" \"tests/**/*.ts\"",
     "test": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration"
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.1",
     "@google/genai": "^3.3.0",
+    "@hono/node-server": "^1.19.14",
+    "@hono/zod-validator": "^0.7.6",
     "@radix-ui/react-dialog": "^1.3.4",
     "@radix-ui/react-slot": "^1.5.3",
     "@radix-ui/react-tabs": "^1.2.4",
     "@supabase/supabase-js": "^2.119.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-query": "^5.99.2",
     "@vitejs/plugin-react": "^6.1.1",
     "@zip.js/zip.js": "^2.25.1",
     "class-variance-authority": "^0.7.1",
@@ -33,6 +47,7 @@
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.5",
     "helmet": "^9.0.0",
+    "hono": "^4.12.16",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
@@ -66,8 +81,5 @@
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
-  },
-  "engines": {
-    "node": ">=22"
   }
 }

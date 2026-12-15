@@ -1,0 +1,11 @@
+# Normalize line endings across platforms
+* text=auto eol=lf
+
+# Exclude AI agent skills/agents and generated/vendored files from GitHub Linguist language stats
+.claude/** linguist-vendored
+docs/** linguist-documentation
+package-lock.json linguist-generated
+dist/** linguist-generated
+dist-server/** linguist-generated
+apps/*/dist/** linguist-generated
+*.csv linguist-vendored

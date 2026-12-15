@@ -102,6 +102,7 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 ## 5. Key Indexes & Migration Rules
 
 - **Core Indexes:** `(user_id, occurred_at DESC)` on `transactions`, partial unique `(user_id, external_ref)` on `transactions`, `(user_id, scheduled_date)` & `(user_id, status)` on `tasks`, `(user_id, plan_date)` on `time_blocks`, `(habit_id, log_date)` on `habit_logs`, `(user_id, log_date DESC)` on `daily_energy_logs`, `(user_id, period_start_date DESC)` on `cycle_logs`, `(user_id, memory_date)` on `memory_days`, `(user_id, week_start)` on `weekly_reviews` and `budgets`.
+- **Atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`):** `SECURITY INVOKER` + locked `search_path` + `FOR UPDATE` row-locked ACID functions (`compute_account_balance_centavos`, `record_goal_deposit_atomic`, `record_debt_payment_atomic` enforcing `R-17` overpayment prevention, `adjust_account_balance_atomic`) preserving strict PostgreSQL RLS.
 - **Migration Rules:** Forward-only timestamped SQL under `supabase/migrations/`; every new table enables RLS in the same file; expand-first before dropping columns; verified against CI Postgres + RLS isolation test suite before merge.
 
 ### `daily_checkins` (ADR-030, migration `20261214000400_daily_checkins.sql`)

@@ -7,7 +7,7 @@ import {
   computeWeeklyBudgetSummary,
   isCategoryNearOrOverLimit,
   sanitizeWeeklyAllowanceCentavos,
-} from '../../../src/domain/budget';
+} from '@chestlist/domain/budget';
 
 describe('src/domain/budget (ADR-003 unified 80%/100% limits)', () => {
   it('uses unified 80% near-limit and 100% over-limit thresholds', () => {

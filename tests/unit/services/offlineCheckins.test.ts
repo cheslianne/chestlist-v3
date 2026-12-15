@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../src/lib/supabase', () => ({
+vi.mock('../../../apps/web/src/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: { auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } },
 }));
-vi.mock('../../../src/lib/demoMode', () => ({ isDevDemoModeEnabled: () => false }));
+vi.mock('../../../apps/web/src/lib/demoMode', () => ({ isDevDemoModeEnabled: () => false }));
 
 import {
   fetchCheckinDay,
@@ -12,7 +12,7 @@ import {
   OFFLINE_CHECKINS_KEY,
   pendingOfflineCheckins,
   saveCheckin,
-} from '../../../src/services/checkins';
+} from '../../../apps/web/src/services/checkins';
 
 const store = new Map<string, string>();
 const ok = (checkin: Record<string, unknown>) =>

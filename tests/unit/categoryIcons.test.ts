@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryIconForDisplay } from '../../src/api';
+import { categoryIconForDisplay } from '../../apps/web/src/api';
 
 describe('category icons', () => {
   it('keeps emoji', () => {

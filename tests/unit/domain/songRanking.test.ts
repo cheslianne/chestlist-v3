@@ -8,8 +8,8 @@ import {
   rankSongs,
   songKey,
   type RankableSong,
-} from '../../../src/domain/songRanking';
-import { extractJsonObject } from '../../../server/services/llmFallback';
+} from '@chestlist/domain/songRanking';
+import { extractJsonObject } from '../../../apps/api/src/services/llmFallback';
 
 const ai = (title: string, artist: string, aiRank: number, extra: Partial<RankableSong> = {}) => ({
   title,
@@ -24,6 +24,7 @@ describe('artistKey', () => {
     expect(artistKey('Zack Tabudlo feat. Billkin')).toBe('zack tabudlo');
     expect(artistKey('Ben&Ben')).toBe('ben ben');
     expect(artistKey('IV of Spades, Unique')).toBe('iv of spades');
+    expect(artistKey('IV of Spades   x   Unique')).toBe('iv of spades');
   });
 });
 

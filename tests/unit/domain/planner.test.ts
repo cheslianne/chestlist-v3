@@ -8,7 +8,7 @@ import {
   detectUnaccomplishedWeekTasks,
   formatMinuteOfDay,
   type DomainTask,
-} from '../../../src/domain/planner';
+} from '@chestlist/domain/planner';
 
 const SAMPLE_TASKS: DomainTask[] = [
   {

@@ -7,7 +7,7 @@ import {
   waterSlots,
   weekStart,
   type ReminderContext,
-} from '../../../src/domain/reminders';
+} from '@chestlist/domain/reminders';
 
 const at = (hhmm: string) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3, 5);
 const ctx = (over: Partial<ReminderContext> = {}): ReminderContext => ({

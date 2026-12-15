@@ -1,0 +1,137 @@
+# Chestlist
+
+**A calm, warm matte minimalist Personal Finance & Life Operating System** built for Filipino students and young professionals—uniting integer-centavo PHP budgeting, Alkansya savings goals, debt reminders, and manual wallets with an energy- & cycle-aware planner, growing habit forest, 6-area life compass, PIN-locked AES-256-GCM diary, and monthly photo bookshelf across **5 cohesive UI spaces**.
+
+---
+
+## Why Chestlist
+
+Everyday life is fragmented across spreadsheets, to-do lists, habit trackers, smartwatch apps, period trackers, and camera rolls. Worse, most productivity apps ignore sleep, energy, and menstrual cycle rhythms—turning low-energy days into overdue guilt.
+
+Chestlist brings **money, time, habits, energy/sleep/cycle rhythm, long-term goals, private reflections, and monthly photo keepsakes** into one trustworthy workspace backed by strict PostgreSQL Row-Level Security (RLS), server-side encryption, and user-confirmed Gemini AI assistance.
+
+---
+
+## The 5 Cohesive UI Spaces
+
+| Space | Sub-Tabs / Modules | Highlights |
+|---|---|---|
+| **Overview** | Unified Home Dashboard | Interactive 7-day Week Strip, **Sunday Reset** ritual with immutable unaccomplished task history, Energy & Cycle check-in, Top Priorities, 1-tap Habit Tree bloom, Money Pulse chart, **Chesty Companion** Stars ledger, and 1-click **Discrete Mode** (`₱••••` & neutral cycle copy). |
+| **Planner** | `Today` · `Calendar` · `Habits` · `Goals` | Unlocked daily Checklist & 5-state Companion, color-coded Time Blocks, Hydration cups, pinned Sticky-Note Affirmation, optional Focus Timer, `.ics` timetable import, quiet Finance deadline markers, 12-month Habit Grid + 5-Stage Growing Habit Tree & Daily Forest, and 6-Area Life Compass. |
+| **Energy & Cycle** | `Dashboard` · `Mood & Patterns` | Sleep log + Energy Arc Scrubber (`Rest / 30% / 50% / 100%`), opt-in Menstrual Cycle phases (RA 10173 SPI-protected, non-medical), 3-tier Huawei Smartwatch sync (Gemini Vision screenshot → MacroDroid/Tasker webhook → Huawei Health Kit Cloud OAuth), and Gemini Day Coach & 14–60 day pattern insights. |
+| **Finances** | `Budget` · `Savings` · `Debt & Wallet` | Weekly PHP centavo (`BIGINT`) budgeting with Sunday 23:59 `Asia/Manila` cutoff, 13 customizable categories + 60+ subcategories + learned categorization rules, unified 80%/100% alerts, Alkansya savings jars with dynamic daily/weekly pace, manual wallets (`last4` max), and debt overpayment protection. |
+| **Keepsakes** | `Diary 🔒` · `Bookshelf` | **Server PIN-locked Diary** (scrypt PIN + 5-attempt escalating lockout + 10m sliding HttpOnly cookie + AES-256-GCM encryption + one-way mood isolation + real multilingual song discovery & synced lyric clip scrubber) alongside an unlocked **Monthly Photo Bookshelf** (up to 5 EXIF-stripped WebP photos/day via signed private Storage URLs). |
+
+---
+
+## Monorepo & System Architecture
+
+```text
+chestlist-v3/
+├── packages/domain/   # @chestlist/domain — Pure zero-I/O TS calculators, types & shared Zod contracts (strict: true)
+├── apps/api/          # @chestlist/api    — Hono + Zod typed RPC (/api/v1/finances, /api/docs, /api/health/ready) + BFF routers -> dist/server.mjs
+├── apps/web/          # @chestlist/web    — React 19 + Vite 8 + Tailwind v4 + TanStack Query + Hono hc<AppType> SPA
+├── supabase/          # Versioned PostgreSQL 15+ migrations, strict RLS policies & SECURITY INVOKER PL/pgSQL ACID RPCs
+└── tests/             # 42+ unit suites + 25 integration suites (Hono app.request & Supertest)
+```
+
+```mermaid
+flowchart TD
+    User["User (Desktop 1440 / Tablet 834 / Mobile 390)"]
+    SPA["@chestlist/web — React 19 + Vite 8 + Tailwind v4 + TanStack Query\n(5 Stitch Themes · Light + Warm Dark · Typed Hono hc<AppType> RPC)"]
+    API["@chestlist/api — Node.js 22 Hono + BFF Server (apps/api/dist/server.mjs)\n(JWT Verify · Zod · Rate Limits · Helmet CSP · OpenAPI 3.1 · Scalar /api/docs)"]
+    Domain["@chestlist/domain — Pure Zero-I/O TypeScript Core\nInteger Centavos · Cycle · Energy · Habits · ICS · Songs · Zod Contracts"]
+    SupaAuth["Supabase Auth (Email, Google, Apple)"]
+    SupaDB["Supabase PostgreSQL 15+\nStrict Per-User RLS · SECURITY INVOKER PL/pgSQL ACID RPCs"]
+    SupaStore["Supabase Private Storage\n(memories / exports / vision · Expiring Signed URLs)"]
+    Gemini["AI Providers (Groq / Google Gemini)\n(Categorize · Mood · Huawei Vision · Day Coach · Songs)"]
+    Huawei["Huawei Health Kit & Google Calendar APIs"]
+    Music["Music Catalog Adapters\n(iTunes · Deezer · LRCLIB · Spotify PKCE)"]
+
+    User --> SPA
+    SPA -->|"Auth / JWT"| SupaAuth
+    SPA -->|"Same-Origin /api/v1/* + HttpOnly Unlock Cookie"| API
+    SPA --> Domain
+    API --> Domain
+    API -->|"User-JWT RLS RPCs & Service Role"| SupaDB
+    API -->|"Signed Upload / Read URLs"| SupaStore
+    API -->|"Server-Only Secrets"| Gemini
+    API -->|"AES-256-GCM Encrypted OAuth Tokens"| Huawei
+    API --> Music
+```
+
+---
+
+## Technology Stack
+
+| Layer | Technologies | Engineering Purpose |
+|---|---|---|
+| **Monorepo** | `npm workspaces` (`@chestlist/domain`, `@chestlist/api`, `@chestlist/web`), Strict TypeScript (`tsconfig.strict.json`) | Physical dependency boundaries between pure domain logic, backend secrets, and browser UI |
+| **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, **TanStack Query**, **Hono Typed RPC (`hc<AppType>`)**, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 5-space SPA with 5 Stitch Light + 5 Warm Dark themes, WCAG 2.1 AA contrast tokens, PWA support, and EXIF-stripping WebP compression |
+| **Domain Core** | Pure TypeScript (`packages/domain/src/*`), Zod 4 schemas, ESLint import boundary guard | 100% pure zero-I/O calculators for PHP integer centavos, weekly rollovers (`Asia/Manila`), cycle phases, habit streaks, `.ics` parsing, and shared API contracts |
+| **Backend / BFF** | Node.js 22, **Hono (`@hono/node-server`, `@hono/zod-validator`)**, Express strangler bridge, `esbuild` bundle (`apps/api/dist/server.mjs`), Helmet CSP, `express-rate-limit`, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Same-origin BFF isolating all server-only secrets, JWT verification, ACID `/api/v1/finances` RPCs, Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges, Web Push, and `/api/health/ready` |
+| **Database & Storage** | Supabase PostgreSQL 15+, 24 versioned SQL migrations, `SECURITY INVOKER` PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic ledger transfers & overpayment-guarded debt payments (`FOR UPDATE` locks) |
+| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 67 test suites (320+ automated tests), strict core typecheck, production build gate |
+
+---
+
+## Security & Privacy Architecture (RA 10173 Aligned)
+
+- **Zero Bank Logins or OTP Storage:** You add accounts manually (`last4` max) and Chestlist computes totals from real ledger records. We never ask for bank credentials, MPINs, or OTPs.
+- **Defense-in-Depth Isolation:** Every `public.*` user table enforces PostgreSQL RLS alongside Express JWT verification (`req.authUser.id` derived strictly from verified tokens, stripping spoofed `user_id` fields).
+- **Server-Only Diary Security (`ADR-006`):** 4-digit Diary PINs are hashed with Node `scrypt` in service-role-only `notes_security`, protected by 5-attempt escalating lockouts (`60s` → `300s` → `900s`), 10-minute sliding `HttpOnly` unlock cookies, and server-side **AES-256-GCM** encryption (`diary_entries.body_ciphertext`).
+- **One-Way Privacy & RA 10173 SPI (`ADR-020`, `ADR-021`):** Menstrual cycle and biometric sleep logs require explicit opt-in consent, encrypt notes/tokens at rest, process Huawei screenshots strictly in RAM (immediately discarded), and never leak locked Diary entries or moods back to unlocked views.
+- **Media Hygiene (`ADR-017`):** Bookshelf photos are compressed client-side to WebP (`<= 500 KB`), stripped of EXIF GPS metadata, capped at 5 photos/day, and served via expiring signed URLs from a private bucket.
+
+---
+
+## Local Development
+
+### Prerequisites
+- **Node.js 22+** and **npm**
+- A Supabase project (optional in local dev when `VITE_ENABLE_DEMO_MODE=true` is enabled for server `InMemory*Store` testing)
+
+### Setup & Run
+```bash
+npm ci
+cp .env.example .env.local
+# Populate Supabase / Gemini / encryption keys in .env.local
+npm run dev
+```
+
+The server listens on `http://localhost:3000` (serving both the Vite SPA and `/api/*` endpoints).
+
+### Verification Commands
+```bash
+npm run typecheck          # Full repository TypeScript check
+npm run typecheck:strict   # Strict mode (strict: true) across server/, src/domain/, src/services/
+npm run lint               # ESLint + pure domain boundary enforcement
+npm run test               # 20 unit test suites (domain math, crypto, PIN)
+npm run test:integration   # End-to-end API, auth, PIN lockout, encryption & isolation tests
+npm run build              # Production Vite SPA (dist/) + compiled Node server (dist-server/server.mjs)
+```
+
+---
+
+## Deployment (Render & Docker)
+
+Chestlist deploys as a **single same-origin Node 22 service** (serving both the compiled API and built SPA so `HttpOnly` Diary unlock cookies work seamlessly on Safari and mobile browsers):
+
+- **Render (Native Node or Blueprint):** Use [`render.yaml`](render.yaml) or configure Build Command `npm ci && npm run build`, Start Command `npm start`, and Health Check Path `/api/health/ready`.
+- **Docker:**
+  ```bash
+  docker build \
+    --build-arg VITE_SUPABASE_URL="https://your-project-ref.supabase.co" \
+    --build-arg VITE_SUPABASE_ANON_KEY="your-supabase-anon-key" \
+    -t chestlist .
+  docker run -p 3000:3000 --env-file .env.production chestlist
+  ```
+
+---
+
+## Documentation Index
+
+Canonical specs and Architecture Decision Records live in [`docs/`](docs/):
+- Product & Decisions: [`docs/PRD.md`](docs/PRD.md), [`docs/DECISIONS.md`](docs/DECISIONS.md), [`docs/ROADMAP.md`](docs/ROADMAP.md)
+- Design & UX: [`DESIGN.md`](DESIGN.md), [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md), [`docs/UX_FLOWS.md`](docs/UX_FLOWS.md)
+- Engineering & Security: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/API.md`](docs/API.md), [`docs/DATABASE.md`](docs/DATABASE.md), [`docs/SECURITY.md`](docs/SECURITY.md), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), [`docs/TESTING.md`](docs/TESTING.md)

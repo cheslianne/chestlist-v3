@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { getManilaDateString } from '../../src/domain/dates';
-import { focusMinutesByCategory } from '../../src/domain/focus';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { getManilaDateString } from '@chestlist/domain/dates';
+import { focusMinutesByCategory } from '@chestlist/domain/focus';
 
 const key = crypto.randomBytes(32).toString('hex');
 const { app } = createApp({

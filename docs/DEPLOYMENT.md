@@ -1,17 +1,17 @@
 # Deployment & Operations
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-15
 
 ---
 
 ## 1. Environments
 
-| Environment | App + Express Host | Database, Auth & Storage |
+| Environment | App + BFF Server Host | Database, Auth & Storage |
 |---|---|---|
-| **Local Dev** | `http://localhost:3000` (`npm run dev` via `tsx server.ts` + Vite middleware) | Dev/Local Supabase (or `VITE_ENABLE_DEMO_MODE=true`) |
-| **Staging** | Railway Preview / Cloud Run Staging | Dedicated Staging Supabase project (separate buckets & keys) |
-| **Production (Personal + Close Friends)** | Railway Hobby (`~$5/mo`) or Google Cloud Run (`NODE_ENV=production`) | Supabase project (Free + fixed keep-alive for solo start, or Pro for daily backups & larger photo storage; zero re-architecture needed if scaling wider per `ADR-024`) |
+| **Local Dev** | `http://localhost:3000` (`npm run dev` via `tsx apps/api/src/server.ts` + Vite middleware from `apps/web`) | Dev/Local Supabase (or `VITE_ENABLE_DEMO_MODE=true`) |
+| **Staging** | Render Preview / Docker container (`npm ci && npm run build` → `node apps/api/dist/server.mjs`) | Dedicated Staging Supabase project (separate buckets & keys) |
+| **Production (Live on Render)** | **Render** Web Service (`render.yaml` Blueprint or multi-stage `Dockerfile`, `NODE_ENV=production`, `healthCheckPath: /api/health/ready`, same-origin SPA + API for `HttpOnly` Diary cookies) | Supabase project (PostgreSQL 15+ RLS + PL/pgSQL RPCs + Private Storage buckets) |
 
 ---
 
