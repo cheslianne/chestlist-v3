@@ -5,8 +5,8 @@ import {
   computeNextCheckinStreak,
   computeStarsFromLedger,
   resolveChestyStage,
-} from '../../../src/domain/companion';
-import type { RewardEventRecord } from '../../../src/types';
+} from '@chestlist/domain/companion';
+import type { RewardEventRecord } from '@chestlist/domain/types';
 
 function makeEvent(deltaStars: number, kind: RewardEventRecord['kind'] = 'daily_checkin'): RewardEventRecord {
   return {

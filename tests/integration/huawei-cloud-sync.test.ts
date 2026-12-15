@@ -1,12 +1,12 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryLifeStore } from '../../server/services/lifeStore';
-import { InMemoryPhaseFStore } from '../../server/services/phaseFStore';
-import type { HuaweiCloudClient } from '../../server/routes/huawei';
-import { addCalendarDays, getManilaDateString } from '../../src/domain/dates';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
+import { InMemoryPhaseFStore } from '../../apps/api/src/services/phaseFStore';
+import type { HuaweiCloudClient } from '../../apps/api/src/routes/huawei';
+import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
 
 const MANILA = 8 * 60 * 60 * 1000;
 const dayStartMs = (date: string) => Date.parse(`${date}T00:00:00Z`) - MANILA;

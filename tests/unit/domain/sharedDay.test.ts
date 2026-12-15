@@ -7,10 +7,10 @@ import {
   resolvePriorities,
   shouldCopyPositiveToWin,
   top3ForDate,
-} from '../../../src/domain/sharedDay';
-import { checkinMoodLabelsByDate, isEveningHour } from '../../../src/domain/checkins';
-import { computePersonalPatternStats } from '../../../src/domain/energy';
-import type { PlannerTask } from '../../../src/types';
+} from '@chestlist/domain/sharedDay';
+import { checkinMoodLabelsByDate, isEveningHour } from '@chestlist/domain/checkins';
+import { computePersonalPatternStats } from '@chestlist/domain/energy';
+import type { PlannerTask } from '@chestlist/domain/types';
 
 const task = (over: Partial<PlannerTask>): PlannerTask => ({
   id: 't',

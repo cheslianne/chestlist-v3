@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { canStreamSpotifyHere } from '../../../src/services/spotify';
+import { canStreamSpotifyHere } from '../../../apps/web/src/services/spotify';
 
 afterEach(() => vi.unstubAllGlobals());
 

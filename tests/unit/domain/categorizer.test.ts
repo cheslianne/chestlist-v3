@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyExpenseLocally, type CategorizerCategoryInput } from '../../../src/domain/categorizer';
+import { classifyExpenseLocally, type CategorizerCategoryInput } from '@chestlist/domain/categorizer';
 
 const SAMPLE_CATEGORIES: CategorizerCategoryInput[] = [
   {

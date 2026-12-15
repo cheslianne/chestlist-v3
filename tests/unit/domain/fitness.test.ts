@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addCalendarDays } from '../../../src/domain/dates';
+import { addCalendarDays } from '@chestlist/domain/dates';
 import {
   clampDailyStepGoal,
   computeFitnessStreak,
   DEFAULT_DAILY_STEP_GOAL,
   dueWalkStreakRewards,
   nextWalkStreakMilestone,
-} from '../../../src/domain/fitness';
+} from '@chestlist/domain/fitness';
 
 const days = (entries: Array<[string, number | null]>) =>
   entries.map(([date, steps]) => ({ date, steps }));

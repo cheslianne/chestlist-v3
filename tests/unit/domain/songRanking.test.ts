@@ -8,8 +8,8 @@ import {
   rankSongs,
   songKey,
   type RankableSong,
-} from '../../../src/domain/songRanking';
-import { extractJsonObject } from '../../../server/services/llmFallback';
+} from '@chestlist/domain/songRanking';
+import { extractJsonObject } from '../../../apps/api/src/services/llmFallback';
 
 const ai = (title: string, artist: string, aiRank: number, extra: Partial<RankableSong> = {}) => ({
   title,

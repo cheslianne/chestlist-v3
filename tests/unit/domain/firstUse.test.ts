@@ -8,8 +8,8 @@ import {
   parsePesoInput,
   planningYear,
   sameTitle,
-} from '../../../src/domain/firstUse';
-import { DEFAULT_REMINDER_SETTINGS } from '../../../src/domain/reminders';
+} from '@chestlist/domain/firstUse';
+import { DEFAULT_REMINDER_SETTINGS } from '@chestlist/domain/reminders';
 
 describe('first-use setup rules', () => {
   it('is needed until finished or skipped', () => {

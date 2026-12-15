@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
 
 /**
  * Groq is the main AI for diary features. Gemini is not configured here, and

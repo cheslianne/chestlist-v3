@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIcsFeed } from '../../../src/domain/icsFeed';
+import { parseIcsFeed } from '@chestlist/domain/icsFeed';
 
 // Shaped like Google Calendar's "Secret address in iCal format" output (CRLF, VTIMEZONE, VALARM).
 const feed = (events: string) =>

@@ -55,7 +55,7 @@ function makeQuery(table: string) {
   return builder;
 }
 
-vi.mock('../../../src/lib/supabase', () => {
+vi.mock('../../../apps/web/src/lib/supabase', () => {
   const session = {
     access_token: 'token',
     user: {
@@ -90,14 +90,14 @@ describe('session startup with a server-only diary', () => {
   });
 
   it('signs the user in even though the browser cannot read diary_entries', async () => {
-    const api = await import('../../../src/api');
+    const api = await import('../../../apps/web/src/api');
     const session = await api.getSession();
     expect(session.isAuthenticated).toBe(true);
     expect(session.user?.id).toBe(USER_ID);
   });
 
   it('never reads the server-only diary table directly from the browser', async () => {
-    const api = await import('../../../src/api');
+    const api = await import('../../../apps/web/src/api');
     await api.getSession();
     expect(queriedTables).not.toContain('diary_entries');
   });

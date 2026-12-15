@@ -4,8 +4,8 @@ import {
   HUAWEI_SUMMARY_FORMAT,
   peekHealthDetailType,
   shouldParseHealthDetailFile,
-} from '../../../src/domain/huaweiExport';
-import { parseHuaweiImport } from '../../../src/domain/huawei';
+} from '@chestlist/domain/huaweiExport';
+import { parseHuaweiImport } from '@chestlist/domain/huawei';
 
 // Fixtures mirror the real Huawei Health "Request your data" record shapes (Dec 2026 export),
 // with synthetic values. Timestamps are strings in the real export.

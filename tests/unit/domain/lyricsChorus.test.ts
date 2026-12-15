@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findChorusStartSec } from '../../../src/domain/lyrics';
+import { findChorusStartSec } from '@chestlist/domain/lyrics';
 
 const line = (timeSec: number | null, text: string) => ({ timeSec, text });
 

@@ -6,7 +6,7 @@ import {
   predictFromHistory,
   selectFewShotExamples,
   type LearningHistoryItem,
-} from '../../../src/domain/categoryLearning';
+} from '@chestlist/domain/categoryLearning';
 
 const NOW = Date.UTC(2026, 11, 12);
 const DAY = 24 * 60 * 60 * 1000;

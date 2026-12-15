@@ -3,8 +3,8 @@ import {
   computePlannedVsActual,
   formatFocusMinutes,
   formatTimerClock,
-} from '../../../src/domain/focus';
-import type { FocusSessionRecord, TimeBlock } from '../../../src/types';
+} from '@chestlist/domain/focus';
+import type { FocusSessionRecord, TimeBlock } from '@chestlist/domain/types';
 
 function makeBlock(startMinute: number, endMinute: number, isCompleted = false): TimeBlock {
   return {

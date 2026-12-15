@@ -5,7 +5,7 @@ import {
   parsePastedFavorites,
   pickBestLiveTrackMatch,
   pickCuratedRealSongs,
-} from '../../../src/domain/songs';
+} from '@chestlist/domain/songs';
 
 describe('Domain: Real Song Catalog & Recommender Fallback', () => {
   it('contains only real multilingual songs with Spotify search links and valid metadata', () => {

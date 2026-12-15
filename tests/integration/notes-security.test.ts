@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../server/app';
-import { loadServerConfig } from '../../server/config';
-import { InMemoryNotesStore } from '../../server/services/notesStore';
-import { NOTES_UNLOCK_TTL_MS } from '../../server/services/pin';
-import { isEncryptedPayload } from '../../server/services/crypto';
+import { createApp } from '../../apps/api/src/app';
+import { loadServerConfig } from '../../apps/api/src/config';
+import { InMemoryNotesStore } from '../../apps/api/src/services/notesStore';
+import { NOTES_UNLOCK_TTL_MS } from '../../apps/api/src/services/pin';
+import { isEncryptedPayload } from '../../apps/api/src/services/crypto';
 
 const USERS: Record<string, { id: string; email: string; password: string }> = {
   'token-user-a': { id: 'user-a', email: 'ches@example.com', password: 'Password123' },

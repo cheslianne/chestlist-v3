@@ -8,7 +8,7 @@ import {
   pickBestSpotifyTrack,
   toLoopbackUrl,
   type SpotifyTrackCandidate,
-} from '../../../src/domain/spotify';
+} from '@chestlist/domain/spotify';
 
 describe('domain/spotify', () => {
   it('builds exact redirect URIs and converts localhost to 127.0.0.1 loopback', () => {

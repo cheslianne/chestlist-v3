@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAILY_BIBLE_VERSES, getBibleVerseForDate } from '../../../src/domain/bibleVerse';
+import { DAILY_BIBLE_VERSES, getBibleVerseForDate } from '@chestlist/domain/bibleVerse';
 
 const day = (offset: number) => new Date(Date.UTC(2026, 11, 1 + offset)).toISOString().slice(0, 10);
 

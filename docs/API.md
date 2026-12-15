@@ -27,9 +27,10 @@ Single source of truth for Express HTTP endpoints and atomic database operations
 
 ## 2. Live v3 Endpoints (`server.ts` — Harden with JWT + Rate Limit in P0)
 
-- **`GET /api/health`** (Public): `{ ok, geminiConfigured, supabaseServerConfigured, huaweiOAuthConfigured, model, fallbackModel }`
-- **`GET /api/health/ready`** (Public): Verifies Supabase reachability and required production encryption configuration (`200 ready` / `503 degraded`).
-- **`GET /api/openapi.json`** (Public, cacheable): OpenAPI 3.1.0 machine-readable contract covering Chestlist's endpoints, security schemes (`bearerAuth`, `notesUnlockCookie`, `healthSyncToken`), and unified `{ data, error }` envelope.
+- **`GET /api/health`** (Public, Hono): `{ ok, runtime, geminiConfigured, supabaseServerConfigured, huaweiOAuthConfigured, model, fallbackModel }`
+- **`GET /api/health/ready`** (Public, Hono): Verifies authenticated 2xx Supabase PostgREST reachability and required production encryption configuration (`200 ready` / `503 degraded`).
+- **`GET /api/openapi.json`** & **`GET /api/docs`** (Public, Hono): OpenAPI 3.1.0 machine-readable contract and interactive Scalar API Explorer.
+- **`/api/v1/finances/*`** (JWT, Hono + Zod + Typed RPC `hc<AppType>`): `GET /snapshot`, `POST /accounts`, `POST /accounts/:id/balance` (`adjust_account_balance_atomic`), `POST /transactions`, `DELETE /transactions/:id`, `PUT /budget`, `POST /goals`, `POST /goals/:id/deposits` (`record_goal_deposit_atomic`), `POST /debts`, `POST /debts/:id/payments` (`record_debt_payment_atomic` enforcing `R-17`).
 - **`POST /api/categorize-expense`** (JWT, `30/min`, daily cap `50`): Gemini structured JSON classification against user's active category/subcategory list (never invents keys).
 - **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Low-latency Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection (minimal thinking + `220`-token cap, optionally adapted with user's `personalContext`). Called directly on Express `/api/analyze-note` to avoid cold-start Edge Function round-trips.
 - **`POST /api/recommend-songs`** (JWT, `15/min`): Accepts `songLanguagePreference` (`All`/`Mixed` wide Global Mix, `OPM`, `Western`/English, `Korean`, `Chinese`, `Japanese`), `tasteProfile`, `likedSongs`, `dislikedSongs`, and `excludeTitles`; recommends 6 real multilingual studio songs matching emotional subtext + personal taste via low-latency Gemini AI (minimal thinking + 2-minute response cache + 24-hour track resolution cache + parallel `1.8s` Apple iTunes & Deezer lookups filtering out karaoke/covers/lullabies) with real album art, playable 30-second audio `previewUrl`, and `externalUrl`.

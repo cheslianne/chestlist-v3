@@ -6,7 +6,7 @@ import {
   parseLrcLyrics,
   parsePlainLyrics,
   rankRelatableLyricIndices,
-} from '../../../src/domain/lyrics';
+} from '@chestlist/domain/lyrics';
 
 describe('Domain: Synced/Plain Lyrics Parser & Relatable Line Matcher', () => {
   it('parses standard LRC synced lyrics cleanly and ignores metadata/instrumental lines', () => {
