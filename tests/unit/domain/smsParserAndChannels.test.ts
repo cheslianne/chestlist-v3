@@ -53,6 +53,24 @@ describe('Domain: SMS Parser & Debt Payment Channels', () => {
     expect(res.parsed?.isDuplicate).toBe(true);
   });
 
+  it('strips 16-digit card numbers and OTP codes even when embedded in the merchant position', () => {
+    const withCard = parseBankOrWalletMessagePure({
+      rawMessage: 'Paid PHP 250.00 to Shop 1234567890123456 via GCash',
+      accounts: SAMPLE_ACCOUNTS,
+      suggestCategory: () => 'Shopping',
+    });
+    expect(withCard.error).toBeUndefined();
+    expect(withCard.parsed?.merchant).toBe('Shop');
+
+    const withOtp = parseBankOrWalletMessagePure({
+      rawMessage: 'Paid PHP 250.00 to Shop OTP is 482910 via GCash',
+      accounts: SAMPLE_ACCOUNTS,
+      suggestCategory: () => 'Shopping',
+    });
+    expect(withOtp.error).toBeUndefined();
+    expect(withOtp.parsed?.merchant).toBe('Shop');
+  });
+
   it('matches debt payment channels accurately and rejects mismatched bank/e-wallet pairings', () => {
     expect(getMatchingChannelForAccount({ name: 'GCash Main', type: 'ewallet' })).toBe('GCash');
     expect(getMatchingChannelForAccount({ name: 'BPI Payroll', type: 'bank' })).toBe('Bank');

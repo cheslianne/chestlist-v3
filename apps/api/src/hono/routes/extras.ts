@@ -66,7 +66,11 @@ export function createHonoExtrasRouter(options: {
 
   return (
     new Hono<HonoAuthEnv>()
-      .use('*', auth)
+      .use('/achievements', auth)
+      .use('/achievements/*', auth)
+      .use('/cravings', auth)
+      .use('/cravings/*', auth)
+      .use('/letters/*', auth)
       // ---------------- Achievements ----------------
       .get('/achievements', async (c) => {
         try {

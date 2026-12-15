@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import type { ServerConfig } from '../config.ts';
 import type { TokenVerifier } from '../middleware/authJwt.ts';
 import { buildOpenApiSpec } from '../routes/openapi.ts';
@@ -10,7 +11,7 @@ import type { LifeStore } from '../services/lifeStore.ts';
 import type { PhaseFStore } from '../services/phaseFStore.ts';
 import type { PushSender } from '../services/pushSender.ts';
 import type { ReminderStore } from '../services/reminderStore.ts';
-import { createJsonBodyLimitMiddleware } from './middleware.ts';
+import { createJsonBodyLimitMiddleware, createNormalizeEmptyJsonMiddleware } from './middleware.ts';
 import { createHonoCheckinsRouter } from './routes/checkins.ts';
 import { createHonoCompanionRouter } from './routes/companion.ts';
 import { createHonoCompassRouter } from './routes/compass.ts';
@@ -150,8 +151,9 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     verifyToken,
   });
 
-  const app = new Hono()
+  const app = new Hono({ strict: false })
     .use('/api/v1/*', createJsonBodyLimitMiddleware(64 * 1024))
+    .use('/api/v1/*', createNormalizeEmptyJsonMiddleware())
     .get('/api/health', (c) => {
       return c.json({
         ok: true,
@@ -211,6 +213,35 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     .route('/api/v1/checkins', checkinsRouter)
     .route('/api/v1', extrasRouter)
     .route('/api/v1', compassRouter);
+
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) {
+      const status = err.status;
+      return c.json(
+        {
+          data: null,
+          error: {
+            code: status === 400 ? 'INVALID_JSON' : 'REQUEST_ERROR',
+            message: err.message || 'Invalid request.',
+          },
+        },
+        status
+      );
+    }
+    console.error('[Chestlist][HonoError]', {
+      name: err instanceof Error ? err.name : 'UnknownError',
+    });
+    return c.json(
+      {
+        data: null,
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: 'Something went wrong on our end. Please try again.',
+        },
+      },
+      500
+    );
+  });
 
   return app;
 }

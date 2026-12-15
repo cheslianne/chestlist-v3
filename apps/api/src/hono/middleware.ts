@@ -90,6 +90,29 @@ export function createJsonBodyLimitMiddleware(maxBytes = 64 * 1024): MiddlewareH
   });
 }
 
+const JSON_CONTENT_TYPE_RE = /^application\/([\w.-]+\+)?json(?:\s*;|$)/i;
+
+/**
+ * Normalizes zero-byte JSON bodies (`Content-Type: application/json` with empty body)
+ * to `{}` so optional-patch routes preserve empty-body parity while malformed non-empty
+ * JSON still throws HTTPException(400) and receives the standard JSON error envelope.
+ */
+export function createNormalizeEmptyJsonMiddleware(): MiddlewareHandler {
+  return async (c, next) => {
+    const contentType = c.req.header('content-type') ?? '';
+    if (
+      (c.req.method === 'PATCH' || c.req.method === 'PUT' || c.req.method === 'POST') &&
+      JSON_CONTENT_TYPE_RE.test(contentType)
+    ) {
+      const text = await c.req.text();
+      if (text.length === 0) {
+        (c.req.bodyCache as { text?: Promise<string> }).text = Promise.resolve('{}');
+      }
+    }
+    await next();
+  };
+}
+
 export interface ValidationIssueLike {
   path: ReadonlyArray<PropertyKey>;
   message: string;

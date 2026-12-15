@@ -299,4 +299,55 @@ describe('Integration: Hono /api/v1/finances RPC, ACID Ledger, Transfers & Idemp
     expect(tooBig.status).toBe(413);
     expect((await tooBig.json()).error.code).toBe('PAYLOAD_TOO_LARGE');
   });
+
+  it('supports 0 weekly budget cap, trailing slashes, single JWT verification on compass, empty JSON patches, and JSON envelopes on malformed JSON', async () => {
+    let verifyCount = 0;
+    const { app } = createApp({
+      enableRateLimits: false,
+      verifyToken: async (token) => {
+        verifyCount += 1;
+        if (token === 'token-user-a') return { id: 'user-a', email: 'a@chestlist.test' };
+        return null;
+      },
+    });
+    const auth = { Authorization: 'Bearer token-user-a' };
+
+    // 1. Removing the weekly budget cap (0 centavos) succeeds
+    const removeCap = await request(app)
+      .put('/api/v1/finances/budget')
+      .set(auth)
+      .send({ weeklyBudgetCentavos: 0 });
+    expect(removeCap.status).toBe(200);
+    expect(removeCap.body.data.weeklyBudgetCentavos).toBe(0);
+
+    // 2. Trailing-slash URLs match migrated routes
+    const withSlash = await request(app).get('/api/v1/checkins/day/').set(auth);
+    expect(withSlash.status).toBe(200);
+
+    // 3. Compass verifies bearer token exactly once (no Extras wildcard double-verify)
+    verifyCount = 0;
+    const compassRes = await request(app).get('/api/v1/compass/items').set(auth);
+    expect(compassRes.status).toBe(200);
+    expect(verifyCount).toBe(1);
+
+    // 4. Zero-byte JSON body on optional PATCH reaches schema as {}
+    const emptyPatch = await request(app)
+      .patch('/api/v1/companion/profile')
+      .set(auth)
+      .set('Content-Type', 'application/json')
+      .send('');
+    expect(emptyPatch.status).toBe(200);
+
+    // 5. Malformed JSON returns structured 400 JSON error envelope
+    const malformed = await request(app)
+      .put('/api/v1/checkins/day')
+      .set(auth)
+      .set('Content-Type', 'application/json')
+      .send('{broken');
+    expect(malformed.status).toBe(400);
+    expect(malformed.body).toMatchObject({
+      data: null,
+      error: { code: 'INVALID_JSON' },
+    });
+  });
 });

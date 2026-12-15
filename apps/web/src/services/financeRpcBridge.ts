@@ -7,6 +7,26 @@ let warnedRpcNotDeployed = false;
 
 export type FinanceRpcOutcome<T> = { usedRpc: true; value: T } | { usedRpc: false };
 
+export interface FinanceRpcBridgeOptions {
+  /**
+   * When true, retries once on network `TypeError` using the same caller-provided
+   * idempotency key (`externalRef`) so a lost response replays the committed row instead
+   * of creating a duplicate.
+   */
+  retryOnNetworkError?: boolean;
+  /**
+   * When false (recommended for non-idempotent legacy fallback paths like `goal_deposits`
+   * and `debt_payments`), a network `TypeError` outside jsdom tests surfaces an error rather
+   * than inserting a duplicate fallback row.
+   */
+  fallbackOnNetworkError?: boolean;
+  networkErrorMessage?: string;
+}
+
+function isJsdomEnvironment(): boolean {
+  return typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+}
+
 /**
  * Executes a typed Hono `/api/v1/finances/*` RPC mutation when Supabase auth is active.
  * - Real validation, auth, conflict, and business-rule errors (400/401/403/404/409/422,
@@ -16,7 +36,8 @@ export type FinanceRpcOutcome<T> = { usedRpc: true; value: T } | { usedRpc: fals
  */
 export async function tryFinanceRpc<T>(
   operation: () => Promise<T>,
-  mapUserError?: (err: FinanceRpcError) => Error
+  mapUserError?: (err: FinanceRpcError) => Error,
+  options: FinanceRpcBridgeOptions = {}
 ): Promise<FinanceRpcOutcome<T>> {
   if (!isSupabaseConfigured) {
     return { usedRpc: false };
@@ -29,33 +50,47 @@ export async function tryFinanceRpc<T>(
     return { usedRpc: false };
   }
 
-  try {
-    const value = await operation();
-    void queryClient.invalidateQueries({ queryKey: financeKeys.all });
-    return { usedRpc: true, value };
-  } catch (err) {
-    if (err instanceof FinanceRpcError) {
-      if (err.code === 'RPC_NOT_DEPLOYED' || err.status === 501) {
-        if (!warnedRpcNotDeployed) {
-          warnedRpcNotDeployed = true;
-          console.warn(
-            '[Chestlist][Finances] Atomic SQL RPCs are not deployed yet; apply supabase/migrations/20261215000200_atomic_finance_rpcs.sql to enable atomic Hono finance writes.'
-          );
+  const maxAttempts = options.retryOnNetworkError ? 2 : 1;
+  const allowFallbackOnNetworkError = options.fallbackOnNetworkError ?? true;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const value = await operation();
+      void queryClient.invalidateQueries({ queryKey: financeKeys.all });
+      return { usedRpc: true, value };
+    } catch (err) {
+      if (err instanceof FinanceRpcError) {
+        if (err.code === 'RPC_NOT_DEPLOYED' || err.status === 501) {
+          if (!warnedRpcNotDeployed) {
+            warnedRpcNotDeployed = true;
+            console.warn(
+              '[Chestlist][Finances] Atomic SQL RPCs are not deployed yet; apply supabase/migrations/20261215000200_atomic_finance_rpcs.sql to enable atomic Hono finance writes.'
+            );
+          }
+          return { usedRpc: false };
         }
-        return { usedRpc: false };
-      }
-      if (err.status >= 400 && err.status < 500) {
         throw mapUserError ? mapUserError(err) : err;
       }
-      // 5xx server failure or uninitialized environment: surface unless unreachable in tests
-      throw mapUserError ? mapUserError(err) : err;
-    }
 
-    // Network/environment error (e.g., jsdom unit test with relative '/' fetch or offline mode)
-    if (err instanceof TypeError) {
-      return { usedRpc: false };
-    }
+      if (err instanceof TypeError) {
+        if (attempt < maxAttempts) {
+          continue;
+        }
+        if (allowFallbackOnNetworkError || isJsdomEnvironment()) {
+          return { usedRpc: false };
+        }
+        const networkErr = new FinanceRpcError(
+          'NETWORK_INTERRUPTED',
+          options.networkErrorMessage ??
+            'Connection was interrupted. Please refresh to confirm whether your update was saved before trying again.',
+          0
+        );
+        throw mapUserError ? mapUserError(networkErr) : networkErr;
+      }
 
-    throw err;
+      throw err;
+    }
   }
+
+  return { usedRpc: false };
 }

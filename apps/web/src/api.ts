@@ -2486,9 +2486,19 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         const fbAcc = fbAccMap.get(row.id);
         const latestAdj = txs.find((t) => t.type === 'adjustment');
         const createdDay = row.created_at ? getManilaDateString(row.created_at) : getManilaDateString();
-        const confirmedDay = row.balance_confirmed_at
+        const confirmedFromTs = row.balance_confirmed_at
           ? getManilaDateString(row.balance_confirmed_at)
-          : row.last_confirmed_date;
+          : undefined;
+        const confirmedFromDate =
+          typeof row.last_confirmed_date === 'string' && row.last_confirmed_date
+            ? row.last_confirmed_date.slice(0, 10)
+            : undefined;
+        const confirmedDay =
+          confirmedFromTs && confirmedFromDate
+            ? confirmedFromTs >= confirmedFromDate
+              ? confirmedFromTs
+              : confirmedFromDate
+            : confirmedFromTs || confirmedFromDate;
 
         return {
           id: row.id,
@@ -2594,11 +2604,18 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           paysByDebt[pay.debtId].push(pay);
         }
       }
+      const normalizeDebtType = (rawType: unknown): DebtType => {
+        const key = String(rawType ?? '').trim().toLowerCase();
+        if (key === 'paylater' || key === 'pay later') return 'Pay later';
+        if (key === 'loan') return 'Loan';
+        if (key === 'other') return 'Other';
+        return 'Personal';
+      };
       nextState.debts = debtsRes.data.map((d: any) => ({
         id: d.id,
         title: d.title,
         creditor: d.creditor || undefined,
-        type: d.type as DebtType,
+        type: normalizeDebtType(d.type),
         totalCentavos: Number(d.total_centavos),
         dueDate: d.due_date,
         dueTime: d.due_time || undefined,
@@ -4658,6 +4675,7 @@ export async function addSavingsDeposit(
       transferSrcAcc.id !== transferDestAcc.id
   );
 
+  const depositExternalRef = crypto.randomUUID();
   const rpc = UUID_RE.test(goalId)
     ? await tryFinanceRpc(
         () =>
@@ -4669,8 +4687,10 @@ export async function addSavingsDeposit(
               transferSrcAcc && UUID_RE.test(transferSrcAcc.id) ? transferSrcAcc.id : undefined,
             backingAccountId:
               transferDestAcc && UUID_RE.test(transferDestAcc.id) ? transferDestAcc.id : undefined,
+            externalRef: depositExternalRef,
           }),
-        (err) => new UserSafeError(err.message)
+        (err) => new UserSafeError(err.message),
+        { retryOnNetworkError: true, fallbackOnNetworkError: false }
       )
     : { usedRpc: false as const };
 
@@ -5074,6 +5094,7 @@ export async function logDebtPayment(
     throw new UserSafeError(channelMismatchError);
   }
 
+  const paymentExternalRef = crypto.randomUUID();
   const rpc = UUID_RE.test(debtId)
     ? await tryFinanceRpc(
         () =>
@@ -5084,8 +5105,10 @@ export async function logDebtPayment(
             channel: resolvedChannel,
             paidFromAccount: paidAcc ? paidAcc.name : options?.paidFromAccount,
             accountId: paidAcc && UUID_RE.test(paidAcc.id) ? paidAcc.id : undefined,
+            externalRef: paymentExternalRef,
           }),
-        (err) => new UserSafeError(err.message)
+        (err) => new UserSafeError(err.message),
+        { retryOnNetworkError: true, fallbackOnNetworkError: false }
       )
     : { usedRpc: false as const };
 
@@ -5485,7 +5508,8 @@ export async function updateAccountBalance(
             targetBalanceCentavos: Math.round(actualBalanceCentavos),
             confirmedDate: todayStr,
           }),
-        (err) => new UserSafeError(err.message)
+        (err) => new UserSafeError(err.message),
+        { retryOnNetworkError: true, fallbackOnNetworkError: false }
       )
     : { usedRpc: false as const };
 
@@ -5518,14 +5542,29 @@ export async function updateAccountBalance(
     }
   }
 
-  if (!rpc.usedRpc && isSupabaseConfigured) {
+  if (isSupabaseConfigured) {
     const { error: accErr } = await supabase
       .from('accounts')
       .update({ balance_confirmed_at: confirmedAtIso })
       .eq('id', id)
       .eq('user_id', userId);
-    if (accErr && !isMissingColumnError(accErr)) {
+    if (!rpc.usedRpc && accErr && !isMissingColumnError(accErr)) {
       throwUserSafeError('updateAccountBalance.balanceConfirmedAt', accErr);
+    }
+  }
+
+  if (rpc.usedRpc && currentMetrics.balanceCentavos !== rpc.value.previousBalanceCentavos) {
+    // Another tab or device modified this account since our last load; reload authoritative ledger
+    // so the displayed balance matches the server's reconciled targetBalanceCentavos.
+    await loadUserData(userId);
+    const refreshedRaw = state.accounts.find((a) => a.id === id);
+    if (refreshedRaw) {
+      refreshedRaw.lastConfirmedDate = todayStr;
+      writeFallbackData(userId);
+      return {
+        account: computeAccountMetrics(refreshedRaw),
+        adjustment,
+      };
     }
   }
 

@@ -159,9 +159,13 @@ export async function turnOffThisDevice(): Promise<void> {
   const reg = await registration();
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
-  const headers = await getAuthHeaders();
-  await rpcClient.api.v1.reminders.unsubscribe
-    .$post({ json: { endpoint: sub.endpoint } }, { headers })
+  await getAuthHeaders()
+    .then((headers) =>
+      rpcClient.api.v1.reminders.unsubscribe.$post(
+        { json: { endpoint: sub.endpoint } },
+        { headers }
+      )
+    )
     .then((res) => unwrapRpcEnvelope<{ ok: boolean }>(res))
     .catch(() => undefined);
   await sub.unsubscribe().catch(() => undefined);

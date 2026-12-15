@@ -327,6 +327,14 @@ export function buildOpenApiSpec() {
         },
       },
       '/api/v1/letters/{year}': {
+        parameters: [
+          {
+            name: 'year',
+            in: 'path',
+            required: true,
+            schema: { type: 'integer', minimum: 2020, maximum: 2100 },
+          },
+        ],
         get: {
           tags: ['Companion'],
           summary: 'Check or read sealed letter to future self (body opens Dec 1, Hono RPC)',

@@ -82,7 +82,8 @@ export function createHonoCompassRouter(options: {
 
   return (
     new Hono<HonoAuthEnv>()
-      .use('*', auth)
+      .use('/compass/*', auth)
+      .use('/vision/*', auth)
       // 1. Life Compass Items CRUD
       .get('/compass/items', async (c) => {
         try {
