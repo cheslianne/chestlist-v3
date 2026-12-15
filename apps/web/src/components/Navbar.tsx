@@ -282,7 +282,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {unreadCount > 0 && (
                       <button
                         onClick={() => setHasDismissedNotif(true)}
-                        className="text-[11px] text-[var(--color-primary)] hover:underline cursor-pointer"
+                        className="text-[12px] text-[var(--color-primary)] hover:underline cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -313,7 +313,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             <div className="flex-1">
                               <p className="font-semibold">{reminder.message}</p>
                               <div className="mt-1.5 flex items-center justify-between">
-                                <span className="text-[10px] opacity-75">
+                                <span className="text-[12px] opacity-75">
                                   {isDanger ? 'Due today' : `Due in ${reminder.debt.daysLeft} days`}
                                 </span>
                                 <button
@@ -325,7 +325,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                       onSelectTab('debt');
                                     }
                                   }}
-                                  className="text-[11px] font-bold text-[var(--color-primary)] hover:underline cursor-pointer"
+                                  className="text-[12px] font-bold text-[var(--color-primary)] hover:underline cursor-pointer"
                                 >
                                   Log payment →
                                 </button>
@@ -348,7 +348,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             <p className="font-semibold text-[var(--color-text)]">
                               {cat.name} Budget Notice
                             </p>
-                            <p className="text-[11px] text-[var(--color-muted)] mt-0.5">
+                            <p className="text-[12px] text-[var(--color-muted)] mt-0.5">
                               You've reached {cat.percent}% of your {cat.name} limit ({formatPHP(cat.limitCentavos)}).
                             </p>
                           </div>
@@ -384,7 +384,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       {user?.name || 'Chestlist User'}
                     </p>
                     {user?.email && (
-                      <p className="text-[11px] text-[var(--color-muted)] truncate">
+                      <p className="text-[12px] text-[var(--color-muted)] truncate">
                         {user.email}
                       </p>
                     )}
@@ -418,7 +418,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {/* Song Language Setting */}
                     <div className="px-3 py-2 border-t border-[var(--color-border)]/60 my-1">
                       <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[11px] font-semibold text-[var(--color-text)] flex items-center gap-1.5">
+                        <span className="text-[12px] font-semibold text-[var(--color-text)] flex items-center gap-1.5">
                           <Music className="w-3.5 h-3.5 text-[var(--color-primary)]" />
                           <span>Song language</span>
                         </span>
@@ -445,7 +445,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               };
                               void applyLanguage();
                             }}
-                            className={`py-1 text-[10px] font-semibold rounded-[8px] transition-colors cursor-pointer text-center ${
+                            className={`py-1 text-[12px] font-semibold rounded-[8px] transition-colors cursor-pointer text-center ${
                               songLanguage === opt.value ||
                               (opt.value === 'All' && songLanguage === 'Mixed')
                                 ? 'bg-white text-[var(--color-primary)] shadow-xs'
@@ -463,7 +463,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <div className="flex items-start justify-between gap-2.5">
                         <label
                           htmlFor="auto-read-mood-toggle"
-                          className="text-[11px] font-semibold text-[var(--color-text)] leading-snug cursor-pointer select-none"
+                          className="text-[12px] font-semibold text-[var(--color-text)] leading-snug cursor-pointer select-none"
                         >
                           Read my mood automatically when I save
                         </label>
@@ -484,7 +484,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           />
                         </button>
                       </div>
-                      <p className="text-[10px] text-[var(--color-muted)] leading-relaxed">
+                      <p className="text-[12px] text-[var(--color-muted)] leading-relaxed">
                         {api.MOOD_ANALYSIS_PRIVACY_TEXT}
                       </p>
                     </div>
@@ -504,7 +504,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                     {isDevDemoModeEnabled() && (
                       <div className="mt-2 pt-2 border-t border-[var(--c-border-strong)]">
-                        <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        <p className="px-3 pb-1 text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                           Developer tools
                         </p>
                         <button
@@ -557,7 +557,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <Icon className="w-4 h-4 mb-0.5" strokeWidth={2.1} />
-              <span className="text-[10px] leading-none">{label}</span>
+              <span className="text-[12px] leading-none">{label}</span>
             </button>
           );
         })}

@@ -16,7 +16,7 @@ export const PRIMARY_SPACES: readonly SpaceNavConfig[] = [
   {
     id: 'overview',
     label: 'Overview',
-    shortLabel: 'Home',
+    shortLabel: 'Overview',
     tagline: 'Your calm daily snapshot & Sunday Reset',
   },
   {
@@ -34,7 +34,7 @@ export const PRIMARY_SPACES: readonly SpaceNavConfig[] = [
   {
     id: 'finances',
     label: 'Finances',
-    shortLabel: 'Money',
+    shortLabel: 'Finances',
     tagline: 'Weekly budget, Alkansya savings, debts & wallet accounts',
   },
   {

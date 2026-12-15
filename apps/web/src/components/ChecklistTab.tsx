@@ -354,7 +354,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Segmented Category Selector */}
                 <div>
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)] mb-1.5">
+                  <span className="block text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)] mb-1.5">
                     Category
                   </span>
                   <div
@@ -395,7 +395,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                 <div>
                   <label
                     htmlFor="checklist-due-input"
-                    className="block text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)] mb-1.5"
+                    className="block text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)] mb-1.5"
                   >
                     Due Date (Optional)
                   </label>
@@ -451,7 +451,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                     }`}
                   >
                     <span>{cat}</span>
-                    <span className="ml-1.5 opacity-75 tabular-numbers font-medium text-[11px]">
+                    <span className="ml-1.5 opacity-75 tabular-numbers font-medium text-[12px]">
                       ({count})
                     </span>
                   </button>
@@ -534,7 +534,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                         <div className="flex items-center gap-2 flex-wrap text-xs">
                           {/* Category Chip (School Activity: #C9B8EA with dark text #3A2E33) */}
                           <span
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold border"
                             style={{
                               backgroundColor:
                                 item.category === 'School Activity' ? '#C9B8EA' : '#EFECE6',
@@ -549,7 +549,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                           {/* Due Date Badge with accessible textual indicators */}
                           {dueInfo && (
                             <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${dueInfo.badgeClass}`}
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold border ${dueInfo.badgeClass}`}
                             >
                               {dueInfo.isOverdue ? (
                                 <AlertCircle className="w-3 h-3 text-[#A84255]" />

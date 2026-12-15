@@ -170,7 +170,7 @@ const RemindersDialog: React.FC<Omit<RemindersModalProps, 'isOpen'>> = ({ onClos
         <p id={`${id}-label`} className="text-sm font-extrabold text-[var(--c-tertiary)]">
           {label}
         </p>
-        <p className="text-[11px] font-semibold text-[var(--c-muted)]">{hint}</p>
+        <p className="text-[12px] font-semibold text-[var(--c-muted)]">{hint}</p>
       </div>
       <button
         type="button"

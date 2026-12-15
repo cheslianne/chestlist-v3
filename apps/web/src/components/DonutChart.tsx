@@ -236,7 +236,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
           <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--color-text)] tabular-numbers mt-0.5">
             {focusedSlice ? formatPHP(focusedSlice.amountCentavos) : formatPHP(totalCentavos)}
           </span>
-          <span className="text-[11px] sm:text-xs text-[var(--color-muted)] mt-0.5">
+          <span className="text-[12px] sm:text-xs text-[var(--color-muted)] mt-0.5">
             {focusedSlice
               ? `${focusedSlice.percentage}% of total`
               : viewMode === 'subcategory'
@@ -362,7 +362,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                     <span className="font-semibold text-[var(--color-text)] tabular-numbers">
                       {slice.percentage}%
                     </span>
-                    <span className="text-[var(--color-muted)] tabular-numbers text-[11px]">
+                    <span className="text-[var(--color-muted)] tabular-numbers text-[12px]">
                       {formatPHP(slice.amountCentavos)}
                     </span>
                   </span>
@@ -371,7 +371,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
             })}
           </div>
           {onSelectCategory && viewMode !== 'subcategory' && (
-            <p className="w-full text-[11px] text-[var(--color-muted)] mt-2.5 text-center">
+            <p className="w-full text-[12px] text-[var(--color-muted)] mt-2.5 text-center">
               {selectedCategoryId
                 ? 'Tap the selected category again to show all expenses.'
                 : 'Tap any category to filter recent expenses.'}

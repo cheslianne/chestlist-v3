@@ -61,7 +61,7 @@ export const FitnessStreakChip: React.FC<FitnessStreakChipProps> = ({
         <span className="text-[13px] font-extrabold text-[var(--c-tertiary)] tabular-numbers">
           {title}
         </span>
-        <span className="text-[10px] font-bold text-[var(--c-muted)]">{hint}</span>
+        <span className="text-[12px] font-bold text-[var(--c-muted)]">{hint}</span>
       </span>
     </button>
   );

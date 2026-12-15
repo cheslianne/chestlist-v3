@@ -31,7 +31,7 @@ export const HabitDayPicker: React.FC<HabitDayPickerProps> = ({
     <div role="group" aria-label={`${label}: ${summary}`} className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold text-[var(--c-tertiary)]">{label}</span>
-        <span className="text-[11px] font-bold text-[var(--c-muted)]" aria-live="polite">
+        <span className="text-[12px] font-bold text-[var(--c-muted)]" aria-live="polite">
           {summary}
         </span>
       </div>

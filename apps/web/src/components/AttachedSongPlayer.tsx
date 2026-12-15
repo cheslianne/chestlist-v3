@@ -419,7 +419,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                 <button
                   type="button"
                   onClick={onEditLyric}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-secondary)] bg-[var(--c-secondary-soft)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-full text-[12px] font-bold text-[var(--c-secondary)] bg-[var(--c-secondary-soft)] hover:bg-[var(--c-secondary)] hover:text-[var(--c-on-secondary)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   title="Slide and choose the exact audio clip part you want"
                 >
                   <SlidersHorizontal className="w-3 h-3 shrink-0" />
@@ -430,7 +430,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                 href={fullSongUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-primary-btn)] bg-[var(--c-primary-soft)] hover:bg-[var(--c-primary-btn)] hover:text-white transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full text-[12px] font-bold text-[var(--c-primary-btn)] bg-[var(--c-primary-soft)] hover:bg-[var(--c-primary-btn)] hover:text-white transition-colors inline-flex items-center gap-1 whitespace-nowrap"
                 title="Open full song in music app"
               >
                 <ExternalLink className="w-3 h-3 shrink-0" />
@@ -439,7 +439,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               <button
                 type="button"
                 onClick={onChangeSong}
-                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full text-[12px] font-bold text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title="Choose another song"
               >
                 <RefreshCw className="w-3 h-3 shrink-0" />
@@ -448,7 +448,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               <button
                 type="button"
                 onClick={onRemoveSong}
-                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1 rounded-full text-[12px] font-bold text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] transition-colors inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title="Remove attached song"
               >
                 <Trash2 className="w-3 h-3 shrink-0" />
@@ -466,7 +466,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                   “{song.relatableLyric}”
                 </p>
                 {song.lyricTimestampSec !== null && song.lyricTimestampSec !== undefined && (
-                  <span className="inline-block text-[10px] font-extrabold text-[var(--c-muted)] tabular-numbers mt-0.5">
+                  <span className="inline-block text-[12px] font-extrabold text-[var(--c-muted)] tabular-numbers mt-0.5">
                     at {formatLyricTimestamp(song.lyricTimestampSec)} in full song
                   </span>
                 )}
@@ -528,9 +528,9 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--c-muted)] tabular-numbers min-w-0">
+              <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--c-muted)] tabular-numbers min-w-0">
                 <span className="shrink-0">{formatSeconds(previewSeconds)}</span>
-                <span className="font-bold text-[10px] uppercase tracking-wider text-[var(--c-primary)] truncate">
+                <span className="font-bold text-[12px] uppercase tracking-wider text-[var(--c-primary)] truncate">
                   {isSpotifyClip
                     ? hasCustomClip
                       ? isPlaying
@@ -561,13 +561,13 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
           </div>
 
           {spotifyError && (
-            <p className="text-[11px] font-bold text-[var(--c-alert)] leading-snug">
+            <p className="text-[12px] font-bold text-[var(--c-alert)] leading-snug">
               {spotifyError}
             </p>
           )}
 
           {/* Informational Muted Note */}
-          <p className="text-[11px] text-[var(--c-muted)] leading-relaxed text-center sm:text-left">
+          <p className="text-[12px] text-[var(--c-muted)] leading-relaxed text-center sm:text-left">
             {isSpotifyClip
               ? 'Spotify Premium connected · Plays your exact chosen part of the full song right here.'
               : hasRealAudio

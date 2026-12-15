@@ -116,7 +116,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
             className="relative w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] cursor-pointer"
           >
             <Bell className="w-4 h-4" />
-            <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[10px] font-extrabold flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[12px] font-extrabold flex items-center justify-center">
               {totalAlerts}
             </span>
           </button>
@@ -140,7 +140,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
                 </p>
               </div>
               <div className="px-2.5 py-1.5 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                   <Trees className="w-3.5 h-3.5" />
                   <span>Habit Tree Style</span>
                 </div>
@@ -157,7 +157,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
                       type="button"
                       onClick={() => onTreeIconPackChange(pack)}
                       className={cn(
-                        'px-1.5 py-1 rounded-[8px] text-[10px] font-bold border cursor-pointer',
+                        'px-1.5 py-1 rounded-[8px] text-[12px] font-bold border cursor-pointer',
                         treeIconPack === pack
                           ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-tertiary)]'
                           : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)]'
@@ -225,7 +225,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
                   <Sparkles className="w-4 h-4 text-[var(--c-secondary)]" />
                   <span>Auto-read mood</span>
                 </span>
-                <span className="text-[10px] font-extrabold">
+                <span className="text-[12px] font-extrabold">
                   {autoReadMoodOnSave ? 'ON' : 'OFF'}
                 </span>
               </button>
@@ -283,9 +283,9 @@ export const MobileCapsuleDock: React.FC<{
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1.5 shadow-[0_12px_28px_-8px_var(--c-shadow)]"
+      className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1 shadow-[0_12px_28px_-8px_var(--c-shadow)]"
     >
-      <div className="grid grid-cols-5 gap-1">
+      <div className="grid grid-cols-5 gap-0.5">
         {PRIMARY_SPACES.map((space) => {
           const Icon = getSpaceIcon(space.id);
           const isActive = activeSpace === space.id;
@@ -314,7 +314,8 @@ export const MobileCapsuleDock: React.FC<{
                 )}
                 strokeWidth={isActive ? 2.4 : 2}
               />
-              <span className="text-[10px] font-extrabold mt-0.5 leading-none">
+              {/* 11px is the one exception to the 12px minimum: "Keepsakes" must fit a 360px phone. */}
+              <span className="text-[11px] font-extrabold tracking-tight mt-0.5 leading-none whitespace-nowrap">
                 {space.shortLabel}
               </span>
             </button>

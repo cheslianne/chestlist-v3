@@ -148,7 +148,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
           <span>{busy === 'connect' ? 'Checking link…' : 'Connect link'}</span>
         </StitchButton>
       </form>
-      <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-start gap-1.5">
+      <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-start gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0 mt-0.5" />
         <span>
           Treat this link like a password: anyone with it can see your events. Chestlist stores it
@@ -167,7 +167,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
           </StitchMedallion>
           <div>
             <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Google Calendar</h2>
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               Read-only: your Google events show in Planner. Edit them in Google Calendar.
             </p>
           </div>
@@ -191,7 +191,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
                   ? `Connected with Google${status?.calendarName ? ` (${status.calendarName})` : ''}`
                   : `Connected by link${status?.calendarName ? ` to ${status.calendarName}` : ''}`}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 {status?.eventCount ?? 0} event days ·{' '}
                 {viaApi ? 'last 2 months to next 13 months' : 'last 2 months to next 6 months'} ·
                 Updated {timeAgo(status?.lastSyncedAt ?? null)} · Refreshes every 30 minutes
@@ -205,7 +205,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
                 {calendars.map((c) => (
                   <li
                     key={c.name}
-                    className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-tertiary)]"
+                    className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-tertiary)]"
                   >
                     <span
                       aria-hidden="true"
@@ -229,7 +229,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
             </p>
           )}
           {viaApi && calendars.length > 0 && (
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               Shows every calendar ticked under <strong>My calendars</strong> and{' '}
               <strong>Other calendars</strong> in Google Calendar. Tick or untick one there to add
               or hide it here.
@@ -273,13 +273,13 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
             only read them, never change them.
           </p>
           <div>{signInButton('Sign in with Google')}</div>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             Google may say it hasn’t verified Chestlist, since it’s your personal app. Choose{' '}
             <strong>Advanced</strong>, then <strong>Go to Chestlist</strong>, then tick both
             calendar boxes.
           </p>
           <details className="group">
-            <summary className="text-[11px] font-bold text-[var(--c-muted)] cursor-pointer hover:text-[var(--c-tertiary)]">
+            <summary className="text-[12px] font-bold text-[var(--c-muted)] cursor-pointer hover:text-[var(--c-tertiary)]">
               Use a calendar link instead
             </summary>
             <div className="pt-3">{linkForm}</div>

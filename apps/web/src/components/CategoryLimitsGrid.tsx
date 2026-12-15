@@ -328,7 +328,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
                       aria-label={`Confirm removing ${cat.name} limit`}
                       className="mb-2.5 p-2.5 rounded-[12px] bg-white/95 border border-rose-200 flex items-center justify-between gap-2"
                     >
-                      <span className="text-[11px] font-semibold text-[var(--color-text)]">
+                      <span className="text-[12px] font-semibold text-[var(--color-text)]">
                         Remove limit?
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -336,7 +336,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
                           type="button"
                           disabled={isRemovingThis}
                           onClick={() => setConfirmRemoveKey(null)}
-                          className="px-2 py-1 min-h-[28px] rounded-[8px] text-[11px] font-medium text-[var(--color-muted)] hover:bg-black/5 cursor-pointer"
+                          className="px-2 py-1 min-h-[28px] rounded-[8px] text-[12px] font-medium text-[var(--color-muted)] hover:bg-black/5 cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -344,7 +344,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
                           type="button"
                           disabled={isRemovingThis}
                           onClick={() => void handleConfirmRemove(catKey)}
-                          className="px-2.5 py-1 min-h-[28px] rounded-[8px] bg-[var(--color-danger)] hover:bg-[var(--color-danger-hover)] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 min-h-[28px] rounded-[8px] bg-[var(--color-danger)] hover:bg-[var(--color-danger-hover)] text-white text-[12px] font-semibold cursor-pointer disabled:opacity-50"
                         >
                           {isRemovingThis ? 'Removing...' : 'Remove'}
                         </button>
@@ -354,25 +354,25 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
 
                   <div className="flex items-center gap-1 mb-1.5">
                     {isOver && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-danger)]">
+                      <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--color-danger)]">
                         <AlertOctagon className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                         <span>Over your limit</span>
                       </span>
                     )}
                     {isAtLimit && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-warning)]">
+                      <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--color-warning)]">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                         <span>Limit reached</span>
                       </span>
                     )}
                     {isWarning && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-warning)]">
+                      <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--color-warning)]">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                         <span>Almost at your limit</span>
                       </span>
                     )}
                     {isHealthy && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-success)]">
+                      <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--color-success)]">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                         <span>On track</span>
                       </span>
@@ -415,7 +415,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
                   </div>
 
                   {/* Percentage kicker */}
-                  <div className="mt-1.5 flex justify-between gap-2 text-[11px] text-[var(--color-muted)]">
+                  <div className="mt-1.5 flex justify-between gap-2 text-[12px] text-[var(--color-muted)]">
                     <span className="tabular-numbers font-medium">{cat.percent}% used</span>
                     <span
                       className={`tabular-numbers font-medium ${

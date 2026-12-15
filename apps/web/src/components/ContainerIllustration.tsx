@@ -334,7 +334,7 @@ export const ContainerIllustration: React.FC<ContainerIllustrationProps> = ({
 
         {/* ================= SIDE TICK MARKS (25, 50, 75, 100%) ================= */}
         {showTicks && (
-          <g className="text-[10px] font-mono tabular-nums fill-[var(--color-muted)]">
+          <g className="text-[12px] font-mono tabular-nums fill-[var(--color-muted)]">
             {/* 100% */}
             <line x1="235" y1="80" x2="248" y2="80" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" />
             <text x="254" y="84" fontSize="11" fontWeight="600" fill="var(--color-muted)">100%</text>

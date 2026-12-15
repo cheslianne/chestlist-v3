@@ -178,7 +178,7 @@ export const CravingsView: React.FC<{
             <ShoppingBag className="w-5 h-5 text-[var(--c-primary)]" aria-hidden="true" />
             Cravings
           </h2>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             Want something? Write it here first, wait a day, then decide: bought or resisted.
             Expenses you log under Food › Cravings count as bought too.
           </p>
@@ -187,24 +187,24 @@ export const CravingsView: React.FC<{
         {data && totals && (
           <dl className="grid grid-cols-2 gap-2">
             <div className="rounded-[14px] bg-[var(--c-secondary-soft)] p-3">
-              <dt className="text-[11px] font-extrabold text-[var(--c-tertiary)]">
+              <dt className="text-[12px] font-extrabold text-[var(--c-tertiary)]">
                 Resisted in {year}
               </dt>
               <dd className="text-lg font-extrabold text-[var(--c-tertiary)] tabular-nums">
                 {peso(totals.resistedTotal)}
               </dd>
-              <dd className="text-[11px] font-bold text-[var(--c-muted)]">
+              <dd className="text-[12px] font-bold text-[var(--c-muted)]">
                 {totals.resistedCount} {totals.resistedCount === 1 ? 'item' : 'items'}
               </dd>
             </div>
             <div className="rounded-[14px] bg-[var(--c-soft)] p-3">
-              <dt className="text-[11px] font-extrabold text-[var(--c-tertiary)]">
+              <dt className="text-[12px] font-extrabold text-[var(--c-tertiary)]">
                 Bought in {year}
               </dt>
               <dd className="text-lg font-extrabold text-[var(--c-tertiary)] tabular-nums">
                 {peso(totals.boughtTotal)}
               </dd>
-              <dd className="text-[11px] font-bold text-[var(--c-muted)]">
+              <dd className="text-[12px] font-bold text-[var(--c-muted)]">
                 {totals.boughtCount} {totals.boughtCount === 1 ? 'item' : 'items'}
               </dd>
             </div>
@@ -304,7 +304,7 @@ export const CravingsView: React.FC<{
                         <p className="text-sm font-extrabold text-[var(--c-tertiary)] break-words">
                           {c.item}
                         </p>
-                        <p className="text-[11px] font-bold text-[var(--c-muted)]">
+                        <p className="text-[12px] font-bold text-[var(--c-muted)]">
                           {peso(c.price)} ·{' '}
                           {days === 0
                             ? 'added today, try waiting a day'
@@ -356,7 +356,7 @@ export const CravingsView: React.FC<{
                           <div className="flex flex-wrap items-end gap-2">
                             {activeAccounts.length > 0 && (
                               <label className="space-y-1 min-w-0 flex-1 basis-40">
-                                <span className="block text-[11px] font-extrabold text-[var(--c-tertiary)]">
+                                <span className="block text-[12px] font-extrabold text-[var(--c-tertiary)]">
                                   Paid via
                                 </span>
                                 <select
@@ -411,7 +411,7 @@ export const CravingsView: React.FC<{
               <ul className="divide-y divide-[var(--c-border)]">
                 {expenseOnly.map((e) => (
                   <li key={`exp-${e.id}`} className="py-2 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[var(--c-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--c-tertiary)]">
+                    <span className="rounded-full bg-[var(--c-soft)] px-2 py-0.5 text-[12px] font-extrabold text-[var(--c-tertiary)]">
                       🛍️ Bought
                     </span>
                     <span className="min-w-0 flex-1 text-sm font-bold text-[var(--c-tertiary)] break-words">
@@ -420,7 +420,7 @@ export const CravingsView: React.FC<{
                         · {formatPHP(e.amountCentavos, { discrete: discreteMode })} · {e.date}
                       </span>
                     </span>
-                    <span className="text-[10px] font-bold text-[var(--c-muted)]">
+                    <span className="text-[12px] font-bold text-[var(--c-muted)]">
                       From expenses
                     </span>
                   </li>
@@ -430,8 +430,8 @@ export const CravingsView: React.FC<{
                     <span
                       className={
                         c.status === 'resisted'
-                          ? 'rounded-full bg-[var(--c-secondary-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--c-tertiary)]'
-                          : 'rounded-full bg-[var(--c-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--c-tertiary)]'
+                          ? 'rounded-full bg-[var(--c-secondary-soft)] px-2 py-0.5 text-[12px] font-extrabold text-[var(--c-tertiary)]'
+                          : 'rounded-full bg-[var(--c-soft)] px-2 py-0.5 text-[12px] font-extrabold text-[var(--c-tertiary)]'
                       }
                     >
                       {c.status === 'resisted' ? '💪 Resisted' : '🛍️ Bought'}

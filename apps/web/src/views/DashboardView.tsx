@@ -188,7 +188,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <p className="text-xs sm:text-sm font-semibold">
                 {primaryReminder.message}
               </p>
-              <p className="text-[11px] opacity-80 hidden sm:block">
+              <p className="text-[12px] opacity-80 hidden sm:block">
                 {primaryReminder.type === 'due_today'
                   ? 'Due today. Settle early to maintain an active zero-fee student balance rating.'
                   : 'Pay early to maintain an active zero-fee student balance rating.'}
@@ -258,7 +258,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   style={{ width: `${budgetProgressPercent}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-[var(--color-muted)] mt-1.5">
+              <div className="flex items-center justify-between text-[12px] text-[var(--color-muted)] mt-1.5">
                 <span>{formatPHP(financialHealth.budgetSpentCentavos)} spent</span>
                 <span>{budgetProgressPercent}% used</span>
               </div>
@@ -352,7 +352,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <p className="text-sm font-bold text-[var(--color-text)]">Add expense</p>
-              <p className="text-[11px] text-[var(--color-muted)]">Log snack, fare, or load</p>
+              <p className="text-[12px] text-[var(--color-muted)]">Log snack, fare, or load</p>
             </div>
           </button>
 
@@ -366,7 +366,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <p className="text-sm font-bold text-[var(--color-text)]">Add savings</p>
-              <p className="text-[11px] text-[var(--color-muted)]">Deposit to fund goal</p>
+              <p className="text-[12px] text-[var(--color-muted)]">Deposit to fund goal</p>
             </div>
           </button>
 
@@ -380,7 +380,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <p className="text-sm font-bold text-[var(--color-text)]">Log payment</p>
-              <p className="text-[11px] text-[var(--color-muted)]">Settle PayLater bill</p>
+              <p className="text-[12px] text-[var(--color-muted)]">Settle PayLater bill</p>
             </div>
           </button>
 
@@ -394,7 +394,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div>
               <p className="text-sm font-bold text-[var(--color-text)]">New note</p>
-              <p className="text-[11px] text-[var(--color-muted)]">Reflection or tip</p>
+              <p className="text-[12px] text-[var(--color-muted)]">Reflection or tip</p>
             </div>
           </button>
         </div>
@@ -481,7 +481,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       style={{ width: `${goalPercent}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-[var(--color-muted)] mt-1.5 text-right font-medium">
+                  <p className="text-[12px] text-[var(--color-muted)] mt-1.5 text-right font-medium">
                     {goalPercent}% saved
                   </p>
                 </div>
@@ -557,14 +557,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div className="flex-1 min-w-0 pr-1">
                 <div className="flex items-center justify-between gap-1 mb-1">
-                  <span className="text-[11px] font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+                  <span className="text-[12px] font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                     Chest Mascot
                   </span>
-                  <span className="text-[10px] font-semibold text-[var(--color-muted)]">
+                  <span className="text-[12px] font-semibold text-[var(--color-muted)]">
                     State {checklistProgress.mascotState}/5
                   </span>
                 </div>
-                <p className="text-[11px] font-medium text-[var(--color-muted)] line-clamp-2 leading-tight">
+                <p className="text-[12px] font-medium text-[var(--color-muted)] line-clamp-2 leading-tight">
                   "{checklistProgress.mascotCaption}"
                 </p>
                 {/* Mini progress bar */}
@@ -609,7 +609,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {item.title || item.text}
                     </span>
                     <span
-                      className="text-[9px] px-1.5 py-0.5 rounded-full shrink-0 font-semibold"
+                      className="text-[12px] px-1.5 py-0.5 rounded-full shrink-0 font-semibold"
                       style={{
                         backgroundColor:
                           item.category === 'School Activity' ? '#C9B8EA' : '#EFECE6',
@@ -624,7 +624,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-[11px] text-[var(--color-primary)] font-semibold group-hover:translate-x-0.5 transition-transform">
+          <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-[12px] text-[var(--color-primary)] font-semibold group-hover:translate-x-0.5 transition-transform">
             <span>Open checklist in Notes</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </div>

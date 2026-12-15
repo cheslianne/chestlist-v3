@@ -1,7 +1,7 @@
 # Architecture & Product Decisions (DECISIONS.md)
 
 **Product:** Chestlist (`chestlist-v3` → Life + Finance OS Blueprint v4.0)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-15
 
 This log is the permanent record of every product and technical decision. Do not re-debate or silently contradict accepted decisions — propose a new superseding ADR if circumstances change.
 
@@ -344,3 +344,13 @@ This log is the permanent record of every product and technical decision. Do not
   1. **Phase 1 (Implemented):** Compiled ESM server bundling, multi-stage `Dockerfile` + `render.yaml` Blueprint, `tsconfig.strict.json`, `/api/health/ready` + `/api/openapi.json`, atomic `SECURITY INVOKER` PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`), `.gitattributes`, pruned/bespoke Chestlist UI/UX skills, `CLAUDE.md`, `DESIGN.md`, and root `README.md`.
   2. **Phase 2A (Implemented):** Converted repository into an `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) while preserving Render's root `npm ci && npm run build` / `npm start` (`node apps/api/dist/server.mjs`) contract; introduced **Hono** (`apps/api/src/hono/`) owning `/api/health`, hardened `/api/health/ready` (requiring 2xx authenticated PostgREST response), `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` backed by user-JWT `SupabaseFinanceStore` (invoking hardened PL/pgSQL RPCs with transfer credits, lowercase category keys, durable `transaction_id`, and idempotent replays) + `InMemoryFinanceStore`; wired **TanStack Query** (`QueryClientProvider`, `useFinances.ts`) and end-to-end typed Hono RPC (`hc<AppType>` via type-only `@chestlist/api/rpc`) in `apps/web`; bridged remaining Express routers via `@hono/node-server` (`getRequestListener`) for zero-regression incremental migration.
   3. **Phase 2B (Queued):** Incrementally migrate remaining Express routers into Hono and switch legacy Finance view calls off `apps/web/src/api.ts` onto `useFinances.ts` so `express` and `src/api.ts` can be retired completely.
+
+### ADR-044 — Spaces and Sub-Tabs in the URL
+- **Status:** Accepted (2026-12-15)
+- **Context:** Navigation lived only in React state, so the address stayed `/`: refresh went back to Overview, pages couldn't be bookmarked, and the browser Back button left the app.
+- **Decision:** Each space and sub-tab has a path, kept in step with the app state without a router library.
+  1. **Paths** (`apps/web/src/lib/spaceRoutes.ts`, pure, unit-tested): Overview is `/`; other spaces are `/<space>/<sub-tab>` using the existing ids (`/planner/calendar`, `/energy-cycle/trackers`, `/finances/debt-wallet`, `/keepsakes/bookshelf`). A missing or unknown sub-tab opens the space's first tab; an unknown path opens Overview.
+  2. **Sync** (`apps/web/src/hooks/useSpaceRoute.ts`): the starting space and sub-tab are read from the path when the app state is created. Every change after that adds a history entry (`pushState`, keeping `?query` and `#hash`); Back/Forward (`popstate`) open the space in the address bar. The page title follows the space ("Finances · Chestlist").
+  3. Signing in keeps the space in the address (a bookmarked `/finances/budget` opens Finances); logging out returns to `/`.
+  4. The server already returns `index.html` for unknown paths, and the service worker serves the cached shell for any navigation, so refresh and offline work on every path. Spaces don't collide with the static pages (`/privacy`, `/terms`, `/offline`).
+  5. The `?open=`, `?huawei=` and `?calendar=` handlers are unchanged; the space they open is written to the path.

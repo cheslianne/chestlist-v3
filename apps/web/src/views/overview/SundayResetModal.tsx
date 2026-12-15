@@ -184,7 +184,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                   label: 'Past Resets',
                   badge:
                     history.length > 0 ? (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[10px] font-extrabold text-[var(--c-primary)]">
+                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[12px] font-extrabold text-[var(--c-primary)]">
                         {history.length}
                       </span>
                     ) : undefined,
@@ -209,40 +209,40 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
               {/* Week Summary Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
                   <span>Completed</span>
                 </div>
                 <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
                   {preview.completedTasks.length}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                   {preview.weekStart} → {preview.resetDate}
                 </p>
               </div>
 
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                   <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary)]" />
                   <span>Sleep &amp; Mood</span>
                 </div>
                 <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
                   {formatSleepDuration(preview.energySummary.avgSleepMinutes)}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                   Top mood: {preview.energySummary.topMood || 'Check in anytime'}
                 </p>
               </div>
 
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                   <Wallet className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
                   <span>Money Recap</span>
                 </div>
                 <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
                   {formatPHP(financialHealth.budgetSpentCentavos, { discrete: discreteMode })}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                   Spent of{' '}
                   {formatPHP(financialHealth.weeklyBudgetCentavos, { discrete: discreteMode })}
                 </p>
@@ -264,7 +264,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                   <h3 className="text-sm font-extrabold text-[var(--c-tertiary)]">
                     Unfinished Tasks ({preview.unaccomplishedTasks.length})
                   </h3>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                     Choose what happens to each item — we save a permanent snapshot in your weekly history.
                   </p>
                 </div>
@@ -272,7 +272,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSetAllDispositions('moved_next_week')}
-                    className="text-[11px] font-extrabold text-[var(--c-primary-btn)] hover:underline cursor-pointer"
+                    className="text-[12px] font-extrabold text-[var(--c-primary-btn)] hover:underline cursor-pointer"
                   >
                     Carry all to next week
                   </button>
@@ -305,7 +305,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                               {task.title}
                             </p>
                           </div>
-                          <p className="text-[11px] font-semibold text-[var(--c-muted)] mt-0.5 pl-4">
+                          <p className="text-[12px] font-semibold text-[var(--c-muted)] mt-0.5 pl-4">
                             {pMeta.shortLabel}
                             {task.scheduledDate ? ` · Scheduled ${task.scheduledDate}` : ''}
                           </p>
@@ -323,7 +323,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                                   setDispositions((prev) => ({ ...prev, [task.id]: opt.value }))
                                 }
                                 className={cn(
-                                  'px-2.5 py-1.5 rounded-[10px] text-[11px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap',
+                                  'px-2.5 py-1.5 rounded-[10px] text-[12px] font-bold border transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap',
                                   active
                                     ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                                     : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)] hover:text-[var(--c-tertiary)]'
@@ -403,7 +403,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                           </p>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] font-extrabold">
+                      <div className="flex items-center gap-2 text-[12px] font-extrabold">
                         <span className="px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
                           {rev.tasksCompletedCount} done
                         </span>
@@ -421,7 +421,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
                     {rev.unaccomplishedItems.length > 0 && (
                       <div className="space-y-1.5 pt-2 border-t border-[var(--c-border)]">
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                        <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           <span>Unaccomplished items snapshot</span>
                         </p>
@@ -434,7 +434,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                               <span className="font-bold text-[var(--c-tertiary)] truncate">
                                 {item.title}
                               </span>
-                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)] shrink-0">
+                              <span className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)] shrink-0">
                                 {item.disposition === 'moved_next_week'
                                   ? 'Carried next week'
                                   : item.disposition === 'inbox'

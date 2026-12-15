@@ -108,6 +108,11 @@ flowchart TD
 3. Client requests signed upload URLs from `POST /api/v1/bookshelf/upload-url` (server enforces `<= 5` photos/day cap & `<= 500 KB` WebP limit).
 4. Client uploads directly to private Supabase Storage `memories/{user_id}/{year}/{month}/{photo_id}.webp` and commits metadata to `memory_days` + `memory_photos`.
 
+### Flow E — Sign-In Data Load
+1. `api.getSession()` → `loadUserData` starts every Supabase table read at once (accounts, transactions, goals, deposits, debts, payments, checklist) and then maps them in order; categories still resolve first so expenses map correctly. The reads used to run one section after another, adding a round trip to Sydney for each.
+2. `reloadData` starts the Planner/Energy, Habits, Goals and Chesty reloads together with the finance reads. During the first load only, a repeated reload of the same data shares the request already running (sign-in used to fetch each of these twice); later reloads always fetch fresh.
+3. The keep-awake pg_cron job (`20261213000100`) pings `/api/health` every 10 minutes, so slow first loads come from the reads above, not from Render sleeping.
+
 ---
 
 ## 6. Modular Workspace Project Structure (`ADR-012`, `ADR-025`, `ADR-043`)
@@ -138,9 +143,9 @@ chestlist-v3/
 │       ├── vite.config.ts
 │       ├── public/              # PWA icons, manifest.webmanifest, sw.js
 │       └── src/
-│           ├── lib/             # queryClient.ts (TanStack Query), rpc.ts (hc<AppType>), supabase.ts, formatters.ts
+│           ├── lib/             # queryClient.ts (TanStack Query), rpc.ts (hc<AppType>), spaceRoutes.ts (paths, ADR-044), supabase.ts, ...
 │           ├── services/        # finances.ts (typed Hono RPC client) + modular clients
-│           ├── hooks/           # useFinances.ts (TanStack Query), useTheme, useDiscreteMode, useNotesLock, ...
+│           ├── hooks/           # useFinances.ts (TanStack Query), useSpaceRoute.ts (URL sync, ADR-044), useTheme, useDiscreteMode, ...
 │           ├── layout/          # AppShell.tsx, VerticalSidebar.tsx, ModuleTabs.tsx, MobileCapsuleDock.tsx
 │           ├── components/      # shadcn/ui (Radix) + Animate UI + shared modals/SVGs
 │           └── views/           # overview/, planner/, energy-cycle/, finances/, keepsakes/, auth/

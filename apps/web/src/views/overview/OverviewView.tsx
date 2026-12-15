@@ -133,6 +133,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   // In the evening, Say Hi opens tonight's check-in instead of a separate hello (ADR-034).
   const [nightSignal, setNightSignal] = useState(0);
+  const [checkinExpandSignal, setCheckinExpandSignal] = useState(0);
   const checkinRef = useRef<HTMLDivElement>(null);
   const sayHiOpensNight = selectedDate === getManilaDateString() && isEveningHour(getManilaHour());
   const openNightCheckin = () => {
@@ -164,6 +165,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   const { weekStart, isSunday } = useMemo(() => getManilaWeekBounds(selectedDate), [selectedDate]);
+  // The weekly reset belongs to the end of the week: show it in the header Fri–Sun only.
+  const isWeekendStretch = addCalendarDays(weekStart, 4) <= selectedDate;
 
   const weekDays = useMemo(() => {
     return Array.from({ length: 7 }, (_, idx) => {
@@ -186,6 +189,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const rest = open.filter((t) => !t.isTopThree);
     return [...flagged, ...rest].slice(0, 5);
   }, [plannerData]);
+  // A badge every task shares tells nothing apart, so only show badges that differ.
+  const showTopThreeBadge = topTasks.some((t) => t.isTopThree) && topTasks.some((t) => !t.isTopThree);
+  const showPriorityBadge = new Set(topTasks.map((t) => t.priority)).size > 1;
 
   const budgetPercent =
     financialHealth.weeklyBudgetCentavos > 0
@@ -241,22 +247,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {energyData?.fitness && (
-            <FitnessStreakChip
-              streak={energyData.fitness.streak}
-              onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
-            />
-          )}
-          <StitchButton
-            id="sunday-reset-button"
-            variant={isSunday && !plannerData?.sundayResetCompleted ? 'primary' : 'secondary'}
-            onClick={() => setIsSundayModalOpen(true)}
-          >
-            <CalendarCheck2 className="w-4 h-4" />
-            <span>{plannerData?.sundayResetCompleted ? 'View Weekly Reset' : 'Sunday Reset'}</span>
-          </StitchButton>
-        </div>
+        {isWeekendStretch && (
+          <div className="flex flex-wrap items-center gap-2">
+            <StitchButton
+              id="sunday-reset-button"
+              variant={isSunday && !plannerData?.sundayResetCompleted ? 'primary' : 'secondary'}
+              onClick={() => setIsSundayModalOpen(true)}
+            >
+              <CalendarCheck2 className="w-4 h-4" />
+              <span>{plannerData?.sundayResetCompleted ? 'View Weekly Reset' : 'Sunday Reset'}</span>
+            </StitchButton>
+          </div>
+        )}
       </div>
 
       {/* New Year nudge: goals + letter to future me (ADR-032), Dec 26 – Jan 14 only */}
@@ -269,10 +271,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       />
 
       {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
-      <div ref={checkinRef} id="daily-checkin" tabIndex={-1} className="scroll-mt-4 outline-none">
+      <div
+        ref={checkinRef}
+        id="daily-checkin"
+        tabIndex={-1}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget) setCheckinExpandSignal((n) => n + 1);
+        }}
+        className="scroll-mt-4 outline-none"
+      >
         <DailyCheckinCard
           date={selectedDate}
           openNightSignal={nightSignal}
+          expandSignal={checkinExpandSignal}
           habits={(habitsData?.habits ?? [])
             .filter(
               (h) =>
@@ -324,7 +335,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               >
                 <span
                   className={cn(
-                    'text-[10px] font-extrabold uppercase tracking-wider',
+                    'text-[12px] font-extrabold uppercase tracking-wider',
                     isSelected ? 'text-white/85' : 'text-[var(--c-muted)]'
                   )}
                 >
@@ -334,21 +345,44 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   {day.dayNum}
                 </span>
                 {day.isResetDay && (
-                  <span
-                    className={cn(
-                      'text-[9px] font-extrabold uppercase mt-0.5 px-1.5 rounded-full',
-                      isSelected
-                        ? 'bg-white/20 text-white'
-                        : 'bg-[var(--c-card-pure)] text-[var(--c-primary)]'
-                    )}
-                  >
-                    Reset
-                  </span>
+                  <>
+                    {/* Phones: a dot (the word doesn't fit a 1/7-width cell); wider screens: the word. */}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'sm:hidden w-1.5 h-1.5 rounded-full mt-1',
+                        isSelected ? 'bg-white' : 'bg-[var(--c-primary)]'
+                      )}
+                    />
+                    <span
+                      className={cn(
+                        'max-sm:sr-only text-[12px] font-extrabold uppercase mt-0.5 px-1.5 rounded-full',
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[var(--c-card-pure)] text-[var(--c-primary)]'
+                      )}
+                    >
+                      Reset
+                    </span>
+                  </>
                 )}
               </button>
             );
           })}
         </div>
+        {!isWeekendStretch && (
+          <div className="flex justify-end pt-2">
+            <button
+              id="sunday-reset-button"
+              type="button"
+              onClick={() => setIsSundayModalOpen(true)}
+              className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer min-h-9 px-1"
+            >
+              <CalendarCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{plannerData?.sundayResetCompleted ? 'View weekly reset' : 'Weekly reset'}</span>
+            </button>
+          </div>
+        )}
       </StitchCard>
 
       {/* Conditional Sunday Reset Banner */}
@@ -392,8 +426,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
                     Today’s Priorities
                   </h2>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                    Unlocked &amp; separate from your PIN-locked Diary
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                    {topTasks.length > 0
+                      ? `${topTasks.length} open · tap to mark done`
+                      : 'Nothing open for today'}
                   </p>
                 </div>
               </div>
@@ -403,7 +439,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 onClick={() => onOpenSpace('planner', 'today')}
                 className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span>Open Planner</span>
+                <span>
+                  <span className="max-sm:hidden">Open </span>Planner
+                </span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
@@ -466,17 +504,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </button>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {task.isTopThree && (
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
+                        {showTopThreeBadge && task.isTopThree && (
+                          <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
                             Top 3
                           </span>
                         )}
-                        <span
-                          className="text-[10px] font-extrabold px-2 py-0.5 rounded-full"
-                          style={{ backgroundColor: pMeta.softBg, color: pMeta.inkColor }}
-                        >
-                          {pMeta.shortLabel}
-                        </span>
+                        {showPriorityBadge && (
+                          <span
+                            className="text-[12px] font-extrabold px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: pMeta.softBg, color: pMeta.inkColor }}
+                          >
+                            {pMeta.shortLabel}
+                          </span>
+                        )}
                       </div>
                     </li>
                   );
@@ -487,11 +527,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {/* Unlocked Checklist Companion Progress Strip */}
             <div className="pt-3 border-t border-[var(--c-border)] space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-extrabold text-[var(--c-tertiary)]">
-                  Daily Checklist Companion
-                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenSpace('keepsakes', 'diary')}
+                  className="font-extrabold text-[var(--c-tertiary)] hover:underline cursor-pointer"
+                >
+                  Checklist
+                </button>
                 <span className="font-extrabold tabular-numbers text-[var(--c-secondary)]">
-                  {checklistProgress.label}
+                  {checklistProgress.total > 0
+                    ? `${checklistProgress.completed} of ${checklistProgress.total} done`
+                    : 'Empty'}
                 </span>
               </div>
               <StitchProgressTrack
@@ -499,7 +545,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 tone="secondary"
                 label="Daily checklist completion"
               />
-              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 {checklistProgress.mascotCaption}
               </p>
             </div>
@@ -539,13 +585,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                           {block.title}
                         </p>
-                        <p className="text-[11px] font-semibold text-[var(--c-muted)] tabular-numbers">
+                        <p className="text-[12px] font-semibold text-[var(--c-muted)] tabular-numbers">
                           {formatMinuteOfDay(block.startMinute)} –{' '}
                           {formatMinuteOfDay(block.endMinute)}
                         </p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
+                    <span className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
                       {block.isCompleted ? 'Done' : 'Planned'}
                     </span>
                   </div>
@@ -569,14 +615,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   pack={treeIconPack}
                 />
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">
+                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">
                     Today’s Habit Tree · Stage {habitsData?.analytics.todayTree.stage ?? 1}/5
                   </span>
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
                     {habitsData?.analytics.todayTree.name ?? 'Seed'} (
                     {habitsData?.analytics.momentumRings.todayPct ?? 0}%)
                   </h2>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                     Tap a habit below to watch your tree grow
                   </p>
                 </div>
@@ -641,106 +687,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </StitchCard>
         </div>
 
-        {/* Right 5 Cols: Daily Affirmation Sticky Note + Energy & Cycle Pulse + Money Pulse */}
+        {/* Right 5 Cols: Money Pulse + Energy & Cycle + Daily Affirmation + Chesty */}
         <div className="lg:col-span-5 space-y-5">
-          <AffirmationStickyNote
-            selectedDate={selectedDate}
-            affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
-            onSaved={onRefreshAll}
-            showToast={showToast}
-            compact
-          />
-
-          {/* Energy & Cycle Check-in Card (Discrete Mode aware!) */}
-          <StitchCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <StitchMedallion tone="secondary" size="sm">
-                  <Sparkles className="w-4 h-4" />
-                </StitchMedallion>
-                <div>
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                    Energy &amp; Cycle
-                  </h2>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-                    {cycleBadgeText}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
-              >
-                <span>Open</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Quick Energy Scrubber */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
-                How charged do you feel today?
-              </p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {ENERGY_PRESETS.map((preset) => {
-                  const selected = activeEnergy === preset.level;
-                  return (
-                    <button
-                      key={preset.level}
-                      type="button"
-                      onClick={() => void onQuickSetEnergy(preset.level)}
-                      aria-pressed={selected}
-                      className={cn(
-                        'py-2 px-2 rounded-[12px] text-xs font-extrabold border transition-all cursor-pointer',
-                        selected
-                          ? 'bg-[var(--c-primary-btn)] text-white border-transparent shadow-xs'
-                          : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
-                      )}
-                    >
-                      {preset.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Sleep & Capacity Snapshot */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
-                  <Moon className="w-3 h-3 text-[var(--c-primary)]" />
-                  Sleep
-                </span>
-                <p className="text-base font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
-                  {formatSleepDuration(energyData?.dailyLog?.sleepMinutes)}
-                </p>
-                <p className="text-[10px] font-semibold text-[var(--c-muted)] truncate">
-                  {energyData?.sleepQuality.label || 'Log sleep or import Huawei'}
-                </p>
-              </div>
-
-              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
-                  Gentle Focus Budget
-                </span>
-                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
-                  {formatSleepDuration(energyData?.recommendedCapacityMinutes ?? 180)}
-                </p>
-                <p className="text-[10px] font-semibold text-[var(--c-muted)]">
-                  Auto-adjusted to your pace
-                </p>
-              </div>
-            </div>
-
-            {discreteMode && (
-              <p className="text-[11px] font-semibold text-[var(--c-secondary)] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Discrete Mode is active — balances &amp; cycle labels stay subtle.</span>
-              </p>
-            )}
-          </StitchCard>
-
           {/* Money Pulse Card (Honors Discrete Mode ₱••••) */}
           <StitchCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -750,7 +698,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </StitchMedallion>
                 <div>
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Money Pulse</h2>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                     {financialHealth.weekRangeLabel}
                   </p>
                 </div>
@@ -779,7 +727,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 tone={budgetPercent >= 80 ? 'alert' : 'primary'}
                 label="Weekly budget usage"
               />
-              <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--c-muted)] tabular-numbers">
+              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--c-muted)] tabular-numbers">
                 <span>
                   Spent:{' '}
                   {formatPHP(financialHealth.budgetSpentCentavos, { discrete: discreteMode })}
@@ -795,7 +743,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                   Alkansya Saved
                 </span>
                 <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
@@ -803,7 +751,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </p>
               </div>
               <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                   All Accounts
                 </span>
                 <p className="text-base font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
@@ -845,7 +793,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     {financialHealth.activeReminders[0].debt.title} ·{' '}
                     {financialHealth.activeReminders[0].message}
                   </p>
-                  <p className="text-[11px] font-semibold text-[var(--c-tertiary)]">
+                  <p className="text-[12px] font-semibold text-[var(--c-tertiary)]">
                     Remaining:{' '}
                     {formatPHP(financialHealth.activeReminders[0].debt.remainingCentavos, {
                       discrete: discreteMode,
@@ -855,6 +803,111 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             )}
           </StitchCard>
+
+          {/* Energy & Cycle Check-in Card (Discrete Mode aware!) */}
+          <StitchCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <StitchMedallion tone="secondary" size="sm">
+                  <Sparkles className="w-4 h-4" />
+                </StitchMedallion>
+                <div>
+                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    Energy &amp; Cycle
+                  </h2>
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                    {cycleBadgeText}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
+                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+              >
+                <span>Open</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {energyData?.fitness && (
+              <FitnessStreakChip
+                streak={energyData.fitness.streak}
+                onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
+              />
+            )}
+
+            {/* Quick Energy Scrubber */}
+            <div className="space-y-1.5">
+              <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                How charged do you feel today?
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {ENERGY_PRESETS.map((preset) => {
+                  const selected = activeEnergy === preset.level;
+                  return (
+                    <button
+                      key={preset.level}
+                      type="button"
+                      onClick={() => void onQuickSetEnergy(preset.level)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'py-2 px-2 rounded-[12px] text-xs font-extrabold border transition-all cursor-pointer',
+                        selected
+                          ? 'bg-[var(--c-primary-btn)] text-white border-transparent shadow-xs'
+                          : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
+                      )}
+                    >
+                      {preset.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sleep & Capacity Snapshot */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                  <Moon className="w-3 h-3 text-[var(--c-primary)]" />
+                  Sleep
+                </span>
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
+                  {formatSleepDuration(energyData?.dailyLog?.sleepMinutes)}
+                </p>
+                <p className="text-[12px] font-semibold text-[var(--c-muted)] truncate">
+                  {energyData?.sleepQuality.label || 'Log sleep or import Huawei'}
+                </p>
+              </div>
+
+              <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                  Gentle Focus Budget
+                </span>
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
+                  {formatSleepDuration(energyData?.recommendedCapacityMinutes ?? 180)}
+                </p>
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                  Auto-adjusted to your pace
+                </p>
+              </div>
+            </div>
+
+            {discreteMode && (
+              <p className="text-[12px] font-semibold text-[var(--c-secondary)] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Discrete Mode is active — balances &amp; cycle labels stay subtle.</span>
+              </p>
+            )}
+          </StitchCard>
+
+          <AffirmationStickyNote
+            selectedDate={selectedDate}
+            affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
+            onSaved={onRefreshAll}
+            showToast={showToast}
+            compact
+          />
 
           {/* Cozy Chesty Companion Card (R-32..R-34, strictly independent from Checklist Companion) */}
           {companionData && (
@@ -870,10 +923,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
                       Stage {companionData.stageInfo.stage}/5 · {companionData.stageInfo.name}
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] text-[11px] font-extrabold tabular-numbers">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] text-[12px] font-extrabold tabular-numbers">
                       <Star className="w-3 h-3 fill-current" />
                       <span>{companionData.starsBalance}</span>
                     </span>
@@ -881,7 +934,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)] truncate">
                     {companionData.companion.name}
                   </h2>
-                  <p className="text-[11px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
                     <Flame className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
                     <span>
                       {companionData.companion.currentStreak}-day calm streak
@@ -899,7 +952,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   tone="primary"
                   label="Chesty evolution stage progress"
                 />
-                <div className="flex items-center justify-between text-[10px] font-bold text-[var(--c-muted)] tabular-numbers">
+                <div className="flex items-center justify-between text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                   <span>{companionData.lifetimeStars} lifetime ★</span>
                   <span>
                     {companionData.stageInfo.nextStageStars != null

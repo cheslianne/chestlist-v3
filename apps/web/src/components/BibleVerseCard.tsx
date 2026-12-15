@@ -37,7 +37,7 @@ export const BibleVerseCard: React.FC<BibleVerseCardProps> = ({ selectedDate, sh
           </span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-btn)]">
+          <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-btn)]">
             {verse.theme}
           </span>
           <button
@@ -69,7 +69,7 @@ export const BibleVerseCard: React.FC<BibleVerseCardProps> = ({ selectedDate, sh
         <p className="text-xs sm:text-[13px] font-semibold italic text-[var(--c-tertiary)] leading-relaxed">
           “{verse.text}”
         </p>
-        <p className="text-[11px] font-extrabold text-[var(--c-primary-btn)] text-right">
+        <p className="text-[12px] font-extrabold text-[var(--c-primary-btn)] text-right">
           — {verse.reference}
         </p>
       </div>
