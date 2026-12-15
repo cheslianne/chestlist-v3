@@ -74,7 +74,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-1.5">
           <Pin className="w-3.5 h-3.5 text-[var(--c-sticky-muted)] fill-current -rotate-12 shrink-0" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--c-sticky-muted)]">
+          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-sticky-muted)]">
             Daily Affirmation
           </span>
         </div>
@@ -83,14 +83,14 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
           <button
             type="button"
             onClick={openEditor}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[var(--c-sticky-pill)] hover:opacity-90 text-[var(--c-sticky-ink)] border border-[var(--c-sticky-border)] transition-opacity cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-extrabold bg-[var(--c-sticky-pill)] hover:opacity-90 text-[var(--c-sticky-ink)] border border-[var(--c-sticky-border)] transition-opacity cursor-pointer"
             aria-label={affirmation ? 'Edit daily affirmation' : 'Write daily affirmation'}
           >
             <Pencil className="w-3 h-3" />
             <span>{affirmation ? 'Edit' : 'Write'}</span>
           </button>
         ) : (
-          <span className="text-[10px] font-bold tabular-numbers text-[var(--c-sticky-muted)]">
+          <span className="text-[12px] font-bold tabular-numbers text-[var(--c-sticky-muted)]">
             {draft.length}/280
           </span>
         )}
@@ -108,7 +108,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
             <p className="text-sm sm:text-base font-extrabold leading-relaxed text-[var(--c-sticky-ink)] whitespace-pre-wrap break-words">
               “{affirmation}”
             </p>
-            <p className="text-[10px] font-bold text-[var(--c-sticky-muted)] mt-2 inline-flex items-center gap-1 group-hover:underline">
+            <p className="text-[12px] font-bold text-[var(--c-sticky-muted)] mt-2 inline-flex items-center gap-1 group-hover:underline">
               <Sparkles className="w-3 h-3" />
               <span>Pinned reminder for {selectedDate} · tap to edit</span>
             </p>
@@ -122,7 +122,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
             <p className="text-xs font-extrabold text-[var(--c-sticky-ink)]">
               Pin a daily affirmation or motivation note here...
             </p>
-            <p className="text-[11px] font-semibold text-[var(--c-sticky-muted)] mt-0.5">
+            <p className="text-[12px] font-semibold text-[var(--c-sticky-muted)] mt-0.5">
               e.g., “I always get what I want when I stay calm and trust my steps.”
             </p>
           </button>

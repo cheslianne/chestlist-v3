@@ -290,7 +290,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
               <>
                 <label
                   htmlFor="learned-rules-action-select"
-                  className="block text-[11px] font-semibold text-[var(--color-text)]"
+                  className="block text-[12px] font-semibold text-[var(--color-text)]"
                 >
                   Saved learned {pending.learnedRuleCount === 1 ? 'rule' : 'rules'} (
                   {pending.learnedRuleCount}):
@@ -306,7 +306,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
                   <option value="move">Move rules to {chosenDestLabel}</option>
                   <option value="remove">Remove these learned rules</option>
                 </select>
-                <p className="text-[11px] text-[var(--color-muted)]">
+                <p className="text-[12px] text-[var(--color-muted)]">
                   {learnedRuleAction === 'move'
                     ? `${pending.learnedRuleCount} saved learned ${
                         pending.learnedRuleCount === 1 ? 'rule' : 'rules'
@@ -317,7 +317,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
                 </p>
               </>
             ) : (
-              <p className="text-[11px] text-[var(--color-muted)]">
+              <p className="text-[12px] text-[var(--color-muted)]">
                 {pending.learnedRuleCount} saved learned{' '}
                 {pending.learnedRuleCount === 1 ? 'rule' : 'rules'} for '{itemName}' will also be
                 removed.

@@ -1,7 +1,7 @@
 # Architecture & Product Decisions (DECISIONS.md)
 
 **Product:** Chestlist (`chestlist-v3` → Life + Finance OS Blueprint v4.0)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-15
 
 This log is the permanent record of every product and technical decision. Do not re-debate or silently contradict accepted decisions — propose a new superseding ADR if circumstances change.
 
@@ -345,3 +345,13 @@ This log is the permanent record of every product and technical decision. Do not
   2. **Phase 2A (Implemented):** Converted repository into an `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) while preserving Render's root `npm ci && npm run build` / `npm start` (`node apps/api/dist/server.mjs`) contract; introduced **Hono** (`apps/api/src/hono/`) owning `/api/health`, hardened `/api/health/ready` (requiring 2xx authenticated PostgREST response), `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` backed by user-JWT `SupabaseFinanceStore` (invoking hardened PL/pgSQL RPCs with transfer credits, lowercase category keys, durable `transaction_id`, and idempotent replays) + `InMemoryFinanceStore`; wired **TanStack Query** (`QueryClientProvider`, `useFinances.ts`) and end-to-end typed Hono RPC (`hc<AppType>` via type-only `@chestlist/api/rpc`) in `apps/web`; bridged remaining Express routers via `@hono/node-server` (`getRequestListener`) for zero-regression incremental migration.
   3. **Phase 2B (Implemented):** Migrated 6 additional Express routers (`companion`, `extras`, `reminders`, `habits`, `compass`, `checkins`) onto native **Hono v4** with shared JWT auth, Zod v4 validation, and a `64 KB` Hono `bodyLimit` guard, retiring 7 legacy Express files (`companion.ts`, `extras.ts`, `reminders.ts`, `habits.ts`, `compass.ts`, `checkins.ts`, `health.ts`); wired live Finance mutations in `apps/web/src/api.ts` through typed Hono `/api/v1/finances/*` RPCs (`financeRpcBridge.ts` with `501 RPC_NOT_DEPLOYED` pre-migration fallback) + TanStack Query cache warming/invalidation/logout wipe in `App.tsx`; upgraded `companion`, `extras`, and `reminders` web services to `hc<AppType>` RPC; extracted pure `debtChannels.ts` and `smsParser.ts` from `apps/web/src/api.ts` into `@chestlist/domain`.
   4. **Phase 2C (Implemented):** Ported all remaining 7 Express routers (`notes`, `bookshelf`, `spotifyAuth`, `huawei`, `planner`, `energyCycle`, `ai`) onto native **Hono v4**, replaced `helmet`, `cors`, `cookie-parser`, and `express-rate-limit` with native Hono middleware (`hono/security.ts`, `hono/rateLimit.ts`, `hono/notesUnlock.ts`, adaptive `64 KB / 1.5 MB / 5 MB` body limits), rewrote `apps/api/src/server.ts` on native Node 22 HTTP + Hono, deleted all 11 retired Express route/middleware files, and uninstalled `express` (66 packages removed). Optional Phase 3 follow-up: decompose remaining legacy client queries in `apps/web/src/api.ts` into modular TanStack Query hooks and enable full-repo `strict: true` across legacy React views.
+
+### ADR-044 — Spaces and Sub-Tabs in the URL
+- **Status:** Accepted (2026-12-15)
+- **Context:** Navigation lived only in React state, so the address stayed `/`: refresh went back to Overview, pages couldn't be bookmarked, and the browser Back button left the app.
+- **Decision:** Each space and sub-tab has a path, kept in step with the app state without a router library.
+  1. **Paths** (`apps/web/src/lib/spaceRoutes.ts`, pure, unit-tested): Overview is `/`; other spaces are `/<space>/<sub-tab>` using the existing ids (`/planner/calendar`, `/energy-cycle/trackers`, `/finances/debt-wallet`, `/keepsakes/bookshelf`). A missing or unknown sub-tab opens the space's first tab; an unknown path opens Overview.
+  2. **Sync** (`apps/web/src/hooks/useSpaceRoute.ts`): the starting space and sub-tab are read from the path when the app state is created. Every change after that adds a history entry (`pushState`, keeping `?query` and `#hash`); Back/Forward (`popstate`) open the space in the address bar. The page title follows the space ("Finances · Chestlist").
+  3. Signing in keeps the space in the address (a bookmarked `/finances/budget` opens Finances); logging out returns to `/`.
+  4. The server already returns `index.html` for unknown paths, and the service worker serves the cached shell for any navigation, so refresh and offline work on every path. Spaces don't collide with the static pages (`/privacy`, `/terms`, `/offline`).
+  5. The `?open=`, `?huawei=` and `?calendar=` handlers are unchanged; the space they open is written to the path.

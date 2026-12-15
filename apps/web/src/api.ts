@@ -2105,6 +2105,44 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       nextState.expenseCategoryMeta = fb.expenseCategoryMeta;
     }
 
+    // Start every table read now so they run in parallel: each Supabase round trip is slow,
+    // and awaiting them one section at a time made sign-in take many seconds.
+    const startRead = <T,>(query: PromiseLike<T>): Promise<T> => {
+      const p = Promise.resolve(query);
+      p.catch(() => {});
+      return p;
+    };
+    const tableReads = isSupabaseConfigured
+      ? {
+          accounts: startRead(
+            supabase.from('accounts').select('*').eq('user_id', userId).order('sort_order', { ascending: true })
+          ),
+          transactions: startRead(
+            supabase
+              .from('transactions')
+              .select('*')
+              .eq('user_id', userId)
+              .is('deleted_at', null)
+              .order('created_at', { ascending: false })
+          ),
+          goals: startRead(
+            supabase.from('savings_goals').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+          ),
+          deposits: startRead(
+            supabase.from('goal_deposits').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+          ),
+          debts: startRead(
+            supabase.from('debts').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+          ),
+          debtPayments: startRead(
+            supabase.from('debt_payments').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+          ),
+          checklist: startRead(
+            supabase.from('checklist_items').select('*').eq('user_id', userId).order('sort_order', { ascending: true })
+          ),
+        }
+      : null;
+
     // Load categories, subcategories, learned rules from Supabase tables if present
     if (isSupabaseConfigured) {
       const [catsRes, subsRes, rulesRes] = await Promise.all([
@@ -2302,15 +2340,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       }
     } else {
     // 2. Accounts & Transactions (including Expenses & single-row Savings Transfers)
-    const [accRes, txRes] = await Promise.all([
-      supabase.from('accounts').select('*').eq('user_id', userId).order('sort_order', { ascending: true }),
-      supabase
-        .from('transactions')
-        .select('*')
-        .eq('user_id', userId)
-        .is('deleted_at', null)
-        .order('created_at', { ascending: false }),
-    ]);
+    const [accRes, txRes] = await Promise.all([tableReads!.accounts, tableReads!.transactions]);
 
     if (txRes.error && !isMissingTableError(txRes.error)) {
       throwUserSafeError('loadUserData.transactions', txRes.error);
@@ -2525,10 +2555,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
     }
 
     // 3. Savings Goals & Deposits
-    const [goalsRes, depositsRes] = await Promise.all([
-      supabase.from('savings_goals').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-      supabase.from('goal_deposits').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-    ]);
+    const [goalsRes, depositsRes] = await Promise.all([tableReads!.goals, tableReads!.deposits]);
 
     if (goalsRes.error && !isMissingTableError(goalsRes.error)) {
       throwUserSafeError('loadUserData.savingsGoals', goalsRes.error);
@@ -2572,10 +2599,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
     }
 
     // 4. Debts & Debt Payments
-    const [debtsRes, paymentsRes] = await Promise.all([
-      supabase.from('debts').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-      supabase.from('debt_payments').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
-    ]);
+    const [debtsRes, paymentsRes] = await Promise.all([tableReads!.debts, tableReads!.debtPayments]);
 
     if (debtsRes.error && !isMissingTableError(debtsRes.error)) {
       throwUserSafeError('loadUserData.debts', debtsRes.error);
@@ -2631,11 +2655,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
     }
 
     // 5. Checklist Items
-    const chkRes = await supabase
-      .from('checklist_items')
-      .select('*')
-      .eq('user_id', userId)
-      .order('sort_order', { ascending: true });
+    const chkRes = await tableReads!.checklist;
 
     if (chkRes.error && !isMissingTableError(chkRes.error)) {
       throwUserSafeError('loadUserData.checklist', chkRes.error);

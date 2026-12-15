@@ -56,6 +56,8 @@ interface DailyCheckinCardProps {
   onSaved?: () => void;
   /** Increments when Chesty's Say Hi is tapped in the evening: switch to the night part. */
   openNightSignal?: number;
+  /** Increments when something asks to open the check-in (for example the "+" shortcut). */
+  expandSignal?: number;
 }
 
 type Part = 'morning' | 'night';
@@ -92,7 +94,7 @@ const ScalePicker: React.FC<{
         </button>
       ))}
     </div>
-    <p className="text-[10px] font-bold text-[var(--c-muted)]">
+    <p className="text-[12px] font-bold text-[var(--c-muted)]">
       1 = {lowLabel} · 5 = {highLabel}
     </p>
   </fieldset>
@@ -201,7 +203,7 @@ const MoodTile: React.FC<{
         </span>
       )}
     </span>
-    <span className="text-[11px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">
+    <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">
       {label}
     </span>
   </button>
@@ -243,13 +245,13 @@ const HabitsSection: React.FC<{
     <fieldset className="space-y-2">
       <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">Habits</legend>
       {!isToday ? (
-        <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+        <p className="text-[12px] font-semibold text-[var(--c-muted)]">
           Tick habits for past days in Planner → Habits.
         </p>
       ) : (
         <>
           {habits.length === 0 && !adding && (
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               No daily habits yet. Add one, like &ldquo;Read a book&rdquo; or &ldquo;Pray&rdquo;.
             </p>
           )}
@@ -307,7 +309,7 @@ const HabitsSection: React.FC<{
               </StitchButton>
             </div>
           )}
-          <p className="text-[10px] font-bold text-[var(--c-muted)]">
+          <p className="text-[12px] font-bold text-[var(--c-muted)]">
             Same habits as your Habit Tree. Saved when you save your check-in.
           </p>
         </>
@@ -393,6 +395,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
   syncKey = '',
   onSaved,
   openNightSignal = 0,
+  expandSignal = 0,
 }) => {
   const today = getManilaDateString();
   const isFuture = date > today;
@@ -416,11 +419,19 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     setResult({ key: requestKey, data: next, error: null });
   const [part, setPart] = useState<Part>('morning');
   const [editing, setEditing] = useState(false);
+  // Collapsed by default so Overview opens on today's plan, not a long form.
+  const [expanded, setExpanded] = useState(false);
   const [seenNightSignal, setSeenNightSignal] = useState(openNightSignal);
   if (openNightSignal !== seenNightSignal) {
     setSeenNightSignal(openNightSignal);
     setPart('night');
     setEditing(false);
+    setExpanded(true);
+  }
+  const [seenExpandSignal, setSeenExpandSignal] = useState(expandSignal);
+  if (expandSignal !== seenExpandSignal) {
+    setSeenExpandSignal(expandSignal);
+    setExpanded(true);
   }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -441,6 +452,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         const nightWanted = takeNightCheckinRequest();
         setPart(nightWanted || suggested !== 'morning' ? 'night' : 'morning');
         if (nightWanted) {
+          setExpanded(true);
           requestAnimationFrame(() => {
             document.getElementById('daily-checkin')?.scrollIntoView({ block: 'start' });
             document.getElementById('checkin-tab-night')?.focus();
@@ -573,6 +585,19 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     }
   };
 
+  const morningDone = Boolean(checkin?.morningDoneAt);
+  const nightDone = Boolean(checkin?.nightDoneAt);
+  const statusLine = !checkin
+    ? {
+        text: loadError ? 'Could not load your check-in.' : 'Loading your check-in…',
+        action: 'Open',
+      }
+    : morningDone && nightDone
+      ? { text: 'Morning ✓ · Night ✓ · All done for today.', action: 'View' }
+      : morningDone
+        ? { text: 'Morning ✓ · Night not done yet.', action: 'Night check-in' }
+        : { text: 'Not started yet. Takes about a minute.', action: 'Morning check-in' };
+
   return (
     <StitchCard className="space-y-4" aria-busy={!data && !loadError}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -580,452 +605,488 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
             {isToday ? 'Daily check-in' : `Check-in for ${date}`}
           </h2>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             A minute a day for your trackers and your year-end Wrapped.
           </p>
           {data?.offline && (
-            <p role="status" className="text-[11px] font-bold text-[var(--c-primary)] mt-1">
-              You&apos;re offline. Check-ins save on this phone and sync when you&apos;re back online.
+            <p role="status" className="text-[12px] font-bold text-[var(--c-primary)] mt-1">
+              You&apos;re offline. Check-ins save on this phone and sync when you&apos;re back
+              online.
             </p>
           )}
         </div>
         <div className="flex items-center gap-2">
           {data && data.streak.current > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--c-primary-soft)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--c-tertiary)]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--c-primary-soft)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--c-tertiary)] whitespace-nowrap">
               <CalendarCheck className="w-3.5 h-3.5 text-[var(--c-primary)]" aria-hidden="true" />
-              {data.streak.current}-day check-in streak
+              {data.streak.current}-day streak
+              <span className="sr-only"> of check-ins</span>
             </span>
           )}
-          {onOpenTrackers && (
+          {expanded && onOpenTrackers && (
             <StitchButton size="sm" variant="ghost" onClick={onOpenTrackers}>
               Year grids
             </StitchButton>
           )}
-        </div>
-      </div>
-
-      <div
-        role="tablist"
-        aria-label="Check-in part"
-        className="grid grid-cols-2 gap-1.5 rounded-[14px] bg-[var(--c-soft)] p-1"
-      >
-        {(['morning', 'night'] as const).map((p) => {
-          const done = Boolean(p === 'morning' ? checkin?.morningDoneAt : checkin?.nightDoneAt);
-          return (
-            <button
-              key={p}
-              type="button"
-              role="tab"
-              id={`checkin-tab-${p}`}
-              aria-selected={part === p}
-              onClick={() => {
-                setPart(p);
-                setEditing(false);
-                setSaveError(null);
-              }}
-              className={cn(
-                'h-9 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer',
-                part === p
-                  ? 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] shadow-sm'
-                  : 'text-[var(--c-muted)]'
-              )}
-            >
-              {p === 'morning' ? (
-                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              {p === 'morning' ? 'Morning' : 'Night'}
-              {done && (
-                <Check className="w-3.5 h-3.5 text-[var(--c-secondary)]" aria-label="done" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {loadError ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-bold text-[var(--c-alert)]">{loadError}</p>
-          <StitchButton size="sm" variant="outlined" onClick={() => setReloadKey((k) => k + 1)}>
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            Try again
-          </StitchButton>
-        </div>
-      ) : !data || !checkin || !night ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 text-xs font-semibold text-[var(--c-muted)] py-6 justify-center"
-        >
-          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-          Loading your check-in…
-        </p>
-      ) : !showForm ? (
-        <div className="space-y-3">
-          {part === 'morning' ? (
-            <ul className="text-sm font-semibold text-[var(--c-tertiary)] space-y-1">
-              <li>
-                Sleep quality: {checkin.sleepQuality ?? '—'}/5 · Energy: {checkin.energy ?? '—'}/5
-              </li>
-              {checkin.priorities.length > 0 && (
-                <li className="break-words">
-                  Priorities:{' '}
-                  {checkin.priorities.map((p) => `${p.done ? '✓ ' : ''}${p.text}`).join(' · ')}
-                </li>
-              )}
-            </ul>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-1.5">
-                {checkin.emotions.map((k) => (
-                  <span
-                    key={k}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--c-border)] px-2.5 py-1 text-xs font-extrabold text-[var(--c-tertiary)]"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: emotionInfo(k).color }}
-                    />
-                    {emotionInfo(k).label}
-                  </span>
-                ))}
-              </div>
-              <ul className="text-sm font-semibold text-[var(--c-tertiary)] space-y-1">
-                {checkin.positive && <li className="break-words">✨ {checkin.positive}</li>}
-                {checkin.criedCount != null && (
-                  <li>
-                    {checkin.criedCount === 0
-                      ? "Didn't cry"
-                      : `Cried ${checkin.criedCount} time${checkin.criedCount === 1 ? '' : 's'}`}
-                  </li>
-                )}
-                {isToday && habits.length > 0 && (
-                  <li>
-                    Habits: {habits.filter((h) => h.done).length} of {habits.length} done
-                  </li>
-                )}
-                {checkin.priorities.length > 0 && (
-                  <li>
-                    Priorities: {checkin.priorities.filter((p) => p.done).length} of{' '}
-                    {checkin.priorities.length} done
-                  </li>
-                )}
-              </ul>
-            </div>
-          )}
-          <StitchButton size="sm" variant="outlined" onClick={() => setEditing(true)}>
-            Edit {part === 'morning' ? 'morning' : 'night'} check-in
-          </StitchButton>
-        </div>
-      ) : part === 'morning' ? (
-        <form onSubmit={submit} className="space-y-4">
-          {(data.auto.sleepMinutes != null || data.auto.deepSleepMinutes != null) && (
-            <p className="text-[11px] font-bold text-[var(--c-muted)]">
-              From Huawei: slept{' '}
-              {data.auto.sleepMinutes != null ? formatSleepDuration(data.auto.sleepMinutes) : '—'}
-              {data.auto.deepSleepMinutes != null
-                ? ` · deep sleep ${formatSleepDuration(data.auto.deepSleepMinutes)}`
-                : ''}
-            </p>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <ScalePicker
-              label="Sleep quality"
-              value={morning.sleepQuality}
-              onChange={(v) => setMorning((m) => ({ ...m, sleepQuality: v }))}
-              lowLabel="awful"
-              highLabel="great"
-            />
-            <ScalePicker
-              label="Energy"
-              value={morning.energy}
-              onChange={(v) => setMorning((m) => ({ ...m, energy: v }))}
-              lowLabel="drained"
-              highLabel="full"
-            />
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
-              Top priorities today (up to 3)
-            </legend>
-            <p className="text-[11px] font-semibold text-[var(--c-muted)]">
-              These are your Planner Top 3 for the day, so you only write them once.
-            </p>
-            {morning.priorities.map((text, i) => (
-              <div key={i}>
-                <label className="sr-only" htmlFor={`priority-${i}`}>
-                  Priority {i + 1}
-                </label>
-                <input
-                  id={`priority-${i}`}
-                  className={inputClass}
-                  maxLength={MAX_PRIORITY_LENGTH}
-                  placeholder={
-                    i === 0 ? 'Most important thing today' : `Priority ${i + 1} (optional)`
-                  }
-                  value={text}
-                  onChange={(e) =>
-                    setMorning((m) => ({
-                      ...m,
-                      priorities: m.priorities.map((t, j) => (j === i ? e.target.value : t)),
-                    }))
-                  }
-                />
-              </div>
-            ))}
-          </fieldset>
-          {saveError && (
-            <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
-              {saveError}
-            </p>
-          )}
-          <StitchButton type="submit" disabled={saving}>
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sun className="w-4 h-4" aria-hidden="true" />
-            )}
-            {saving ? 'Saving…' : 'Save morning check-in'}
-          </StitchButton>
-        </form>
-      ) : (
-        <form onSubmit={submit} className="space-y-5">
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
-              Today&apos;s mood: tick up to {MAX_EMOTIONS_PER_DAY}
-            </legend>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-              {EMOTIONS.map((e) => (
-                <MoodTile
-                  key={e.key}
-                  label={e.label}
-                  color={e.color}
-                  ticked={night.emotions.includes(e.key)}
-                  disabled={
-                    !night.emotions.includes(e.key) && night.emotions.length >= MAX_EMOTIONS_PER_DAY
-                  }
-                  onToggle={() => toggleEmotion(e.key)}
-                />
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
-              Did you cry today?
-            </legend>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ToggleChip
-                label="No"
-                pressed={night.cried === false}
-                onToggle={() => setNight({ ...night, cried: night.cried === false ? null : false })}
-              />
-              <ToggleChip
-                label="Yes"
-                pressed={night.cried === true}
-                onToggle={() => setNight({ ...night, cried: night.cried === true ? null : true })}
-              />
-            </div>
-            {night.cried && (
-              <Stepper
-                label="How many times"
-                value={night.criedCount}
-                min={1}
-                max={20}
-                onChange={(v) => setNight({ ...night, criedCount: v })}
-              />
-            )}
-          </fieldset>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="daily-positive"
-              className="text-xs font-extrabold text-[var(--c-tertiary)]"
-            >
-              One good thing today
-            </label>
-            <textarea
-              id="daily-positive"
-              rows={2}
-              maxLength={MAX_POSITIVE_LENGTH}
-              value={night.positive}
-              onChange={(e) => setNight({ ...night, positive: e.target.value })}
-              placeholder="Even something small counts"
-              aria-describedby="daily-positive-hint"
-              className={cn(inputClass, 'h-auto py-2 resize-none')}
-            />
-            <p id="daily-positive-hint" className="text-[11px] font-semibold text-[var(--c-muted)]">
-              Also saved as today&apos;s win in Planner → End of Day.
-            </p>
-          </div>
-
-          {checkin.priorities.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
-                Priorities done
-              </legend>
-              <div className="flex flex-wrap gap-1.5">
-                {checkin.priorities.map((p, i) => (
-                  <ToggleChip
-                    key={`${p.text}-${i}`}
-                    label={p.text}
-                    pressed={Boolean(night.prioritiesDone[i])}
-                    onToggle={() =>
-                      setNight({
-                        ...night,
-                        prioritiesDone: checkin.priorities.map((_, j) =>
-                          j === i ? !night.prioritiesDone[j] : Boolean(night.prioritiesDone[j])
-                        ),
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            </fieldset>
-          )}
-
-          <HabitsSection
-            isToday={isToday}
-            habits={habits}
-            isTicked={habitTicked}
-            onToggle={toggleHabit}
-            onAddHabit={onAddHabit}
-          />
-
-          <details
-            className="group rounded-[14px] border border-[var(--c-border)] bg-[var(--c-card-pure)]"
-            open={
-              night.friends ||
-              night.newPlace ||
-              night.fastFood ||
-              night.water != null ||
-              night.screenHours !== '' ||
-              night.screenMinutes !== ''
-            }
+          <StitchButton
+            size="sm"
+            variant={expanded ? 'ghost' : 'primary'}
+            aria-expanded={expanded}
+            aria-controls="checkin-body"
+            onClick={() => setExpanded((v) => !v)}
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-xs font-extrabold text-[var(--c-tertiary)] [&::-webkit-details-marker]:hidden">
-              <span>
-                More (optional)
-                <span className="ml-1 font-bold text-[var(--c-muted)]">
-                  moments, water, screen time, reading
-                </span>
-              </span>
-              <ChevronDown
-                className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-            <div className="space-y-4 border-t border-[var(--c-border)] p-3">
+            {expanded ? 'Hide' : statusLine.action}
+            <ChevronDown
+              className={cn('w-3.5 h-3.5 transition-transform', expanded && 'rotate-180')}
+              aria-hidden="true"
+            />
+          </StitchButton>
+        </div>
+      </div>
+
+      {!expanded ? (
+        <p className="text-xs font-semibold text-[var(--c-muted)]" role="status">
+          {statusLine.text}
+        </p>
+      ) : (
+        <div id="checkin-body" className="space-y-4">
+          <div
+            role="tablist"
+            aria-label="Check-in part"
+            className="grid grid-cols-2 gap-1.5 rounded-[14px] bg-[var(--c-soft)] p-1"
+          >
+            {(['morning', 'night'] as const).map((p) => {
+              const done = Boolean(p === 'morning' ? checkin?.morningDoneAt : checkin?.nightDoneAt);
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  id={`checkin-tab-${p}`}
+                  aria-selected={part === p}
+                  onClick={() => {
+                    setPart(p);
+                    setEditing(false);
+                    setSaveError(null);
+                  }}
+                  className={cn(
+                    'h-9 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer',
+                    part === p
+                      ? 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] shadow-sm'
+                      : 'text-[var(--c-muted)]'
+                  )}
+                >
+                  {p === 'morning' ? (
+                    <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  {p === 'morning' ? 'Morning' : 'Night'}
+                  {done && (
+                    <Check className="w-3.5 h-3.5 text-[var(--c-secondary)]" aria-label="done" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {loadError ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[var(--c-alert)]">{loadError}</p>
+              <StitchButton size="sm" variant="outlined" onClick={() => setReloadKey((k) => k + 1)}>
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                Try again
+              </StitchButton>
+            </div>
+          ) : !data || !checkin || !night ? (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-xs font-semibold text-[var(--c-muted)] py-6 justify-center"
+            >
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              Loading your check-in…
+            </p>
+          ) : !showForm ? (
+            <div className="space-y-3">
+              {part === 'morning' ? (
+                <ul className="text-sm font-semibold text-[var(--c-tertiary)] space-y-1">
+                  <li>
+                    Sleep quality: {checkin.sleepQuality ?? '—'}/5 · Energy: {checkin.energy ?? '—'}
+                    /5
+                  </li>
+                  {checkin.priorities.length > 0 && (
+                    <li className="break-words">
+                      Priorities:{' '}
+                      {checkin.priorities.map((p) => `${p.done ? '✓ ' : ''}${p.text}`).join(' · ')}
+                    </li>
+                  )}
+                </ul>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {checkin.emotions.map((k) => (
+                      <span
+                        key={k}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--c-border)] px-2.5 py-1 text-xs font-extrabold text-[var(--c-tertiary)]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: emotionInfo(k).color }}
+                        />
+                        {emotionInfo(k).label}
+                      </span>
+                    ))}
+                  </div>
+                  <ul className="text-sm font-semibold text-[var(--c-tertiary)] space-y-1">
+                    {checkin.positive && <li className="break-words">✨ {checkin.positive}</li>}
+                    {checkin.criedCount != null && (
+                      <li>
+                        {checkin.criedCount === 0
+                          ? "Didn't cry"
+                          : `Cried ${checkin.criedCount} time${checkin.criedCount === 1 ? '' : 's'}`}
+                      </li>
+                    )}
+                    {isToday && habits.length > 0 && (
+                      <li>
+                        Habits: {habits.filter((h) => h.done).length} of {habits.length} done
+                      </li>
+                    )}
+                    {checkin.priorities.length > 0 && (
+                      <li>
+                        Priorities: {checkin.priorities.filter((p) => p.done).length} of{' '}
+                        {checkin.priorities.length} done
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
+              <StitchButton size="sm" variant="outlined" onClick={() => setEditing(true)}>
+                Edit {part === 'morning' ? 'morning' : 'night'} check-in
+              </StitchButton>
+            </div>
+          ) : part === 'morning' ? (
+            <form onSubmit={submit} className="space-y-4">
+              {(data.auto.sleepMinutes != null || data.auto.deepSleepMinutes != null) && (
+                <p className="text-[12px] font-bold text-[var(--c-muted)]">
+                  From Huawei: slept{' '}
+                  {data.auto.sleepMinutes != null
+                    ? formatSleepDuration(data.auto.sleepMinutes)
+                    : '—'}
+                  {data.auto.deepSleepMinutes != null
+                    ? ` · deep sleep ${formatSleepDuration(data.auto.deepSleepMinutes)}`
+                    : ''}
+                </p>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <ScalePicker
+                  label="Sleep quality"
+                  value={morning.sleepQuality}
+                  onChange={(v) => setMorning((m) => ({ ...m, sleepQuality: v }))}
+                  lowLabel="awful"
+                  highLabel="great"
+                />
+                <ScalePicker
+                  label="Energy"
+                  value={morning.energy}
+                  onChange={(v) => setMorning((m) => ({ ...m, energy: v }))}
+                  lowLabel="drained"
+                  highLabel="full"
+                />
+              </div>
               <fieldset className="space-y-2">
-                <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">Moments</legend>
-                <div className="flex flex-wrap gap-1.5">
-                  <ToggleChip
-                    label="Out with friends"
-                    pressed={night.friends}
-                    onToggle={() => setNight({ ...night, friends: !night.friends })}
-                  />
-                  <ToggleChip
-                    label="Visited a new place"
-                    pressed={night.newPlace}
-                    onToggle={() => setNight({ ...night, newPlace: !night.newPlace })}
-                  />
-                  <ToggleChip
-                    label="Fast food / milk tea"
-                    pressed={night.fastFood}
-                    onToggle={() => setNight({ ...night, fastFood: !night.fastFood })}
-                  />
+                <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                  Top priorities today (up to 3)
+                </legend>
+                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                  These are your Planner Top 3 for the day, so you only write them once.
+                </p>
+                {morning.priorities.map((text, i) => (
+                  <div key={i}>
+                    <label className="sr-only" htmlFor={`priority-${i}`}>
+                      Priority {i + 1}
+                    </label>
+                    <input
+                      id={`priority-${i}`}
+                      className={inputClass}
+                      maxLength={MAX_PRIORITY_LENGTH}
+                      placeholder={
+                        i === 0 ? 'Most important thing today' : `Priority ${i + 1} (optional)`
+                      }
+                      value={text}
+                      onChange={(e) =>
+                        setMorning((m) => ({
+                          ...m,
+                          priorities: m.priorities.map((t, j) => (j === i ? e.target.value : t)),
+                        }))
+                      }
+                    />
+                  </div>
+                ))}
+              </fieldset>
+              {saveError && (
+                <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
+                  {saveError}
+                </p>
+              )}
+              <StitchButton type="submit" disabled={saving}>
+                {saving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sun className="w-4 h-4" aria-hidden="true" />
+                )}
+                {saving ? 'Saving…' : 'Save morning check-in'}
+              </StitchButton>
+            </form>
+          ) : (
+            <form onSubmit={submit} className="space-y-5">
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                  Today&apos;s mood: tick up to {MAX_EMOTIONS_PER_DAY}
+                </legend>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                  {EMOTIONS.map((e) => (
+                    <MoodTile
+                      key={e.key}
+                      label={e.label}
+                      color={e.color}
+                      ticked={night.emotions.includes(e.key)}
+                      disabled={
+                        !night.emotions.includes(e.key) &&
+                        night.emotions.length >= MAX_EMOTIONS_PER_DAY
+                      }
+                      onToggle={() => toggleEmotion(e.key)}
+                    />
+                  ))}
                 </div>
               </fieldset>
 
-              <div className="space-y-3 rounded-[14px] border border-[var(--c-border)] p-3">
-                <Stepper
-                  label="Water"
-                  unit="cups"
-                  value={night.water}
-                  onChange={(v) => setNight({ ...night, water: v })}
-                />
-                <p className="text-[10px] font-bold text-[var(--c-muted)]">
-                  Same count as your Hydration Tracker in Planner.
-                </p>
-                <fieldset className="flex flex-wrap items-center justify-between gap-2">
-                  <legend className="text-xs font-extrabold text-[var(--c-tertiary)] float-left">
-                    Screen time
-                  </legend>
-                  <div className="flex items-center gap-1.5">
-                    <label className="sr-only" htmlFor="screen-h">
-                      Screen time hours
-                    </label>
-                    <input
-                      id="screen-h"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={24}
-                      placeholder="0"
-                      value={night.screenHours}
-                      onChange={(e) => setNight({ ...night, screenHours: e.target.value })}
-                      className={cn(inputClass, 'w-16 text-center')}
-                    />
-                    <span className="text-xs font-bold text-[var(--c-muted)]">h</span>
-                    <label className="sr-only" htmlFor="screen-m">
-                      Screen time minutes
-                    </label>
-                    <input
-                      id="screen-m"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={59}
-                      placeholder="0"
-                      value={night.screenMinutes}
-                      onChange={(e) => setNight({ ...night, screenMinutes: e.target.value })}
-                      className={cn(inputClass, 'w-16 text-center')}
-                    />
-                    <span className="text-xs font-bold text-[var(--c-muted)]">m</span>
-                  </div>
-                </fieldset>
-                <p className="text-[10px] font-bold text-[var(--c-muted)]">
-                  On your phone: Settings → Digital Wellbeing shows today&apos;s total.
-                </p>
-              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                  Did you cry today?
+                </legend>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <ToggleChip
+                    label="No"
+                    pressed={night.cried === false}
+                    onToggle={() =>
+                      setNight({ ...night, cried: night.cried === false ? null : false })
+                    }
+                  />
+                  <ToggleChip
+                    label="Yes"
+                    pressed={night.cried === true}
+                    onToggle={() =>
+                      setNight({ ...night, cried: night.cried === true ? null : true })
+                    }
+                  />
+                </div>
+                {night.cried && (
+                  <Stepper
+                    label="How many times"
+                    value={night.criedCount}
+                    min={1}
+                    max={20}
+                    onChange={(v) => setNight({ ...night, criedCount: v })}
+                  />
+                )}
+              </fieldset>
 
               <div className="space-y-1.5">
                 <label
-                  htmlFor="book-title"
+                  htmlFor="daily-positive"
                   className="text-xs font-extrabold text-[var(--c-tertiary)]"
                 >
-                  Currently reading
+                  One good thing today
                 </label>
-                <input
-                  id="book-title"
-                  className={inputClass}
-                  maxLength={MAX_BOOK_TITLE_LENGTH}
-                  placeholder="Book title"
-                  value={night.bookTitle}
-                  onChange={(e) => setNight({ ...night, bookTitle: e.target.value })}
+                <textarea
+                  id="daily-positive"
+                  rows={2}
+                  maxLength={MAX_POSITIVE_LENGTH}
+                  value={night.positive}
+                  onChange={(e) => setNight({ ...night, positive: e.target.value })}
+                  placeholder="Even something small counts"
+                  aria-describedby="daily-positive-hint"
+                  className={cn(inputClass, 'h-auto py-2 resize-none')}
                 />
-                <p className="text-[10px] font-bold text-[var(--c-muted)]">
-                  Kept from last time. Clear it when you finish the book.
+                <p
+                  id="daily-positive-hint"
+                  className="text-[12px] font-semibold text-[var(--c-muted)]"
+                >
+                  Also saved as today&apos;s win in Planner → End of Day.
                 </p>
               </div>
-            </div>
-          </details>
 
-          {saveError && (
-            <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
-              {saveError}
-            </p>
+              {checkin.priorities.length > 0 && (
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                    Priorities done
+                  </legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {checkin.priorities.map((p, i) => (
+                      <ToggleChip
+                        key={`${p.text}-${i}`}
+                        label={p.text}
+                        pressed={Boolean(night.prioritiesDone[i])}
+                        onToggle={() =>
+                          setNight({
+                            ...night,
+                            prioritiesDone: checkin.priorities.map((_, j) =>
+                              j === i ? !night.prioritiesDone[j] : Boolean(night.prioritiesDone[j])
+                            ),
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+
+              <HabitsSection
+                isToday={isToday}
+                habits={habits}
+                isTicked={habitTicked}
+                onToggle={toggleHabit}
+                onAddHabit={onAddHabit}
+              />
+
+              <details
+                className="group rounded-[14px] border border-[var(--c-border)] bg-[var(--c-card-pure)]"
+                open={
+                  night.friends ||
+                  night.newPlace ||
+                  night.fastFood ||
+                  night.water != null ||
+                  night.screenHours !== '' ||
+                  night.screenMinutes !== ''
+                }
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-xs font-extrabold text-[var(--c-tertiary)] [&::-webkit-details-marker]:hidden">
+                  <span>
+                    More (optional)
+                    <span className="ml-1 font-bold text-[var(--c-muted)]">
+                      moments, water, screen time, reading
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <div className="space-y-4 border-t border-[var(--c-border)] p-3">
+                  <fieldset className="space-y-2">
+                    <legend className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                      Moments
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      <ToggleChip
+                        label="Out with friends"
+                        pressed={night.friends}
+                        onToggle={() => setNight({ ...night, friends: !night.friends })}
+                      />
+                      <ToggleChip
+                        label="Visited a new place"
+                        pressed={night.newPlace}
+                        onToggle={() => setNight({ ...night, newPlace: !night.newPlace })}
+                      />
+                      <ToggleChip
+                        label="Fast food / milk tea"
+                        pressed={night.fastFood}
+                        onToggle={() => setNight({ ...night, fastFood: !night.fastFood })}
+                      />
+                    </div>
+                  </fieldset>
+
+                  <div className="space-y-3 rounded-[14px] border border-[var(--c-border)] p-3">
+                    <Stepper
+                      label="Water"
+                      unit="cups"
+                      value={night.water}
+                      onChange={(v) => setNight({ ...night, water: v })}
+                    />
+                    <p className="text-[12px] font-bold text-[var(--c-muted)]">
+                      Same count as your Hydration Tracker in Planner.
+                    </p>
+                    <fieldset className="flex flex-wrap items-center justify-between gap-2">
+                      <legend className="text-xs font-extrabold text-[var(--c-tertiary)] float-left">
+                        Screen time
+                      </legend>
+                      <div className="flex items-center gap-1.5">
+                        <label className="sr-only" htmlFor="screen-h">
+                          Screen time hours
+                        </label>
+                        <input
+                          id="screen-h"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={24}
+                          placeholder="0"
+                          value={night.screenHours}
+                          onChange={(e) => setNight({ ...night, screenHours: e.target.value })}
+                          className={cn(inputClass, 'w-16 text-center')}
+                        />
+                        <span className="text-xs font-bold text-[var(--c-muted)]">h</span>
+                        <label className="sr-only" htmlFor="screen-m">
+                          Screen time minutes
+                        </label>
+                        <input
+                          id="screen-m"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={59}
+                          placeholder="0"
+                          value={night.screenMinutes}
+                          onChange={(e) => setNight({ ...night, screenMinutes: e.target.value })}
+                          className={cn(inputClass, 'w-16 text-center')}
+                        />
+                        <span className="text-xs font-bold text-[var(--c-muted)]">m</span>
+                      </div>
+                    </fieldset>
+                    <p className="text-[12px] font-bold text-[var(--c-muted)]">
+                      On your phone: Settings → Digital Wellbeing shows today&apos;s total.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="book-title"
+                      className="text-xs font-extrabold text-[var(--c-tertiary)]"
+                    >
+                      Currently reading
+                    </label>
+                    <input
+                      id="book-title"
+                      className={inputClass}
+                      maxLength={MAX_BOOK_TITLE_LENGTH}
+                      placeholder="Book title"
+                      value={night.bookTitle}
+                      onChange={(e) => setNight({ ...night, bookTitle: e.target.value })}
+                    />
+                    <p className="text-[12px] font-bold text-[var(--c-muted)]">
+                      Kept from last time. Clear it when you finish the book.
+                    </p>
+                  </div>
+                </div>
+              </details>
+
+              {saveError && (
+                <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
+                  {saveError}
+                </p>
+              )}
+              <StitchButton type="submit" disabled={saving}>
+                {saving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4" aria-hidden="true" />
+                )}
+                {saving ? 'Saving…' : 'Save night check-in'}
+              </StitchButton>
+            </form>
           )}
-          <StitchButton type="submit" disabled={saving}>
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4" aria-hidden="true" />
-            )}
-            {saving ? 'Saving…' : 'Save night check-in'}
-          </StitchButton>
-        </form>
+        </div>
       )}
     </StitchCard>
   );

@@ -228,7 +228,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <Lock className="w-4 h-4 text-amber-700 shrink-0" />
             <div>
               <p>Too many failed attempts.</p>
-              <p className="text-[11px] font-normal text-amber-800">
+              <p className="text-[12px] font-normal text-amber-800">
                 Please wait <span className="font-bold tabular-numbers">{lockoutSeconds}</span> seconds before trying again.
               </p>
             </div>
@@ -283,7 +283,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsForgotModalOpen(true)}
-                className="text-[11px] text-[var(--color-primary)] font-semibold hover:underline cursor-pointer"
+                className="text-[12px] text-[var(--color-primary)] font-semibold hover:underline cursor-pointer"
               >
                 Forgot password?
               </button>
@@ -342,7 +342,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="mt-5 space-y-2.5">
             <div className="relative flex items-center justify-center my-4">
               <div className="border-t border-[var(--color-border)] w-full" />
-              <span className="bg-white px-3 text-[11px] uppercase tracking-wider text-[var(--color-muted)] absolute">
+              <span className="bg-white px-3 text-[12px] uppercase tracking-wider text-[var(--color-muted)] absolute">
                 quick preview
               </span>
             </div>
@@ -356,7 +356,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
               <span>Try Demo Account</span>
             </button>
-            <p className="text-[11px] text-center text-[var(--color-muted)] leading-relaxed">
+            <p className="text-[12px] text-center text-[var(--color-muted)] leading-relaxed">
               Sample pesos data &amp; diary preloaded ({api.DEMO_ACCOUNT_EMAIL} · Notes PIN 1234). Stored locally in your browser.
             </p>
           </div>
@@ -365,7 +365,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             {/* Social Fast Sign In */}
             <div className="relative flex items-center justify-center my-5">
               <div className="border-t border-[var(--color-border)] w-full" />
-              <span className="bg-white px-3 text-[11px] uppercase tracking-wider text-[var(--color-muted)] absolute">
+              <span className="bg-white px-3 text-[12px] uppercase tracking-wider text-[var(--color-muted)] absolute">
                 or continue with
               </span>
             </div>

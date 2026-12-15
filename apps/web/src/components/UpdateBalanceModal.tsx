@@ -75,7 +75,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
               <h3 id="update-balance-title" className="text-base font-bold text-[var(--color-text)]">
                 Update Balance
               </h3>
-              <p className="text-[11px] text-[var(--color-muted)]">{account.name}</p>
+              <p className="text-[12px] text-[var(--color-muted)]">{account.name}</p>
             </div>
           </div>
           <button
@@ -170,7 +170,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
                   )}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[12px] text-slate-500">
                 {differenceCentavos !== 0
                   ? 'An adjustment transaction will be saved for this difference without overwriting past history.'
                   : 'Your account balance will be marked confirmed as of today.'}

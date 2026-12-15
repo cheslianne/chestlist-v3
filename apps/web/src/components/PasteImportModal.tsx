@@ -139,7 +139,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
               <h3 id="paste-import-title" className="text-base font-bold text-[var(--color-text)]">
                 Paste SMS or Notification
               </h3>
-              <p className="text-[11px] text-[var(--color-muted)]">
+              <p className="text-[12px] text-[var(--color-muted)]">
                 Local parsing only. Codes and OTPs are stripped.
               </p>
             </div>
@@ -168,7 +168,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
               className="chest-input w-full px-3 py-2 text-xs font-mono resize-none leading-relaxed"
             />
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[10px] text-[var(--color-muted)]">
+              <span className="text-[12px] text-[var(--color-muted)]">
                 OTPs and long card numbers are discarded immediately.
               </span>
               <button
@@ -219,7 +219,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                 <div className="space-y-3 pt-1 text-xs">
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
+                      <label className="block text-[12px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
                         Merchant / Sender
                       </label>
                       <input
@@ -230,7 +230,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
+                      <label className="block text-[12px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
                         Amount (PHP)
                       </label>
                       <input
@@ -245,7 +245,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
+                      <label className="block text-[12px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
                         Category
                       </label>
                       <select
@@ -264,7 +264,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
+                      <label className="block text-[12px] font-semibold text-[var(--color-muted)] uppercase mb-0.5">
                         Account
                       </label>
                       <select
@@ -289,7 +289,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                       <h4 className="text-sm font-bold text-[var(--color-text)]">
                         {editMerchant}
                       </h4>
-                      <p className="text-[11px] text-[var(--color-muted)] mt-0.5">
+                      <p className="text-[12px] text-[var(--color-muted)] mt-0.5">
                         Account: <span className="font-semibold text-[var(--color-text)]">{editAccountName}</span>
                       </p>
                     </div>
@@ -311,13 +311,13 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                           </>
                         )}
                       </div>
-                      <span className="text-[10px] text-[var(--color-muted)] uppercase font-semibold">
+                      <span className="text-[12px] text-[var(--color-muted)] uppercase font-semibold">
                         {editDirection === 'credit' ? 'Credit / Deposit' : 'Debit / Expense'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] text-[11px]">
+                  <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] text-[12px]">
                     <span className="px-2 py-0.5 rounded-full bg-[var(--color-container)] font-semibold text-[var(--color-primary)]">
                       {editCategory}
                     </span>
@@ -330,7 +330,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                 </div>
               )}
 
-              <p className="text-[10px] text-[var(--color-muted)] italic pt-1">
+              <p className="text-[12px] text-[var(--color-muted)] italic pt-1">
                 Nothing is saved until you click the confirm button below.
               </p>
 

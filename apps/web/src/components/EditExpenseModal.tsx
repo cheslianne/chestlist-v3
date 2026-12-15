@@ -290,7 +290,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedSubcategoryId(null)}
-                    className="text-[11px] text-[var(--color-muted)] hover:underline cursor-pointer"
+                    className="text-[12px] text-[var(--color-muted)] hover:underline cursor-pointer"
                   >
                     Clear
                   </button>

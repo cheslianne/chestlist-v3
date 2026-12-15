@@ -99,14 +99,14 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
               <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-white">
                 <div>
                   <span className="font-semibold text-[var(--color-text)]">Mon Nov 2 – Sun Nov 8, 2026</span>
-                  <p className="text-[11px] text-[var(--color-muted)]">Spent ₱4,120 · Leftover ₱880</p>
+                  <p className="text-[12px] text-[var(--color-muted)]">Spent ₱4,120 · Leftover ₱880</p>
                 </div>
                 <span className="font-semibold text-emerald-700">Under budget</span>
               </div>
               <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-white">
                 <div>
                   <span className="font-semibold text-[var(--color-text)]">Mon Oct 26 – Sun Nov 1, 2026</span>
-                  <p className="text-[11px] text-[var(--color-muted)]">Spent ₱4,940 · Leftover ₱60</p>
+                  <p className="text-[12px] text-[var(--color-muted)]">Spent ₱4,940 · Leftover ₱60</p>
                 </div>
                 <span className="font-semibold text-emerald-700">On target</span>
               </div>

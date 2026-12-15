@@ -342,7 +342,7 @@ export const LogPaymentModal: React.FC<{
                     setAmountStr((currentDebt.remainingCentavos / 100).toString());
                     setError(null);
                   }}
-                  className="text-[11px] font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
+                  className="text-[12px] font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
                 >
                   Pay full
                 </button>
@@ -494,7 +494,7 @@ export const LogPaymentModal: React.FC<{
             </div>
           )}
 
-          <p className="text-[11px] text-[var(--color-muted)]">
+          <p className="text-[12px] text-[var(--color-muted)]">
             Recorded payment will update remaining balance and your debt progress donut.
           </p>
 

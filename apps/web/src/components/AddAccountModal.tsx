@@ -123,7 +123,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               <h3 id="add-account-modal-title" className="text-base font-bold text-[var(--color-text)]">
                 Add Account
               </h3>
-              <p className="text-[11px] text-[var(--color-muted)]">
+              <p className="text-[12px] text-[var(--color-muted)]">
                 Track your PH e-wallets, bank savings, and cash
               </p>
             </div>
@@ -227,7 +227,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               />
               <span
                 id="account-number-hint"
-                className="text-[10px] text-[var(--color-muted)] mt-0.5 block"
+                className="text-[12px] text-[var(--color-muted)] mt-0.5 block"
               >
                 Only the last 4 digits are saved. Never enter PINs.
               </span>
@@ -258,7 +258,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               />
               <span
                 id="account-last4-hint"
-                className="text-[10px] text-[var(--color-muted)] mt-0.5 block"
+                className="text-[12px] text-[var(--color-muted)] mt-0.5 block"
               >
                 Shown as •••• {last4.length === 4 ? last4 : '4821'} on card
               </span>
@@ -335,7 +335,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Privacy Note */}
           <div className="p-3 rounded-[14px] bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-start gap-2 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <p className="text-[11px]">
+            <p className="text-[12px]">
               We never ask for your bank login, OTP, or full card number. You add your accounts yourself, and Chestlist adds up your totals.
             </p>
           </div>

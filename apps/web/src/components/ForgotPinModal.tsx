@@ -100,7 +100,7 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
               className="chest-input w-full px-3.5 py-2.5 text-sm"
               autoFocus
             />
-            <p className="text-[11px] text-[var(--color-muted)] mt-1">
+            <p className="text-[12px] text-[var(--color-muted)] mt-1">
               Enter your Chestlist account password to verify.
             </p>
           </div>

@@ -69,6 +69,9 @@ import {
 } from './services/companion';
 import { requestNightCheckin } from './services/checkins';
 import { InstallAppBanner } from './components/InstallAppBanner';
+import { LoadingScreen } from './components/LoadingScreen';
+import { useSpaceRoute } from './hooks/useSpaceRoute';
+import { parseSpaceRoute } from './lib/spaceRoutes';
 import { QuickActionsButton } from './components/QuickActionsButton';
 import { RemindersModal } from './components/RemindersModal';
 import { FirstUseSetup } from './components/FirstUseSetup';
@@ -109,11 +112,17 @@ function ChestlistApp() {
   const [currentTheme, setCurrentTheme] = useState<ThemeName>(DEFAULT_THEME);
 
   // 5-UI Stitch Navigation State (ADR-025)
-  const [activeSpace, setActiveSpace] = useState<PrimarySpace>('overview');
-  const [plannerSubTab, setPlannerSubTab] = useState<PlannerSubTab>('today');
-  const [energySubTab, setEnergySubTab] = useState<EnergyCycleSubTab>('dashboard');
-  const [financesSubTab, setFinancesSubTab] = useState<FinancesSubTab>('budget');
-  const [keepsakesSubTab, setKeepsakesSubTab] = useState<KeepsakesSubTab>('diary');
+  // The starting space and sub-tab come from the address bar (ADR-044).
+  const [initialRoute] = useState(() => parseSpaceRoute(window.location.pathname));
+  const startTab = <T extends string>(space: PrimarySpace, fallback: T): T =>
+    initialRoute.space === space && initialRoute.subTab ? (initialRoute.subTab as T) : fallback;
+  const [activeSpace, setActiveSpace] = useState<PrimarySpace>(initialRoute.space);
+  const [plannerSubTab, setPlannerSubTab] = useState<PlannerSubTab>(() => startTab('planner', 'today'));
+  const [energySubTab, setEnergySubTab] = useState<EnergyCycleSubTab>(() =>
+    startTab('energy-cycle', 'dashboard')
+  );
+  const [financesSubTab, setFinancesSubTab] = useState<FinancesSubTab>(() => startTab('finances', 'budget'));
+  const [keepsakesSubTab, setKeepsakesSubTab] = useState<KeepsakesSubTab>(() => startTab('keepsakes', 'diary'));
   const [selectedDate, setSelectedDate] = useState<string>(() => getManilaDateString());
 
   // Quiet Cross-Space Calendar preference (ADR-022)
@@ -234,8 +243,21 @@ function ChestlistApp() {
     return () => clearInterval(interval);
   }, [isNotesUnlocked, lastNotesActivity]);
 
+  // During the first load, share one request when the same reload is already running: sign-in
+  // triggers each of these from both reloadData and their own effects, which doubled every call.
+  // After that every reload runs fresh, so a refresh after a save never returns older data.
+  const inFlightRef = useRef(new Map<string, Promise<void>>());
+  const firstLoadRef = useRef(true);
+  const once = useCallback((key: string, run: () => Promise<void>): Promise<void> => {
+    const running = inFlightRef.current.get(key);
+    if (running && firstLoadRef.current) return running;
+    const p = run().finally(() => inFlightRef.current.delete(key));
+    inFlightRef.current.set(key, p);
+    return p;
+  }, []);
+
   // Load Phase B Planner & Energy/Cycle data for the selected Manila calendar date
-  const reloadLifeData = useCallback(async (targetDate: string) => {
+  const reloadLifeData = useCallback((targetDate: string) => once(`life:${targetDate}`, async () => {
     try {
       const [plannerPayload, energyPayload] = await Promise.all([
         fetchPlannerDashboard(targetDate).catch(() => null),
@@ -246,35 +268,35 @@ function ChestlistApp() {
     } catch (err) {
       console.error('[Chestlist][reloadLifeData]', err);
     }
-  }, []);
+  }), [once]);
 
   // Load Phase C Habits & Compass data
-  const reloadHabits = useCallback(async (year: number, month: number) => {
+  const reloadHabits = useCallback((year: number, month: number) => once(`habits:${year}-${month}`, async () => {
     try {
       const payload = await fetchMonthlyHabits(year, month);
       setHabitsData(payload);
     } catch (err) {
       console.error('[Chestlist][reloadHabits]', err);
     }
-  }, []);
+  }), [once]);
 
-  const reloadCompass = useCallback(async (year: number) => {
+  const reloadCompass = useCallback((year: number) => once(`compass:${year}`, async () => {
     try {
       const payload = await fetchCompassAndGoals(year);
       setCompassData(payload);
     } catch (err) {
       console.error('[Chestlist][reloadCompass]', err);
     }
-  }, []);
+  }), [once]);
 
-  const reloadCompanion = useCallback(async () => {
+  const reloadCompanion = useCallback(() => once('companion', async () => {
     try {
       const payload = await fetchCompanionDashboard();
       setCompanionData(payload);
     } catch (err) {
       console.error('[Chestlist][reloadCompanion]', err);
     }
-  }, []);
+  }), [once]);
 
   const handleLoadYearlyHabits = useCallback(async (year: number) => {
     setLoadingYearlyHabits(true);
@@ -301,6 +323,13 @@ function ChestlistApp() {
 
   const reloadData = useCallback(async () => {
     setLoadError(false);
+    // Life, habits, goals and Chesty don't depend on the finance reads, so start them together.
+    const lifeReloads = Promise.all([
+      reloadLifeData(selectedDate),
+      reloadHabits(habitsYear, habitsMonth),
+      reloadCompass(goalsYear),
+      reloadCompanion(),
+    ]);
     try {
       const [
         healthData,
@@ -337,17 +366,13 @@ function ChestlistApp() {
       setChecklist(checklistData);
       setDiaryEntries(diaryData);
       setAutoReadMoodOnSave(api.getAutoReadMoodOnSaveSetting());
-      await Promise.all([
-        reloadLifeData(selectedDate),
-        reloadHabits(habitsYear, habitsMonth),
-        reloadCompass(goalsYear),
-        reloadCompanion(),
-      ]);
+      await lifeReloads;
       void queryClient.invalidateQueries({ queryKey: financeKeys.all });
     } catch (err) {
       console.error('[Chestlist][reloadData]', err);
       setLoadError(true);
     } finally {
+      firstLoadRef.current = false;
       setIsLoading(false);
     }
   }, [
@@ -591,7 +616,7 @@ function ChestlistApp() {
       console.error('[Chestlist][handleAuthSuccess]', err);
     }
     setIsAuthenticated(true);
-    setActiveSpace('overview');
+    firstLoadRef.current = true;
     setIsLoading(true);
     await reloadData();
     await openSetupIfNeeded();
@@ -603,6 +628,7 @@ function ChestlistApp() {
       queryClient.clear();
       setIsAuthenticated(false);
       setCurrentUser(null);
+      setActiveSpace('overview');
       setIsNotesUnlocked(false);
       setDiaryEntries([]);
       setPlannerData(null);
@@ -631,6 +657,20 @@ function ChestlistApp() {
     if (space === 'finances') setFinancesSubTab(subTab as FinancesSubTab);
     if (space === 'keepsakes') setKeepsakesSubTab(subTab as KeepsakesSubTab);
   };
+
+  const activeSubTab =
+    activeSpace === 'planner'
+      ? plannerSubTab
+      : activeSpace === 'energy-cycle'
+        ? energySubTab
+        : activeSpace === 'finances'
+          ? financesSubTab
+          : activeSpace === 'keepsakes'
+            ? keepsakesSubTab
+            : undefined;
+  useSpaceRoute({ space: activeSpace, subTab: activeSubTab }, (route) =>
+    handleOpenSpace(route.space, route.subTab)
+  );
 
   const handleToggleFinanceOnCalendar = (enabled: boolean) => {
     setShowFinanceOnCalendar(enabled);
@@ -995,12 +1035,7 @@ function ChestlistApp() {
   // Signed-out visitors see only Landing, Sign-up, and Login
   if (!isAuthenticated) {
     if (isLoading) {
-      return (
-        <div className="min-h-screen bg-[var(--c-canvas)] text-[var(--c-tertiary)] flex flex-col items-center justify-center p-4">
-          <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--c-primary)]" />
-          <p className="text-xs font-bold text-[var(--c-muted)]">Opening Chestlist...</p>
-        </div>
-      );
+      return <LoadingScreen variant="page" />;
     }
 
     return (
@@ -1088,10 +1123,7 @@ function ChestlistApp() {
         <InstallAppBanner showToast={showToast} />
         {currentUser && financialHealth && <QuickActionsButton onSelect={runQuickAction} />}
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center min-h-[55vh] text-[var(--c-muted)]">
-            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-[var(--c-primary)]" />
-            <p className="text-xs font-bold">Opening Chestlist...</p>
-          </div>
+          <LoadingScreen />
         ) : loadError || !financialHealth ? (
           <div className="flex flex-col items-center justify-center min-h-[55vh] text-center p-6">
             <div className="chest-card p-8 max-w-sm w-full space-y-4">

@@ -330,7 +330,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--color-muted)] mt-1 sm:mt-0.5">
                               {/* Mobile category pill inline under title so title never gets squished */}
                               <span
-                                className="sm:hidden inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold border border-black/10 items-center gap-1"
+                                className="sm:hidden inline-flex px-2 py-0.5 rounded-full text-[12px] font-semibold border border-black/10 items-center gap-1"
                                 style={{
                                   backgroundColor: matchedCat.color,
                                   color: '#2B1C20',

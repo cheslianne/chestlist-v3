@@ -265,7 +265,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-[var(--color-muted)] mt-1">
+            <p className="text-[12px] text-[var(--color-muted)] mt-1">
               Goals are earmarks: deposits increase the goal's saved figure while remaining in this account.
             </p>
           </div>
@@ -295,7 +295,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                     <span className="text-xs font-bold text-[var(--color-text)] capitalize mt-1">
                       {s.label}
                     </span>
-                    <span className="text-[10px] text-[var(--color-muted)] line-clamp-1">
+                    <span className="text-[12px] text-[var(--color-muted)] line-clamp-1">
                       {s.description}
                     </span>
                   </button>

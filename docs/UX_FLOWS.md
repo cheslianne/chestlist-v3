@@ -1,7 +1,7 @@
 # UX Flows
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance OS)
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-15
 
 This document maps every end-to-end user journey across the **5 cohesive Chestlist UI Spaces** (`ADR-025`) and their horizontal sub-tabs, specifying **Success**, **Failure**, **Loading**, and **Empty** states.
 
@@ -19,7 +19,9 @@ Public Landing (5 Stitch Light Themes) ─┬─► 3-Step Sign Up & Onboarding 
                                                                                  └── Keepsakes      [Diary 🔒 (PIN Gate) | Bookshelf (Unlocked, Phase E)]
 ```
 
-> **Mobile Navigation:** All 5 top-level spaces sit directly inside the **Stitch Floating 5-Icon Capsule Dock** — zero "More" overflow drawer. Global Quick Capture (`Cmd+K`) is intentionally removed (`ADR-025`).
+> **Mobile Navigation:** All 5 top-level spaces sit directly inside the **Stitch Floating 5-Icon Capsule Dock** — zero "More" overflow drawer. Global Quick Capture (`Cmd+K`) is intentionally removed (`ADR-025`). Dock and sidebar use the same names (`Overview`, `Planner`, `Energy`, `Finances`, `Keepsakes`; the dock shortens only `Energy & Cycle`).
+>
+> **URLs (`ADR-044`):** every space and sub-tab has a path (`/`, `/planner/today`, `/finances/debt-wallet`, …). Refresh keeps your place, pages can be bookmarked, and Back/Forward move between spaces.
 
 ---
 
@@ -35,12 +37,14 @@ Public Landing (5 Stitch Light Themes) ─┬─► 3-Step Sign Up & Onboarding 
 - **Loading / Failure:** Disabled CTA spinner; clear inline validation; email-confirmation holding screen when enabled.
 
 ### Flow 2 — Unified Overview Dashboard & Discrete Mode
-1. Authenticated user lands on **Overview**.
-2. Top greeting shows `Asia/Manila` date, interactive **7-day Week Strip**, and conditional **Sunday Reset** trigger (`R-38`).
-3. **Energy & Cycle Card:** Displays last night's sleep (or `"Import Huawei Screenshot"`), interactive **Energy Arc Scrubber** (`Rest / 30% / 50% / 100%`), current Cycle phase badge (or calm `"Rest day · Gentle pace"` when **Discrete Mode** is active), and 1-tap `"Apply to today"` AI Day Coach recommendation.
-4. **Top Priorities & Habit Tree:** Inline quick-add task input, Top Priorities checklist with live companion progress, and **Today's Habit Tree** 1-tap bloom toggles.
-5. **Money Pulse Tile:** Computed weekly budget left (`R-36`, masked as `₱••••` when **Discrete Mode** is toggled), interactive 7-day hover spend chart, 3-track Stitch progress pulse, Alkansya quick deposit, and conditional 3-day debt reminder banner.
-- **Loading / Error:** Matched skeleton blocks; non-destructive retry banner on failure.
+1. Authenticated user lands on **Overview** (or the space in the address, `ADR-044`).
+2. Top greeting shows `Asia/Manila` date and the interactive **7-day Week Strip**. The **Sunday Reset** button sits in the header Fri–Sun only; Mon–Thu it is a small "Weekly reset" link under the week strip (`R-38`).
+3. **Daily check-in** is collapsed to one line ("Not started yet", "Morning ✓ · Night not done yet", or "All done") with one button for the next part. It opens on that button, on the "+" Daily check-in shortcut, or on Chesty's evening Say Hi. Its night review keeps "Priorities done" and habit ticks, because they feed the trackers and Wrapped.
+4. Layout: left column Today's Priorities, Time Blocks, Habit Tree; right column **Money Pulse first**, then Energy & Cycle (with the walking-streak chip), the daily affirmation, and Chesty. Priority badges ("Top 3", priority level) show only when they differ between the listed tasks. The checklist line reads "Checklist · 2 of 6 done" and links to Keepsakes.
+5. **Energy & Cycle Card:** Displays last night's sleep (or `"Import Huawei Screenshot"`), interactive **Energy Arc Scrubber** (`Rest / 30% / 50% / 100%`), current Cycle phase badge (or calm `"Rest day · Gentle pace"` when **Discrete Mode** is active), and 1-tap `"Apply to today"` AI Day Coach recommendation.
+6. **Top Priorities & Habit Tree:** Inline quick-add task input, Top Priorities checklist with live companion progress, and **Today's Habit Tree** 1-tap bloom toggles.
+7. **Money Pulse Tile:** Computed weekly budget left (`R-36`, masked as `₱••••` when **Discrete Mode** is toggled), interactive 7-day hover spend chart, 3-track Stitch progress pulse, Alkansya quick deposit, and conditional 3-day debt reminder banner.
+- **Loading / Error:** A skeleton of the Overview layout shows while data loads (also before sign-in finishes); after 4 s it adds "Still loading. After a quiet spell the server can take up to a minute to wake up." Non-destructive retry banner on failure.
 
 ### Flow 3 — Sunday Reset Ritual & Unaccomplished History (`R-38`, `R-39`)
 1. Anytime on **Sunday** (or clicking `"Sunday Reset"` in Overview/Planner), the **Sunday Reset** modal opens without prematurely locking out Sunday evening expenses (Finance cutoff occurs strictly at Sunday `23:59:59 Asia/Manila`):

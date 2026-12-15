@@ -2,7 +2,7 @@
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance OS)
 **Status:** Approved Visual Specification — Stitch UI Kit + Bold Poppins + 5-UI Layout (`ADR-008`, `ADR-016`, `ADR-025`)
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-15
 
 > **Visual Approval Gate (`ADR-016`, `ADR-025`) — PASSED:** The Stitch UI Kit 5-theme matte visual system, **ExtraBold/Bold Poppins** typography across all themes, **`shadcn/ui` + `Animate UI`** interactive primitives, and streamlined **5-UI Navigation Architecture** (`Overview · Planner · Energy & Cycle · Finances · Keepsakes`) are approved and locked as the single visual source of truth.
 
@@ -36,7 +36,7 @@ Grounded, expressive yet calm, modern, and deeply human — inspired by tactile 
 
 ## 3. Color Palette — 5 Stitch UI Kit Light Themes (WCAG 2.1 AA Hardened)
 
-All themes are controlled via `[data-theme="<slug>"]` on `<html>` (with `color-scheme: light` for Phases A–C; **Warm Dark Mode** is deferred to **Phase D** per `ADR-025`).
+All themes are controlled via `[data-theme="<slug>"]` on `<html>` with **Warm Dark Mode** layered on top via `[data-mode="dark"]` (§3.4).
 
 **Default Theme:** **`sand-terracotta`** (*Sand & Terracotta*). All 5 themes are selectable anytime in Settings and during Onboarding.
 
@@ -84,8 +84,11 @@ Existing v3 profiles map seamlessly without breaking user accounts:
 - **10 Canonical Mood Pill Colors:**
   `Happy (#FEF3CF/#5A450F)`, `Calm (#D9F3E5/#134D31)`, `Excited (#FCE3D0/#5C3110)`, `Grateful (#F7DFE2/#531D28)`, `Inspired (#EAE3F7/#3D275E)`, `Tired (#EFECE6/#423C35)`, `Anxious (#D9E8FA/#153C66)`, `Sad (#E0E7FF/#2A3568)`, `Frustrated (#FEE2E2/#7F1D1D)`, `Yearning (#F2DCEB/#3A2E33)`.
 
-### 3.4 Warm Dark Mode (Deferred — Phase D)
-Warm dark variants for all 5 Stitch themes (never pure `#000000`, using dark espresso/forest/plum warm matte canvases matching each theme's undertone) will be introduced in **Phase D** via `[data-mode="dark"]`. Until Phase D, always build with CSS custom properties (`var(--c-*)`) and zero hardcoded light hexes in components so Dark Mode drops in cleanly.
+### 3.4 Warm Dark Mode (Shipped — Phase D)
+Warm dark variants for all 5 Stitch themes (never pure `#000000`) live under `[data-mode="dark"]`. Always build with CSS custom properties (`var(--c-*)`), never hardcoded light hexes.
+- **Status tints:** use `--c-secondary-soft` / `--color-success` (on pace), `--c-warning-soft` / `--color-warning` (getting tight), `--c-alert-soft` / `--color-danger` (over). `--c-warning-soft` is `#FCEFD9` light and `#3A2A14` dark.
+- **Legacy Tailwind tints:** in dark mode, `bg-emerald|green-50/100`, `bg-amber|yellow-50/100` and `bg-rose|red-50/100` (with any `/opacity`) map to those soft tokens, and `text-emerald|amber|rose-600…900` map to the matching ink, so light chips such as "On pace" stay readable. Prefer the tokens in new code.
+- **Focus ring:** `2px` outline, offset `2px`; `--c-primary-btn` in light mode, the brighter `--c-primary` in dark mode.
 
 ---
 
@@ -97,7 +100,8 @@ Warm dark variants for all 5 Stitch themes (never pure `#000000`, using dark esp
   - **Buttons, Inactive Nav/Sub-Tabs, Sub-Headings, Labels & Badges:** `font-weight: 700` (`Bold`).
   - **Body Copy, Descriptions, Inputs & Checklist Rows:** `font-weight: 600` (`SemiBold`, `13.5–15px`, `line-height: 1.55–1.65`; Diary reading prose `15–16px`, `line-height: 1.8`).
   - **Numeric Alignment (Mandatory):** Apply `.tabular-numbers` (`font-variant-numeric: tabular-nums lining-nums; font-weight: 800;`) on every `₱` amount, hour counter, percentage, timer, and streak.
-- **Scale:** `11.5px` (`kicker/badge`), `12.5px` (`subtext`), `13.5px` (`body`), `15px` (`card-title`), `20px` (`section-title`), `24–28px` (`page-h1 / KPI`), `30–34px` (`hero-peso`).
+- **Scale:** `12px` (`kicker/badge/subtext`), `13.5px` (`body`), `15px` (`card-title`), `20px` (`section-title`), `24–28px` (`page-h1 / KPI`), `30–34px` (`hero-peso`).
+- **Minimum size:** no text below `12px`. The one exception is the mobile dock labels at `11px` with tight tracking, so "Keepsakes" fits a `360px` phone. Where a word can't fit a narrow cell (the Sunday "Reset" tag in the week strip on phones), show a dot and keep the word for screen readers.
 
 ---
 
@@ -131,7 +135,7 @@ Every space fits directly into **5 clean, self-explanatory top-level UIs** — e
 
 ### Tablet (`768px–1023px`) & Mobile (`< 768px`)
 - **Tablet:** Auto-collapsed icon sidebar (`72px`) + horizontal sub-tabs.
-- **Mobile (`< 768px`):** Compact top header (Space title + Discrete eye + Bell/Profile), horizontally scrollable sub-tabs, and the **Stitch Floating 5-Icon Capsule Dock** pinned cleanly at the bottom (`Overview`, `Planner`, `Energy & Cycle`, `Finances`, `Keepsakes`) — **zero "More" drawer needed**.
+- **Mobile (`< 768px`):** Compact top header (Space title + Discrete eye + Bell/Profile), horizontally scrollable sub-tabs, and the **Stitch Floating 5-Icon Capsule Dock** pinned cleanly at the bottom (`Overview`, `Planner`, `Energy`, `Finances`, `Keepsakes`; `11px` labels, §4) — **zero "More" drawer needed**.
 
 ---
 
@@ -158,7 +162,7 @@ Every space fits directly into **5 clean, self-explanatory top-level UIs** — e
 - **Icons:** `lucide-react` (`1.85px–2px` stroke matching Bold Poppins weight) + `Animate UI` animated Lucide variants for micro-feedback on check/deposit/unlock actions. No bank logos or copyrighted characters.
 - **Motion:** Spring (`cubic-bezier(0.22, 1.2, 0.36, 1)`) for gliding tab indicators, checkboxes, and coin-drop feedback; Smooth (`cubic-bezier(0.16, 1, 0.3, 1)`) for cards and theme switches. Strict `@media (prefers-reduced-motion: reduce)` fallback disabling all non-essential transitions.
 - **Accessibility (WCAG 2.1 AA Mandatory):**
-  - `>= 4.5:1` text contrast across all **5 Stitch Light Themes** (and Phase D Dark variants).
+  - `>= 4.5:1` text contrast across all **5 Stitch Light Themes** and their Dark variants, including status chips (§3.4).
   - Full keyboard navigation (`Tab`, `Escape`, `ArrowLeft`/`ArrowRight` on sub-tabs and Energy selector).
   - Minimum `44×44px` touch targets on mobile capsule dock & primary controls.
   - Native `<dialog>` / Radix Dialog focus trapping, `aria-label` on all icon buttons, `role="status"` live toasts, and text + icon pairing (never color-only meaning).

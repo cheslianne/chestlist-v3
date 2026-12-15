@@ -323,7 +323,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
                 <span className="text-xs font-semibold text-[var(--color-text)] block">
                   Due date reminders
                 </span>
-                <span className="text-[11px] text-[var(--color-muted)]">
+                <span className="text-[12px] text-[var(--color-muted)]">
                   Banner alert 3 days prior and on due date
                 </span>
               </div>

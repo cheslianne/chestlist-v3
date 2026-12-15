@@ -56,11 +56,11 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
             <BookOpen className="w-4 h-4 text-[var(--c-primary)]" aria-hidden="true" />
             {year} diary shelf
           </h2>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             {total === 1 ? '1 entry' : `${total} entries`} · open a month to read it
           </p>
         </div>
-        <label className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--c-muted)] shrink-0">
+        <label className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)] shrink-0">
           Year
           <select
             value={year}
@@ -102,7 +102,7 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
                     {book.name.slice(0, 3)}
                     <span className="sr-only">{book.name.slice(3)}</span>
                   </span>
-                  <span className="block text-[11px] font-semibold text-[var(--c-muted)] tabular-nums">
+                  <span className="block text-[12px] font-semibold text-[var(--c-muted)] tabular-nums">
                     {empty ? 'No entries' : book.count === 1 ? '1 entry' : `${book.count} entries`}
                   </span>
                 </span>
@@ -165,7 +165,7 @@ export const DiaryMonthHeader: React.FC<DiaryMonthHeaderProps> = ({
           <h2 id="diary-month-heading" className="text-sm font-extrabold text-[var(--c-tertiary)]">
             {name} {year}
           </h2>
-          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
             {count === 1 ? '1 entry' : `${count} entries`}
           </p>
         </div>
@@ -173,7 +173,7 @@ export const DiaryMonthHeader: React.FC<DiaryMonthHeaderProps> = ({
 
       <div className="grid grid-cols-7 gap-1 text-center" aria-hidden="true">
         {WEEKDAYS.map((d) => (
-          <span key={d} className="text-[10px] font-extrabold uppercase text-[var(--c-muted)]">
+          <span key={d} className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
             {d.slice(0, 2)}
           </span>
         ))}

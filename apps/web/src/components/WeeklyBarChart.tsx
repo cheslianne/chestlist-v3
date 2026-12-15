@@ -67,7 +67,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
           <h3 className="text-sm font-bold text-[var(--color-text)]">
             Daily spending (Mon–Sun)
           </h3>
-          <p className="text-[11px] text-[var(--color-muted)]">
+          <p className="text-[12px] text-[var(--color-muted)]">
             Tap or focus a day to inspect
           </p>
         </div>
@@ -77,7 +77,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
           aria-live="polite"
           aria-atomic="true"
         >
-          <span className="block text-[11px] text-[var(--color-muted)] font-medium">
+          <span className="block text-[12px] text-[var(--color-muted)] font-medium">
             {isInspectingToday ? `Today · ${inspectedDay.formatted}` : inspectedDay.formatted}
           </span>
           <span className="text-sm font-bold text-[var(--color-primary)] tabular-numbers">
@@ -96,7 +96,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
               bottom: `calc(34px + (100% - 58px) * ${targetLinePercent / 100})`,
             }}
           >
-            <span className="absolute right-0 -top-4 text-[10px] font-medium text-[var(--color-muted)] bg-white/90 px-1 rounded">
+            <span className="absolute right-0 -top-4 text-[12px] font-medium text-[var(--color-muted)] bg-white/90 px-1 rounded">
               ~{formatPHP(dailyTargetCentavos)}/day
             </span>
           </div>
@@ -143,7 +143,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
               </div>
 
               <span
-                className={`text-[10px] sm:text-[11px] mt-2 whitespace-nowrap text-center leading-tight ${
+                className={`text-[12px] sm:text-[12px] mt-2 whitespace-nowrap text-center leading-tight ${
                   isToday
                     ? 'font-bold text-[var(--color-primary)]'
                     : amount > 0
@@ -165,7 +165,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[11px] text-[var(--color-muted)] tabular-numbers">
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-[12px] text-[var(--color-muted)] tabular-numbers">
         <span>
           Active-day avg: <strong className="text-[var(--color-text)] font-semibold">{formatPHP(dailyAvgCentavos)}</strong>
         </span>

@@ -245,29 +245,29 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
             {/* Summary Lines: Target, Saved, Remaining, Deadline */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--color-border)]/60 text-xs">
               <div>
-                <span className="text-[11px] text-[var(--color-muted)] uppercase block">Target</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Target</span>
                 <span className="font-extrabold text-sm text-[var(--color-text)] tabular-numbers">
                   {formatPHP(goal.targetCentavos)}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-[var(--color-muted)] uppercase block">Saved</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Saved</span>
                 <span className="font-extrabold text-sm text-[#3D7950] tabular-numbers">
                   {formatPHP(goal.savedCentavos)}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-[var(--color-muted)] uppercase block">Remaining</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Remaining</span>
                 <span className="font-extrabold text-sm text-[#A84255] tabular-numbers">
                   {formatPHP(goal.remainingCentavos)}
                 </span>
               </div>
               <div>
-                <span className="text-[11px] text-[var(--color-muted)] uppercase block">Deadline</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Deadline</span>
                 <span className="font-semibold text-xs text-[var(--color-text)] block truncate">
                   {formatPrettyDate(goal.deadline)}
                 </span>
-                <span className="text-[10px] text-[var(--color-muted)]">
+                <span className="text-[12px] text-[var(--color-muted)]">
                   {goal.daysLeft} days left
                 </span>
               </div>
@@ -368,7 +368,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
 
                 {isTransferChecked && (
                   <div className="mt-2.5 pl-6 animate-in fade-in duration-150">
-                    <label className="block text-[11px] font-semibold text-[var(--color-muted)] uppercase mb-1">
+                    <label className="block text-[12px] font-semibold text-[var(--color-muted)] uppercase mb-1">
                       Transfer source account
                     </label>
                     <select
@@ -393,7 +393,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                         </span>
                       </p>
                     )}
-                    <p className="text-[10px] text-[var(--color-muted)] mt-1">
+                    <p className="text-[12px] text-[var(--color-muted)] mt-1">
                       Moves funds to {goal.backingAccount} while keeping all-accounts total identical.
                     </p>
                   </div>
@@ -456,14 +456,14 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                 {goal.deposits.map((dep) => (
                   <div key={dep.id} className="py-2.5 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 text-[#3D7950] flex items-center justify-center font-bold text-[11px]">
+                      <div className="w-7 h-7 rounded-full bg-emerald-50 text-[#3D7950] flex items-center justify-center font-bold text-[12px]">
                         +
                       </div>
                       <div>
                         <span className="font-semibold text-[var(--color-text)]">
                           Deposit to {goal.title}
                         </span>
-                        <p className="text-[11px] text-[var(--color-muted)]">
+                        <p className="text-[12px] text-[var(--color-muted)]">
                           {formatPrettyDate(dep.date)} {dep.fromAccount && `via ${dep.fromAccount}`}
                         </p>
                       </div>
@@ -509,7 +509,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
 
             {/* Small Skin Switcher under the jar (circular thumbnails) */}
             <div className="mt-4 pt-3 border-t border-[var(--color-border)]/60 w-full flex flex-col items-center">
-              <span className="text-[11px] font-semibold text-[var(--color-muted)] uppercase tracking-wider mb-2">
+              <span className="text-[12px] font-semibold text-[var(--color-muted)] uppercase tracking-wider mb-2">
                 Container Skin
               </span>
               <div className="flex items-center gap-2">

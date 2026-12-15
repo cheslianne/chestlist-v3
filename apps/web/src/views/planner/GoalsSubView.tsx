@@ -240,7 +240,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <label className="sm:col-span-4 space-y-1">
-              <span className="text-[11px] font-extrabold text-[var(--c-muted)]">
+              <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                 Word of the Year
               </span>
               <input
@@ -253,7 +253,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
               />
             </label>
             <label className="sm:col-span-8 space-y-1">
-              <span className="text-[11px] font-extrabold text-[var(--c-muted)]">
+              <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                 Guiding Yearly Focus
               </span>
               <textarea
@@ -310,7 +310,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                 <span className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)]">
                   {donut.achievedPct}%
                 </span>
-                <span className="text-[9px] font-bold uppercase text-[var(--c-muted)]">
+                <span className="text-[12px] font-bold uppercase text-[var(--c-muted)]">
                   Achieved
                 </span>
               </div>
@@ -354,7 +354,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
               type="button"
               onClick={() => setGoalAreaFilter('all')}
               className={cn(
-                'px-2.5 py-1 rounded-full text-[11px] font-extrabold border cursor-pointer',
+                'px-2.5 py-1 rounded-full text-[12px] font-extrabold border cursor-pointer',
                 goalAreaFilter === 'all'
                   ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                   : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)]'
@@ -368,7 +368,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                 type="button"
                 onClick={() => setGoalAreaFilter(area)}
                 className={cn(
-                  'px-2.5 py-1 rounded-full text-[11px] font-extrabold border cursor-pointer',
+                  'px-2.5 py-1 rounded-full text-[12px] font-extrabold border cursor-pointer',
                   goalAreaFilter === area
                     ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                     : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)]'
@@ -403,7 +403,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                 tone="secondary"
                 label={`${area.label} goal progress`}
               />
-              <p className="text-[11px] font-semibold text-[var(--c-muted)] tabular-numbers">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)] tabular-numbers">
                 {area.achievedGoals}/{area.totalGoals} goals achieved
               </p>
             </div>
@@ -481,12 +481,12 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
+                          className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
                           style={{ backgroundColor: areaMeta.color }}
                         >
                           {areaMeta.label}
                         </span>
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
+                        <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
                           {goal.month ? `${MONTH_LABELS_SHORT[goal.month - 1]} ${goal.year}` : `Annual ${goal.year}`}
                         </span>
                       </div>
@@ -504,7 +504,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                             status: e.target.value as GoalStatus,
                           }).then(onRefresh)
                         }
-                        className="chest-input px-2 py-1 text-[10px] font-extrabold"
+                        className="chest-input px-2 py-1 text-[12px] font-extrabold"
                       >
                         <option value="not_started">Not Started</option>
                         <option value="in_progress">In Progress</option>
@@ -522,7 +522,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] font-extrabold tabular-numbers">
+                    <div className="flex justify-between text-[12px] font-extrabold tabular-numbers">
                       <span className="text-[var(--c-muted)]">
                         {goal.subgoals.length > 0
                           ? `${prog.doneCount}/${prog.totalCount} sub-goals`
@@ -623,7 +623,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
               <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
                 6 Areas of Life Compass
               </h3>
-              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 Map Current Reality, Ideal Vision, Non-Negotiables, Challenges &amp; Opportunities
               </p>
             </div>
@@ -724,17 +724,17 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full text-white"
+                      className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full text-white"
                       style={{ backgroundColor: meta.color }}
                     >
                       {meta.label}
                     </span>
-                    <span className="text-[11px] font-bold text-[var(--c-muted)] tabular-numbers">
+                    <span className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                       {items.length}
                     </span>
                   </div>
                   {items.length === 0 ? (
-                    <p className="text-[11px] font-semibold text-[var(--c-muted)] italic">
+                    <p className="text-[12px] font-semibold text-[var(--c-muted)] italic">
                       Add a reflection card for {meta.label}.
                     </p>
                   ) : (
@@ -749,7 +749,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                             className="rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] p-2.5 space-y-1"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="text-[9px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+                              <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
                                 {dimLabel}
                               </span>
                               <button
@@ -765,7 +765,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                               {item.title}
                             </p>
                             {item.description && (
-                              <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                                 {item.description}
                               </p>
                             )}
@@ -782,7 +782,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[var(--c-border-strong)] text-[11px] font-extrabold text-[var(--c-muted)]">
+                <tr className="border-b border-[var(--c-border-strong)] text-[12px] font-extrabold text-[var(--c-muted)]">
                   <th className="py-2 pr-3">Area</th>
                   <th className="py-2 pr-3">Dimension</th>
                   <th className="py-2 pr-3">Reflection</th>
@@ -808,7 +808,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                       <td className="py-2.5 pr-3">
                         <p className="font-extrabold text-[var(--c-tertiary)]">{item.title}</p>
                         {item.description && (
-                          <p className="text-[11px] font-semibold text-[var(--c-muted)]">
+                          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                             {item.description}
                           </p>
                         )}

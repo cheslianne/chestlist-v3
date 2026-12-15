@@ -471,7 +471,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
             </div>
             <div>
               <p className="text-xs sm:text-sm font-bold">{activeReminder.message}</p>
-              <p className="text-[11px] opacity-80 hidden sm:block">
+              <p className="text-[12px] opacity-80 hidden sm:block">
                 {activeReminder.type === 'due_today'
                   ? 'Payment is scheduled for today. Settle before 11:59 PM.'
                   : 'Settle in advance to avoid late payment charges and preserve your score.'}
@@ -598,7 +598,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                             <h4 className="text-base font-bold text-[var(--color-text)] tracking-tight">
                               {item.title}
                             </h4>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-container)]/60 text-[var(--color-text)]">
+                            <span className="px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--color-container)]/60 text-[var(--color-text)]">
                               {item.type}
                             </span>
                           </div>
@@ -641,7 +641,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                       {/* Amounts Grid */}
                       <div className="mt-3.5 grid grid-cols-3 gap-2 p-3 rounded-[14px] bg-[var(--color-surface)] border border-[var(--color-border)]">
                         <div>
-                          <span className="text-[10px] uppercase font-semibold text-[var(--color-muted)] block">
+                          <span className="text-[12px] uppercase font-semibold text-[var(--color-muted)] block">
                             Total
                           </span>
                           <span className="text-xs sm:text-sm font-bold text-[var(--color-text)] tabular-numbers">
@@ -649,7 +649,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase font-semibold text-[var(--color-muted)] block">
+                          <span className="text-[12px] uppercase font-semibold text-[var(--color-muted)] block">
                             Paid
                           </span>
                           <span className="text-xs sm:text-sm font-bold text-[#3D7950] tabular-numbers">
@@ -657,7 +657,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase font-semibold text-[var(--color-muted)] block">
+                          <span className="text-[12px] uppercase font-semibold text-[var(--color-muted)] block">
                             Remaining
                           </span>
                           <span className="text-xs sm:text-sm font-extrabold text-[#A84255] tabular-numbers">
@@ -674,7 +674,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                             style={{ width: `${item.percentagePaid}%` }}
                           />
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-[var(--color-muted)]">
+                        <div className="flex items-center justify-between text-[12px] text-[var(--color-muted)]">
                           <div className="flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5" />
                             <span>
@@ -689,7 +689,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                       </div>
 
                       {item.notes && (
-                        <p className="mt-2 text-[11px] text-[var(--color-muted)] italic truncate">
+                        <p className="mt-2 text-[12px] text-[var(--color-muted)] italic truncate">
                           Note: {item.notes}
                         </p>
                       )}
@@ -1012,7 +1012,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     <span className="text-2xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans'] tabular-numbers">
                       {donutData.percent}%
                     </span>
-                    <span className="text-[11px] font-bold text-[#3D7950] uppercase tracking-wider mt-0.5">
+                    <span className="text-[12px] font-bold text-[#3D7950] uppercase tracking-wider mt-0.5">
                       paid
                     </span>
                     <span className="text-xs font-semibold text-[var(--color-muted)] tabular-numbers mt-1">
@@ -1034,7 +1034,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     <Calendar className="w-4 h-4" strokeWidth={1.75} />
                   </div>
                   <div>
-                    <span className="text-[11px] font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
+                    <span className="text-[12px] font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
                       Target Free Date
                     </span>
                     <span className="text-sm font-bold text-[var(--color-text)]">
@@ -1101,7 +1101,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         <span className="text-xs font-bold text-[var(--color-text)] block truncate">
                           {pay.debtTitle}
                         </span>
-                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--color-muted)] mt-0.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 text-[12px] text-[var(--color-muted)] mt-0.5 flex-wrap">
                           <span>{pay.date}</span>
                           {pay.time && <span>· {pay.time}</span>}
                           <span>· via {pay.channel}</span>
@@ -1114,7 +1114,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                             +{formatPHP(pay.amountCentavos)}
                           </span>
                           {pay.paidFromAccount && (
-                            <span className="text-[10px] text-[var(--color-muted)]">
+                            <span className="text-[12px] text-[var(--color-muted)]">
                               from {pay.paidFromAccount}
                             </span>
                           )}
@@ -1156,7 +1156,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                 <h3 className="text-sm font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
                   Archived debts ({archivedDebts.length})
                 </h3>
-                <p className="text-[11px] text-[var(--color-muted)]">
+                <p className="text-[12px] text-[var(--color-muted)]">
                   Settled or archived obligations and their payment records
                 </p>
               </div>
@@ -1229,7 +1229,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           <h4 className="text-sm font-bold text-[var(--color-text)]">
                             {debt.title}
                           </h4>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--color-container)]/60 text-[var(--color-text)]">
+                          <span className="px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--color-container)]/60 text-[var(--color-text)]">
                             {debt.type}
                           </span>
                           {renderStatusChip(debt)}
@@ -1265,7 +1265,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
                     {/* Payments inside archived debt */}
                     <div className="pt-2.5 border-t border-[var(--color-border)]/70 space-y-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)] block">
+                      <span className="text-[12px] font-semibold uppercase tracking-wider text-[var(--color-muted)] block">
                         Payments ({debt.payments.length})
                       </span>
 
@@ -1296,7 +1296,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                                     +{formatPHP(pay.amountCentavos)}
                                   </span>
                                   {pay.paidFromAccount && (
-                                    <span className="text-[10px] text-[var(--color-muted)]">
+                                    <span className="text-[12px] text-[var(--color-muted)]">
                                       from {pay.paidFromAccount}
                                     </span>
                                   )}

@@ -369,7 +369,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
         className="w-full sm:max-w-md max-h-[94vh] bg-[var(--c-card-pure)] rounded-t-[24px] sm:rounded-[24px] border border-[var(--c-border-strong)] shadow-2xl flex flex-col overflow-hidden"
       >
         <div className="px-5 pt-4 flex items-center justify-between gap-3">
-          <p id="setup-progress" className="text-[11px] font-bold text-[var(--c-muted)]">
+          <p id="setup-progress" className="text-[12px] font-bold text-[var(--c-muted)]">
             Step {stepIndex + 1} of {FIRST_USE_STEPS.length}
           </p>
           {!isLast && (
@@ -579,7 +579,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                           aria-hidden="true"
                         />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{g.title}</span>
-                        <span className="ml-auto shrink-0 text-[11px] font-bold text-[var(--c-muted)]">
+                        <span className="ml-auto shrink-0 text-[12px] font-bold text-[var(--c-muted)]">
                           {LIFE_AREA_META[g.lifeArea].label}
                         </span>
                       </li>
