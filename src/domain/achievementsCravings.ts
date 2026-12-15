@@ -53,6 +53,75 @@ export function computeCravingTotals(cravings: readonly Craving[], year: number)
   };
 }
 
+// -----------------------------------------------------------------------------
+// Cravings ↔ expenses (ADR-042): expenses under Food › Cravings count as Bought.
+// -----------------------------------------------------------------------------
+
+/** The built-in Food › Cravings subcategory. */
+export const CRAVINGS_SUBCATEGORY_ID = '00000000-0000-4000-8000-000000010107';
+/** A craving marked Bought and an expense are the same purchase within this many days. */
+export const CRAVING_MATCH_DAYS = 14;
+
+export interface CravingExpense {
+  id: string;
+  title: string;
+  amountCentavos: number;
+  date: string; // YYYY-MM-DD
+}
+
+export function isCravingExpense(e: {
+  subcategoryId?: string | null;
+  subcategoryLabel?: string | null;
+}): boolean {
+  return (
+    e.subcategoryId === CRAVINGS_SUBCATEGORY_ID ||
+    (e.subcategoryLabel ?? '').trim().toLowerCase() === 'cravings'
+  );
+}
+
+const normTitle = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+const dayGap = (a: string, b: string) =>
+  Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
+
+/**
+ * Year totals counting both cravings and Food › Cravings expenses. A craving marked Bought
+ * with the same name and amount as an expense (within 14 days) is one purchase, counted once.
+ * Returns the expenses that are not matched to a craving, to list as Bought.
+ */
+export function combineCravingsWithExpenses(
+  cravings: readonly Craving[],
+  expenses: readonly CravingExpense[],
+  year: number
+): { totals: CravingTotals; expenseOnly: CravingExpense[] } {
+  const base = computeCravingTotals(cravings, year);
+  const yearExpenses = expenses
+    .filter((e) => e.date.startsWith(`${year}-`))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const matched = new Set<string>();
+  for (const c of cravings) {
+    if (c.status !== 'bought' || !c.wantedOn.startsWith(`${year}-`)) continue;
+    const when = c.decidedOn ?? c.wantedOn;
+    const hit = yearExpenses.find(
+      (e) =>
+        !matched.has(e.id) &&
+        normTitle(e.title) === normTitle(c.item) &&
+        e.amountCentavos === Math.round(c.price * 100) &&
+        dayGap(e.date, when) <= CRAVING_MATCH_DAYS
+    );
+    if (hit) matched.add(hit.id);
+  }
+  const expenseOnly = yearExpenses.filter((e) => !matched.has(e.id));
+  const extra = expenseOnly.reduce((sum, e) => sum + e.amountCentavos, 0) / 100;
+  return {
+    totals: {
+      ...base,
+      boughtCount: base.boughtCount + expenseOnly.length,
+      boughtTotal: Math.round((base.boughtTotal + extra) * 100) / 100,
+    },
+    expenseOnly,
+  };
+}
+
 /** Days a craving has been waiting (for the "sleep on it" nudge). */
 export function daysWaiting(wantedOn: string, today: string): number {
   const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${wantedOn}T00:00:00Z`);

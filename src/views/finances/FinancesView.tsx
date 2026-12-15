@@ -199,7 +199,15 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
       {/* Sub-tab Viewports (blur exact figures when Discrete Mode is on) */}
       <div className={discreteMode ? 'blur-sm select-none pointer-events-none opacity-80 transition-all' : 'transition-all'}>
-        {activeSubTab === 'cravings' && <CravingsView showToast={showToast} discreteMode={discreteMode} />}
+        {activeSubTab === 'cravings' && (
+          <CravingsView
+            showToast={showToast}
+            discreteMode={discreteMode}
+            expenses={expenses}
+            accounts={accounts}
+            onLogExpense={onAddExpense}
+          />
+        )}
 
         {activeSubTab === 'budget' && (
           <BudgetView

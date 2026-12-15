@@ -329,3 +329,10 @@ This log is the permanent record of every product and technical decision. Do not
   2. **Counting:** month goal = due days in the month; daily forest, weekly bars, today and last-7 rings count only habits due that day. A tick on a non-due day (e.g. a Saturday anticipated Mass) still counts as done.
   3. **Screens:** Habits add and edit forms show seven day toggles for daily habits; with days picked, the weekly goal follows the number of days. The grid shows a small dot on days a habit is not due, and its subtitle reads the days ("Sundays · 1/4"). The night check-in and Home's today list show only habits due today.
   4. Non-daily habits never keep days; the server clears them.
+
+### ADR-042 — Cravings Linked to Expenses
+- **Status:** Accepted (2026-12-15)
+- **Decision:** Expenses are the source of truth for what was bought. Any expense under the built-in Food › Cravings subcategory counts as Bought in the Cravings tab (totals and the "Decided this year" list, marked "From expenses"); editing or deleting the expense updates Cravings.
+  1. **No double counting** (`combineCravingsWithExpenses`, pure): a craving marked Bought and an expense with the same name (case and spaces ignored) and amount, within 14 days, are one purchase. Each expense matches at most one craving.
+  2. **Bought button:** on a waiting craving it opens "Log ₱X as an expense under Food › Cravings?" with Paid via, **Log expense** (logs the expense first, then marks the craving Bought, so a failed log leaves it waiting), **Just mark bought**, or Cancel.
+  3. No database change; computed on the device from the loaded expenses.

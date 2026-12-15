@@ -4,13 +4,26 @@ import { Check, Loader2, Plus, RefreshCw, ShoppingBag, Trash2, Undo2, X } from '
 import { StitchButton, StitchCard } from '../../components/ui';
 import { getManilaDateString } from '../../domain/dates';
 import {
+  combineCravingsWithExpenses,
   daysWaiting,
+  isCravingExpense,
   MAX_CRAVING_ITEM,
   MAX_CRAVING_PRICE,
 } from '../../domain/achievementsCravings';
 import { formatPHP } from '../../domain/money';
 import { addCraving, decideCraving, listCravings, removeCraving } from '../../services/extras';
-import type { Craving, CravingStatus, CravingTotals } from '../../types';
+import type { AccountWallet, Craving, CravingStatus, CravingTotals, Expense } from '../../types';
+
+/** What the Bought flow sends to Add expense (Food › Cravings, ADR-042). */
+export interface CravingExpenseInput {
+  title: string;
+  amountCentavos: number;
+  category: 'Food';
+  subcategoryLabel: string;
+  categoryUserConfirmed: boolean;
+  date: string;
+  account?: string;
+}
 
 const inputClass =
   'h-10 w-full min-w-0 rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-sm font-semibold text-[var(--c-tertiary)]';
@@ -18,7 +31,11 @@ const inputClass =
 export const CravingsView: React.FC<{
   showToast?: (m: string) => void;
   discreteMode?: boolean;
-}> = ({ showToast, discreteMode = false }) => {
+  /** Expenses under Food › Cravings count as Bought (ADR-042). */
+  expenses?: Expense[];
+  accounts?: AccountWallet[];
+  onLogExpense?: (data: CravingExpenseInput) => Promise<void>;
+}> = ({ showToast, discreteMode = false, expenses = [], accounts = [], onLogExpense }) => {
   const peso = (n: number) => formatPHP(Math.round(n * 100), { discrete: discreteMode });
   const today = getManilaDateString();
   const year = Number(today.slice(0, 4));
@@ -34,6 +51,9 @@ export const CravingsView: React.FC<{
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [loggingId, setLoggingId] = useState<string | null>(null);
+  const activeAccounts = accounts.filter((a) => !a.isArchived);
+  const [logAccount, setLogAccount] = useState('');
 
   useEffect(() => {
     let ignore = false;
@@ -58,6 +78,45 @@ export const CravingsView: React.FC<{
   const data = current?.data ?? null;
   const waiting = (data?.cravings ?? []).filter((c) => c.status === 'waiting');
   const decided = (data?.cravings ?? []).filter((c) => c.status !== 'waiting');
+  const combined = data
+    ? combineCravingsWithExpenses(
+        data.cravings,
+        expenses.filter(isCravingExpense).map((e) => ({
+          id: e.id,
+          title: e.title,
+          amountCentavos: e.amountCentavos,
+          date: e.date,
+        })),
+        year
+      )
+    : null;
+  const totals = combined?.totals ?? data?.totals ?? null;
+  const expenseOnly = combined?.expenseOnly ?? [];
+
+  /** Marks a craving Bought and logs it as a Food › Cravings expense. */
+  const buyAndLog = async (c: Craving) => {
+    if (!onLogExpense) return;
+    setBusyId(c.id);
+    try {
+      await onLogExpense({
+        title: c.item,
+        amountCentavos: Math.round(c.price * 100),
+        category: 'Food',
+        subcategoryLabel: 'Cravings',
+        categoryUserConfirmed: true,
+        date: today,
+        account: logAccount || activeAccounts[0]?.name || undefined,
+      });
+      await decideCraving(c.id, 'bought');
+      setLoggingId(null);
+      setReloadKey((k) => k + 1);
+      showToast?.(`Bought and logged ${peso(c.price)} under Food › Cravings.`);
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : 'Could not log that expense.');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,8 +146,10 @@ export const CravingsView: React.FC<{
       await decideCraving(c.id, status);
       setReloadKey((k) => k + 1);
       if (status === 'resisted') showToast?.(`Nice! You kept ${peso(c.price)} 💪`);
-      if (status === 'bought')
-        showToast?.('Marked as bought. Remember to log it in your expenses.');
+      if (status === 'bought') {
+        setLoggingId(null);
+        showToast?.('Marked as bought.');
+      }
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not update that.');
     } finally {
@@ -119,20 +180,21 @@ export const CravingsView: React.FC<{
           </h2>
           <p className="text-[11px] font-semibold text-[var(--c-muted)]">
             Want something? Write it here first, wait a day, then decide: bought or resisted.
+            Expenses you log under Food › Cravings count as bought too.
           </p>
         </div>
 
-        {data && (
+        {data && totals && (
           <dl className="grid grid-cols-2 gap-2">
             <div className="rounded-[14px] bg-[var(--c-secondary-soft)] p-3">
               <dt className="text-[11px] font-extrabold text-[var(--c-tertiary)]">
                 Resisted in {year}
               </dt>
               <dd className="text-lg font-extrabold text-[var(--c-tertiary)] tabular-nums">
-                {peso(data.totals.resistedTotal)}
+                {peso(totals.resistedTotal)}
               </dd>
               <dd className="text-[11px] font-bold text-[var(--c-muted)]">
-                {data.totals.resistedCount} items
+                {totals.resistedCount} {totals.resistedCount === 1 ? 'item' : 'items'}
               </dd>
             </div>
             <div className="rounded-[14px] bg-[var(--c-soft)] p-3">
@@ -140,10 +202,10 @@ export const CravingsView: React.FC<{
                 Bought in {year}
               </dt>
               <dd className="text-lg font-extrabold text-[var(--c-tertiary)] tabular-nums">
-                {peso(data.totals.boughtTotal)}
+                {peso(totals.boughtTotal)}
               </dd>
               <dd className="text-[11px] font-bold text-[var(--c-muted)]">
-                {data.totals.boughtCount} items
+                {totals.boughtCount} {totals.boughtCount === 1 ? 'item' : 'items'}
               </dd>
             </div>
           </dl>
@@ -238,7 +300,7 @@ export const CravingsView: React.FC<{
                   const days = daysWaiting(c.wantedOn, today);
                   return (
                     <li key={c.id} className="py-2.5 flex flex-wrap items-center gap-2">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                         <p className="text-sm font-extrabold text-[var(--c-tertiary)] break-words">
                           {c.item}
                         </p>
@@ -262,7 +324,12 @@ export const CravingsView: React.FC<{
                         size="sm"
                         variant="outlined"
                         disabled={busyId === c.id}
-                        onClick={() => void decide(c, 'bought')}
+                        aria-expanded={loggingId === c.id}
+                        onClick={() =>
+                          onLogExpense
+                            ? setLoggingId(loggingId === c.id ? null : c.id)
+                            : void decide(c, 'bought')
+                        }
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         Bought
@@ -281,6 +348,56 @@ export const CravingsView: React.FC<{
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </StitchButton>
                       )}
+                      {loggingId === c.id && (
+                        <div className="basis-full rounded-[12px] bg-[var(--c-soft)] p-3 space-y-2">
+                          <p className="text-xs font-bold text-[var(--c-tertiary)]">
+                            Log {peso(c.price)} as an expense under 🍽️ Food › Cravings?
+                          </p>
+                          <div className="flex flex-wrap items-end gap-2">
+                            {activeAccounts.length > 0 && (
+                              <label className="space-y-1 min-w-0 flex-1 basis-40">
+                                <span className="block text-[11px] font-extrabold text-[var(--c-tertiary)]">
+                                  Paid via
+                                </span>
+                                <select
+                                  className={inputClass}
+                                  value={logAccount || activeAccounts[0].name}
+                                  onChange={(e) => setLogAccount(e.target.value)}
+                                >
+                                  {activeAccounts.map((a) => (
+                                    <option key={a.id} value={a.name}>
+                                      {a.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
+                            <StitchButton
+                              size="sm"
+                              disabled={busyId === c.id}
+                              onClick={() => void buyAndLog(c)}
+                            >
+                              {busyId === c.id ? 'Logging…' : 'Log expense'}
+                            </StitchButton>
+                            <StitchButton
+                              size="sm"
+                              variant="outlined"
+                              disabled={busyId === c.id}
+                              onClick={() => void decide(c, 'bought')}
+                            >
+                              Just mark bought
+                            </StitchButton>
+                            <StitchButton
+                              size="sm"
+                              variant="ghost"
+                              disabled={busyId === c.id}
+                              onClick={() => setLoggingId(null)}
+                            >
+                              Cancel
+                            </StitchButton>
+                          </div>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -288,10 +405,26 @@ export const CravingsView: React.FC<{
             )}
           </StitchCard>
 
-          {decided.length > 0 && (
+          {(decided.length > 0 || expenseOnly.length > 0) && (
             <StitchCard className="space-y-3">
               <h3 className="text-sm font-extrabold text-[var(--c-tertiary)]">Decided this year</h3>
               <ul className="divide-y divide-[var(--c-border)]">
+                {expenseOnly.map((e) => (
+                  <li key={`exp-${e.id}`} className="py-2 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[var(--c-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--c-tertiary)]">
+                      🛍️ Bought
+                    </span>
+                    <span className="min-w-0 flex-1 text-sm font-bold text-[var(--c-tertiary)] break-words">
+                      {e.title}{' '}
+                      <span className="text-[var(--c-muted)]">
+                        · {formatPHP(e.amountCentavos, { discrete: discreteMode })} · {e.date}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-bold text-[var(--c-muted)]">
+                      From expenses
+                    </span>
+                  </li>
+                ))}
                 {decided.map((c) => (
                   <li key={c.id} className="py-2 flex flex-wrap items-center gap-2">
                     <span
