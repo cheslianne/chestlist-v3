@@ -5,7 +5,7 @@ import { createApp } from '../../apps/api/src/app';
 import { loadServerConfig } from '../../apps/api/src/config';
 import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
 import { isEncryptedPayload } from '../../apps/api/src/services/crypto';
-import type { HuaweiScreenshotExtractor } from '../../apps/api/src/routes/energyCycle';
+import type { HuaweiScreenshotExtractor } from '../../apps/api/src/hono/routes/energyCycle';
 
 const USERS: Record<string, { id: string; email: string }> = {
   'token-user-a': { id: 'user-a', email: 'ches@example.com' },

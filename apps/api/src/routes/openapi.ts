@@ -1,5 +1,3 @@
-import { Router, type Request, type Response } from 'express';
-
 export function buildOpenApiSpec() {
   return {
     openapi: '3.1.0',
@@ -433,16 +431,4 @@ export function buildOpenApiSpec() {
       },
     },
   };
-}
-
-export function createOpenApiRouter(): Router {
-  const router = Router();
-  const spec = buildOpenApiSpec();
-
-  router.get('/api/openapi.json', (_req: Request, res: Response) => {
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.json(spec);
-  });
-
-  return router;
 }

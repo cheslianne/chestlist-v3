@@ -3,15 +3,15 @@
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
 **Last Updated:** 2026-12-15
 
-Single source of truth for Hono v4 + Express strangler HTTP endpoints and atomic database operations.
+Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and atomic database operations.
 
 ---
 
 ## 1. Conventions & Response Envelopes
 
-- **Paths:** Legacy `/api/*` (`/api/health`, `/api/categorize-expense`, `/api/analyze-note`) stays aliased for backward compatibility; all new endpoints live under `/api/v1/*`.
-- **Auth:** `Authorization: Bearer <supabase_access_token>` required on every protected endpoint (`req.user.id` derived strictly from verified JWT).
-- **Diary Unlock:** `/api/v1/notes/*` diary content routes also require a valid 10-min sliding `HttpOnly` unlock cookie (`chestlist_notes_unlock`) or `X-Notes-Unlock-Token`.
+- **Paths:** Legacy `/api/*` (`/api/health`, `/api/categorize-expense`, `/api/analyze-note`, `/api/recommend-songs`, etc.) stays aliased for backward compatibility; all versioned endpoints live under `/api/v1/*`.
+- **Auth:** `Authorization: Bearer <supabase_access_token>` required on every protected endpoint (`c.get('auth').userId` derived strictly from verified JWT).
+- **Diary Unlock:** `/api/v1/notes/*` diary content routes also require a valid 10-min sliding `HttpOnly` unlock cookie (`chestlist_notes_unlock`).
 - **Idempotency:** Money-mutating `POST` routes require/honor `Idempotency-Key: <uuid>`.
 - **Money & Dates:** Integer centavos (`number`); UTC ISO-8601 timestamps; `YYYY-MM-DD` local calendar dates.
 
@@ -25,17 +25,15 @@ Single source of truth for Hono v4 + Express strangler HTTP endpoints and atomic
 
 ---
 
-## 2. Live Hono v4 Core & Legacy Strangler Endpoints (`apps/api/src/`)
+## 2. Live 100% Native Hono v4 Endpoints (`apps/api/src/hono/`)
 
-- **`GET /api/health`** (Public, Hono): `{ ok, runtime, geminiConfigured, supabaseServerConfigured, huaweiOAuthConfigured, model, fallbackModel }`
+- **`GET /api/health`** (Public, Hono): `{ ok, runtime: "hono", geminiConfigured, supabaseServerConfigured, huaweiOAuthConfigured, model, fallbackModel }`
 - **`GET /api/health/ready`** (Public, Hono): Verifies authenticated 2xx Supabase PostgREST reachability and required production encryption configuration (`200 ready` / `503 degraded`).
 - **`GET /api/openapi.json`** & **`GET /api/docs`** (Public, Hono): OpenAPI 3.1.0 machine-readable contract and interactive Scalar API Explorer.
 - **`/api/v1/finances/*`** (JWT, Hono + Zod + Typed RPC `hc<AppType>`): `GET /snapshot`, `POST /accounts`, `POST /accounts/:id/balance` (`adjust_account_balance_atomic`), `POST /transactions`, `DELETE /transactions/:id`, `PUT /budget`, `POST /goals`, `POST /goals/:id/deposits` (`record_goal_deposit_atomic`), `POST /debts`, `POST /debts/:id/payments` (`record_debt_payment_atomic` enforcing `R-17`).
-- **`/api/v1/companion/*`**, **`/api/v1/habits/*`**, **`/api/v1/compass/*` & `/api/v1/vision/:year`**, **`/api/v1/checkins/*`**, **`/api/v1/achievements/*` & `/api/v1/cravings/*` & `/api/v1/letters/:year`**, and **`/api/v1/reminders/*`** (Hono v4 + Zod + `64 KB` `bodyLimit` + Typed RPC `hc<AppType>`): Migrated off Express in Phase 2B with full backward-compatible envelopes and `X-Cron-Token` protection on `POST /api/v1/reminders/run`.
-- **`POST /api/categorize-expense`** (JWT, `30/min`, daily cap `50`): Gemini structured JSON classification against user's active category/subcategory list (never invents keys).
-- **`POST /api/analyze-note`** (JWT + Unlock, `15/min`, daily cap `50`): Low-latency Gemini structured mood (`10` allowed moods), language (`English`/`Tagalog`/`Taglish`), energy (`low`/`medium`/`high`), `1–3` themes, warm 1-sentence reflection (minimal thinking + `220`-token cap, optionally adapted with user's `personalContext`). Called directly on Express `/api/analyze-note` to avoid cold-start Edge Function round-trips.
-- **`POST /api/recommend-songs`** (JWT, `15/min`): Accepts `songLanguagePreference` (`All`/`Mixed` wide Global Mix, `OPM`, `Western`/English, `Korean`, `Chinese`, `Japanese`), `tasteProfile`, `likedSongs`, `dislikedSongs`, and `excludeTitles`; recommends 6 real multilingual studio songs matching emotional subtext + personal taste via low-latency Gemini AI (minimal thinking + 2-minute response cache + 24-hour track resolution cache + parallel `1.8s` Apple iTunes & Deezer lookups filtering out karaoke/covers/lullabies) with real album art, playable 30-second audio `previewUrl`, and `externalUrl`.
-- **`GET /api/search-songs?q=<query>`** (JWT): Parallel live global song search across Apple iTunes (`PH` + `US` global CJK catalog) and Deezer Public API with curated multilingual fallback.
+- **`/api/v1/companion/*`**, **`/api/v1/habits/*`**, **`/api/v1/compass/*` & `/api/v1/vision/:year`**, **`/api/v1/checkins/*`**, **`/api/v1/achievements/*` & `/api/v1/cravings/*` & `/api/v1/letters/:year`**, and **`/api/v1/reminders/*`** (Hono v4 + Zod + Typed RPC `hc<AppType>`): Migrated in Phase 2B with `X-Cron-Token` protection on `POST /api/v1/reminders/run`.
+- **`/api/v1/notes/*`**, **`/api/v1/bookshelf/*`**, **`/api/v1/planner/*` & `/api/v1/tasks` & `/api/v1/projects` & `/api/v1/reviews/*`**, **`/api/v1/energy-cycle/*`**, **`/api/v1/integrations/huawei/*`**, **`/api/v1/integrations/google-calendar/callback`**, **`/api/spotify/*` & `/spotify-callback`**, and **`/api/v1/ai/*`** (Hono v4): Migrated in Phase 2C with native Hono security/CSP/CORS, Render proxy-aware draft-7 rate limiting, sliding `HttpOnly` Diary unlock cookies, adaptive `64 KB / 1.5 MB / 5 MB` body limits, and zero Express dependency.
+- **`POST /api/categorize-expense`**, **`POST /api/analyze-note`**, **`POST /api/recommend-songs`**, **`GET /api/trending-songs`**, **`GET /api/search-songs`**, **`GET /api/song-lyrics`**, **`GET /api/song-preview`** (Hono v4, mounted at both `/api/*` and `/api/v1/ai/*`): Groq-first / Gemini-backup AI classification, diary mood analysis, and multilingual live song discovery with Web-standard `AbortSignal` disconnect cancellation.
 
 ---
 
