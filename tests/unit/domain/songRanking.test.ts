@@ -24,6 +24,7 @@ describe('artistKey', () => {
     expect(artistKey('Zack Tabudlo feat. Billkin')).toBe('zack tabudlo');
     expect(artistKey('Ben&Ben')).toBe('ben ben');
     expect(artistKey('IV of Spades, Unique')).toBe('iv of spades');
+    expect(artistKey('IV of Spades   x   Unique')).toBe('iv of spades');
   });
 });
 

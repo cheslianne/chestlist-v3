@@ -55,9 +55,9 @@ const TRENDING_BONUS = 0;
 
 /** Lowercase primary artist without "feat." guests, so "IV of Spades ft. X" == "IV of Spades". */
 export function artistKey(artist: string): string {
-  const primary = artist.split(
-    /\s*(?:,|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*|\s+(?:&|x|with)\s+/i
-  )[0];
+  const primary = artist
+    .replace(/\s+/g, ' ')
+    .split(/,|\b(?:feat|ft|featuring)\.?| (?:&|x|with) /i)[0];
   return normalizeTrackText(primary || artist);
 }
 
