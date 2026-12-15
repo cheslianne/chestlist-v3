@@ -127,18 +127,23 @@ chestlist-v3/
 │       └── src/                 # types.ts, financeContracts.ts (Zod), money.ts, dates.ts, budget.ts,
 │                                # savings.ts, debt.ts, checklist.ts, planner.ts, habits.ts, cycle.ts, energy.ts, ...
 ├── apps/
-│   ├── api/                     # @chestlist/api — Hono v4 + Express strangler BFF/API
+│   ├── api/                     # @chestlist/api — 100% native Hono v4 BFF/API (zero Express)
 │   │   ├── scripts/build.mjs    # esbuild bundler -> apps/api/dist/server.mjs (Render-safe single file)
 │   │   └── src/
-│   │       ├── server.ts        # HTTP bootstrap, SPA static serving (dist/), PWA headers, graceful shutdown
-│   │       ├── app.ts           # Composes Hono v4 core + Express strangler middleware & legacy routers
+│   │       ├── server.ts        # Node 22 HTTP bootstrap, Vite dev middleware, graceful shutdown
+│   │       ├── httpListener.ts  # Guarded request URL/Host parsing, static SPA serving (dist/), PWA headers
+│   │       ├── app.ts           # Wires stores, Hono app, and @hono/node-server RequestListener adapter
 │   │       ├── rpc.ts           # Type-only @chestlist/api/rpc export (AppType + Finance DTOs)
-│   │       ├── config.ts        # Zod-validated env config (fail-fast in prod)
+│   │       ├── config.ts        # Zod-validated env config (fail-fast in prod, explicit TRUST_PROXY)
 │   │       ├── hono/
-│   │       │   ├── app.ts       # /api/health, /api/health/ready, /api/openapi.json, Scalar /api/docs, /api/v1/finances
-│   │       │   └── routes/finances.ts # Typed Hono + Zod finances endpoints
-│   │       ├── middleware/      # authJwt.ts, notesUnlock.ts, rateLimit.ts, securityHeaders.ts, errorHandler.ts
-│   │       ├── routes/          # Express strangler routers (ai, notes, songs, planner, habits, energyCycle, integrations, bookshelf, exports, ...)
+│   │       │   ├── app.ts       # Composes Hono middleware, /api/health*, /api/openapi.json, /api/docs, and all 14 routers
+│   │       │   ├── security.ts  # Native CSP, HSTS, COOP, strict CORS allowlist, Scalar docs CSP
+│   │       │   ├── rateLimit.ts # Trusted-proxy IPv6-/56 draft-7 rate limiters (API, AI, Diary PIN)
+│   │       │   ├── middleware.ts# Bearer JWT auth, adaptive 64KB/1.5MB/5MB body limits, strict JSON parser
+│   │       │   ├── notesUnlock.ts # Sliding 10-min HttpOnly Diary unlock cookie guard
+│   │       │   └── routes/      # All 14 Hono routers (finances, companion, extras, reminders, habits, compass, checkins, notes, bookshelf, spotifyAuth, huawei, planner, energyCycle, ai)
+│   │       ├── middleware/      # authJwt.ts (Supabase Bearer JWT verifier)
+│   │       ├── routes/          # openapi.ts (OpenAPI 3.1.0 contract builder)
 │   │       └── services/        # financeStore.ts (InMemory + user-JWT Supabase RPC), gemini.ts, crypto.ts, pin.ts, ...
 │   └── web/                     # @chestlist/web — React 19 + Vite 8 + Tailwind v4 SPA (builds -> root dist/)
 │       ├── index.html

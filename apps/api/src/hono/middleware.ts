@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
 import type { TokenVerifier } from '../middleware/authJwt.ts';
 
 export interface HonoAuthContext {
@@ -188,13 +189,18 @@ export function zodErrorHook(result: ValidationHookResult, c: Context) {
   }
 }
 
-/** Safely reads an optional JSON body (returning `{}` for empty or non-JSON bodies). */
+/**
+ * Reads an optional JSON request body.
+ * Returns `{}` for empty or whitespace-only bodies, and throws `HTTPException(400)` when
+ * non-empty JSON fails to parse so `app.onError` returns the standard `INVALID_JSON`
+ * error envelope instead of letting optional/defaulted schemas silently succeed.
+ */
 export async function readJsonBodySafe(c: Context): Promise<unknown> {
+  const text = await c.req.text();
+  if (!text.trim()) return {};
   try {
-    const text = await c.req.text();
-    if (!text.trim()) return {};
     return JSON.parse(text);
   } catch {
-    return null;
+    throw new HTTPException(400, { message: 'Malformed JSON in request body.' });
   }
 }

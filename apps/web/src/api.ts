@@ -40,6 +40,10 @@ import {
 } from '@chestlist/domain/categoryLearning';
 import { sanitizeWeeklyAllowanceCentavos } from '@chestlist/domain/budget';
 import {
+  normalizeDebtType,
+  pickLatestConfirmationDate,
+} from '@chestlist/domain/financeMappers';
+import {
   doesAccountMatchChannel,
   filterAccountsByChannel,
   getChannelDisplayLabel,
@@ -1382,7 +1386,16 @@ function stripDiaryAiFields(entries: DiaryEntry[]): DiaryEntry[] {
   );
 }
 
+function assertSessionCurrent(expectedUserId: string): void {
+  if (activeUserId !== expectedUserId) {
+    throw new UserSafeError('Your account session changed. Please reload and try again.');
+  }
+}
+
 function writeFallbackData(userId: string) {
+  if (activeUserId !== userId) {
+    return;
+  }
   try {
     const cleanDiaryEntries = stripDiaryAiFields(state.diaryEntries || []);
     const serializedState: AppState = {
@@ -2516,19 +2529,13 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         const fbAcc = fbAccMap.get(row.id);
         const latestAdj = txs.find((t) => t.type === 'adjustment');
         const createdDay = row.created_at ? getManilaDateString(row.created_at) : getManilaDateString();
-        const confirmedFromTs = row.balance_confirmed_at
-          ? getManilaDateString(row.balance_confirmed_at)
-          : undefined;
-        const confirmedFromDate =
-          typeof row.last_confirmed_date === 'string' && row.last_confirmed_date
-            ? row.last_confirmed_date.slice(0, 10)
-            : undefined;
-        const confirmedDay =
-          confirmedFromTs && confirmedFromDate
-            ? confirmedFromTs >= confirmedFromDate
-              ? confirmedFromTs
-              : confirmedFromDate
-            : confirmedFromTs || confirmedFromDate;
+        const lastConfirmedDate = pickLatestConfirmationDate({
+          balanceConfirmedAt: row.balance_confirmed_at,
+          lastConfirmedDate: row.last_confirmed_date,
+          fallbackDate: fbAcc?.lastConfirmedDate,
+          latestAdjustmentDate: latestAdj?.date,
+          createdDate: createdDay,
+        });
 
         return {
           id: row.id,
@@ -2537,8 +2544,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           type: fromDbAccountType(row.type),
           openingBalanceCentavos: Number(row.opening_balance_centavos || 0),
           last4: row.last4 || fbAcc?.last4 || undefined,
-          lastConfirmedDate:
-            confirmedDay || fbAcc?.lastConfirmedDate || latestAdj?.date || createdDay,
+          lastConfirmedDate,
           color: row.card_color || '#EFECE6',
           textColor: row.text_color ?? fbAcc?.textColor ?? undefined,
           icon: row.icon ?? fbAcc?.icon ?? undefined,
@@ -2628,13 +2634,6 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
           paysByDebt[pay.debtId].push(pay);
         }
       }
-      const normalizeDebtType = (rawType: unknown): DebtType => {
-        const key = String(rawType ?? '').trim().toLowerCase();
-        if (key === 'paylater' || key === 'pay later') return 'Pay later';
-        if (key === 'loan') return 'Loan';
-        if (key === 'other') return 'Other';
-        return 'Personal';
-      };
       nextState.debts = debtsRes.data.map((d: any) => ({
         id: d.id,
         title: d.title,
@@ -4179,9 +4178,15 @@ export async function setWeeklyBudget(amountCentavos: number): Promise<number> {
   const userId = await ensureStateLoaded();
   const safeBudget = sanitizeWeeklyAllowanceCentavos(amountCentavos);
   const rpc = await tryFinanceRpc(
-    () => updateFinanceWeeklyBudget(safeBudget),
-    (err) => new UserSafeError(err.message)
+    (accessToken) => updateFinanceWeeklyBudget(safeBudget, accessToken),
+    (err) => new UserSafeError(err.message),
+    {
+      expectedUserId: userId,
+      isSessionCurrent: () => activeUserId === userId,
+      fallbackOnNetworkError: true,
+    }
   );
+  assertSessionCurrent(userId);
   if (rpc.usedRpc) {
     state.weeklyBudgetCentavos = rpc.value.weeklyBudgetCentavos;
     writeFallbackData(userId);
@@ -4579,10 +4584,17 @@ export async function deleteExpense(id: string): Promise<boolean> {
   const userId = await ensureStateLoaded();
   const rpc = UUID_RE.test(id)
     ? await tryFinanceRpc(
-        () => deleteFinanceTransaction(id),
-        (err) => new UserSafeError(err.message)
+        (accessToken) => deleteFinanceTransaction(id, accessToken),
+        (err) => new UserSafeError(err.message),
+        {
+          expectedUserId: userId,
+          isSessionCurrent: () => activeUserId === userId,
+          fallbackOnNetworkError: true,
+        }
       )
     : { usedRpc: false as const };
+
+  assertSessionCurrent(userId);
 
   if (!rpc.usedRpc && isSupabaseConfigured) {
     const { error } = await supabase
@@ -4596,6 +4608,7 @@ export async function deleteExpense(id: string): Promise<boolean> {
     }
   }
 
+  assertSessionCurrent(userId);
   state.expenses = state.expenses.filter((e) => e.id !== id);
   delete state.expenseCategoryMeta[id];
   for (const acc of state.accounts) {
@@ -4698,21 +4711,33 @@ export async function addSavingsDeposit(
   const depositExternalRef = crypto.randomUUID();
   const rpc = UUID_RE.test(goalId)
     ? await tryFinanceRpc(
-        () =>
-          recordFinanceGoalDeposit(goalId, {
-            amountCentavos: Math.round(amountCentavos),
-            date: depDate,
-            fromAccountName: fromAccount || rawGoal.backingAccount,
-            fromAccountId:
-              transferSrcAcc && UUID_RE.test(transferSrcAcc.id) ? transferSrcAcc.id : undefined,
-            backingAccountId:
-              transferDestAcc && UUID_RE.test(transferDestAcc.id) ? transferDestAcc.id : undefined,
-            externalRef: depositExternalRef,
-          }),
+        (accessToken) =>
+          recordFinanceGoalDeposit(
+            goalId,
+            {
+              amountCentavos: Math.round(amountCentavos),
+              date: depDate,
+              fromAccountName: fromAccount || rawGoal.backingAccount,
+              fromAccountId:
+                transferSrcAcc && UUID_RE.test(transferSrcAcc.id) ? transferSrcAcc.id : undefined,
+              backingAccountId:
+                transferDestAcc && UUID_RE.test(transferDestAcc.id) ? transferDestAcc.id : undefined,
+              externalRef: depositExternalRef,
+            },
+            depositExternalRef,
+            accessToken
+          ),
         (err) => new UserSafeError(err.message),
-        { retryOnNetworkError: true, fallbackOnNetworkError: false }
+        {
+          expectedUserId: userId,
+          isSessionCurrent: () => activeUserId === userId,
+          retryOnNetworkError: true,
+          fallbackOnNetworkError: false,
+        }
       )
     : { usedRpc: false as const };
+
+  assertSessionCurrent(userId);
 
   const newDeposit: GoalDeposit = {
     id: rpc.usedRpc ? rpc.value.depositId : crypto.randomUUID(),
@@ -4778,6 +4803,7 @@ export async function addSavingsDeposit(
     }
   }
 
+  assertSessionCurrent(userId);
   rawGoal.deposits = [newDeposit, ...(rawGoal.deposits || [])];
   if (transferSrcAcc && transferDestAcc && createdTransferOut && createdTransferIn) {
     transferSrcAcc.transactions = [createdTransferOut, ...(transferSrcAcc.transactions || [])];
@@ -4829,19 +4855,30 @@ export async function createSavingsGoal(data: {
   const now = Date.now();
   const resolvedEmoji = data.emoji || (data.containerSkin === 'piggy bank' ? '🐷' : '✨');
   const rpc = await tryFinanceRpc(
-    () =>
-      createFinanceGoal({
-        title: data.title.trim(),
-        targetCentavos: Math.round(data.targetCentavos),
-        startDate: todayStr,
-        deadline: data.deadline,
-        backingAccount: data.backingAccount,
-        containerSkin: data.containerSkin,
-        note: data.note?.trim() || undefined,
-        emoji: resolvedEmoji,
-      }),
-    (err) => new UserSafeError(err.message)
+    (accessToken) =>
+      createFinanceGoal(
+        {
+          title: data.title.trim(),
+          targetCentavos: Math.round(data.targetCentavos),
+          startDate: todayStr,
+          deadline: data.deadline,
+          backingAccount: data.backingAccount,
+          containerSkin: data.containerSkin,
+          note: data.note?.trim() || undefined,
+          emoji: resolvedEmoji,
+        },
+        accessToken
+      ),
+    (err) => new UserSafeError(err.message),
+    {
+      expectedUserId: userId,
+      isSessionCurrent: () => activeUserId === userId,
+      retryOnNetworkError: false,
+      fallbackOnNetworkError: false,
+    }
   );
+
+  assertSessionCurrent(userId);
 
   const newRaw: RawSavingsGoal = {
     id: rpc.usedRpc ? rpc.value.id : crypto.randomUUID(),
@@ -4882,6 +4919,7 @@ export async function createSavingsGoal(data: {
     }
   }
 
+  assertSessionCurrent(userId);
   state.savingsGoals = [newRaw, ...state.savingsGoals];
   writeFallbackData(userId);
   return computeGoalMetrics(newRaw);
@@ -5002,19 +5040,30 @@ export async function createDebt(data: {
           ? 'loan'
           : 'other';
   const rpc = await tryFinanceRpc(
-    () =>
-      createFinanceDebt({
-        title: data.title.trim(),
-        creditor: data.creditor?.trim() || data.title.trim(),
-        type: normalizedType,
-        totalCentavos: Math.round(data.totalCentavos),
-        dueDate: data.dueDate,
-        dueTime: data.dueTime || '09:00',
-        remindersEnabled: data.remindersEnabled !== false,
-        notes: data.notes?.trim() || undefined,
-      }),
-    (err) => new UserSafeError(err.message)
+    (accessToken) =>
+      createFinanceDebt(
+        {
+          title: data.title.trim(),
+          creditor: data.creditor?.trim() || data.title.trim(),
+          type: normalizedType,
+          totalCentavos: Math.round(data.totalCentavos),
+          dueDate: data.dueDate,
+          dueTime: data.dueTime || '09:00',
+          remindersEnabled: data.remindersEnabled !== false,
+          notes: data.notes?.trim() || undefined,
+        },
+        accessToken
+      ),
+    (err) => new UserSafeError(err.message),
+    {
+      expectedUserId: userId,
+      isSessionCurrent: () => activeUserId === userId,
+      retryOnNetworkError: false,
+      fallbackOnNetworkError: false,
+    }
   );
+
+  assertSessionCurrent(userId);
 
   const newRaw: RawDebtItem = {
     id: rpc.usedRpc ? rpc.value.id : crypto.randomUUID(),
@@ -5058,6 +5107,7 @@ export async function createDebt(data: {
     }
   }
 
+  assertSessionCurrent(userId);
   state.debts = [newRaw, ...state.debts];
   writeFallbackData(userId);
   return computeDebtMetrics(newRaw);
@@ -5117,20 +5167,32 @@ export async function logDebtPayment(
   const paymentExternalRef = crypto.randomUUID();
   const rpc = UUID_RE.test(debtId)
     ? await tryFinanceRpc(
-        () =>
-          recordFinanceDebtPayment(debtId, {
-            amountCentavos: Math.round(amountCentavos),
-            date: payDate,
-            time: payTime,
-            channel: resolvedChannel,
-            paidFromAccount: paidAcc ? paidAcc.name : options?.paidFromAccount,
-            accountId: paidAcc && UUID_RE.test(paidAcc.id) ? paidAcc.id : undefined,
-            externalRef: paymentExternalRef,
-          }),
+        (accessToken) =>
+          recordFinanceDebtPayment(
+            debtId,
+            {
+              amountCentavos: Math.round(amountCentavos),
+              date: payDate,
+              time: payTime,
+              channel: resolvedChannel,
+              paidFromAccount: paidAcc ? paidAcc.name : options?.paidFromAccount,
+              accountId: paidAcc && UUID_RE.test(paidAcc.id) ? paidAcc.id : undefined,
+              externalRef: paymentExternalRef,
+            },
+            paymentExternalRef,
+            accessToken
+          ),
         (err) => new UserSafeError(err.message),
-        { retryOnNetworkError: true, fallbackOnNetworkError: false }
+        {
+          expectedUserId: userId,
+          isSessionCurrent: () => activeUserId === userId,
+          retryOnNetworkError: true,
+          fallbackOnNetworkError: false,
+        }
       )
     : { usedRpc: false as const };
+
+  assertSessionCurrent(userId);
 
   const linkedTxId = rpc.usedRpc
     ? rpc.value.transactionId || undefined
@@ -5200,6 +5262,7 @@ export async function logDebtPayment(
     }
   }
 
+  assertSessionCurrent(userId);
   raw.payments = [newPayment, ...(raw.payments || [])];
   if (paidAcc && outflowTx) {
     paidAcc.transactions = [outflowTx, ...(paidAcc.transactions || [])];
@@ -5469,18 +5532,29 @@ export async function addAccount(data: {
   const rpcLast4 = /^\d{1,4}$/.test(last4) ? last4 : undefined;
 
   const rpc = await tryFinanceRpc(
-    () =>
-      createFinanceAccount({
-        name: data.name.trim(),
-        nickname: data.nickname?.trim() || undefined,
-        type: accountTypeToDb(data.type),
-        openingBalanceCentavos: Math.round(data.startingBalanceCentavos),
-        last4: rpcLast4,
-        cardColor: data.color || '#EFECE6',
-        textColor: data.textColor || undefined,
-      }),
-    (err) => new UserSafeError(err.message)
+    (accessToken) =>
+      createFinanceAccount(
+        {
+          name: data.name.trim(),
+          nickname: data.nickname?.trim() || undefined,
+          type: accountTypeToDb(data.type),
+          openingBalanceCentavos: Math.round(data.startingBalanceCentavos),
+          last4: rpcLast4,
+          cardColor: data.color || '#EFECE6',
+          textColor: data.textColor || undefined,
+        },
+        accessToken
+      ),
+    (err) => new UserSafeError(err.message),
+    {
+      expectedUserId: userId,
+      isSessionCurrent: () => activeUserId === userId,
+      retryOnNetworkError: false,
+      fallbackOnNetworkError: false,
+    }
   );
+
+  assertSessionCurrent(userId);
 
   const accId = rpc.usedRpc ? rpc.value.id : crypto.randomUUID();
 
@@ -5503,6 +5577,7 @@ export async function addAccount(data: {
     await insertAccountRow(userId, newRaw, state.accounts.length);
   }
 
+  assertSessionCurrent(userId);
   state.accounts = [...state.accounts, newRaw];
   writeFallbackData(userId);
   return computeAccountMetrics(newRaw);
@@ -5523,15 +5598,26 @@ export async function updateAccountBalance(
 
   const rpc = UUID_RE.test(id)
     ? await tryFinanceRpc(
-        () =>
-          adjustFinanceAccountBalance(id, {
-            targetBalanceCentavos: Math.round(actualBalanceCentavos),
-            confirmedDate: todayStr,
-          }),
+        (accessToken) =>
+          adjustFinanceAccountBalance(
+            id,
+            {
+              targetBalanceCentavos: Math.round(actualBalanceCentavos),
+              confirmedDate: todayStr,
+            },
+            accessToken
+          ),
         (err) => new UserSafeError(err.message),
-        { retryOnNetworkError: true, fallbackOnNetworkError: false }
+        {
+          expectedUserId: userId,
+          isSessionCurrent: () => activeUserId === userId,
+          retryOnNetworkError: false,
+          fallbackOnNetworkError: false,
+        }
       )
     : { usedRpc: false as const };
+
+  assertSessionCurrent(userId);
 
   const difference = rpc.usedRpc
     ? rpc.value.deltaCentavos
@@ -5563,6 +5649,7 @@ export async function updateAccountBalance(
   }
 
   if (isSupabaseConfigured) {
+    assertSessionCurrent(userId);
     const { error: accErr } = await supabase
       .from('accounts')
       .update({ balance_confirmed_at: confirmedAtIso })
@@ -5573,10 +5660,13 @@ export async function updateAccountBalance(
     }
   }
 
+  assertSessionCurrent(userId);
+
   if (rpc.usedRpc && currentMetrics.balanceCentavos !== rpc.value.previousBalanceCentavos) {
     // Another tab or device modified this account since our last load; reload authoritative ledger
     // so the displayed balance matches the server's reconciled targetBalanceCentavos.
     await loadUserData(userId);
+    assertSessionCurrent(userId);
     const refreshedRaw = state.accounts.find((a) => a.id === id);
     if (refreshedRaw) {
       refreshedRaw.lastConfirmedDate = todayStr;
