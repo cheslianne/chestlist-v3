@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Fixed
+- **Atomic Finance SQL now matches the live database (`supabase/migrations/20261215000200_atomic_finance_rpcs.sql`, `apps/api/src/services/financeStore.ts`, `packages/domain/src/financeMappers.ts`):** The migration wrote `inflow`/`outflow` into `transactions.direction`, which the live `transactions_direction_check` rejects (`in`/`out` for adjustments, `NULL` otherwise), counted only `inflow` as money in (so live `in` adjustments and `NULL`-direction income were counted as money out), and set `accounts.last_confirmed_date`, which the live table lacked. The functions now write `NULL` for transfers and debt payments and `in`/`out` for adjustments, the balance treats `in` and `NULL`-direction `income` as money in, the migration adds `accounts.last_confirmed_date`, and adjustments also stamp `balance_confirmed_at`. The Supabase finance store maps directions at the boundary the same way. The migration had not been applied to production yet.
+
 ### Changed
 - **Roadmap timeline (`docs/ROADMAP.md`):** Dec 16 update. Added the step to apply the atomic Finance SQL migration to the live database (not applied yet), removal of the stray `chestlist-skills-plugin.zip`, accessibility progress after PR #13, a money test in the real-account week, and a Phase 2C hardening entry for PR #10.
 

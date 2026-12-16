@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getManilaDateString } from '@chestlist/domain/dates';
+import {
+  fromDbTransactionDirection,
+  toDbTransactionDirection,
+} from '@chestlist/domain/financeMappers';
 import type {
   AdjustAccountBalanceInput,
   CreateAccountInput,
@@ -780,7 +784,7 @@ export class SupabaseFinanceStore implements FinanceStore {
       accountId: row.account_id ? String(row.account_id) : null,
       toAccountId: row.to_account_id ? String(row.to_account_id) : null,
       type: String(row.type),
-      direction: String(row.direction).toLowerCase() === 'inflow' ? 'inflow' : 'outflow',
+      direction: fromDbTransactionDirection(row.direction, row.type),
       amountCentavos: Number(row.amount_centavos),
       description: String(row.description),
       merchant: row.merchant ? String(row.merchant) : null,
@@ -1000,7 +1004,7 @@ export class SupabaseFinanceStore implements FinanceStore {
           accountId: existing.account_id ? String(existing.account_id) : null,
           toAccountId: existing.to_account_id ? String(existing.to_account_id) : null,
           type: String(existing.type),
-          direction: String(existing.direction).toLowerCase() === 'inflow' ? 'inflow' : 'outflow',
+          direction: fromDbTransactionDirection(existing.direction, existing.type),
           amountCentavos: Number(existing.amount_centavos),
           description: String(existing.description),
           merchant: existing.merchant ? String(existing.merchant) : null,
@@ -1020,7 +1024,7 @@ export class SupabaseFinanceStore implements FinanceStore {
         account_id: input.accountId ?? null,
         to_account_id: input.toAccountId ?? null,
         type: input.type,
-        direction: input.direction,
+        direction: toDbTransactionDirection(input.type, input.direction),
         amount_centavos: input.amountCentavos,
         description: input.description,
         merchant: input.merchant ?? null,
@@ -1039,7 +1043,7 @@ export class SupabaseFinanceStore implements FinanceStore {
       accountId: data.account_id ? String(data.account_id) : null,
       toAccountId: data.to_account_id ? String(data.to_account_id) : null,
       type: String(data.type),
-      direction: String(data.direction).toLowerCase() === 'inflow' ? 'inflow' : 'outflow',
+      direction: fromDbTransactionDirection(data.direction, data.type),
       amountCentavos: Number(data.amount_centavos),
       description: String(data.description),
       merchant: data.merchant ? String(data.merchant) : null,

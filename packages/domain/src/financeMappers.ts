@@ -61,3 +61,34 @@ export function pickLatestConfirmationDate(params: {
     params.createdDate
   );
 }
+
+export type LedgerDirection = 'inflow' | 'outflow';
+export type DbTransactionDirection = 'in' | 'out';
+
+/**
+ * Maps an API ledger direction onto `transactions.direction` as the live database stores it:
+ * `'in'` / `'out'` for adjustments only, `NULL` for every other type (the type implies the sign).
+ */
+export function toDbTransactionDirection(
+  type: string,
+  direction: LedgerDirection
+): DbTransactionDirection | null {
+  if (type.trim().toLowerCase() !== 'adjustment') return null;
+  return direction === 'inflow' ? 'in' : 'out';
+}
+
+/**
+ * Reads `transactions.direction` back into an API ledger direction. Accepts `'in'` / `'out'`
+ * (and the older `'inflow'` / `'outflow'`); when the column is `NULL`, only `income` is money in.
+ */
+export function fromDbTransactionDirection(dbDirection: unknown, dbType: unknown): LedgerDirection {
+  const dir = String(dbDirection ?? '')
+    .trim()
+    .toLowerCase();
+  if (dir === 'in' || dir === 'inflow') return 'inflow';
+  if (dir === 'out' || dir === 'outflow') return 'outflow';
+  const type = String(dbType ?? '')
+    .trim()
+    .toLowerCase();
+  return type === 'income' ? 'inflow' : 'outflow';
+}

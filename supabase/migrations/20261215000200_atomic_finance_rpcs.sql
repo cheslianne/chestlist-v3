@@ -5,6 +5,12 @@
 -- retries, Asia/Manila timestamps, and integer-centavo integrity (R-36).
 -- All functions run as SECURITY INVOKER with locked search_path so PostgreSQL
 -- RLS and auth.uid() boundaries remain strictly enforced.
+--
+-- Live schema contract (checked against production 2026-12-16):
+--   transactions.direction is NULL for every type except 'adjustment', which
+--   uses 'in' / 'out' (transactions_direction_check). Non-adjustment rows are
+--   money out of account_id, except type 'income' (money in). Transfers also
+--   credit to_account_id.
 -- =============================================================================
 
 -- 1. Durable Links, Transfer Columns & Idempotency Support (idempotent DDL)
@@ -18,6 +24,11 @@ alter table public.goal_deposits
 alter table public.debt_payments
   add column if not exists transaction_id uuid references public.transactions(id) on delete set null,
   add column if not exists external_ref text;
+
+-- Calendar day (YYYY-MM-DD, Asia/Manila) of the last balance confirmation.
+-- Listed in supabase/schema.sql but missing from the live accounts table.
+alter table public.accounts
+  add column if not exists last_confirmed_date text;
 
 -- 2. Core Ledger & Idempotency Indexes (docs/DATABASE.md §5)
 create index if not exists idx_transactions_user_occurred_active
@@ -80,7 +91,10 @@ begin
   select coalesce(
     sum(
       case
-        when t.account_id = p_account_id and lower(t.direction) = 'inflow' then t.amount_centavos
+        when t.account_id = p_account_id
+          and (lower(coalesce(t.direction, '')) in ('in', 'inflow')
+               or (t.direction is null and lower(t.type) = 'income'))
+          then t.amount_centavos
         when t.account_id = p_account_id then -t.amount_centavos
         when t.to_account_id = p_account_id and (t.account_id is null or t.account_id <> p_account_id) then t.amount_centavos
         else 0
@@ -215,7 +229,7 @@ begin
       p_from_account_id,
       p_backing_account_id,
       'transfer',
-      'outflow',
+      null,
       p_amount_centavos,
       'Savings transfer: ' || v_goal.title,
       'others',
@@ -390,7 +404,7 @@ begin
       v_user_id,
       p_account_id,
       'debt_payment',
-      'outflow',
+      null,
       p_amount_centavos,
       'Debt payment: ' || v_debt.title,
       'bills',
@@ -504,7 +518,7 @@ begin
       v_user_id,
       p_account_id,
       'adjustment',
-      case when v_delta > 0 then 'inflow' else 'outflow' end,
+      case when v_delta > 0 then 'in' else 'out' end,
       abs(v_delta),
       'Balance adjustment',
       'others',
@@ -516,7 +530,8 @@ begin
   end if;
 
   update public.accounts
-  set last_confirmed_date = p_confirmed_date
+  set last_confirmed_date = p_confirmed_date,
+      balance_confirmed_at = now()
   where id = p_account_id
     and user_id = v_user_id;
 

@@ -96,5 +96,9 @@ describe('Integration: Health Readiness, OpenAPI 3.1 & Atomic Finance SQL RPCs',
     expect(sql).toContain('OVERPAYMENT_NOT_ALLOWED');
     const sqlWithoutComments = sql.replace(/--.*$/gm, '');
     expect(sqlWithoutComments).not.toMatch(/\b(float|double precision|real)\b/i);
+    // Live transactions_direction_check only allows 'in'/'out' (adjustments) or NULL.
+    expect(sqlWithoutComments).not.toMatch(/'(inflow|outflow)',/);
+    expect(sqlWithoutComments).toContain("case when v_delta > 0 then 'in' else 'out' end");
+    expect(sqlWithoutComments).toContain('add column if not exists last_confirmed_date text');
   });
 });
