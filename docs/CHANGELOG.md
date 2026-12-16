@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Changed
+- **Roadmap timeline (`docs/ROADMAP.md`):** Dec 16 update. Added the step to apply the atomic Finance SQL migration to the live database (not applied yet), removal of the stray `chestlist-skills-plugin.zip`, accessibility progress after PR #13, a money test in the real-account week, and a Phase 2C hardening entry for PR #10.
+
 ### Fixed
 - **Sub-tab bars no longer point screen readers at missing panels (`apps/web/src/components/ui/Tabs.tsx`, WCAG 4.1.2):** `StitchAnimatedTabs` used Radix's default `aria-controls`, which named one panel per tab, but every view renders its content outside the Radix root, so axe flagged `aria-valid-attr-value` (critical) on all 14 sub-tab routes. Tabs now take a `panelId`; only the selected tab points at it, and the new `StitchTabPanel` wraps the content as one `role="tabpanel"` labelled by the selected tab. Applied in Planner, Energy & Cycle, Finances, Keepsakes, the Sunday Reset modal and Chesty's closet. Unit test in `tests/unit/components/stitchTabs.test.tsx`.
 

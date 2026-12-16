@@ -1,7 +1,7 @@
 # Roadmap
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-16
 
 Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in **DEFERRED** and **NOT PLANNED** MUST NOT be built unless explicitly promoted by the user.
 
@@ -91,14 +91,18 @@ Ches starts using Chestlist daily on **January 1, 2027**; everything below "Need
 ### Needed by January 1
 | When | What | Status |
 |---|---|---|
-| Dec 16–18 | Pick the redesign direction (`claude/REDESIGN_BRIEF.md`) | **Not decided yet** — the latest canvas tries a glow look that differs from the brief's "avoid" list (glass/blur, glowing orbs); decide before Dec 19 |
+| Dec 16–17 | Turn on the safe money saving: apply `supabase/migrations/20261215000200_atomic_finance_rpcs.sql` to the live database | **To do** — the code is live on Render, but the live database does not have these functions yet, so Finances still saves the older way (no overpayment guard, no all-or-nothing saves). Needs Ches's go-ahead (live database change) |
+| Dec 16–17 | Remove `chestlist-skills-plugin.zip` from the repo root | To do — added by mistake in commit `54c09fb` |
+| Dec 16–18 | Accessibility fixes, one at a time (`docs/TESTING.md` §4.1) | Sub-tab panels **done** (PR #13); left: colour contrast, label/visible-text mismatch, scrollable Habits grid |
+| Dec 16–18 | Pick the redesign direction | **Not decided yet** — the brief (`claude/REDESIGN_BRIEF.md`) is not in the repo; the latest canvas tries a glow look that the brief avoids (glass/blur, glowing orbs); decide before Dec 19 |
 | Dec 19–23 | Apply the chosen design space by space (phone first, laptop wider) | Waiting on the direction |
-| Dec 21 | Ches's original mood icons (11 colours) | To do |
-| Dec 24 | Full check (desktop + phone, light + dark, accessibility) | To do |
-| Dec 26–30 | Real-account test week | To do |
+| Dec 21 | Ches's original mood icons (11 colours) in Energy & Cycle and Diary | To do — the check-in has 11 colour moods; the Diary still uses a separate 10-emoji set |
+| Dec 24 | Full check (desktop + phone, 5 themes light + Warm Dark, accessibility) with `npm run test:e2e:all-tabs` | To do |
+| Dec 26–30 | Real-account test week (include a money test: budget, savings deposit, debt payment, account balance) | To do |
 | Dec 31 | Backup and launch check | To do |
 | Anytime | Huawei Health Kit automatic sleep sync (`ADR-018`) | Waiting on Huawei developer identity verification |
 | Optional | Photo analyzer for the Bookshelf | Optional for Jan 1 |
+| After launch | Move the rest of `apps/web/src/api.ts` (8,760 lines) into typed hooks (Phase 3) | Not needed for Jan 1 |
 
 ### During 2027 (data collects from January 1 anyway)
 - **Chestlist Wrapped** and extras — must be ready before **December 1, 2027**.
@@ -117,6 +121,7 @@ Ches starts using Chestlist daily on **January 1, 2027**; everything below "Need
 - **Phase 2A (COMPLETED ✅):** Full `npm workspaces` monorepo (`packages/domain`, `apps/api`, `apps/web`) preserving Render's root build/start contract (`apps/api/dist/server.mjs`), native **Hono** core (`/api/health`, hardened `/api/health/ready`, `/api/openapi.json`, Scalar `/api/docs`, and typed `/api/v1/finances/*` backed by user-JWT `SECURITY INVOKER` PL/pgSQL RPCs + `InMemoryFinanceStore`), **TanStack Query** (`QueryClientProvider`, `useFinances.ts`), end-to-end typed Hono RPC (`hc<AppType>` via `@chestlist/api/rpc`), and hardened PR #2 SQL/readiness fixes.
 - **Phase 2B (COMPLETED ✅):** Migrated 6 additional Express routers (`companion`, `extras`, `reminders`, `habits`, `compass`, `checkins`) onto native Hono v4 with shared auth/validation/`64 KB` bodyLimit middleware and retired 7 legacy Express files; wired live Finance mutations through typed Hono `/api/v1/finances/*` RPCs (with `501 RPC_NOT_DEPLOYED` pre-migration fallback) + TanStack Query cache sync/logout wipe; upgraded `companion`, `extras`, and `reminders` web services to `hc<AppType>` RPC; extracted pure `debtChannels.ts` and `smsParser.ts` from `apps/web/src/api.ts` into `@chestlist/domain`.
 - **Phase 2C (COMPLETED ✅):** Migrated all remaining 7 Express routers (`notes`, `bookshelf`, `spotifyAuth`, `huawei`, `planner`, `energyCycle`, `ai`) onto native Hono v4, replaced `helmet`, `cors`, `cookie-parser`, and `express-rate-limit` with native Hono middleware, rewrote `apps/api/src/server.ts` on native Node HTTP + Hono, deleted all 11 legacy Express route/middleware files, and uninstalled Express (66 packages removed).
+- **Phase 2C hardening (COMPLETED ✅, PR #10):** Server no longer crashes on bad request addresses; rate limiter trusts only Render's proxy and groups IPv6 users fairly; broken JSON is rejected with `400 INVALID_JSON`; Finance saves are tied to the signed-in account so a mid-save sign-out can't write to the wrong account. **Open:** the atomic Finance SQL migration is not yet applied to the live Supabase database (checked 2026-12-16).
 - **Phase 3 (OPTIONAL FOLLOW-UP):** Finish decomposing remaining legacy client queries in `apps/web/src/api.ts` into modular TanStack Query hooks and enable full-repo `strict: true` across legacy React views.
 
 ---
