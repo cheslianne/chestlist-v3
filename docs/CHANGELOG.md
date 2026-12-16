@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Changed
+- **One task list in Planner (ADR-046, `packages/domain/src/taskList.ts`, `apps/web/src/components/TaskRow.tsx`, `apps/web/src/views/planner/PlannerView.tsx`, `apps/web/src/views/overview/OverviewView.tsx`):** Top 3 and the checklist are now the same list, with categories, category filters and an **Overdue** section (newest first, with dates and Move to today). Chesty counts the day's tasks. At most 3 stars per day. The task checkbox is a real checkbox.
+- **Diary entries show when they were written and edited (ADR-046, `packages/domain/src/diaryTimes.ts`, `apps/web/src/views/NotesView.tsx`).**
+
+### Fixed
+- **Top 3 showed starred tasks from every day** (5 stars under "Star up to 3"); it now shows the chosen day only.
+- **Chesty's progress bar was invisible below 100%** (it used a colour variable the themes no longer define).
+
 ### Added
 - **Automatic Daily Affirmation (ADR-045, `packages/domain/src/affirmations.ts`, `apps/web/src/components/AffirmationStickyNote.tsx`):** 112 original first-person affirmations; the sticky note on Overview and Planner shows one per day automatically, with **New one** and **Edit**. The Pin button now uses sticky-note tokens instead of hardcoded hexes. Unit tests in `tests/unit/domain/affirmationsAndWater.test.ts`.
 - **Yearly water total for Wrapped (ADR-045, `packages/domain/src/checkins.ts`, `apps/api/src/hono/routes/checkins.ts`):** new pure `waterTotals()`; the water year summary shows total glasses plus the daily average. The year view now counts the higher of check-in water and hydration-tracker cups per day.

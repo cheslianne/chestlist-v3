@@ -595,9 +595,7 @@ export const ChecklistMascot: React.FC<ChecklistMascotProps> = ({
               style={{
                 width: `${Math.min(100, Math.max(0, progress.percentage))}%`,
                 background:
-                  progress.percentage >= 100
-                    ? 'linear-gradient(90deg, #3D7950 0%, #52A36B 100%)'
-                    : 'linear-gradient(90deg, var(--color-primary) 0%, var(--color-primary-dark) 100%)',
+                  progress.percentage >= 100 ? 'var(--c-secondary-ink)' : 'var(--c-primary-btn)',
               }}
             />
           </div>

@@ -36,6 +36,7 @@ import { AttachedSongPlayer } from '../components/AttachedSongPlayer';
 import { SongSuggestionsPanel } from '../components/SongSuggestionsPanel';
 import { SongLyricPicker } from '../components/SongLyricPicker';
 import { ChecklistTab } from '../components/ChecklistTab';
+import { diaryTimesLabel } from '@chestlist/domain/diaryTimes';
 import { NotesPinGate } from '../components/NotesPinGate';
 
 function createDraftId(): string {
@@ -184,6 +185,10 @@ export const NotesView: React.FC<NotesViewProps> = ({
   const readingPromisesRef = useRef<Map<string, Promise<void>>>(new Map());
 
   const currentEditorEntryId = selectedEntryId || draftId;
+  const selectedEntryForTimes = selectedEntryId ? entries.find((e) => e.id === selectedEntryId) : undefined;
+  const selectedEntryTimes = selectedEntryForTimes
+    ? diaryTimesLabel(selectedEntryForTimes.createdAt, selectedEntryForTimes.updatedAt)
+    : null;
   const activeEntryIdRef = useRef<string>(currentEditorEntryId);
   activeEntryIdRef.current = currentEditorEntryId;
   const moodSourceRef = useRef<DiaryMoodSource>(moodSource);
@@ -1025,8 +1030,15 @@ export const NotesView: React.FC<NotesViewProps> = ({
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2 mb-1.5">
-                            <span className="text-xs font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
-                              {entry.formattedDate}
+                            <span className="min-w-0">
+                              <span className="block text-xs font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
+                                {entry.formattedDate}
+                              </span>
+                              {diaryTimesLabel(entry.createdAt, entry.updatedAt) && (
+                                <span className="block text-[12px] font-semibold text-[var(--color-muted)] tabular-numbers">
+                                  {diaryTimesLabel(entry.createdAt, entry.updatedAt)}
+                                </span>
+                              )}
                             </span>
 
                             {/* Mood & Language Pills */}
@@ -1184,8 +1196,8 @@ export const NotesView: React.FC<NotesViewProps> = ({
               {/* Editor Header: Date, Mood Tag, Location Toggle */}
               <div className="space-y-4 relative z-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60">
-                  {/* Date line input */}
-                  <div className="inline-flex items-center gap-2 shrink-0">
+                  {/* Date line input + written/edited times */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                     <Calendar className="w-4 h-4 text-[var(--c-primary-ink)] shrink-0" />
                     <input
                       type="date"
@@ -1193,6 +1205,11 @@ export const NotesView: React.FC<NotesViewProps> = ({
                       onChange={(e) => setEditorDate(e.target.value)}
                       className="w-auto max-w-[148px] text-sm font-bold text-[var(--color-text)] bg-transparent border-none outline-none focus:ring-1 focus:ring-[var(--color-primary)] rounded px-1 tabular-numbers"
                     />
+                    {selectedEntryTimes && (
+                      <span className="text-[12px] font-semibold text-[var(--color-muted)] tabular-numbers">
+                        {selectedEntryTimes}
+                      </span>
+                    )}
                   </div>
 
                   {/* Mood Tag Pill + Language Chip with picker toggle */}

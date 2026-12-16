@@ -37,7 +37,7 @@ import {
 } from '@chestlist/domain/dates';
 import { isEveningHour } from '@chestlist/domain/checkins';
 import { formatPHP } from '@chestlist/domain/money';
-import { computeChecklistProgress } from '@chestlist/domain/checklist';
+import { dayTaskProgress, splitTaskList } from '@chestlist/domain/taskList';
 import { ENERGY_PRESETS, formatSleepDuration } from '@chestlist/domain/energy';
 import { formatMinuteOfDay, PRIORITY_META } from '@chestlist/domain/planner';
 import type { EnergyCycleDashboardPayload } from '../../services/energyCycle';
@@ -94,7 +94,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   discreteMode,
   treeIconPack = 'botanical',
   financialHealth,
-  checklist,
   plannerData,
   energyData,
   habitsData,
@@ -181,15 +180,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     });
   }, [weekStart]);
 
-  const checklistProgress = useMemo(() => computeChecklistProgress(checklist), [checklist]);
+  // One task list (ADR-046): the day's tasks first (starred on top), then overdue ones.
+  const taskSplit = useMemo(
+    () => splitTaskList(plannerData?.tasks ?? [], selectedDate, getManilaDateString()),
+    [plannerData, selectedDate]
+  );
+  const checklistProgress = useMemo(() => dayTaskProgress(taskSplit.day), [taskSplit]);
 
-  const topTasks = useMemo(() => {
-    const all = plannerData?.tasks ?? [];
-    const open = all.filter((t) => t.status !== 'done');
-    const flagged = open.filter((t) => t.isTopThree);
-    const rest = open.filter((t) => !t.isTopThree);
-    return [...flagged, ...rest].slice(0, 5);
-  }, [plannerData]);
+  const topTasks = useMemo(
+    () => [...taskSplit.day.filter((t) => t.status !== 'done'), ...taskSplit.overdue].slice(0, 5),
+    [taskSplit]
+  );
   // A badge every task shares tells nothing apart, so only show badges that differ.
   const showTopThreeBadge = topTasks.some((t) => t.isTopThree) && topTasks.some((t) => !t.isTopThree);
   const showPriorityBadge = new Set(topTasks.map((t) => t.priority)).size > 1;
@@ -536,10 +537,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
-                  onClick={() => onOpenSpace('keepsakes', 'diary')}
+                  onClick={() => onOpenSpace('planner', 'today')}
                   className="font-extrabold text-[var(--c-tertiary)] hover:underline cursor-pointer"
                 >
-                  Checklist
+                  Today&rsquo;s tasks
                 </button>
                 <span className="font-extrabold tabular-numbers text-[var(--c-secondary-ink)]">
                   {checklistProgress.total > 0
@@ -550,7 +551,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <StitchProgressTrack
                 value={checklistProgress.percentage}
                 tone="secondary"
-                label="Daily checklist completion"
+                label="Today's tasks completion"
               />
               <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 {checklistProgress.mascotCaption}

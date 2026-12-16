@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Star,
   CheckCircle2,
   Circle,
   Clock,
@@ -29,7 +28,17 @@ import {
 } from '../../components/ui';
 import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { BibleVerseCard } from '../../components/BibleVerseCard';
-import { ChecklistTab } from '../../components/ChecklistTab';
+import { ChecklistMascot } from '../../components/ChecklistMascot';
+import { TaskRow, type TaskPatch } from '../../components/TaskRow';
+import {
+  TASK_CATEGORIES,
+  canStarTask,
+  dayTaskProgress,
+  overdueLabel,
+  splitTaskList,
+  taskDay,
+} from '@chestlist/domain/taskList';
+import type { PlannerTask } from '@chestlist/domain/types';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@chestlist/domain/dates';
 import { formatPHP } from '@chestlist/domain/money';
@@ -166,7 +175,6 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   showFinanceOnCalendar,
   onToggleFinanceOnCalendar,
   data,
-  checklistItems,
   debts,
   savingsGoals,
   habitsYear,
@@ -182,7 +190,6 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   compassData,
   onRefreshCompass,
   onRefreshPlanner,
-  onRefreshChecklist,
   onJumpToFinances,
   showToast,
 }) => {
@@ -192,14 +199,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [taskTopThree, setTaskTopThree] = useState(true);
   const [taskEstimate, setTaskEstimate] = useState('30');
   const [taskProjectId, setTaskProjectId] = useState<string>('');
+  const [taskCategory, setTaskCategory] = useState<string>('General');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [addingTask, setAddingTask] = useState(false);
-
-  // Inline Edit Task state
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [editTaskTitle, setEditTaskTitle] = useState('');
-  const [editTaskPriority, setEditTaskPriority] = useState<TaskPriority>('high');
-  const [editTaskEstimate, setEditTaskEstimate] = useState('30');
-  const [savingTaskEdit, setSavingTaskEdit] = useState(false);
 
   // Add Time Block form state
   const [blockTitle, setBlockTitle] = useState('');
@@ -372,12 +374,21 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     e.preventDefault();
     const trimmed = taskTitle.trim();
     if (!trimmed || addingTask) return;
+    const star =
+      taskTopThree &&
+      canStarTask(data?.tasks ?? [], {
+        id: '',
+        isTopThree: false,
+        scheduledDate: selectedDate,
+        dueDate: selectedDate,
+      });
     setAddingTask(true);
     try {
       await createPlannerTask({
         title: trimmed,
+        category: taskCategory,
         priority: taskPriority,
-        isTopThree: taskTopThree,
+        isTopThree: star,
         scheduledDate: selectedDate,
         dueDate: selectedDate,
         estimatedMinutes: Number(taskEstimate) || 30,
@@ -385,7 +396,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       });
       setTaskTitle('');
       await onRefreshPlanner();
-      showToast?.('Task added to your plan.');
+      showToast?.(
+        taskTopThree && !star
+          ? 'Task added. You already have 3 in your Top 3, so it wasn’t starred.'
+          : 'Task added to your plan.'
+      );
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not add task.');
     } finally {
@@ -404,56 +419,44 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     }
   };
 
-  const handleToggleTopThree = async (id: string, current: boolean) => {
+  const handleToggleStar = async (task: PlannerTask) => {
+    if (!canStarTask(data?.tasks ?? [], task)) {
+      showToast?.('You already have 3 in your Top 3. Unstar one first.');
+      return;
+    }
     try {
-      await updatePlannerTask(id, { isTopThree: !current });
+      await updatePlannerTask(task.id, { isTopThree: !task.isTopThree });
       await onRefreshPlanner();
     } catch {
-      showToast?.('Could not update priority flag.');
+      showToast?.('Could not update your Top 3.');
+    }
+  };
+
+  const handleUpdateTask = async (task: PlannerTask, patch: TaskPatch): Promise<boolean> => {
+    // Moving a starred task onto a day that already has 3 stars unstars it.
+    const movedDay = patch.scheduledDate !== undefined && patch.scheduledDate !== taskDay(task);
+    const keepStar =
+      !task.isTopThree ||
+      !movedDay ||
+      canStarTask(data?.tasks ?? [], { ...task, isTopThree: false, ...patch });
+    try {
+      await updatePlannerTask(task.id, keepStar ? patch : { ...patch, isTopThree: false });
+      await onRefreshPlanner();
+      showToast?.(keepStar ? 'Task updated.' : 'Task updated. That day already has 3 stars, so it was unstarred.');
+      return true;
+    } catch {
+      showToast?.('Could not update task.');
+      return false;
     }
   };
 
   const handleDeleteTask = async (id: string) => {
     try {
       await deletePlannerTask(id);
-      if (editingTaskId === id) setEditingTaskId(null);
       await onRefreshPlanner();
       showToast?.('Task removed.');
     } catch {
       showToast?.('Could not remove task.');
-    }
-  };
-
-  const startEditTask = (task: {
-    id: string;
-    title: string;
-    priority: TaskPriority;
-    estimatedMinutes?: number | null;
-  }) => {
-    setEditingTaskId(task.id);
-    setEditTaskTitle(task.title);
-    setEditTaskPriority(task.priority);
-    setEditTaskEstimate(String(task.estimatedMinutes ?? 30));
-  };
-
-  const handleSaveTaskEdit = async (e: React.FormEvent, id: string) => {
-    e.preventDefault();
-    const trimmed = editTaskTitle.trim();
-    if (!trimmed || savingTaskEdit) return;
-    setSavingTaskEdit(true);
-    try {
-      await updatePlannerTask(id, {
-        title: trimmed,
-        priority: editTaskPriority,
-        estimatedMinutes: Math.max(5, Math.min(360, Number(editTaskEstimate) || 30)),
-      });
-      setEditingTaskId(null);
-      await onRefreshPlanner();
-      showToast?.('Task updated.');
-    } catch {
-      showToast?.('Could not update task.');
-    } finally {
-      setSavingTaskEdit(false);
     }
   };
 
@@ -586,12 +589,24 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     }
   };
 
-  const todayTasks = useMemo(() => {
-    const all = data?.tasks ?? [];
-    return all.filter(
-      (t) => t.scheduledDate === selectedDate || t.isTopThree
-    );
-  }, [data?.tasks, selectedDate]);
+  const realToday = getManilaDateString();
+  const { day: todayTasks, overdue: overdueTasks } = useMemo(
+    () => splitTaskList(data?.tasks ?? [], selectedDate, realToday),
+    [data?.tasks, selectedDate, realToday]
+  );
+  const dayProgress = useMemo(() => dayTaskProgress(todayTasks), [todayTasks]);
+  const categoryOptions = useMemo(() => {
+    const extra = todayTasks.map((t) => t.category).filter((c) => c && !(TASK_CATEGORIES as readonly string[]).includes(c));
+    return ['All', ...TASK_CATEGORIES, ...new Set(extra)];
+  }, [todayTasks]);
+  const shownTasks =
+    categoryFilter === 'All' ? todayTasks : todayTasks.filter((t) => t.category === categoryFilter);
+  const taskRowHandlers = {
+    onToggleDone: (t: PlannerTask) => void handleToggleTask(t.id, t.status),
+    onToggleStar: (t: PlannerTask) => void handleToggleStar(t),
+    onSave: handleUpdateTask,
+    onDelete: (t: PlannerTask) => void handleDeleteTask(t.id),
+  };
 
   const queueTasks = data?.queues?.[activeQueue] ?? [];
 
@@ -666,7 +681,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               <StitchCard className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                    Top 3 Priorities &amp; Scheduled Tasks
+                    Tasks &amp; Top 3
                   </h2>
                   <span className="text-[12px] font-bold text-[var(--c-primary-ink)]">
                     Star up to 3 essentials
@@ -679,7 +694,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       type="text"
                       value={taskTitle}
                       onChange={(e) => setTaskTitle(e.target.value)}
-                      placeholder="What matters most today?"
+                      placeholder="What do you need to do?"
                       aria-label="New task title"
                       className="flex-1 chest-input px-3.5 py-2.5 text-xs"
                     />
@@ -699,6 +714,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <option value="high">High Priority</option>
                       <option value="medium">Medium</option>
                       <option value="low">Low / Anytime</option>
+                    </select>
+                    <select
+                      aria-label="Task category"
+                      value={taskCategory}
+                      onChange={(e) => setTaskCategory(e.target.value)}
+                      className="chest-input px-2.5 py-1.5 text-xs"
+                    >
+                      {TASK_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
                     </select>
                     <input
                       type="number"
@@ -739,161 +766,75 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   </div>
                 </form>
 
-                {todayTasks.length === 0 ? (
-                  <p className="text-xs font-semibold text-[var(--c-muted)] py-3 text-center">
-                    No tasks planned for {selectedDate} yet. Add your Top 3 above!
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {todayTasks.map((task) => {
-                      const pMeta = PRIORITY_META[task.priority];
-                      const isEditing = editingTaskId === task.id;
-                      if (isEditing) {
-                        return (
-                          <li
-                            key={task.id}
-                            className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-primary-btn)] p-3"
-                          >
-                            <form
-                              onSubmit={(e) => void handleSaveTaskEdit(e, task.id)}
-                              className="space-y-2"
-                            >
-                              <input
-                                type="text"
-                                autoFocus
-                                value={editTaskTitle}
-                                onChange={(e) => setEditTaskTitle(e.target.value)}
-                                aria-label="Edit task title"
-                                className="w-full chest-input px-3 py-2 text-xs font-bold"
-                              />
-                              <div className="flex flex-wrap items-center gap-2">
-                                <select
-                                  aria-label="Edit task priority"
-                                  value={editTaskPriority}
-                                  onChange={(e) => setEditTaskPriority(e.target.value as TaskPriority)}
-                                  className="chest-input px-2.5 py-1.5 text-xs"
-                                >
-                                  <option value="very_high">Very High</option>
-                                  <option value="high">High Priority</option>
-                                  <option value="medium">Medium</option>
-                                  <option value="low">Low / Anytime</option>
-                                </select>
-                                <input
-                                  type="number"
-                                  min={5}
-                                  max={360}
-                                  value={editTaskEstimate}
-                                  onChange={(e) => setEditTaskEstimate(e.target.value)}
-                                  aria-label="Edit estimated minutes"
-                                  className="w-20 chest-input px-2.5 py-1.5 text-xs tabular-numbers"
-                                />
-                                <span className="text-[12px] font-bold text-[var(--c-muted)]">min</span>
-                                <div className="flex items-center gap-1.5 ml-auto">
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingTaskId(null)}
-                                    className="px-2.5 py-1.5 rounded-[9px] text-xs font-bold text-[var(--c-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
-                                  <StitchButton
-                                    type="submit"
-                                    size="sm"
-                                    disabled={savingTaskEdit || !editTaskTitle.trim()}
-                                  >
-                                    <Check className="w-3.5 h-3.5" />
-                                    <span>{savingTaskEdit ? 'Saving...' : 'Save'}</span>
-                                  </StitchButton>
-                                </div>
-                              </div>
-                            </form>
-                          </li>
-                        );
-                      }
-
+                {todayTasks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter tasks by category">
+                    {categoryOptions.map((c) => {
+                      const count = c === 'All' ? todayTasks.length : todayTasks.filter((t) => t.category === c).length;
                       return (
-                        <li
-                          key={task.id}
-                          className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setCategoryFilter(c)}
+                          aria-pressed={categoryFilter === c}
+                          className={cn(
+                            'min-h-8 px-3 py-1 rounded-full text-[12px] font-extrabold border cursor-pointer transition-colors',
+                            categoryFilter === c
+                              ? 'bg-[var(--c-tertiary)] text-[var(--c-card-pure)] border-[var(--c-tertiary)]'
+                              : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border)] hover:bg-[var(--c-soft)]'
+                          )}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleTask(task.id, task.status)}
-                              aria-label={task.status === 'done' ? 'Mark undone' : 'Mark done'}
-                              className="cursor-pointer shrink-0"
-                            >
-                              {task.status === 'done' ? (
-                                <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary-ink)]" />
-                              ) : (
-                                <Circle className="w-4 h-4 text-[var(--c-muted)] hover:text-[var(--c-primary-ink)]" />
-                              )}
-                            </button>
-                            <div className="min-w-0">
-                              <p
-                                className={cn(
-                                  'text-xs font-extrabold truncate',
-                                  task.status === 'done'
-                                    ? 'line-through text-[var(--c-muted)]'
-                                    : 'text-[var(--c-tertiary)]'
-                                )}
-                              >
-                                {task.title}
-                              </p>
-                              <div className="flex items-center gap-1.5 mt-0.5">
-                                <span
-                                  className="text-[12px] font-extrabold px-2 py-0.5 rounded-full"
-                                  style={{ backgroundColor: pMeta.softBg, color: pMeta.inkColor }}
-                                >
-                                  {pMeta.shortLabel}
-                                </span>
-                                {task.estimatedMinutes && (
-                                  <span className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
-                                    {task.estimatedMinutes}m
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleTopThree(task.id, task.isTopThree)}
-                              aria-label="Toggle Top 3"
-                              title="Toggle Top 3"
-                              className={cn(
-                                'p-1.5 rounded-[8px] cursor-pointer transition-colors',
-                                task.isTopThree
-                                  ? 'text-[var(--c-primary-ink)] bg-[var(--c-primary-soft)]'
-                                  : 'text-[var(--c-muted)] hover:bg-[var(--c-soft)]'
-                              )}
-                            >
-                              <Star className="w-3.5 h-3.5" fill={task.isTopThree ? 'currentColor' : 'none'} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startEditTask(task)}
-                              aria-label="Edit task"
-                              title="Edit task"
-                              className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-primary-ink)] hover:bg-[var(--c-primary-soft)]/60 cursor-pointer transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteTask(task.id)}
-                              aria-label="Delete task"
-                              title="Delete task"
-                              className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </li>
+                          {c} ({count})
+                        </button>
                       );
                     })}
+                  </div>
+                )}
+
+                {todayTasks.length === 0 ? (
+                  <p className="text-xs font-semibold text-[var(--c-muted)] py-3 text-center">
+                    No tasks for {selectedDate} yet. Add one above and star up to 3.
+                  </p>
+                ) : shownTasks.length === 0 ? (
+                  <p className="text-xs font-semibold text-[var(--c-muted)] py-3 text-center">
+                    No {categoryFilter} tasks on this day.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('All')}
+                      className="underline font-extrabold text-[var(--c-primary-ink)] cursor-pointer"
+                    >
+                      Show all
+                    </button>
+                  </p>
+                ) : (
+                  <ul className="space-y-2" aria-label={`Tasks for ${selectedDate}`}>
+                    {shownTasks.map((task) => (
+                      <TaskRow key={`${task.id}-${task.status}-${task.isTopThree}`} task={task} {...taskRowHandlers} />
+                    ))}
                   </ul>
+                )}
+
+                {overdueTasks.length > 0 && (
+                  <section aria-labelledby="overdue-tasks-title" className="pt-3 border-t border-[var(--c-border)] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h3 id="overdue-tasks-title" className="text-sm font-extrabold text-[var(--c-tertiary)]">
+                        Overdue
+                      </h3>
+                      <span className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
+                        {overdueTasks.length} not done yet
+                      </span>
+                    </div>
+                    <ul className="space-y-2">
+                      {overdueTasks.map((task) => (
+                        <TaskRow
+                          key={`${task.id}-${task.status}-${task.isTopThree}`}
+                          task={task}
+                          {...taskRowHandlers}
+                          overdueText={overdueLabel(taskDay(task) ?? realToday, realToday)}
+                          onMoveToToday={(t) => void handleUpdateTask(t, { scheduledDate: realToday, dueDate: realToday })}
+                        />
+                      ))}
+                    </ul>
+                  </section>
                 )}
               </StitchCard>
 
@@ -1277,23 +1218,20 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             </div>
           </div>
 
-          {/* Unlocked Daily Checklist & 5-State Companion */}
+          {/* Chesty: progress on the day's tasks (ADR-046) */}
           <StitchCard className="space-y-3">
-            <div className="flex items-center justify-between border-b border-[var(--c-border)] pb-2.5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--c-border)] pb-2.5">
               <div>
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                  Unlocked Checklist &amp; Daily Companion
-                </h2>
+                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Daily Companion</h2>
                 <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                  Your quick-tick checklist &amp; 5-state companion — always unlocked without a Diary PIN
+                  Chesty cheers you on as you finish the day&rsquo;s tasks
                 </p>
               </div>
+              <span className="shrink-0 whitespace-nowrap text-[12px] font-extrabold text-[var(--c-muted)] tabular-numbers">
+                State {dayProgress.mascotState} of 5
+              </span>
             </div>
-            <ChecklistTab
-              items={checklistItems}
-              onRefresh={onRefreshChecklist}
-              showToast={showToast}
-            />
+            <ChecklistMascot progress={dayProgress} size="lg" showProgressBar={true} />
           </StitchCard>
         </div>
       )}
