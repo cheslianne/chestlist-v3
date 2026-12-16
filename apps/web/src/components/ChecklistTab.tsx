@@ -222,7 +222,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
           text: 'Due today',
           isOverdue: false,
           isDueToday: true,
-          badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+          badgeClass: 'bg-[var(--c-warning-soft)] text-[var(--color-warning)] border-[var(--c-border)]',
         };
       }
 
@@ -243,21 +243,21 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
           text: daysPast === 1 ? `Overdue by 1 day (${formattedDate})` : `Overdue by ${daysPast} days (${formattedDate})`,
           isOverdue: true,
           isDueToday: false,
-          badgeClass: 'bg-rose-50 text-[#A84255] border-rose-200',
+          badgeClass: 'bg-[var(--c-alert-soft)] text-[var(--c-alert)] border-[var(--c-border)]',
         };
       } else if (diffDays === 1) {
         return {
           text: 'Due tomorrow',
           isOverdue: false,
           isDueToday: false,
-          badgeClass: 'bg-blue-50 text-blue-800 border-blue-200',
+          badgeClass: 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)] border-[var(--c-border)]',
         };
       } else {
         return {
           text: `Due ${formattedDate}`,
           isOverdue: false,
           isDueToday: false,
-          badgeClass: 'bg-slate-50 text-[var(--color-muted)] border-slate-200',
+          badgeClass: 'bg-[var(--c-soft)] text-[var(--c-muted)] border-[var(--c-border)]',
         };
       }
     } catch {
@@ -265,7 +265,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
         text: dueDateStr,
         isOverdue: false,
         isDueToday: false,
-        badgeClass: 'bg-slate-50 text-[var(--color-muted)] border-slate-200',
+        badgeClass: 'bg-[var(--c-soft)] text-[var(--c-muted)] border-[var(--c-border)]',
       };
     }
   };
@@ -286,7 +286,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
       {actionError && (
         <div
           role="alert"
-          className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+          className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -313,7 +313,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
           {/* 1. Add Task Form */}
           <div className="chest-card p-5 md:p-6 shadow-xs border border-[var(--color-border)]">
             <h3 className="text-sm font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans'] mb-4 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[var(--color-primary)]" />
+              <Plus className="w-4 h-4 text-[var(--c-primary-ink)]" />
               <span>Add New Task</span>
             </h3>
 
@@ -341,7 +341,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                 {formError && (
                   <p
                     id="checklist-form-error"
-                    className="mt-1.5 text-xs text-[#A84255] font-semibold flex items-center gap-1.5"
+                    className="mt-1.5 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1.5"
                     role="alert"
                   >
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -451,7 +451,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                     }`}
                   >
                     <span>{cat}</span>
-                    <span className="ml-1.5 opacity-75 tabular-numbers font-medium text-[12px]">
+                    <span className="ml-1.5 tabular-numbers font-medium text-[12px]">
                       ({count})
                     </span>
                   </button>
@@ -505,8 +505,8 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                         onClick={() => handleToggle(item.id)}
                         className="mt-0.5 min-w-[28px] min-h-[28px] w-7 h-7 rounded-[8px] border flex items-center justify-center cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-1"
                         style={{
-                          backgroundColor: isDone ? 'var(--color-primary)' : '#FFFFFF',
-                          borderColor: isDone ? 'var(--color-primary)' : '#CBD5E1',
+                          backgroundColor: isDone ? 'var(--color-primary)' : 'var(--c-card-pure)',
+                          borderColor: isDone ? 'var(--color-primary)' : 'var(--c-border-strong)',
                         }}
                         aria-label={`Mark task ${item.title} as ${isDone ? 'incomplete' : 'done'}`}
                       >
@@ -532,16 +532,13 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                         </p>
 
                         <div className="flex items-center gap-2 flex-wrap text-xs">
-                          {/* Category Chip (School Activity: #C9B8EA with dark text #3A2E33) */}
+                          {/* Category Chip: theme tokens so it stays AA in every theme and Warm Dark */}
                           <span
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold border"
-                            style={{
-                              backgroundColor:
-                                item.category === 'School Activity' ? '#C9B8EA' : '#EFECE6',
-                              color: '#3A2E33',
-                              borderColor:
-                                item.category === 'School Activity' ? '#B8A4DC' : '#DDD8CE',
-                            }}
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold border border-[var(--c-border)] ${
+                              item.category === 'School Activity'
+                                ? 'bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]'
+                                : 'bg-[var(--c-soft)] text-[var(--c-tertiary)]'
+                            }`}
                           >
                             {item.category}
                           </span>
@@ -552,7 +549,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold border ${dueInfo.badgeClass}`}
                             >
                               {dueInfo.isOverdue ? (
-                                <AlertCircle className="w-3 h-3 text-[#A84255]" />
+                                <AlertCircle className="w-3 h-3 text-[var(--c-alert)]" />
                               ) : (
                                 <Clock className="w-3 h-3 opacity-70" />
                               )}
@@ -571,10 +568,10 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                         onClick={(e) => handleCycleStatus(item.id, e)}
                         className={`min-h-[32px] px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
                           item.status === 'Done'
-                            ? 'bg-[#D9F3E5] text-[#166534] border-[#BBF7D0] hover:bg-[#cbf0dc]'
+                            ? 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)] border-[var(--c-border)] hover:brightness-95'
                             : item.status === 'In progress'
-                            ? 'bg-[#FEF3CF] text-[#92400E] border-[#FDE68A] hover:bg-[#fdeea9]'
-                            : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
+                            ? 'bg-[var(--c-warning-soft)] text-[var(--color-warning)] border-[var(--c-border)] hover:brightness-95'
+                            : 'bg-[var(--c-soft)] text-[var(--c-tertiary)] border-[var(--c-border-strong)] hover:brightness-95'
                         }`}
                         title="Click to cycle status: Not started → In progress → Done"
                         aria-label={`Current status: ${item.status}. Click to change.`}
@@ -606,7 +603,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                       <button
                         type="button"
                         onClick={() => setDeletingItem(item)}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#A84255]"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--c-alert)] hover:bg-rose-50 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#A84255]"
                         aria-label={`Delete task ${item.title}`}
                         title="Delete task"
                       >
@@ -626,7 +623,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
             {/* Header Badge */}
             <div className="w-full flex items-center justify-between pb-3 border-b border-[var(--color-border)] mb-2">
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
+                <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
                   Progress Mascot
                 </span>
@@ -684,7 +681,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                   className="chest-input w-full text-sm py-2 px-3"
                 />
                 {editError && (
-                  <div className="mt-1.5 text-xs text-[#A84255] font-semibold flex items-center justify-between gap-2" role="alert">
+                  <div className="mt-1.5 text-xs text-[var(--c-alert)] font-semibold flex items-center justify-between gap-2" role="alert">
                     <div className="flex items-center gap-1">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{editError}</span>
@@ -776,7 +773,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
           aria-labelledby="delete-modal-title"
         >
           <div className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-6 shadow-xl text-center space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[#A84255] mx-auto">
+            <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[var(--c-alert)] mx-auto">
               <Trash2 className="w-6 h-6" />
             </div>
 

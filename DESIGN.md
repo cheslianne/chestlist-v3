@@ -22,8 +22,10 @@ Themes apply via `[data-theme="<slug>"]` on `<html>`; Warm Dark Mode adds `[data
 | `--c-soft` | `#ECE2DC` | `#EAE1DF` | `#E5EEDD` | `#EDE4DF` | `#F2E4E8` | Recessed rows, progress tracks, pills |
 | `--c-primary` | `#B85D43` | `#4A322D` | `#6D8C54` | `#C26D1F` | `#C45B76` | Large fills, bars, medallions, swatches |
 | `--c-primary-btn` | `#A54E35` | `#4A322D` | `#526E3C` | `#A15714` | `#A8445E` | WCAG AA (`>= 4.5:1`) white-on-primary button & small accent ink |
+| `--c-primary-ink` | `= --c-primary-hover` | `= --c-primary-hover` | `= --c-primary-hover` | `= --c-primary-hover` | `= --c-primary-hover` | **Small accent text & links** (AA on canvas, card, soft, primary-soft) |
 | `--c-primary-soft` | `#F3DFD8` | `#ECE2E0` | `#E3EED8` | `#F6E5D6` | `#F4DFE5` | Soft primary tint surfaces |
 | `--c-secondary` | `#2C5E5A` | `#9E6363` | `#B1583D` | `#2B3A67` | `#4A6B53` | Positive/financial/sync contrasting accent |
+| `--c-secondary-ink` | `= --c-secondary` | `#874F4F` | `#974830` | `= --c-secondary` | `= --c-secondary` | **Small positive/financial text** (AA on soft & secondary-soft) |
 | `--c-secondary-soft` | `#DFECEA` | `#F4E3E3` | `#F6E2DB` | `#E1E5F2` | `#E3EDE6` | Calm tinted secondary pills/cards |
 | `--c-tertiary` | `#2B211E` | `#283C37` | `#2A3B1E` | `#2C221B` | `#332229` | Primary headings, body text & Inverted button fill |
 | `--c-muted` | `#6C5D57` | `#6B5B57` | `#5B6B4F` | `#6C5D52` | `#6E5962` | Secondary labels & metadata |
@@ -44,7 +46,7 @@ Themes apply via `[data-theme="<slug>"]` on `<html>`; Warm Dark Mode adds `[data
 | `--c-muted` | `#BFAEA6` | `#BFB0AC` | `#B2C2A8` | `#C4B5A7` | `#C4B0B9` |
 | `--c-alert` | `#EE7E70` | `#EE8080` | `#EE8477` | `#F08074` | `#F08290` |
 
-*Component Rule:* Always reference `var(--c-*)` semantic variables (`--c-on-secondary` and `--c-on-tertiary` for foreground ink on filled buttons/medallions). Never write raw hexes or `bg-white` / `text-slate-*` utilities in components.
+*Component Rule:* Always reference `var(--c-*)` semantic variables (`--c-on-secondary` and `--c-on-tertiary` for foreground ink on filled buttons/medallions). For accent **text** use `--c-primary-ink` / `--c-secondary-ink`, never `--c-primary` or `--c-primary-btn` (Warm Dark: `--c-primary-ink = --c-primary`, `--c-secondary-ink = --c-secondary`, except pistachio `#E8967A`). White text on a user-picked colour goes through `inkSafeFill()` from `@chestlist/domain/colorContrast`. Never write raw hexes or `bg-white` / `text-slate-*` utilities in components.
 
 ## 3. Typography (`@fontsource/poppins`)
 

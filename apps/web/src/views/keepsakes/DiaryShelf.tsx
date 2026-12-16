@@ -53,7 +53,7 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
             id="diary-shelf-heading"
             className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5"
           >
-            <BookOpen className="w-4 h-4 text-[var(--c-primary)]" aria-hidden="true" />
+            <BookOpen className="w-4 h-4 text-[var(--c-primary-ink)]" aria-hidden="true" />
             {year} diary shelf
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">

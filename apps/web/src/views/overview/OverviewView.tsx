@@ -56,6 +56,7 @@ import { DailyCheckinCard } from './DailyCheckinCard';
 import { NewYearCard } from './NewYearCard';
 import { cn } from '../../lib/cn';
 import { isHabitDueOn } from '@chestlist/domain/habits';
+import { inkSafeFill } from '@chestlist/domain/colorContrast';
 
 interface OverviewViewProps {
   userName?: string;
@@ -236,7 +237,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
             {selectedDate} · {isSunday ? 'Sunday Reset Day' : 'Daily Overview'}
           </p>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight mt-1">
@@ -336,7 +337,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <span
                   className={cn(
                     'text-[12px] font-extrabold uppercase tracking-wider',
-                    isSelected ? 'text-white/85' : 'text-[var(--c-muted)]'
+                    isSelected ? 'text-white' : 'text-[var(--c-muted)]'
                   )}
                 >
                   {day.label}
@@ -359,7 +360,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         'max-sm:sr-only text-[12px] font-extrabold uppercase mt-0.5 px-1.5 rounded-full',
                         isSelected
                           ? 'bg-white/20 text-white'
-                          : 'bg-[var(--c-card-pure)] text-[var(--c-primary)]'
+                          : 'bg-[var(--c-card-pure)] text-[var(--c-primary-ink)]'
                       )}
                     >
                       Reset
@@ -376,7 +377,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               id="sunday-reset-button"
               type="button"
               onClick={() => setIsSundayModalOpen(true)}
-              className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer min-h-9 px-1"
+              className="text-xs font-extrabold text-[var(--c-primary-ink)] inline-flex items-center gap-1 hover:underline cursor-pointer min-h-9 px-1"
             >
               <CalendarCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{plannerData?.sundayResetCompleted ? 'View weekly reset' : 'Weekly reset'}</span>
@@ -439,7 +440,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpace('planner', 'today')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                className="text-xs font-extrabold text-[var(--c-primary-ink)] inline-flex items-center gap-1 hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>
                   <span className="max-sm:hidden">Open </span>Planner
@@ -493,9 +494,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
                       >
                         {task.status === 'done' ? (
-                          <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary)] shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary-ink)] shrink-0" />
                         ) : (
-                          <Circle className="w-4 h-4 text-[var(--c-muted)] group-hover:text-[var(--c-primary)] shrink-0" />
+                          <Circle className="w-4 h-4 text-[var(--c-muted)] group-hover:text-[var(--c-primary-ink)] shrink-0" />
                         )}
                         <span
                           className={cn(
@@ -511,7 +512,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         {showTopThreeBadge && task.isTopThree && (
-                          <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
+                          <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]">
                             Top 3
                           </span>
                         )}
@@ -540,7 +541,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 >
                   Checklist
                 </button>
-                <span className="font-extrabold tabular-numbers text-[var(--c-secondary)]">
+                <span className="font-extrabold tabular-numbers text-[var(--c-secondary-ink)]">
                   {checklistProgress.total > 0
                     ? `${checklistProgress.completed} of ${checklistProgress.total} done`
                     : 'Empty'}
@@ -561,7 +562,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <StitchCard className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[var(--c-primary)]" />
+                <Clock className="w-4 h-4 text-[var(--c-primary-ink)]" />
                 <h2 className="text-sm font-extrabold text-[var(--c-tertiary)]">
                   Today’s Time Blocks
                 </h2>
@@ -569,7 +570,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpace('planner', 'today')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] hover:underline cursor-pointer"
+                className="text-xs font-extrabold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
               >
                 Edit schedule
               </button>
@@ -625,7 +626,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   pack={treeIconPack}
                 />
                 <div>
-                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-secondary)]">
+                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-secondary-ink)]">
                     Today’s Habit Tree · Stage {habitsData?.analytics.todayTree.stage ?? 1}/5
                   </span>
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
@@ -640,7 +641,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpace('planner', 'habits')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer shrink-0"
+                className="text-xs font-extrabold text-[var(--c-primary-ink)] inline-flex items-center gap-1 hover:underline cursor-pointer shrink-0"
               >
                 <span>Habit Forest</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -684,7 +685,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             ? 'text-white border-transparent shadow-xs'
                             : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border-strong)] hover:bg-[var(--c-soft)]'
                         )}
-                        style={done ? { backgroundColor: h.color } : undefined}
+                        style={done ? { backgroundColor: inkSafeFill(h.color) } : undefined}
                       >
                         <span
                           className={cn(
@@ -723,7 +724,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpace('finances', 'budget')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+                className="text-xs font-extrabold text-[var(--c-primary-ink)] inline-flex items-center gap-1 hover:underline cursor-pointer"
               >
                 <span>Finances</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -763,7 +764,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                   Alkansya Saved
                 </span>
-                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary-ink)] mt-1">
                   {formatPHP(financialHealth.totalSavedCentavos, { discrete: discreteMode })}
                 </p>
               </div>
@@ -840,7 +841,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
-                className="text-xs font-extrabold text-[var(--c-primary-btn)] inline-flex items-center gap-1 hover:underline cursor-pointer"
+                className="text-xs font-extrabold text-[var(--c-primary-ink)] inline-flex items-center gap-1 hover:underline cursor-pointer"
               >
                 <span>Open</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -886,7 +887,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
                 <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
-                  <Moon className="w-3 h-3 text-[var(--c-primary)]" />
+                  <Moon className="w-3 h-3 text-[var(--c-primary-ink)]" />
                   Sleep
                 </span>
                 <p className="text-base font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
@@ -901,7 +902,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
                   Gentle Focus Budget
                 </span>
-                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary)] mt-1">
+                <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary-ink)] mt-1">
                   {formatSleepDuration(energyData?.recommendedCapacityMinutes ?? 180)}
                 </p>
                 <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -911,7 +912,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
 
             {discreteMode && (
-              <p className="text-[12px] font-semibold text-[var(--c-secondary)] flex items-center gap-1.5">
+              <p className="text-[12px] font-semibold text-[var(--c-secondary-ink)] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>Discrete Mode is active — balances &amp; cycle labels stay subtle.</span>
               </p>
@@ -940,10 +941,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
                       Stage {companionData.stageInfo.stage}/5 · {companionData.stageInfo.name}
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] text-[12px] font-extrabold tabular-numbers">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)] text-[12px] font-extrabold tabular-numbers">
                       <Star className="w-3 h-3 fill-current" />
                       <span>{companionData.starsBalance}</span>
                     </span>
@@ -952,7 +953,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     {companionData.companion.name}
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+                    <Flame className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0" />
                     <span>
                       {companionData.companion.currentStreak}-day calm streak
                       {companionData.companion.bestStreak > companionData.companion.currentStreak
@@ -981,7 +982,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-2">
                 {companionData.checkedInToday ? (
-                  <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-[12px] bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] py-2 px-3 text-xs font-extrabold">
+                  <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-[12px] bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)] py-2 px-3 text-xs font-extrabold">
                     <Check className="w-3.5 h-3.5" strokeWidth={2.8} />
                     <span>Checked in today</span>
                   </div>

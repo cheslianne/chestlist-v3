@@ -777,7 +777,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
               className="flex items-center gap-1.5 px-4 py-2 rounded-[11px] bg-[var(--c-card-pure)] border-[1.5px] border-[var(--c-border-strong)] text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] text-xs font-bold shadow-xs transition-colors cursor-pointer"
               title="Lock your diary"
             >
-              <Lock className="w-3.5 h-3.5 text-[var(--c-primary-btn)]" />
+              <Lock className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
               <span>Lock Diary</span>
             </button>
           )}
@@ -950,7 +950,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-[var(--color-primary)] group-hover:translate-x-1 transition-transform">
+              <span className="text-xs font-semibold text-[var(--c-primary-ink)] group-hover:translate-x-1 transition-transform">
                 →
               </span>
             </div>
@@ -1060,13 +1060,13 @@ export const NotesView: React.FC<NotesViewProps> = ({
                             <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                               {entry.location && (
                                 <span className="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded text-[12px] text-[var(--color-muted)] border border-slate-200">
-                                  <MapPin className="w-2.5 h-2.5 text-[var(--color-primary)]" />
+                                  <MapPin className="w-2.5 h-2.5 text-[var(--c-primary-ink)]" />
                                   <span>{entry.location}</span>
                                 </span>
                               )}
                               {entry.attachedSong && (
                                 <span
-                                  className="flex items-center gap-1 bg-[var(--color-container)]/70 text-[var(--color-primary)] px-1.5 py-0.5 rounded-full text-[12px] font-semibold border border-[var(--color-border)]"
+                                  className="flex items-center gap-1 bg-[var(--color-container)]/70 text-[var(--c-primary-ink)] px-1.5 py-0.5 rounded-full text-[12px] font-semibold border border-[var(--color-border)]"
                                   title={`Attached song: ${entry.attachedSong.title} by ${entry.attachedSong.artist}`}
                                 >
                                   <Disc3 className="w-3 h-3 spin-vinyl shrink-0" />
@@ -1095,7 +1095,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                                   e.stopPropagation();
                                   handleSelectEntry(entry);
                                 }}
-                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-container)]/50 transition-colors cursor-pointer"
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--c-primary-ink)] hover:bg-[var(--color-container)]/50 transition-colors cursor-pointer"
                                 aria-label="Edit entry"
                                 title="Edit entry"
                               >
@@ -1107,7 +1107,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                                   e.stopPropagation();
                                   setDeletingEntryId(entry.id);
                                 }}
-                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer"
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--c-alert)] hover:bg-rose-50 transition-colors cursor-pointer"
                                 aria-label="Delete entry"
                                 title="Delete entry"
                               >
@@ -1161,7 +1161,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         e.stopPropagation();
                         rotateSticker(sticker.id, 5);
                       }}
-                      className="p-0.5 hover:text-[var(--color-primary)] cursor-pointer"
+                      className="p-0.5 hover:text-[var(--c-primary-ink)] cursor-pointer"
                       title="Rotate sticker"
                     >
                       <RotateCw className="w-2.5 h-2.5" />
@@ -1186,7 +1186,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]/60">
                   {/* Date line input */}
                   <div className="inline-flex items-center gap-2 shrink-0">
-                    <Calendar className="w-4 h-4 text-[var(--color-primary)] shrink-0" />
+                    <Calendar className="w-4 h-4 text-[var(--c-primary-ink)] shrink-0" />
                     <input
                       type="date"
                       value={editorDate}
@@ -1201,7 +1201,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                       moodSource === 'ai' &&
                       readingEntryId !== currentEditorEntryId && (
                         <span className="px-2.5 py-1 rounded-full text-[12px] font-semibold bg-white border border-[var(--color-border)] text-[var(--color-muted)] flex items-center gap-1 shadow-xs">
-                          <Languages className="w-3 h-3 text-[var(--color-primary)]" />
+                          <Languages className="w-3 h-3 text-[var(--c-primary-ink)]" />
                           <span>{detectedLanguage}</span>
                         </span>
                       )}
@@ -1282,7 +1282,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                               setAnalyzedHash(undefined);
                               setIsMoodPickerOpen(false);
                             }}
-                            className="w-full mt-1 pt-1.5 border-t border-[var(--color-border)]/60 px-2 py-1.5 rounded-[8px] text-[12px] font-semibold text-[var(--color-primary)] hover:bg-slate-50 transition-colors cursor-pointer text-left"
+                            className="w-full mt-1 pt-1.5 border-t border-[var(--color-border)]/60 px-2 py-1.5 rounded-[8px] text-[12px] font-semibold text-[var(--c-primary-ink)] hover:bg-slate-50 transition-colors cursor-pointer text-left"
                           >
                             Switch back to AI reading
                           </button>
@@ -1305,7 +1305,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     className={`p-2.5 px-3 rounded-[12px] text-xs flex items-center justify-between gap-2 border ${
                       readingNotice.type === 'limit'
                         ? 'bg-amber-50 border-amber-200 text-amber-900'
-                        : 'bg-rose-50 border-rose-200 text-[#A84255]'
+                        : 'bg-rose-50 border-rose-200 text-[var(--c-alert)]'
                     }`}
                   >
                     <span className="font-medium">{readingNotice.message}</span>
@@ -1344,7 +1344,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                   {isPlaceLabelEnabled && (
                     <div className="flex items-center gap-1.5 bg-white border border-[var(--color-border)] rounded-full px-2.5 py-1 shadow-xs animate-in fade-in duration-150">
-                      <MapPin className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-[var(--c-primary-ink)] shrink-0" />
                       <input
                         type="text"
                         placeholder="e.g. Campus library, Home..."
@@ -1376,7 +1376,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                           }
                           className="chest-button-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
                           <span>Read my entry</span>
                         </button>
                       </div>
@@ -1407,7 +1407,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                         }
                         className="chest-button-secondary px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
                         <span>Read my entry</span>
                       </button>
                     </div>
@@ -1508,7 +1508,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeletingEntryId(selectedEntryId)}
-                      className="p-2 rounded-full text-[var(--color-muted)] hover:text-[#A84255] hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="p-2 rounded-full text-[var(--color-muted)] hover:text-[var(--c-alert)] hover:bg-rose-50 transition-colors cursor-pointer"
                       aria-label="Delete entry"
                       title="Delete entry"
                     >
@@ -1552,7 +1552,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
             className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 text-center space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 text-[#A84255] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-200 text-[var(--c-alert)] flex items-center justify-center mx-auto">
               <Trash2 className="w-6 h-6" />
             </div>
             <h3

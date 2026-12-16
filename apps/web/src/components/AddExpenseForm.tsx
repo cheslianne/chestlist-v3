@@ -849,7 +849,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                 <button
                   type="button"
                   onClick={() => void runCategorization(title, amountStr, true)}
-                  className="font-semibold text-[var(--color-primary)] hover:underline cursor-pointer py-0.5 px-1"
+                  className="font-semibold text-[var(--c-primary-ink)] hover:underline cursor-pointer py-0.5 px-1"
                 >
                   Retry
                 </button>
@@ -889,7 +889,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                 role="status"
                 aria-label="Suggesting category"
               >
-                <Sparkles className="w-3 h-3 text-[var(--color-primary)]" aria-hidden="true" />
+                <Sparkles className="w-3 h-3 text-[var(--c-primary-ink)]" aria-hidden="true" />
                 <span className="inline-block h-3 w-24 rounded-full bg-slate-300/70" />
               </span>
             ) : selectedCategory ? (
@@ -936,7 +936,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                 if (!nextOpen) setIsPickerEditMode(false);
                 setCategoryError(null);
               }}
-              className="text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer px-1.5 py-1 rounded-[8px]"
+              className="text-xs font-semibold text-[var(--c-primary-ink)] hover:underline cursor-pointer px-1.5 py-1 rounded-[8px]"
             >
               {isChangingCategory
                 ? 'Done'
@@ -958,7 +958,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                   onClick={() => void handleCreateSubcategory(suggestedNewSubcategory)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] bg-[var(--color-container)]/35 hover:bg-[var(--color-container)]/65 text-[#2B1C20] transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+                  <Plus className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />
                   <span>
                     Add &lsquo;{suggestedNewSubcategory}&rsquo; under {selectedCategory.label}?
                   </span>
@@ -998,7 +998,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                     <button
                       type="button"
                       onClick={onOpenManageCategories}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer py-1 px-1"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--c-primary-ink)] hover:underline cursor-pointer py-1 px-1"
                     >
                       <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
                       <span>Manage categories</span>
@@ -1139,7 +1139,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
                           setIsAddingSub(true);
                           setSubCreateError(null);
                         }}
-                        className="px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] text-[var(--color-primary)] bg-white hover:bg-[var(--color-container)]/30 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 min-h-[34px] rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] text-[var(--c-primary-ink)] bg-white hover:bg-[var(--color-container)]/30 transition-colors inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Add subcategory</span>
@@ -1343,7 +1343,7 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
               {hasError ? (
                 <AlertCircle className="w-4 h-4 text-[var(--color-danger)] shrink-0" aria-hidden="true" />
               ) : (
-                <Check className="w-4 h-4 text-[var(--color-success)] shrink-0" aria-hidden="true" />
+                <Check className="w-4 h-4 text-[var(--c-secondary-ink)] shrink-0" aria-hidden="true" />
               )}
               <span className="font-medium">{feedbackMessage}</span>
             </div>

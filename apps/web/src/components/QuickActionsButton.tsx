@@ -63,7 +63,7 @@ export const QuickActionsButton: React.FC<{ onSelect: (action: QuickAction) => v
                 }}
                 className="min-h-11 pl-3 pr-4 rounded-full bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-[0_8px_20px_-6px_var(--c-shadow)] text-sm font-extrabold text-[var(--c-tertiary)] inline-flex items-center gap-2 cursor-pointer hover:bg-[var(--c-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-primary)]"
               >
-                <Icon className="w-4 h-4 text-[var(--c-primary)]" aria-hidden="true" />
+                <Icon className="w-4 h-4 text-[var(--c-primary-ink)]" aria-hidden="true" />
                 {label}
               </button>
             </li>

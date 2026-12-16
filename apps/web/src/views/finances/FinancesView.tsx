@@ -181,7 +181,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3">
-            <EyeOff className="w-5 h-5 text-[var(--c-secondary)] shrink-0" />
+            <EyeOff className="w-5 h-5 text-[var(--c-secondary-ink)] shrink-0" />
             <div>
               <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
                 Discrete Mode is hiding exact balances ({formatPHP(financialHealth.allAccountsTotalCentavos, { discrete: true })})
@@ -194,7 +194,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           <button
             type="button"
             onClick={onToggleDiscreteMode}
-            className="text-xs font-extrabold text-[var(--c-secondary)] underline cursor-pointer shrink-0"
+            className="text-xs font-extrabold text-[var(--c-secondary-ink)] underline cursor-pointer shrink-0"
           >
             Reveal figures
           </button>

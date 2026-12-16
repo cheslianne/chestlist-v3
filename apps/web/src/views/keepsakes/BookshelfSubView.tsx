@@ -534,7 +534,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                 <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
                   Shelf of {shelfYear}
                 </h2>
-                <span className="text-[12px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]">
                   Unlocked · Private
                 </span>
               </div>
@@ -654,7 +654,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
           )}
 
           <p className="text-[12px] font-semibold text-[var(--c-muted)] mt-2.5 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0" />
             <span>
               All photos are auto-compressed to WebP on your device with GPS EXIF stripped before upload.
             </span>
@@ -681,7 +681,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
             </div>
             {bookDetail?.book.favoriteQuote && (
               <p className="text-xs font-semibold italic text-[var(--c-muted)] flex items-center gap-1.5">
-                <Quote className="w-3.5 h-3.5 text-[var(--c-primary)] shrink-0" />
+                <Quote className="w-3.5 h-3.5 text-[var(--c-primary-ink)] shrink-0" />
                 <span>“{bookDetail.book.favoriteQuote}”</span>
               </p>
             )}
@@ -902,7 +902,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                         <Star
                           className={cn(
                             'absolute top-1.5 right-1.5 w-3 h-3 fill-current',
-                            cover ? 'text-amber-300' : 'text-[var(--c-primary)]'
+                            cover ? 'text-amber-300' : 'text-[var(--c-primary-ink)]'
                           )}
                         />
                       )}
@@ -928,7 +928,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
             <div className="lg:col-span-5 rounded-[20px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
                     Day Memory
                   </span>
                   <h3 className="text-base font-extrabold text-[var(--c-tertiary)] tabular-numbers whitespace-nowrap">
@@ -945,7 +945,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                     className={cn(
                       'w-9 h-9 rounded-[11px] border flex items-center justify-center cursor-pointer transition-colors',
                       dayIsFavorite
-                        ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-primary)]'
+                        ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-primary-ink)]'
                         : 'bg-[var(--c-card)] border-[var(--c-border)] text-[var(--c-muted)] hover:text-[var(--c-tertiary)]'
                     )}
                   >
@@ -992,7 +992,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   disabled={uploadingPhoto}
                   className="w-full rounded-[16px] border-2 border-dashed border-[var(--c-border-strong)] bg-[var(--c-soft)]/45 py-8 px-4 text-center space-y-1.5 hover:bg-[var(--c-soft)]/75 transition-colors cursor-pointer"
                 >
-                  <Camera className="w-6 h-6 mx-auto text-[var(--c-primary)]" />
+                  <Camera className="w-6 h-6 mx-auto text-[var(--c-primary-ink)]" />
                   <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
                     Drop up to {MAX_PHOTOS_PER_DAY} photos for this day
                   </p>
@@ -1191,7 +1191,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                 className={cn(
                   'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer transition-colors',
                   favoritesOnly
-                    ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-primary)]'
+                    ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)] text-[var(--c-primary-ink)]'
                     : 'bg-[var(--c-card-pure)] border-[var(--c-border)] text-[var(--c-muted)]'
                 )}
               >
@@ -1202,7 +1202,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
 
             {flipbookDays.length === 0 ? (
               <div className="rounded-[20px] bg-[var(--c-soft)]/50 border border-dashed border-[var(--c-border-strong)] py-12 px-6 text-center space-y-3">
-                <BookOpen className="w-8 h-8 mx-auto text-[var(--c-primary)]" />
+                <BookOpen className="w-8 h-8 mx-auto text-[var(--c-primary-ink)]" />
                 <div className="space-y-1">
                   <p className="text-sm font-extrabold text-[var(--c-tertiary)]">
                     {favoritesOnly
@@ -1244,7 +1244,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                           </h3>
                           {stickerGlyph && <span className="text-sm">{stickerGlyph}</span>}
                           {day.isFavorite && (
-                            <Star className="w-3.5 h-3.5 text-[var(--c-primary)] fill-current" />
+                            <Star className="w-3.5 h-3.5 text-[var(--c-primary-ink)] fill-current" />
                           )}
                         </div>
                         <button
@@ -1253,7 +1253,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                             setSelectedDayDate(day.memoryDate);
                             setBookViewMode('calendar');
                           }}
-                          className="text-[12px] font-extrabold text-[var(--c-primary)] hover:underline cursor-pointer"
+                          className="text-[12px] font-extrabold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                         >
                           Edit day →
                         </button>

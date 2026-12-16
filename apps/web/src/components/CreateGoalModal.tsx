@@ -121,7 +121,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
       <div className="bg-white rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <Target className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
@@ -163,7 +163,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
               }`}
             />
             {errors.title && (
-              <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+              <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.title}</span>
               </p>
@@ -205,7 +205,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 />
               </div>
               {errors.targetAmount && (
-                <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.targetAmount}</span>
                 </p>
@@ -237,7 +237,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 }`}
               />
               {errors.deadline && (
-                <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.deadline}</span>
                 </p>
@@ -325,7 +325,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />

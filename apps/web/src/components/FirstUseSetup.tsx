@@ -441,7 +441,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                 </p>
                 <label htmlFor="setup-budget" className="block space-y-1.5">
                   <span className="text-sm font-bold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                    <Wallet className="w-4 h-4 text-[var(--c-primary)]" aria-hidden="true" />
+                    <Wallet className="w-4 h-4 text-[var(--c-primary-ink)]" aria-hidden="true" />
                     Weekly budget
                   </span>
                   <div className="flex items-center gap-2">
@@ -498,7 +498,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                   </button>
                   <p className="text-center min-w-24" aria-live="polite">
                     <span className="flex items-center justify-center gap-1.5 text-3xl font-extrabold text-[var(--c-tertiary)]">
-                      <Droplets className="w-6 h-6 text-[var(--c-primary)]" aria-hidden="true" />
+                      <Droplets className="w-6 h-6 text-[var(--c-primary-ink)]" aria-hidden="true" />
                       {waterGoal}
                     </span>
                     <span className="text-xs font-bold text-[var(--c-muted)]">
@@ -575,7 +575,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                         className="text-sm font-semibold text-[var(--c-tertiary)] flex gap-2 min-w-0"
                       >
                         <Target
-                          className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-primary)]"
+                          className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-primary-ink)]"
                           aria-hidden="true"
                         />
                         <span className="min-w-0 [overflow-wrap:anywhere]">{g.title}</span>
@@ -741,7 +741,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                         className="text-sm font-semibold text-[var(--c-tertiary)] flex gap-2"
                       >
                         <Check
-                          className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-secondary)]"
+                          className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-secondary-ink)]"
                           aria-hidden="true"
                         />
                         <span>{line}</span>
@@ -815,7 +815,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                       className="text-sm font-semibold text-[var(--c-tertiary)] flex gap-2"
                     >
                       <Check
-                        className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-secondary)]"
+                        className="w-4 h-4 mt-0.5 shrink-0 text-[var(--c-secondary-ink)]"
                         aria-hidden="true"
                       />
                       <span>{line}</span>
@@ -824,7 +824,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                 </ul>
                 <p className="text-xs font-semibold text-[var(--c-muted)] flex gap-1.5">
                   <Sparkles
-                    className="w-4 h-4 shrink-0 text-[var(--c-primary)]"
+                    className="w-4 h-4 shrink-0 text-[var(--c-primary-ink)]"
                     aria-hidden="true"
                   />
                   <span>Start with your morning check-in, or tap + to log an expense.</span>
@@ -838,7 +838,7 @@ const SetupDialog: React.FC<Omit<FirstUseSetupProps, 'isOpen'>> = ({
                   role={message.kind === 'error' ? 'alert' : undefined}
                   className={cn(
                     'text-xs font-bold',
-                    message.kind === 'error' ? 'text-[var(--c-alert)]' : 'text-[var(--c-secondary)]'
+                    message.kind === 'error' ? 'text-[var(--c-alert)]' : 'text-[var(--c-secondary-ink)]'
                   )}
                 >
                   {message.text}

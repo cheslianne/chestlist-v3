@@ -44,7 +44,7 @@ export const LogoutModal: React.FC<LogoutModalProps> = ({
         </button>
 
         {/* Chest Icon in tinted badge */}
-        <div className="w-14 h-14 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] mx-auto mb-4 shadow-xs">
+        <div className="w-14 h-14 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)] mx-auto mb-4 shadow-xs">
           <ChestIcon className="w-7 h-7" />
         </div>
 

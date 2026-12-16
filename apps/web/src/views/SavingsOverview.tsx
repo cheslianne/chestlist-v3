@@ -47,14 +47,14 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
             </h1>
             <button
               onClick={onOpenWallet}
-              className="text-xs font-semibold text-[var(--color-primary)] hover:underline flex items-center gap-1 cursor-pointer bg-[var(--color-container)]/40 px-2.5 py-1 rounded-full border border-[var(--color-border)]"
+              className="text-xs font-semibold text-[var(--c-primary-ink)] hover:underline flex items-center gap-1 cursor-pointer bg-[var(--color-container)]/40 px-2.5 py-1 rounded-full border border-[var(--color-border)]"
             >
               <Wallet className="w-3.5 h-3.5" />
               <span>View wallet</span>
             </button>
           </div>
           <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5">
-            Total saved across goals: <span className="font-extrabold text-[#3D7950] tabular-numbers">{formatPHP(totalSavedCentavos)}</span>
+            Total saved across goals: <span className="font-extrabold text-[var(--c-secondary-ink)] tabular-numbers">{formatPHP(totalSavedCentavos)}</span>
           </p>
         </div>
 
@@ -70,8 +70,8 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
       {/* Empty State */}
       {goals.length === 0 ? (
         <div className="chest-card p-12 flex flex-col items-center justify-center text-center">
-          <div className="w-16 h-16 rounded-[20px] bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] mb-3 border border-[var(--color-border)]">
-            <ChestIcon className="w-8 h-8 text-[var(--color-primary)]" />
+          <div className="w-16 h-16 rounded-[20px] bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)] mb-3 border border-[var(--color-border)]">
+            <ChestIcon className="w-8 h-8 text-[var(--c-primary-ink)]" />
           </div>
           <h3 className="text-base font-bold text-[var(--color-text)]">
             No savings goals yet. Let's start your first one.
@@ -166,9 +166,9 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                   {/* Off-pace Warning Chip (pulses gently) */}
                   {goal.isOffPace && !goal.isCompleted && !goal.isDeadlinePassed && (
                     <div className="mt-3 p-2.5 rounded-[12px] bg-amber-50 border border-amber-300/80 text-amber-950 text-xs flex items-start gap-2 pulse-gentle">
-                      <AlertTriangle className="w-4 h-4 text-[#C26910] shrink-0 mt-0.5" />
+                      <AlertTriangle className="w-4 h-4 text-[var(--color-warning)] shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-[#C26910]">You're a bit behind.</p>
+                        <p className="font-semibold text-[var(--color-warning)]">You're a bit behind.</p>
                         <p className="text-[12px] text-amber-900 mt-0.5">
                           You need about <strong className="tabular-numbers">{formatPHP(goal.requiredPerDayCentavos)}</strong> per day.
                         </p>
@@ -195,7 +195,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
 
                 {/* Bottom Row / Hover + Deposit Button */}
                 <div className="mt-4 pt-3 border-t border-[var(--color-border)]/60 flex items-center justify-between">
-                  <span className="text-xs text-[var(--color-primary)] font-semibold flex items-center gap-1 group-hover:underline">
+                  <span className="text-xs text-[var(--c-primary-ink)] font-semibold flex items-center gap-1 group-hover:underline">
                     <span>View details</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
@@ -221,12 +221,12 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
           {/* Final Dashed Card: "Add savings" */}
           <div
             onClick={onOpenCreateModal}
-            className="border-2 border-dashed border-[var(--color-border)] hover:border-[var(--color-primary)] rounded-[20px] p-8 flex flex-col items-center justify-center text-center group cursor-pointer transition-all hover:scale-[1.02] bg-white/50 hover:bg-white min-h-[220px]"
+            className="border-2 border-dashed border-[var(--color-border)] hover:border-[var(--color-primary)] rounded-[20px] p-8 flex flex-col items-center justify-center text-center group cursor-pointer transition-all hover:scale-[1.02] bg-[var(--c-card-pure)]/50 hover:bg-[var(--c-card-pure)] min-h-[220px]"
           >
-            <div className="w-12 h-12 rounded-full bg-[var(--color-container)]/50 group-hover:bg-[var(--color-container)] text-[var(--color-primary)] flex items-center justify-center transition-transform group-hover:scale-110 mb-2">
+            <div className="w-12 h-12 rounded-full bg-[var(--color-container)]/50 group-hover:bg-[var(--color-container)] text-[var(--c-primary-ink)] flex items-center justify-center transition-transform group-hover:scale-110 mb-2">
               <Plus className="w-6 h-6" strokeWidth={2} />
             </div>
-            <h3 className="text-base font-bold text-[var(--color-text)] group-hover:text-[var(--color-primary)] transition-colors">
+            <h3 className="text-base font-bold text-[var(--color-text)] group-hover:text-[var(--c-primary-ink)] transition-colors">
               Add savings
             </h3>
             <p className="text-xs text-[var(--color-muted)] mt-1 max-w-[200px]">

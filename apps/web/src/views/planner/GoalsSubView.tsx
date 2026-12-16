@@ -38,6 +38,7 @@ import {
 } from '../../services/compass';
 import type { CompassDimension, GoalStatus, LifeArea } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
+import { inkSafeFill } from '@chestlist/domain/colorContrast';
 
 interface GoalsSubViewProps {
   year: number;
@@ -271,7 +272,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
         {/* Year-at-a-Glance Goal Donut */}
         <StitchCard className="lg:col-span-5 flex flex-col justify-center gap-5">
           <div className="flex items-center gap-2">
-            <Target className="w-4 h-4 text-[var(--c-secondary)]" />
+            <Target className="w-4 h-4 text-[var(--c-secondary-ink)]" />
             <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
               Year at a Glance ({donut.total} goals)
             </h3>
@@ -394,7 +395,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                   />
                   {area.label}
                 </span>
-                <span className="tabular-numbers text-[var(--c-secondary)]">
+                <span className="tabular-numbers text-[var(--c-secondary-ink)]">
                   {area.progressPct}%
                 </span>
               </div>
@@ -482,7 +483,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
-                          style={{ backgroundColor: areaMeta.color }}
+                          style={{ backgroundColor: inkSafeFill(areaMeta.color) }}
                         >
                           {areaMeta.label}
                         </span>
@@ -528,7 +529,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                           ? `${prog.doneCount}/${prog.totalCount} sub-goals`
                           : 'Overall status'}
                       </span>
-                      <span className="text-[var(--c-secondary)]">{prog.percentage}%</span>
+                      <span className="text-[var(--c-secondary-ink)]">{prog.percentage}%</span>
                     </div>
                     <StitchProgressTrack
                       value={prog.percentage}
@@ -552,7 +553,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                           className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
                         >
                           {sub.completed ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0" />
                           ) : (
                             <Circle className="w-3.5 h-3.5 text-[var(--c-muted)] shrink-0" />
                           )}
@@ -725,7 +726,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                   <div className="flex items-center justify-between">
                     <span
                       className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full text-white"
-                      style={{ backgroundColor: meta.color }}
+                      style={{ backgroundColor: inkSafeFill(meta.color) }}
                     >
                       {meta.label}
                     </span>
@@ -749,7 +750,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                             className="rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] p-2.5 space-y-1"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+                              <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
                                 {dimLabel}
                               </span>
                               <button
@@ -802,7 +803,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                       <td className="py-2.5 pr-3 font-extrabold text-[var(--c-tertiary)]">
                         {LIFE_AREA_META[item.lifeArea].label}
                       </td>
-                      <td className="py-2.5 pr-3 font-bold text-[var(--c-primary)]">
+                      <td className="py-2.5 pr-3 font-bold text-[var(--c-primary-ink)]">
                         {COMPASS_DIMENSIONS.find((d) => d.key === item.dimension)?.label}
                       </td>
                       <td className="py-2.5 pr-3">

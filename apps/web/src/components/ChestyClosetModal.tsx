@@ -117,7 +117,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
       <StitchDialogContent className="w-[min(95vw,660px)] max-h-[88vh] overflow-y-auto p-6 sm:p-7">
         <div className="pr-8">
           <div className="flex items-center gap-2.5">
-            <span className="w-10 h-10 rounded-[13px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary)] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-[13px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-ink)] flex items-center justify-center shrink-0">
               <Shirt className="w-5 h-5" />
             </span>
             <div>
@@ -183,7 +183,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                       setNameDraft(data.companion.name);
                       setEditingName(true);
                     }}
-                    className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--c-muted)] hover:text-[var(--c-primary)] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--c-muted)] hover:text-[var(--c-primary-ink)] cursor-pointer"
                     aria-label="Rename companion"
                   >
                     <Pencil className="w-3 h-3" />
@@ -193,11 +193,11 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
               )}
 
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] text-xs font-extrabold tabular-numbers">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)] text-xs font-extrabold tabular-numbers">
                   <Star className="w-3.5 h-3.5 fill-current" />
                   <span>{data.starsBalance} Stars</span>
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] text-xs font-extrabold tabular-numbers">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)] text-xs font-extrabold tabular-numbers">
                   <Flame className="w-3.5 h-3.5" />
                   <span>{data.companion.currentStreak}d streak</span>
                 </span>
@@ -239,7 +239,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                       current
                         ? 'bg-[var(--c-primary-btn)] text-white border-transparent'
                         : reached
-                          ? 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary)] border-[var(--c-secondary)]/30'
+                          ? 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)] border-[var(--c-secondary)]/30'
                           : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)]'
                     )}
                   >
@@ -272,7 +272,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
               type="button"
               disabled={busyId !== null}
               onClick={() => void handleEquip(activeTab, null)}
-              className="text-xs font-extrabold text-[var(--c-muted)] hover:text-[var(--c-primary)] cursor-pointer"
+              className="text-xs font-extrabold text-[var(--c-muted)] hover:text-[var(--c-primary-ink)] cursor-pointer"
             >
               Take off current {activeTab}
             </button>
@@ -302,7 +302,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary)] shrink-0" />
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)] shrink-0" />
                         <span className="truncate">{item.label}</span>
                       </p>
                       <p className="text-[12px] font-semibold text-[var(--c-muted)] mt-1 leading-snug">
@@ -324,7 +324,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                         onClick={() => void handleEquip(item.slot, null)}
                         className="w-full"
                       >
-                        <Check className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
+                        <Check className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
                         <span>Wearing (Tap to remove)</span>
                       </StitchButton>
                     ) : isUnlocked ? (
@@ -368,7 +368,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
         ) : (
           <div className="mt-4 space-y-2">
             <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5">
-              <History className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+              <History className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0" />
               <span>
                 Append-only Stars Ledger — every earned milestone and Closet unlock is recorded transparently.
               </span>
@@ -398,8 +398,8 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
                         className={cn(
                           'text-xs font-extrabold tabular-numbers px-2.5 py-0.5 rounded-full shrink-0',
                           positive
-                            ? 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]'
-                            : 'bg-[var(--c-primary-soft)] text-[var(--c-primary)]'
+                            ? 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]'
+                            : 'bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]'
                         )}
                       >
                         {positive ? `+${ev.deltaStars} ★` : `${ev.deltaStars} ★`}

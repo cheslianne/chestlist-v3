@@ -135,7 +135,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         title="Switch color theme"
         aria-expanded={isOpen}
       >
-        <Palette className="w-4 h-4 text-[var(--c-primary)]" strokeWidth={2.2} />
+        <Palette className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={2.2} />
       </button>
 
       {isOpen &&

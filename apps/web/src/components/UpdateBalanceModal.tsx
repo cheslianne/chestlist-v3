@@ -68,7 +68,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
       >
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <RefreshCw className="w-4 h-4" />
             </div>
             <div>
@@ -119,7 +119,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
               />
             </div>
             {error && (
-              <div className="mt-1.5 text-xs text-[#A84255] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
+              <div className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
                 <div className="flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{error}</span>
@@ -146,9 +146,9 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
                 <span
                   className={`tabular-numbers flex items-center gap-1 ${
                     differenceCentavos > 0
-                      ? 'text-[#3D7950]'
+                      ? 'text-[var(--c-secondary-ink)]'
                       : differenceCentavos < 0
-                      ? 'text-[#A84255]'
+                      ? 'text-[var(--c-alert)]'
                       : 'text-slate-700'
                   }`}
                 >

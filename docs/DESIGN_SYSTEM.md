@@ -59,7 +59,7 @@ All themes are controlled via `[data-theme="<slug>"]` on `<html>` with **Warm Da
 | `--c-alert` | `#A93829` | `#A93434` | `#B13B2E` | `#B33329` | `#AE3544` | Expenses, over-limit (`>= 100%`), destructive actions |
 | `--c-alert-soft` | `#FAE6E3` | `#FAE6E6` | `#F9E4E1` | `#FBE6E4` | `#FCE5E8` | Over-limit / error pill tint |
 
-> **WCAG 2.1 AA Hardening Rule:** Raw Stitch accent hexes (`#B85D43`, `#6D8C54`, `#C26D1F`, `#C45B76`) remain untouched on large fills, progress bars, chart bars, circular medallions, and theme swatches. For small white button labels and accent text, always use `--c-primary-btn` (6–8% deepened same-hue token guaranteed `>= 4.5:1`).
+> **WCAG 2.1 AA Hardening Rule:** Raw Stitch accent hexes (`#B85D43`, `#6D8C54`, `#C26D1F`, `#C45B76`) remain untouched on large fills, progress bars, chart bars, circular medallions, and theme swatches. For small white button labels use `--c-primary-btn` (6–8% deepened same-hue token guaranteed `>= 4.5:1` with white). For small accent **text** use `--c-primary-ink` / `--c-secondary-ink`, which stay `>= 4.5:1` on canvas, card, soft and tinted surfaces in light and Warm Dark Mode (`--c-primary-btn` is too dark to read as text in Warm Dark). White text on a user-picked swatch uses `inkSafeFill()` (`@chestlist/domain/colorContrast`).
 
 ### 3.2 Legacy v3 Theme Migration Mapping (`profiles.theme`)
 Existing v3 profiles map seamlessly without breaking user accounts:

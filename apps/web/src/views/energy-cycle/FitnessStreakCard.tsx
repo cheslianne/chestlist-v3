@@ -152,13 +152,13 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
 
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-[14px] bg-[var(--c-primary-soft)] border border-[var(--c-primary-btn)]/25 p-3">
-          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary)]">
+          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
             Current
           </span>
           <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5 flex items-center gap-1">
             <Flame
               className={cn(
-                'w-5 h-5 text-[var(--c-primary-btn)]',
+                'w-5 h-5 text-[var(--c-primary-ink)]',
                 streak.todayDone && 'fill-current'
               )}
             />
@@ -205,7 +205,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
 
       {nextMilestone && (
         <p className="text-[12px] font-bold text-[var(--c-muted)] flex items-center gap-1.5">
-          <Star className="w-3.5 h-3.5 text-[var(--c-primary-btn)] fill-current shrink-0" />
+          <Star className="w-3.5 h-3.5 text-[var(--c-primary-ink)] fill-current shrink-0" />
           <span>
             {nextMilestone.days - streak.currentStreak} more{' '}
             {nextMilestone.days - streak.currentStreak === 1 ? 'day' : 'days'} to a{' '}
@@ -233,7 +233,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
               className={cn(
                 'w-4 h-4',
                 day.done
-                  ? 'text-[var(--c-primary-btn)] fill-current'
+                  ? 'text-[var(--c-primary-ink)] fill-current'
                   : 'text-[var(--c-border-strong)]'
               )}
               aria-label={day.done ? 'Counted' : 'Not counted'}
@@ -260,7 +260,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
                 className="flex items-center justify-between gap-2 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3 py-2"
               >
                 <span className="flex items-center gap-2 text-xs font-extrabold text-[var(--c-tertiary)]">
-                  <Footprints className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
+                  <Footprints className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
                   {KIND_LABEL[a.kind]}
                 </span>
                 <span className="text-[12px] font-semibold tabular-numbers text-[var(--c-muted)]">

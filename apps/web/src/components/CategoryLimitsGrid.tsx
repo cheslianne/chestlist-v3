@@ -112,7 +112,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
             onClick={openAddForm}
             className="chest-button-secondary px-3.5 py-2 min-h-[38px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+            <Plus className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />
             <span>Add limit</span>
           </button>
         )}
@@ -250,7 +250,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
               onClick={openAddForm}
               className="chest-button-secondary px-4 py-2 min-h-[38px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 text-[var(--color-primary)]" aria-hidden="true" />
+              <Plus className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />
               <span>Set your first limit</span>
             </button>
           )}
@@ -372,7 +372,7 @@ export const CategoryLimitsGrid: React.FC<CategoryLimitsGridProps> = ({
                       </span>
                     )}
                     {isHealthy && (
-                      <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--color-success)]">
+                      <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--c-secondary-ink)]">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                         <span>On track</span>
                       </span>

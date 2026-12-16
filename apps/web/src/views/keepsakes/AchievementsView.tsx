@@ -240,7 +240,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[var(--c-primary)]" aria-hidden="true" />
+              <Trophy className="w-5 h-5 text-[var(--c-primary-ink)]" aria-hidden="true" />
               Achievements
             </h2>
             <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -340,7 +340,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
                             href={a.proofUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--c-primary)] underline underline-offset-2"
+                            className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--c-primary-ink)] underline underline-offset-2"
                           >
                             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                             View proof

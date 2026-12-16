@@ -62,7 +62,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           {/* Logo Left */}
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] shadow-xs">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)] shadow-xs">
               <ChestIcon className="w-5 h-5" />
             </div>
             <span className="font-bold text-lg tracking-tight font-['Plus_Jakarta_Sans'] text-[var(--color-text)]">
@@ -119,7 +119,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Headline, subtext, actions */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--color-container)] border border-[var(--color-border)] text-xs font-semibold text-[var(--color-primary)]">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--color-container)] border border-[var(--color-border)] text-xs font-semibold text-[var(--c-primary-ink)]">
               <span>Keepsake finance & life tracker</span>
             </div>
 
@@ -353,7 +353,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* 1. Budget Card */}
             <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)]">
                 <PieChart className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -366,7 +366,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
             {/* 2. Savings Card */}
             <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)]">
                 <PiggyBank className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -379,7 +379,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
             {/* 3. Debt Card */}
             <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)]">
                 <CreditCard className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -392,7 +392,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
             {/* 4. Notes Card */}
             <div className="chest-card p-6 border border-[var(--color-border)] hover:border-[var(--color-primary)]/40 transition-all space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)]">
                 <BookOpen className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -409,7 +409,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <section className="chest-card p-6 sm:p-8 border border-[var(--color-border)] bg-white/70 shadow-xs">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 text-center md:text-left max-w-md">
-              <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-primary)]">
+              <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--c-primary-ink)]">
                 How it feels
               </span>
               <h3 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -534,7 +534,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                     style={{ backgroundColor: t.primary }}
                   />
                   <span className="text-xs">{t.label}</span>
-                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-primary)]" />}
+                  {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />}
                 </button>
               );
             })}
@@ -545,7 +545,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
       {/* FOOTER */}
       <footer className="border-t border-[var(--color-border)] py-8 px-4 sm:px-8 bg-[var(--color-surface)] transition-colors duration-400 text-center text-xs text-[var(--color-muted)] space-y-3">
         <div className="flex items-center justify-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)]">
+          <div className="w-6 h-6 rounded-lg bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)]">
             <ChestIcon className="w-3.5 h-3.5" />
           </div>
           <span className="font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -559,11 +559,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
           Your data is encrypted in transit and at rest. Export or delete it anytime.
         </p>
         <nav aria-label="Legal" className="flex items-center justify-center gap-3 text-[12px] font-bold">
-          <a href="/privacy" className="underline hover:text-[var(--color-primary)]">
+          <a href="/privacy" className="underline hover:text-[var(--c-primary-ink)]">
             Privacy Policy
           </a>
           <span aria-hidden="true">•</span>
-          <a href="/terms" className="underline hover:text-[var(--color-primary)]">
+          <a href="/terms" className="underline hover:text-[var(--c-primary-ink)]">
             Terms of Service
           </a>
         </nav>

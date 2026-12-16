@@ -34,11 +34,11 @@ export const GoalReachedModal: React.FC<GoalReachedModalProps> = ({
         </div>
 
         <div className="flex flex-col items-center">
-          <div className="w-12 h-12 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] mb-2 shadow-xs">
+          <div className="w-12 h-12 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)] mb-2 shadow-xs">
             <Trophy className="w-6 h-6" strokeWidth={1.75} />
           </div>
 
-          <span className="text-xs uppercase tracking-wider font-bold text-[var(--color-primary)] inline-flex items-center gap-1">
+          <span className="text-xs uppercase tracking-wider font-bold text-[var(--c-primary-ink)] inline-flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5" />
             Milestone Unlocked!
           </span>

@@ -264,7 +264,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 }}
                 className={`px-3 py-1.5 min-h-[34px] text-xs font-semibold rounded-[8px] transition-colors cursor-pointer ${
                   viewMode === 'category'
-                    ? 'bg-white text-[var(--color-primary)] shadow-xs'
+                    ? 'bg-white text-[var(--c-primary-ink)] shadow-xs'
                     : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
                 }`}
               >
@@ -279,7 +279,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 }}
                 className={`px-3 py-1.5 min-h-[34px] text-xs font-semibold rounded-[8px] transition-colors cursor-pointer ${
                   viewMode === 'subcategory'
-                    ? 'bg-white text-[var(--color-primary)] shadow-xs'
+                    ? 'bg-white text-[var(--c-primary-ink)] shadow-xs'
                     : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
                 }`}
               >

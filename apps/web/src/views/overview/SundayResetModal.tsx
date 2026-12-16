@@ -160,7 +160,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
         <div className="shrink-0 px-6 sm:px-7 pt-6 sm:pt-7 pb-4 border-b border-[var(--c-border)]">
           <div className="pr-8">
             <div className="flex items-center gap-2.5">
-              <span className="w-10 h-10 rounded-[13px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary)] flex items-center justify-center shrink-0">
+              <span className="w-10 h-10 rounded-[13px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-ink)] flex items-center justify-center shrink-0">
                 <CalendarCheck2 className="w-5 h-5" />
               </span>
               <div>
@@ -188,7 +188,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                   label: 'Past Resets',
                   badge:
                     history.length > 0 ? (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[12px] font-extrabold text-[var(--c-primary)]">
+                      <span className="px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[12px] font-extrabold text-[var(--c-primary-ink)]">
                         {history.length}
                       </span>
                     ) : undefined,
@@ -205,7 +205,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
         >
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center text-[var(--c-muted)] gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary)]" />
+              <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary-ink)]" />
               <p className="text-xs font-bold">Gathering your week...</p>
             </div>
           ) : error ? (
@@ -218,7 +218,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
                 <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
                   <span>Completed</span>
                 </div>
                 <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
@@ -231,7 +231,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
                 <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary)]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
                   <span>Sleep &amp; Mood</span>
                 </div>
                 <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
@@ -244,7 +244,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
               <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
                 <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
-                  <Wallet className="w-3.5 h-3.5 text-[var(--c-secondary)]" />
+                  <Wallet className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
                   <span>Money Recap</span>
                 </div>
                 <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
@@ -259,7 +259,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
             {/* Sunday 23:59:59 Timing Safety Callout (ADR-014) */}
             <div className="rounded-[14px] bg-[var(--c-secondary-soft)] border border-[var(--c-border-strong)] px-3.5 py-2.5 flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-[var(--c-secondary)] shrink-0 mt-0.5" />
+              <ShieldCheck className="w-4 h-4 text-[var(--c-secondary-ink)] shrink-0 mt-0.5" />
               <p className="text-xs font-semibold text-[var(--c-tertiary)] leading-relaxed">
                 {preview.financeTimingNote}
               </p>
@@ -280,7 +280,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSetAllDispositions('moved_next_week')}
-                    className="text-[12px] font-extrabold text-[var(--c-primary-btn)] hover:underline cursor-pointer"
+                    className="text-[12px] font-extrabold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                   >
                     Carry all to next week
                   </button>
@@ -289,7 +289,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
               {preview.unaccomplishedTasks.length === 0 ? (
                 <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-4 text-center">
-                  <p className="text-xs font-bold text-[var(--c-secondary)]">
+                  <p className="text-xs font-bold text-[var(--c-secondary-ink)]">
                     Zero unfinished tasks for this week — you wrapped everything cleanly!
                   </p>
                 </div>
@@ -406,16 +406,16 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                           Week of {rev.weekStart} → {rev.resetDate}
                         </p>
                         {rev.nextWeekFocus && (
-                          <p className="text-xs font-semibold text-[var(--c-primary)] mt-0.5">
+                          <p className="text-xs font-semibold text-[var(--c-primary-ink)] mt-0.5">
                             Next focus: {rev.nextWeekFocus}
                           </p>
                         )}
                       </div>
                       <div className="flex items-center gap-2 text-[12px] font-extrabold">
-                        <span className="px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary)]">
+                        <span className="px-2.5 py-1 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]">
                           {rev.tasksCompletedCount} done
                         </span>
-                        <span className="px-2.5 py-1 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
+                        <span className="px-2.5 py-1 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]">
                           {rev.tasksUnaccomplishedCount} carried/archived
                         </span>
                       </div>

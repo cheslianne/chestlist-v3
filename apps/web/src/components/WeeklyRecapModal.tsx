@@ -33,7 +33,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
         {/* Soft pastel decorative header banner */}
         <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-10 h-10 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <Sparkles className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
@@ -67,7 +67,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
             </div>
             <p className="text-xl font-bold text-[var(--color-text)]">
               The total you have spent is{' '}
-              <span className="text-[#A84255] tabular-numbers">{formatPHP(totalSpentCentavos)}</span>
+              <span className="text-[var(--c-alert)] tabular-numbers">{formatPHP(totalSpentCentavos)}</span>
             </p>
           </div>
 
@@ -77,7 +77,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
             </span>
             <p className="text-xl font-bold text-[var(--color-text)]">
               The total of your money now is{' '}
-              <span className="text-[#3D7950] tabular-numbers">{formatPHP(allAccountsTotalCentavos)}</span>
+              <span className="text-[var(--c-secondary-ink)] tabular-numbers">{formatPHP(allAccountsTotalCentavos)}</span>
             </p>
             <p className="text-xs text-[var(--color-muted)]">
               Across your e-wallets, savings accounts, and cash on hand.

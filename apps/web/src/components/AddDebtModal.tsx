@@ -137,7 +137,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
       <div className="bg-white rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               {isEdit ? (
                 <Pencil className="w-5 h-5" strokeWidth={1.75} />
               ) : (
@@ -192,7 +192,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
               }`}
             />
             {errors.title && (
-              <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+              <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.title}</span>
               </p>
@@ -234,7 +234,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
                 />
               </div>
               {errors.totalAmount && (
-                <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.totalAmount}</span>
                 </p>
@@ -289,7 +289,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
                 />
               </div>
               {errors.dueDate && (
-                <p className="text-xs text-[#A84255] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.dueDate}</span>
                 </p>
@@ -316,7 +316,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
           {/* Reminders Toggle (default on) */}
           <div className="p-3 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border)] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+              <div className="w-7 h-7 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
                 <Bell className="w-3.5 h-3.5" strokeWidth={2} />
               </div>
               <div>
@@ -361,7 +361,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />

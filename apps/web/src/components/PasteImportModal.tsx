@@ -132,7 +132,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
       >
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <FileText className="w-4 h-4" />
             </div>
             <div>
@@ -183,7 +183,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
 
           {/* Parse error */}
           {parseError && (
-            <div className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center gap-2 animate-in fade-in" role="alert">
+            <div className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center gap-2 animate-in fade-in" role="alert">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span className="font-semibold">{parseError}</span>
             </div>
@@ -194,13 +194,13 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
             <div className="p-4 rounded-[18px] bg-[var(--color-surface)] border border-[var(--color-border)] space-y-3 animate-in fade-in">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#3D7950]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
                   <span>Parsed Transaction</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsEditing(!isEditing)}
-                  className="text-xs font-semibold text-[var(--color-primary)] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--c-primary-ink)] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Edit2 className="w-3 h-3" />
                   <span>{isEditing ? 'Done editing' : 'Edit details'}</span>
@@ -296,7 +296,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                     <div className="text-right">
                       <div
                         className={`text-base font-extrabold tabular-numbers flex items-center justify-end gap-1 ${
-                          editDirection === 'credit' ? 'text-[#3D7950]' : 'text-[#A84255]'
+                          editDirection === 'credit' ? 'text-[var(--c-secondary-ink)]' : 'text-[var(--c-alert)]'
                         }`}
                       >
                         {editDirection === 'credit' ? (
@@ -318,7 +318,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
                   </div>
 
                   <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-[var(--color-border)] text-[12px]">
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--color-container)] font-semibold text-[var(--color-primary)]">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--color-container)] font-semibold text-[var(--c-primary-ink)]">
                       {editCategory}
                     </span>
                     {parsedResult.referenceNumber && (
@@ -337,7 +337,7 @@ export const PasteImportModal: React.FC<PasteImportModalProps> = ({
               {importError && (
                 <div
                   role="alert"
-                  className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
