@@ -420,6 +420,27 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
   },
 ];
 
+export interface WaterTotals {
+  /** Every glass logged in these days (Wrapped: "glasses of water this year"). */
+  total: number;
+  /** Days with a water entry (0 counts as logged). */
+  daysLogged: number;
+  /** Average glasses on logged days. */
+  average: number;
+}
+
+/** Totals water for a set of days, usually one calendar year. Days with no entry are skipped. */
+export function waterTotals(days: readonly Pick<CheckinGridDay, 'waterGlasses'>[]): WaterTotals {
+  let total = 0;
+  let daysLogged = 0;
+  for (const d of days) {
+    if (d.waterGlasses == null) continue;
+    total += d.waterGlasses;
+    daysLogged += 1;
+  }
+  return { total, daysLogged, average: daysLogged ? total / daysLogged : 0 };
+}
+
 /** Small year summary for the top of a grid. */
 export function summarizeTracker(key: GridTrackerKey, days: readonly CheckinGridDay[]): string {
   const count = (pred: (d: CheckinGridDay) => boolean) => days.filter(pred).length;
@@ -453,8 +474,10 @@ export function summarizeTracker(key: GridTrackerKey, days: readonly CheckinGrid
       return v.length ? `Average ${avg(v).toFixed(1)}/5` : 'No entries yet';
     }
     case 'water': {
-      const v = days.map((d) => d.waterGlasses).filter((n): n is number => n != null);
-      return v.length ? `Average ${avg(v).toFixed(1)} glasses a day` : 'No entries yet';
+      const w = waterTotals(days);
+      return w.daysLogged
+        ? `${w.total.toLocaleString('en-US')} glass${w.total === 1 ? '' : 'es'} in total · average ${w.average.toFixed(1)} a day`
+        : 'No entries yet';
     }
     case 'focusStudies':
     case 'focusWork':
@@ -513,7 +536,11 @@ export interface CheckinPatch {
 }
 
 /** Applies a save to a check-in, as the server would. Used by demo mode and offline saves. */
-export function applyCheckinPatch(current: DailyCheckin, input: CheckinPatch, now: string): DailyCheckin {
+export function applyCheckinPatch(
+  current: DailyCheckin,
+  input: CheckinPatch,
+  now: string
+): DailyCheckin {
   return {
     ...current,
     ...(input.sleepQuality !== undefined ? { sleepQuality: input.sleepQuality } : {}),
@@ -526,7 +553,9 @@ export function applyCheckinPatch(current: DailyCheckin, input: CheckinPatch, no
     ...(input.positive !== undefined ? { positive: input.positive.trim() } : {}),
     ...(input.song !== undefined ? { song: input.song } : {}),
     ...(input.waterGlasses !== undefined ? { waterGlasses: input.waterGlasses } : {}),
-    ...(input.screenTimeMinutes !== undefined ? { screenTimeMinutes: input.screenTimeMinutes } : {}),
+    ...(input.screenTimeMinutes !== undefined
+      ? { screenTimeMinutes: input.screenTimeMinutes }
+      : {}),
     ...(input.bookTitle !== undefined ? { bookTitle: input.bookTitle.trim() } : {}),
     habits: { ...current.habits, ...(input.habits ?? {}) },
     moments: { ...current.moments, ...(input.moments ?? {}) },

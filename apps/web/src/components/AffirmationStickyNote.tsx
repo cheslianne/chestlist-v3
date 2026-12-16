@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Check, Pencil, Pin, Sparkles, X } from 'lucide-react';
+import { Check, Pencil, Pin, Shuffle, Sparkles, X } from 'lucide-react';
+import { nextAffirmation, resolveDailyAffirmation } from '@chestlist/domain/affirmations';
 import { saveDailyPlan } from '../services/planner';
 import { cn } from '../lib/cn';
 
@@ -13,8 +14,9 @@ interface AffirmationStickyNoteProps {
 
 /**
  * Tactile pinned sticky-note widget for the user's Daily Affirmation.
- * Displays the saved affirmation like a real warm yellow sticky note pinned on the board,
- * with instant 1-click inline editing.
+ * Displays the day's affirmation like a real warm yellow sticky note pinned on the board.
+ * With nothing saved, it shows the automatic affirmation for that date (ADR-045);
+ * "New one" pins the next one, and Edit lets her write her own.
  */
 export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
   selectedDate,
@@ -26,26 +28,38 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(affirmation);
   const [saving, setSaving] = useState(false);
+  const shown = resolveDailyAffirmation(affirmation, selectedDate);
 
   const openEditor = () => {
-    setDraft(affirmation);
+    setDraft(shown.text);
     setIsEditing(true);
   };
 
-  const handleSave = async () => {
+  const pin = async (text: string, message: string) => {
     if (saving) return;
-    const trimmed = draft.trim();
     setSaving(true);
     try {
-      await saveDailyPlan(selectedDate, { affirmation: trimmed });
+      await saveDailyPlan(selectedDate, { affirmation: text });
       setIsEditing(false);
       await onSaved();
-      showToast?.(trimmed ? 'Affirmation pinned to your sticky note!' : 'Sticky note cleared.');
+      showToast?.(message);
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not save affirmation.');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    const trimmed = draft.trim();
+    await pin(
+      trimmed,
+      trimmed ? 'Affirmation pinned to your sticky note!' : 'Back to today’s automatic affirmation.'
+    );
+  };
+
+  const handleNewOne = async () => {
+    await pin(nextAffirmation(selectedDate, shown.text), 'New affirmation pinned for today.');
   };
 
   return (
@@ -80,15 +94,27 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
         </div>
 
         {!isEditing ? (
-          <button
-            type="button"
-            onClick={openEditor}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-extrabold bg-[var(--c-sticky-pill)] hover:opacity-90 text-[var(--c-sticky-ink)] border border-[var(--c-sticky-border)] transition-opacity cursor-pointer"
-            aria-label={affirmation ? 'Edit daily affirmation' : 'Write daily affirmation'}
-          >
-            <Pencil className="w-3 h-3" />
-            <span>{affirmation ? 'Edit' : 'Write'}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void handleNewOne()}
+              disabled={saving}
+              className="inline-flex items-center gap-1 min-h-8 px-2.5 py-1 rounded-full text-[12px] font-extrabold bg-[var(--c-sticky-pill)] hover:opacity-90 text-[var(--c-sticky-ink)] border border-[var(--c-sticky-border)] transition-opacity cursor-pointer disabled:opacity-50"
+              aria-label="Show a new affirmation for today"
+            >
+              <Shuffle className="w-3 h-3" aria-hidden="true" />
+              <span>{saving ? 'Pinning...' : 'New one'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={openEditor}
+              className="inline-flex items-center gap-1 min-h-8 px-2.5 py-1 rounded-full text-[12px] font-extrabold bg-[var(--c-sticky-pill)] hover:opacity-90 text-[var(--c-sticky-ink)] border border-[var(--c-sticky-border)] transition-opacity cursor-pointer"
+              aria-label="Edit daily affirmation"
+            >
+              <Pencil className="w-3 h-3" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          </div>
         ) : (
           <span className="text-[12px] font-bold tabular-numbers text-[var(--c-sticky-muted)]">
             {draft.length}/280
@@ -98,35 +124,24 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
 
       {/* Body: Pinned Sticky Note Display OR Inline Edit Mode */}
       {!isEditing ? (
-        affirmation.trim() ? (
-          <button
-            type="button"
-            onClick={openEditor}
-            className="w-full text-left group cursor-pointer pr-4"
-            title="Click to edit your daily affirmation"
-          >
-            <p className="text-sm sm:text-base font-extrabold leading-relaxed text-[var(--c-sticky-ink)] whitespace-pre-wrap break-words">
-              “{affirmation}”
-            </p>
-            <p className="text-[12px] font-bold text-[var(--c-sticky-muted)] mt-2 inline-flex items-center gap-1 group-hover:underline">
-              <Sparkles className="w-3 h-3" />
-              <span>Pinned reminder for {selectedDate} · tap to edit</span>
-            </p>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={openEditor}
-            className="w-full text-left rounded-[12px] border border-dashed border-[var(--c-sticky-border)] bg-[var(--c-sticky-surface)]/80 px-3.5 py-3 hover:bg-[var(--c-sticky-surface)] transition-colors cursor-pointer"
-          >
-            <p className="text-xs font-extrabold text-[var(--c-sticky-ink)]">
-              Pin a daily affirmation or motivation note here...
-            </p>
-            <p className="text-[12px] font-semibold text-[var(--c-sticky-muted)] mt-0.5">
-              e.g., “I always get what I want when I stay calm and trust my steps.”
-            </p>
-          </button>
-        )
+        <button
+          type="button"
+          onClick={openEditor}
+          className="w-full text-left group cursor-pointer pr-4"
+          title="Tap to edit your daily affirmation"
+        >
+          <p className="text-sm sm:text-base font-extrabold leading-relaxed text-[var(--c-sticky-ink)] whitespace-pre-wrap break-words">
+            “{shown.text}”
+          </p>
+          <p className="text-[12px] font-bold text-[var(--c-sticky-muted)] mt-2 inline-flex items-center gap-1 group-hover:underline">
+            <Sparkles className="w-3 h-3" aria-hidden="true" />
+            <span>
+              {shown.isAuto
+                ? 'Today’s affirmation · tap to make it yours'
+                : `Pinned for ${selectedDate} · tap to edit`}
+            </span>
+          </p>
+        </button>
       ) : (
         <div className="space-y-2.5 pr-2">
           <textarea
@@ -143,7 +158,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
               }
             }}
             maxLength={280}
-            placeholder="Write a warm reminder or manifestation to pin for today..."
+            placeholder="Write your own, or leave it empty for today’s automatic affirmation..."
             aria-label="Daily affirmation sticky note"
             className="w-full rounded-[12px] border border-[var(--c-sticky-border)] bg-[var(--c-sticky-surface)] px-3 py-2 text-xs sm:text-sm font-bold text-[var(--c-sticky-ink)] placeholder:text-[var(--c-sticky-muted)]/70 focus:outline-2 focus:outline-[var(--c-sticky-muted)] leading-relaxed resize-none"
           />
@@ -160,7 +175,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="px-3.5 py-1.5 rounded-[10px] text-xs font-extrabold bg-[#A86A14] hover:bg-[#8E580F] text-white inline-flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-[10px] text-xs font-extrabold bg-[var(--c-sticky-ink)] hover:opacity-90 text-[var(--c-sticky-bg)] inline-flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
               <span>{saving ? 'Pinning...' : 'Pin note'}</span>

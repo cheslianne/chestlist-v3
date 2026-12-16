@@ -375,7 +375,12 @@ export function createHonoCheckinsRouter(options: {
         const days = [...dates].sort().map((d) => {
           const log = logByDate.get(d);
           const base = checkinByDate.get(d) ?? emptyCheckin(d);
-          const water = base.waterGlasses ?? cupsByDate.get(d) ?? null;
+          // Check-in water and the hydration tracker log the same glasses; the higher one is the latest.
+          const cups = cupsByDate.get(d);
+          const water =
+            base.waterGlasses != null && cups != null
+              ? Math.max(base.waterGlasses, cups)
+              : (base.waterGlasses ?? cups ?? null);
           const shown = presentCheckin(base, log ?? null, null, tasks);
           return toGridDay(
             { ...shown, waterGlasses: water },

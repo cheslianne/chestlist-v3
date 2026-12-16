@@ -355,3 +355,11 @@ This log is the permanent record of every product and technical decision. Do not
   3. Signing in keeps the space in the address (a bookmarked `/finances/budget` opens Finances); logging out returns to `/`.
   4. The server already returns `index.html` for unknown paths, and the service worker serves the cached shell for any navigation, so refresh and offline work on every path. Spaces don't collide with the static pages (`/privacy`, `/terms`, `/offline`).
   5. The `?open=`, `?huawei=` and `?calendar=` handlers are unchanged; the space they open is written to the path.
+
+### ADR-045 — Automatic Daily Affirmation and Yearly Water Total
+- **Status:** Accepted (2026-12-16)
+- **Context:** The Daily Affirmation sticky note stayed empty unless she wrote one each day. The water year view showed only an average, so Wrapped had no "glasses this year" number, and a check-in water entry could hide a higher hydration-tracker count for the same day.
+- **Decision:**
+  1. **Affirmations** (`packages/domain/src/affirmations.ts`, pure): 112 original first-person lines in nine themes (blessed, abundance, money, study, body, self-love, faith, calm, people). `getAffirmationForDate` steps through the whole list by date (same line all day, no repeat until every line is used); `resolveDailyAffirmation` shows her saved note first, otherwise the automatic one.
+  2. **Sticky note:** shows today's automatic line labelled "Today's affirmation". **New one** saves the next line for that day; **Edit** saves her own; saving an empty note returns to the automatic one. No database change: `daily_plans.affirmation` is only written when she picks or writes one.
+  3. **Water total** (`waterTotals`, pure): adds every glass logged in the year (days with no entry skipped); the year summary reads "N glasses in total · average X a day", ready for Wrapped. The year route counts the higher of the check-in water and the hydration-tracker cups for each day.

@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Added
+- **Automatic Daily Affirmation (ADR-045, `packages/domain/src/affirmations.ts`, `apps/web/src/components/AffirmationStickyNote.tsx`):** 112 original first-person affirmations; the sticky note on Overview and Planner shows one per day automatically, with **New one** and **Edit**. The Pin button now uses sticky-note tokens instead of hardcoded hexes. Unit tests in `tests/unit/domain/affirmationsAndWater.test.ts`.
+- **Yearly water total for Wrapped (ADR-045, `packages/domain/src/checkins.ts`, `apps/api/src/hono/routes/checkins.ts`):** new pure `waterTotals()`; the water year summary shows total glasses plus the daily average. The year view now counts the higher of check-in water and hydration-tracker cups per day.
+
 ### Fixed
 - **Colour contrast passes WCAG 2.1 AA in all 5 Stitch themes and Warm Dark Mode (`apps/web/src/index.css`, `packages/domain/src/colorContrast.ts`, `packages/domain/src/planner.ts`, 60+ views and components):** `npm run test:e2e:all-tabs` went from 832 failing `color-contrast` elements on 188 of 300 checks to 0. Causes: `--c-primary` and `--c-primary-btn` were used as small text (too light in light mode, too dark in Warm Dark), Finance views hardcoded `#3D7950`, `#A84255` and `#C26910`, filled `--c-secondary` chips used white text in Warm Dark, and habit, goal-area and project chips put white text on the raw swatch colour. Added two text tokens, `--c-primary-ink` and `--c-secondary-ink` (AA on canvas, card, soft and tinted surfaces in every theme and mode), switched accent text to them, used `--c-on-secondary` on secondary fills, and added the pure `inkSafeFill()` helper that deepens a user colour just enough for white text. Warm Dark leftovers fixed: priority chips (`PRIORITY_META` now uses theme tokens), the checklist's due-date badges, category chip, status pill and empty checkbox, and the "Add savings" card. Unit tests in `tests/unit/domain/colorContrast.test.ts`.
 
