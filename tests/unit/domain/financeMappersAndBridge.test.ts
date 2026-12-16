@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  fromDbTransactionDirection,
   normalizeDebtType,
   pickLatestConfirmationDate,
+  toDbTransactionDirection,
 } from '../../../packages/domain/src/financeMappers';
 
 const mockGetSession = vi.fn();
@@ -171,5 +173,26 @@ describe('Unit: Domain Finance Mappers & Session-Bound RPC Bridge', () => {
       isSessionCurrent: () => true,
     });
     expect(fallbackOutcome).toEqual({ usedRpc: false });
+  });
+});
+
+describe('transactions.direction mapping (live schema: in/out for adjustments, NULL otherwise)', () => {
+  it('writes in/out only for adjustments and NULL for every other type', () => {
+    expect(toDbTransactionDirection('adjustment', 'inflow')).toBe('in');
+    expect(toDbTransactionDirection('adjustment', 'outflow')).toBe('out');
+    expect(toDbTransactionDirection('expense', 'outflow')).toBeNull();
+    expect(toDbTransactionDirection('income', 'inflow')).toBeNull();
+    expect(toDbTransactionDirection('transfer', 'outflow')).toBeNull();
+    expect(toDbTransactionDirection('debt_payment', 'outflow')).toBeNull();
+  });
+
+  it('reads in/out, legacy inflow/outflow, and infers NULL from the type', () => {
+    expect(fromDbTransactionDirection('in', 'adjustment')).toBe('inflow');
+    expect(fromDbTransactionDirection('out', 'adjustment')).toBe('outflow');
+    expect(fromDbTransactionDirection('inflow', 'adjustment')).toBe('inflow');
+    expect(fromDbTransactionDirection(null, 'income')).toBe('inflow');
+    expect(fromDbTransactionDirection(null, 'expense')).toBe('outflow');
+    expect(fromDbTransactionDirection(null, 'transfer')).toBe('outflow');
+    expect(fromDbTransactionDirection(undefined, 'debt_payment')).toBe('outflow');
   });
 });
