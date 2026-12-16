@@ -36,7 +36,7 @@ export const NewYearCard: React.FC<{
     <StitchCard tone="primarySoft" className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <PartyPopper className="w-5 h-5 text-[var(--c-primary)] shrink-0" aria-hidden="true" />
+          <PartyPopper className="w-5 h-5 text-[var(--c-primary-ink)] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Hello, {year}! 🎆</h2>
             <p className="text-[12px] font-semibold text-[var(--c-tertiary)]">

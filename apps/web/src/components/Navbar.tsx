@@ -282,7 +282,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {unreadCount > 0 && (
                       <button
                         onClick={() => setHasDismissedNotif(true)}
-                        className="text-[12px] text-[var(--color-primary)] hover:underline cursor-pointer"
+                        className="text-[12px] text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -305,9 +305,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <div className="flex items-start gap-2">
                             <div className="mt-0.5 shrink-0">
                               {isDanger ? (
-                                <AlertCircle className="w-4 h-4 text-[#A84255]" />
+                                <AlertCircle className="w-4 h-4 text-[var(--c-alert)]" />
                               ) : (
-                                <AlertTriangle className="w-4 h-4 text-[#C26910]" />
+                                <AlertTriangle className="w-4 h-4 text-[var(--color-warning)]" />
                               )}
                             </div>
                             <div className="flex-1">
@@ -325,7 +325,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                       onSelectTab('debt');
                                     }
                                   }}
-                                  className="text-[12px] font-bold text-[var(--color-primary)] hover:underline cursor-pointer"
+                                  className="text-[12px] font-bold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                                 >
                                   Log payment →
                                 </button>
@@ -343,7 +343,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         className="p-2.5 rounded-[14px] bg-[var(--color-surface)] border border-[var(--color-border)] text-xs"
                       >
                         <div className="flex items-start gap-2">
-                          <Sparkles className="w-4 h-4 text-[var(--color-primary)] shrink-0 mt-0.5" />
+                          <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)] shrink-0 mt-0.5" />
                           <div>
                             <p className="font-semibold text-[var(--color-text)]">
                               {cat.name} Budget Notice
@@ -370,7 +370,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative" ref={avatarRef}>
               <button
                 onClick={() => setIsAvatarOpen(!isAvatarOpen)}
-                className="w-10 h-10 rounded-full bg-[var(--color-container)] border-2 border-white shadow-xs flex items-center justify-center font-bold text-xs text-[var(--color-primary)] hover:ring-2 hover:ring-[var(--color-primary)]/40 transition-all cursor-pointer"
+                className="w-10 h-10 rounded-full bg-[var(--color-container)] border-2 border-white shadow-xs flex items-center justify-center font-bold text-xs text-[var(--c-primary-ink)] hover:ring-2 hover:ring-[var(--color-primary)]/40 transition-all cursor-pointer"
                 aria-label="User profile menu"
                 aria-expanded={isAvatarOpen}
               >
@@ -419,7 +419,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="px-3 py-2 border-t border-[var(--color-border)]/60 my-1">
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-[12px] font-semibold text-[var(--color-text)] flex items-center gap-1.5">
-                          <Music className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                          <Music className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
                           <span>Song language</span>
                         </span>
                       </div>
@@ -448,7 +448,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             className={`py-1 text-[12px] font-semibold rounded-[8px] transition-colors cursor-pointer text-center ${
                               songLanguage === opt.value ||
                               (opt.value === 'All' && songLanguage === 'Mixed')
-                                ? 'bg-white text-[var(--color-primary)] shadow-xs'
+                                ? 'bg-white text-[var(--c-primary-ink)] shadow-xs'
                                 : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
                             }`}
                           >

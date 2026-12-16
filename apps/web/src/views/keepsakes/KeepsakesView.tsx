@@ -79,7 +79,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
             {
               value: 'diary',
               label: 'Diary',
-              badge: <Lock className="w-3 h-3 text-[var(--c-primary)]" />,
+              badge: <Lock className="w-3 h-3 text-[var(--c-primary-ink)]" />,
             },
             { value: 'bookshelf', label: 'Bookshelf' },
             { value: 'achievements', label: 'Achievements' },
@@ -92,7 +92,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
         <div className="space-y-3">
           {energyMoodPrefill && isDiaryUnlocked && (
             <div className="rounded-[14px] bg-[var(--c-secondary-soft)] border border-[var(--c-border)] px-3.5 py-2 text-xs font-bold text-[var(--c-tertiary)] flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0" />
               <span>
                 Today’s Energy &amp; Cycle mood ({energyMoodPrefill}) is ready for new drafts — your Private Diary stays 100% private and never shares entries back out.
               </span>

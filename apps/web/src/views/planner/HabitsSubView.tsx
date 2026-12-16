@@ -732,7 +732,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     <span className="text-[var(--c-tertiary)] truncate">{h.title}</span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className="tabular-numbers text-[var(--c-primary)] mr-1">{pct}%</span>
+                    <span className="tabular-numbers text-[var(--c-primary-ink)] mr-1">{pct}%</span>
                     <button
                       type="button"
                       title="Edit habit"
@@ -886,7 +886,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                 pack={treeIconPack}
               />
               <div className="min-w-0 space-y-1">
-                <span className="inline-block whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary)]">
+                <span className="inline-block whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary-ink)]">
                   Today’s Bloom · Stage {analytics?.todayTree.stage ?? 1}/5
                 </span>
                 <h2 className="text-xl font-extrabold text-[var(--c-tertiary)]">
@@ -967,10 +967,10 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                       </th>
                       <th className="px-2 py-2 text-center min-w-[68px]">Progress</th>
                       <th className="px-1.5 py-2 text-center min-w-[44px]" title="Current streak">
-                        <Flame className="w-3.5 h-3.5 inline text-[var(--c-primary)]" />
+                        <Flame className="w-3.5 h-3.5 inline text-[var(--c-primary-ink)]" />
                       </th>
                       <th className="px-1.5 py-2 text-center min-w-[54px]" title="Optional minutes today">
-                        <Clock className="w-3.5 h-3.5 inline text-[var(--c-secondary)]" />
+                        <Clock className="w-3.5 h-3.5 inline text-[var(--c-secondary-ink)]" />
                       </th>
                       {Array.from({ length: daysInMonth }, (_, i) => {
                         const d = i + 1;
@@ -981,7 +981,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                             key={d}
                             className={cn(
                               'px-0.5 py-2 text-center tabular-numbers min-w-[26px]',
-                              isToday ? 'text-[var(--c-primary)] font-extrabold' : ''
+                              isToday ? 'text-[var(--c-primary-ink)] font-extrabold' : ''
                             )}
                           >
                             {d}
@@ -1042,7 +1042,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                             </div>
                           </td>
 
-                          <td className="px-1.5 py-2 text-center tabular-numbers font-extrabold text-[var(--c-primary)]">
+                          <td className="px-1.5 py-2 text-center tabular-numbers font-extrabold text-[var(--c-primary-ink)]">
                             {rowStats?.currentStreak ?? 0}d
                           </td>
 
@@ -1132,7 +1132,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSwitchInnerView('cadences')}
-                  className="text-xs font-extrabold text-[var(--c-primary)] hover:underline cursor-pointer"
+                  className="text-xs font-extrabold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                 >
                   Open full view →
                 </button>
@@ -1165,7 +1165,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                   Each week has its own warm color, and a mini tree grows beneath every day.
                 </p>
               </div>
-              <span className="text-xs font-extrabold text-[var(--c-secondary)] tabular-numbers">
+              <span className="text-xs font-extrabold text-[var(--c-secondary-ink)] tabular-numbers">
                 {analytics?.summary.daysTracked ?? 0} days tracked ·{' '}
                 {analytics?.summary.consistencyPct ?? 0}% consistency
               </span>
@@ -1194,7 +1194,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                       <span
                         className={cn(
                           'text-[12px] font-extrabold tabular-numbers',
-                          pt.date === todayStr ? 'text-[var(--c-primary)]' : 'text-[var(--c-muted)]'
+                          pt.date === todayStr ? 'text-[var(--c-primary-ink)]' : 'text-[var(--c-muted)]'
                         )}
                       >
                         {pt.dayNum}
@@ -1211,7 +1211,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
             {/* Weekly Progress Bars + Best Week */}
             <StitchCard className="lg:col-span-4 space-y-3">
               <h3 className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-[var(--c-primary)]" />
+                <Award className="w-4 h-4 text-[var(--c-primary-ink)]" />
                 <span>Weekly Progress</span>
               </h3>
               <div className="space-y-3">
@@ -1223,7 +1223,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           {bar.label} (Days {bar.startDay}–{bar.endDay})
                         </span>
                         {bar.isBestWeek && (
-                          <span className="text-[12px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)]">
+                          <span className="text-[12px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]">
                             Best
                           </span>
                         )}
@@ -1245,7 +1245,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
             {/* Top Habits Ranked Automatically */}
             <StitchCard className="lg:col-span-4 space-y-3">
               <h3 className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-[var(--c-secondary)]" />
+                <Trophy className="w-4 h-4 text-[var(--c-secondary-ink)]" />
                 <span>Top Habits</span>
               </h3>
               {(analytics?.topHabits ?? []).length === 0 ? (
@@ -1260,14 +1260,14 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                       className="rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary)] text-[12px] font-extrabold flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)] text-[12px] font-extrabold flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         <span className="font-extrabold text-[var(--c-tertiary)] truncate">
                           {h.title}
                         </span>
                       </div>
-                      <span className="text-[12px] font-extrabold tabular-numbers text-[var(--c-secondary)] shrink-0">
+                      <span className="text-[12px] font-extrabold tabular-numbers text-[var(--c-secondary-ink)] shrink-0">
                         {h.doneDays}d ({h.percentage}%)
                       </span>
                     </li>
@@ -1279,7 +1279,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
             {/* Monthly Learning, Mini Reminders & Habit Reflection */}
             <StitchCard className="lg:col-span-4 space-y-3">
               <h3 className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-[var(--c-primary)]" />
+                <BookOpen className="w-4 h-4 text-[var(--c-primary-ink)]" />
                 <span>{MONTH_LABELS_SHORT[month - 1]} Learnings &amp; Reflection</span>
               </h3>
 
@@ -1391,7 +1391,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
         <div className="space-y-6">
           {loadingYearly || !yearlyData ? (
             <StitchCard className="py-12 flex flex-col items-center justify-center gap-2 text-[var(--c-muted)]">
-              <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary)]" />
+              <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary-ink)]" />
               <p className="text-xs font-bold">Growing your {year} forest...</p>
             </StitchCard>
           ) : (
@@ -1429,7 +1429,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               <StitchCard className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[var(--c-primary)]" />
+                    <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
                     <span>{year} Forest at a Glance</span>
                   </h3>
                   <span className="text-xs font-bold text-[var(--c-muted)]">
@@ -1493,7 +1493,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
       {innerView === 'archive' && (
         <StitchCard className="space-y-4">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[var(--c-primary)]" />
+            <Calendar className="w-4 h-4 text-[var(--c-primary-ink)]" />
             <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">Archived Habits</h3>
           </div>
           {archivedHabits.length === 0 ? (

@@ -199,7 +199,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         className="flex items-center gap-2 mb-6 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] rounded-full px-3 py-1.5"
         title="Back to Landing page"
       >
-        <div className="w-8 h-8 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] shadow-xs group-hover:scale-105 transition-transform">
+        <div className="w-8 h-8 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)] shadow-xs group-hover:scale-105 transition-transform">
           <ChestIcon className="w-4.5 h-4.5" />
         </div>
         <span className="font-bold text-base tracking-tight font-['Plus_Jakarta_Sans'] text-[var(--color-text)]">
@@ -237,7 +237,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
         {/* Generic Error Message */}
         {errorMessage && !isLocked && (
-          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-[#A84255] text-xs font-semibold flex items-center justify-between gap-2 animate-in fade-in" role="alert">
+          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs font-semibold flex items-center justify-between gap-2 animate-in fade-in" role="alert">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>
@@ -283,7 +283,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsForgotModalOpen(true)}
-                className="text-[12px] text-[var(--color-primary)] font-semibold hover:underline cursor-pointer"
+                className="text-[12px] text-[var(--c-primary-ink)] font-semibold hover:underline cursor-pointer"
               >
                 Forgot password?
               </button>
@@ -318,7 +318,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               type="checkbox"
               checked={keepSignedIn}
               onChange={(e) => setKeepSignedIn(e.target.checked)}
-              className="w-4 h-4 rounded-xs border-slate-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)] cursor-pointer"
+              className="w-4 h-4 rounded-xs border-slate-300 text-[var(--c-primary-ink)] focus:ring-[var(--color-primary)] cursor-pointer"
             />
             <label htmlFor="keep-signed-in" className="text-xs text-[var(--color-muted)] cursor-pointer select-none">
               Keep me signed in
@@ -353,7 +353,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               disabled={isSubmitting || isLocked}
               className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-container)]/50 hover:bg-[var(--color-container)] transition-colors flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-text)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-50"
             >
-              <Sparkles className="w-4 h-4 text-[var(--color-primary)]" />
+              <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
               <span>Try Demo Account</span>
             </button>
             <p className="text-[12px] text-center text-[var(--color-muted)] leading-relaxed">
@@ -426,7 +426,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <button
               type="button"
               onClick={onGoToSignUp}
-              className="text-[var(--color-primary)] font-bold hover:underline cursor-pointer focus:outline-none"
+              className="text-[var(--c-primary-ink)] font-bold hover:underline cursor-pointer focus:outline-none"
             >
               Create an account
             </button>
@@ -451,7 +451,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-12 h-12 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] mx-auto mb-3">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)] mx-auto mb-3">
               <Mail className="w-6 h-6" />
             </div>
 
@@ -473,7 +473,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             ) : (
               <form onSubmit={handleSendResetLink} className="space-y-4">
                 {forgotError && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[#A84255] text-xs font-medium flex items-center justify-between gap-2" role="alert">
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs font-medium flex items-center justify-between gap-2" role="alert">
                     <div className="flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>{forgotError}</span>

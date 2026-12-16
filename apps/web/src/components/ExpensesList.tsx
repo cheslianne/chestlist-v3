@@ -156,7 +156,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
     return (
       <div className="chest-card p-8 sm:p-10 flex flex-col items-center justify-center text-center">
         <div
-          className="w-12 h-12 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)] mb-3"
+          className="w-12 h-12 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)] mb-3"
           aria-hidden="true"
         >
           <Coffee className="w-5 h-5" strokeWidth={1.75} />
@@ -215,7 +215,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
                 type="button"
                 onClick={onClearCategoryFilter}
                 aria-label={`Clear ${activeCategoryFilter.label} filter`}
-                className="p-0.5 rounded-full hover:bg-black/10 text-[var(--color-primary)] cursor-pointer"
+                className="p-0.5 rounded-full hover:bg-black/10 text-[var(--c-primary-ink)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>

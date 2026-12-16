@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Colour contrast passes WCAG 2.1 AA in all 5 Stitch themes and Warm Dark Mode (`apps/web/src/index.css`, `packages/domain/src/colorContrast.ts`, `packages/domain/src/planner.ts`, 60+ views and components):** `npm run test:e2e:all-tabs` went from 832 failing `color-contrast` elements on 188 of 300 checks to 0. Causes: `--c-primary` and `--c-primary-btn` were used as small text (too light in light mode, too dark in Warm Dark), Finance views hardcoded `#3D7950`, `#A84255` and `#C26910`, filled `--c-secondary` chips used white text in Warm Dark, and habit, goal-area and project chips put white text on the raw swatch colour. Added two text tokens, `--c-primary-ink` and `--c-secondary-ink` (AA on canvas, card, soft and tinted surfaces in every theme and mode), switched accent text to them, used `--c-on-secondary` on secondary fills, and added the pure `inkSafeFill()` helper that deepens a user colour just enough for white text. Warm Dark leftovers fixed: priority chips (`PRIORITY_META` now uses theme tokens), the checklist's due-date badges, category chip, status pill and empty checkbox, and the "Add savings" card. Unit tests in `tests/unit/domain/colorContrast.test.ts`.
+
+### Removed
+- **Stray `chestlist-skills-plugin.zip` in the repo root** (added by mistake in commit `54c09fb`).
+
+### Fixed
 - **Atomic Finance SQL now matches the live database (`supabase/migrations/20261215000200_atomic_finance_rpcs.sql`, `apps/api/src/services/financeStore.ts`, `packages/domain/src/financeMappers.ts`):** The migration wrote `inflow`/`outflow` into `transactions.direction`, which the live `transactions_direction_check` rejects (`in`/`out` for adjustments, `NULL` otherwise), counted only `inflow` as money in (so live `in` adjustments and `NULL`-direction income were counted as money out), and set `accounts.last_confirmed_date`, which the live table lacked. The functions now write `NULL` for transfers and debt payments and `in`/`out` for adjustments, the balance treats `in` and `NULL`-direction `income` as money in, the migration adds `accounts.last_confirmed_date`, and adjustments also stamp `balance_confirmed_at`. The Supabase finance store maps directions at the boundary the same way. The migration had not been applied to production yet.
 
 ### Changed

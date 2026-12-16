@@ -631,7 +631,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
 
           {clipStyle === 'minimal' && (
             <div className="space-y-2 py-6">
-              <div className="w-14 h-14 rounded-full bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-btn)] mx-auto flex items-center justify-center shadow-sm">
+              <div className="w-14 h-14 rounded-full bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-ink)] mx-auto flex items-center justify-center shadow-sm">
                 <Music className="w-6 h-6" />
               </div>
               <p className="text-sm font-extrabold text-[var(--c-tertiary)]">Music only</p>
@@ -705,7 +705,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
             </div>
             <div className="flex items-center justify-between gap-2 text-[12px] font-extrabold tabular-numbers text-[var(--c-muted)]">
               <span className="shrink-0">{formatLyricTimestamp(safeClipStart)}</span>
-              <span className="text-[var(--c-primary-btn)] truncate inline-flex items-center gap-1">
+              <span className="text-[var(--c-primary-ink)] truncate inline-flex items-center gap-1">
                 {resolvingSpotify ? (
                   <>
                     <Loader2 className="w-2.5 h-2.5 animate-spin shrink-0" />
@@ -859,7 +859,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
               href={fullSongUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-extrabold text-[var(--c-primary-btn)] hover:underline shrink-0"
+              className="inline-flex items-center gap-1 font-extrabold text-[var(--c-primary-ink)] hover:underline shrink-0"
             >
               <span>Open full</span>
               <ExternalLink className="w-3 h-3" />

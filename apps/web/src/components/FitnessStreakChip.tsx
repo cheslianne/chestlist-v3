@@ -52,7 +52,7 @@ export const FitnessStreakChip: React.FC<FitnessStreakChipProps> = ({
           'inline-flex h-7 w-7 items-center justify-center rounded-full',
           lit
             ? 'bg-[var(--c-primary-btn)] text-white'
-            : 'bg-[var(--c-soft)] text-[var(--c-primary-btn)]'
+            : 'bg-[var(--c-soft)] text-[var(--c-primary-ink)]'
         )}
       >
         <Flame className={cn('w-4 h-4', lit && 'fill-current')} strokeWidth={2.25} />

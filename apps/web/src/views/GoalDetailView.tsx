@@ -235,7 +235,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : goal.isOffPace
                     ? 'bg-amber-50 text-amber-900 border-amber-300'
-                    : 'bg-[var(--color-container)] text-[var(--color-primary)] border-[var(--color-border)]'
+                    : 'bg-[var(--color-container)] text-[var(--c-primary-ink)] border-[var(--color-border)]'
                 }`}
               >
                 {goal.isCompleted ? 'Target Reached' : `${goal.percentage}% saved`}
@@ -252,13 +252,13 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               </div>
               <div>
                 <span className="text-[12px] text-[var(--color-muted)] uppercase block">Saved</span>
-                <span className="font-extrabold text-sm text-[#3D7950] tabular-numbers">
+                <span className="font-extrabold text-sm text-[var(--c-secondary-ink)] tabular-numbers">
                   {formatPHP(goal.savedCentavos)}
                 </span>
               </div>
               <div>
                 <span className="text-[12px] text-[var(--color-muted)] uppercase block">Remaining</span>
-                <span className="font-extrabold text-sm text-[#A84255] tabular-numbers">
+                <span className="font-extrabold text-sm text-[var(--c-alert)] tabular-numbers">
                   {formatPHP(goal.remainingCentavos)}
                 </span>
               </div>
@@ -276,7 +276,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
 
           {/* Suggested Deposit Card */}
           <div className="p-4 rounded-[18px] bg-[var(--color-container)]/30 border border-[var(--color-border)] flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-[var(--color-primary)] shrink-0 mt-0.5" />
+            <Sparkles className="w-5 h-5 text-[var(--c-primary-ink)] shrink-0 mt-0.5" />
             <div className="text-xs space-y-1">
               <span className="font-bold text-[var(--color-text)] block">
                 Suggested deposit pace
@@ -292,7 +292,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
           {/* Deposit Form */}
           <div className="chest-card p-6 bg-white space-y-4">
             <h3 className="text-base font-bold text-[var(--color-text)] flex items-center gap-2">
-              <Coins className="w-4 h-4 text-[var(--color-primary)]" />
+              <Coins className="w-4 h-4 text-[var(--c-primary-ink)]" />
               <span>Add to this Goal</span>
             </h3>
 
@@ -330,7 +330,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                   />
                 </div>
                 {depositError && (
-                  <p className="mt-1.5 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                  <p className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{depositError}</span>
                   </p>
@@ -361,7 +361,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                     type="checkbox"
                     checked={isTransferChecked}
                     onChange={(e) => setIsTransferChecked(e.target.checked)}
-                    className="w-4 h-4 rounded text-[var(--color-primary)] focus:ring-[var(--color-primary)]"
+                    className="w-4 h-4 rounded text-[var(--c-primary-ink)] focus:ring-[var(--color-primary)]"
                   />
                   <span>Also record a transfer from an account</span>
                 </label>
@@ -387,7 +387,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                         role="status"
                         className="mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-[10px] px-2.5 py-2 flex items-start gap-1.5"
                       >
-                        <AlertTriangle className="w-3.5 h-3.5 text-[#C26910] shrink-0 mt-0.5" />
+                        <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)] shrink-0 mt-0.5" />
                         <span>
                           This is more than the balance in {selectedTransferAccount.name}. You can still save it, but you may want to update your balance.
                         </span>
@@ -456,7 +456,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                 {goal.deposits.map((dep) => (
                   <div key={dep.id} className="py-2.5 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full bg-emerald-50 text-[#3D7950] flex items-center justify-center font-bold text-[12px]">
+                      <div className="w-7 h-7 rounded-full bg-emerald-50 text-[var(--c-secondary-ink)] flex items-center justify-center font-bold text-[12px]">
                         +
                       </div>
                       <div>
@@ -469,7 +469,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                       </div>
                     </div>
 
-                    <span className="font-bold text-[#3D7950] tabular-numbers text-sm">
+                    <span className="font-bold text-[var(--c-secondary-ink)] tabular-numbers text-sm">
                       +{formatPHP(dep.amountCentavos)}
                     </span>
                   </div>
@@ -535,7 +535,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               {skinError && (
                 <div
                   role="alert"
-                  className="mt-3 w-full p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                  className="mt-3 w-full p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -614,7 +614,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               {editError && (
                 <div
                   role="alert"
-                  className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                  className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />

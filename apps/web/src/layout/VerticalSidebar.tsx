@@ -200,7 +200,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
             onClick={() => onSelectSpace('overview')}
             className="flex items-center gap-2.5 cursor-pointer group text-left"
           >
-            <div className="w-10 h-10 rounded-[14px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary)] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+            <div className="w-10 h-10 rounded-[14px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-ink)] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
               <ChestIcon className="w-5 h-5" />
             </div>
             {!collapsed && (
@@ -260,7 +260,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 <Icon
                   className={cn(
                     'w-5 h-5 shrink-0',
-                    isActive ? 'text-[var(--c-primary)]' : 'text-[var(--c-muted)]'
+                    isActive ? 'text-[var(--c-primary-ink)]' : 'text-[var(--c-muted)]'
                   )}
                   strokeWidth={isActive ? 2.4 : 2}
                 />
@@ -287,7 +287,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
             'w-full flex items-center rounded-[12px] border transition-colors cursor-pointer min-h-[40px]',
             collapsed ? 'justify-center p-2' : 'justify-between px-3 py-2',
             discreteMode
-              ? 'bg-[var(--c-secondary-soft)] border-[var(--c-secondary)] text-[var(--c-secondary)]'
+              ? 'bg-[var(--c-secondary-soft)] border-[var(--c-secondary)] text-[var(--c-secondary-ink)]'
               : 'bg-[var(--c-card-pure)] border-[var(--c-border)] text-[var(--c-muted)] hover:text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]'
           )}
         >
@@ -308,7 +308,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
               className={cn(
                 'text-[12px] font-extrabold uppercase px-1.5 py-0.5 rounded-full',
                 discreteMode
-                  ? 'bg-[var(--c-secondary)] text-white'
+                  ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)]'
                   : 'bg-[var(--c-soft)] text-[var(--c-muted)]'
               )}
             >
@@ -335,9 +335,9 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
               className="w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             >
               {colorMode === 'dark' ? (
-                <Sun className="w-4 h-4 text-[var(--c-primary)]" strokeWidth={2.2} />
+                <Sun className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={2.2} />
               ) : (
-                <Moon className="w-4 h-4 text-[var(--c-primary)]" strokeWidth={2.2} />
+                <Moon className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={2.2} />
               )}
             </button>
           </div>
@@ -415,7 +415,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                         }}
                         className="w-full text-left p-2.5 rounded-[12px] bg-[var(--c-primary-soft)] border border-[var(--c-border)] hover:opacity-90 cursor-pointer flex items-start gap-2"
                       >
-                        <AlertTriangle className="w-4 h-4 text-[var(--c-primary)] shrink-0 mt-0.5" />
+                        <AlertTriangle className="w-4 h-4 text-[var(--c-primary-ink)] shrink-0 mt-0.5" />
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold text-[var(--c-tertiary)] truncate">
                             {cat.name} at {cat.percent}%
@@ -488,9 +488,9 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   setIsProfileOpen(false);
                   onOpenAiTasteModal();
                 }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-extrabold text-[var(--c-primary-btn)] bg-[var(--c-primary-soft)]/70 hover:bg-[var(--c-primary-soft)] cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-extrabold text-[var(--c-primary-ink)] bg-[var(--c-primary-soft)]/70 hover:bg-[var(--c-primary-soft)] cursor-pointer transition-colors"
               >
-                <Sparkles className="w-4 h-4 text-[var(--c-primary)]" />
+                <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
                 <span>Teach Chestlist AI</span>
               </button>
 
@@ -503,7 +503,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   }}
                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
                 >
-                  <Bell className="w-4 h-4 text-[var(--c-primary)]" />
+                  <Bell className="w-4 h-4 text-[var(--c-primary-ink)]" />
                   <span>Reminders</span>
                 </button>
               )}
@@ -516,7 +516,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   }}
                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
                 >
-                  <Compass className="w-4 h-4 text-[var(--c-primary)]" />
+                  <Compass className="w-4 h-4 text-[var(--c-primary-ink)]" />
                   <span>Setup guide</span>
                 </button>
               )}
@@ -529,7 +529,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 }}
                 className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
               >
-                <Tags className="w-4 h-4 text-[var(--c-primary)]" />
+                <Tags className="w-4 h-4 text-[var(--c-primary-ink)]" />
                 <span>Manage Expense Categories</span>
               </button>
 
@@ -539,7 +539,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[var(--c-secondary)]" />
+                  <Sparkles className="w-4 h-4 text-[var(--c-secondary-ink)]" />
                   <span>Auto-read Diary mood</span>
                 </span>
                 <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-tertiary)]">
@@ -621,7 +621,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   }}
                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
                 >
-                  <Download className="w-4 h-4 text-[var(--c-secondary)]" />
+                  <Download className="w-4 h-4 text-[var(--c-secondary-ink)]" />
                   <span>Export Backup (JSON)</span>
                 </button>
 

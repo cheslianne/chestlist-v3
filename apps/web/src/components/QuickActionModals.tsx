@@ -68,7 +68,7 @@ export const AddSavingsModal: React.FC<{
       <div className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <PiggyBank className="w-4 h-4" />
             </div>
             <h3 className="text-base font-bold text-[var(--color-text)]">Add Savings</h3>
@@ -128,7 +128,7 @@ export const AddSavingsModal: React.FC<{
               />
             </div>
             {error && (
-              <div className="mt-1.5 text-xs text-[#A84255] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
+              <div className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
                 <div className="flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{error}</span>
@@ -292,7 +292,7 @@ export const LogPaymentModal: React.FC<{
       <div className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <CreditCard className="w-4 h-4" />
             </div>
             <h3 className="text-base font-bold text-[var(--color-text)]">Log Debt Payment</h3>
@@ -342,7 +342,7 @@ export const LogPaymentModal: React.FC<{
                     setAmountStr((currentDebt.remainingCentavos / 100).toString());
                     setError(null);
                   }}
-                  className="text-[12px] font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
+                  className="text-[12px] font-semibold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                 >
                   Pay full
                 </button>
@@ -376,7 +376,7 @@ export const LogPaymentModal: React.FC<{
               />
             </div>
             {error && (
-              <div className="mt-1.5 text-xs text-[#A84255] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
+              <div className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
                 <div className="flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{error}</span>
@@ -435,7 +435,7 @@ export const LogPaymentModal: React.FC<{
             </select>
             {channelMismatchError && (
               <div
-                className="mt-1.5 text-xs text-[#A84255] flex items-start gap-1 font-medium animate-in fade-in"
+                className="mt-1.5 text-xs text-[var(--c-alert)] flex items-start gap-1 font-medium animate-in fade-in"
                 role="alert"
               >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -485,7 +485,7 @@ export const LogPaymentModal: React.FC<{
                   role="status"
                   className="mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-[10px] px-2.5 py-2 flex items-start gap-1.5"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-[#C26910] shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)] shrink-0 mt-0.5" />
                   <span>
                     This is more than the balance in {selectedAccountObj.name}. You can still save it, but you may want to update your balance.
                   </span>
@@ -633,7 +633,7 @@ export const AddNoteModal: React.FC<{
       <div className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <StickyNote className="w-4 h-4" />
             </div>
             <h3 className="text-base font-bold text-[var(--color-text)]">New Journal Note</h3>
@@ -694,7 +694,7 @@ export const AddNoteModal: React.FC<{
           {submitError && (
             <div
               role="alert"
-              className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />

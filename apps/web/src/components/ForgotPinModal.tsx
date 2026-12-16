@@ -64,7 +64,7 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
       <div className="bg-white rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <KeyRound className="w-4 h-4" />
             </div>
             <div>
@@ -148,7 +148,7 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
           {/* Custom inline validation error */}
           {errorMessage && (
             <div
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
               role="alert"
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -162,7 +162,7 @@ export const ForgotPinModal: React.FC<ForgotPinModalProps> = ({
                     void submitReset();
                   }}
                   disabled={isSubmitting}
-                  className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[#A84255] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[var(--c-alert)] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Retry</span>

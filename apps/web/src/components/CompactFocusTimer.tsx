@@ -198,7 +198,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
       {/* Header + Presets */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Timer className="w-4 h-4 text-[var(--c-primary)]" />
+          <Timer className="w-4 h-4 text-[var(--c-primary-ink)]" />
           <h2 className="text-sm font-extrabold text-[var(--c-tertiary)]">Focus Timer</h2>
           <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)]">
             Optional · Silent
@@ -344,7 +344,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
             onClick={() => void handleSaveCurrentSession()}
             className="w-full"
           >
-            <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary)]" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--c-secondary-ink)]" />
             <span>
               {saving
                 ? 'Saving...'
@@ -366,7 +366,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
         <button
           type="button"
           onClick={() => setManualOpen(true)}
-          className="text-[12px] font-extrabold text-[var(--c-primary)] underline underline-offset-2 cursor-pointer flex items-center gap-1"
+          className="text-[12px] font-extrabold text-[var(--c-primary-ink)] underline underline-offset-2 cursor-pointer flex items-center gap-1"
         >
           <Plus className="w-3 h-3" aria-hidden="true" />
           Forgot the timer? Add time
@@ -420,7 +420,7 @@ export const CompactFocusTimer: React.FC<CompactFocusTimerProps> = ({
         <div className="rounded-[14px] bg-[var(--c-soft)]/70 border border-[var(--c-border)] p-3 space-y-2">
           <div className="flex items-center justify-between text-[12px] font-extrabold">
             <span className="text-[var(--c-tertiary)]">Planned vs. Actual</span>
-            <span className="tabular-numbers text-[var(--c-secondary)]">
+            <span className="tabular-numbers text-[var(--c-secondary-ink)]">
               {formatFocusMinutes(plannedVsActual.actualMinutes)} focused ·{' '}
               {formatFocusMinutes(plannedVsActual.plannedMinutes)} planned
             </span>

@@ -268,7 +268,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
       {showWeeklyPrompt && (
         <div className="p-4 rounded-[18px] bg-amber-50/90 border border-amber-200/90 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-up duration-300">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-amber-100 text-[#C26910] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-full bg-amber-100 text-[var(--color-warning)] flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" strokeWidth={2} />
             </div>
             <div>
@@ -290,7 +290,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                 setBalanceModalAccount(activeAccounts[0]);
               }
             }}
-            className="px-4 py-2 rounded-[12px] bg-[#C26910] hover:bg-[#a75708] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto min-h-[40px]"
+            className="px-4 py-2 rounded-[12px] bg-[var(--c-primary-btn)] hover:bg-[var(--c-primary-hover)] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto min-h-[40px]"
           >
             Update now
           </button>
@@ -487,9 +487,9 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                   <div className="flex items-center gap-2">
                                     <div className="w-6 h-6 rounded-full bg-white/60 flex items-center justify-center shrink-0">
                                       {isInflow ? (
-                                        <ArrowDownLeft className="w-3.5 h-3.5 text-[#3D7950]" strokeWidth={2.5} />
+                                        <ArrowDownLeft className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" strokeWidth={2.5} />
                                       ) : (
-                                        <ArrowUpRight className="w-3.5 h-3.5 text-[#A84255]" strokeWidth={2.5} />
+                                        <ArrowUpRight className="w-3.5 h-3.5 text-[var(--c-alert)]" strokeWidth={2.5} />
                                       )}
                                     </div>
                                     <div>
@@ -583,7 +583,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                             {linkError && (
                               <div
                                 role="alert"
-                                className="p-2.5 rounded-[10px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                                className="p-2.5 rounded-[10px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                               >
                                 <div className="flex items-center gap-1.5">
                                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />

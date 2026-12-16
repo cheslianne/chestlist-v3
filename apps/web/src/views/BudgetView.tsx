@@ -369,7 +369,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               onClick={() => (isEditingAllowance ? setIsEditingAllowance(false) : openAllowanceEditor())}
               className="chest-button-secondary px-3.5 py-2 min-h-[40px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 text-[var(--color-primary)]" strokeWidth={1.9} aria-hidden="true" />
+              <Pencil className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" strokeWidth={1.9} aria-hidden="true" />
               <span>{hasWeeklyBudget ? 'Edit allowance' : 'Set allowance'}</span>
             </button>
           )}
@@ -378,7 +378,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             onClick={() => setIsRecapOpen(true)}
             className="chest-button-secondary px-3.5 py-2 min-h-[40px] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
-            <History className="w-4 h-4 text-[var(--color-primary)]" strokeWidth={1.75} aria-hidden="true" />
+            <History className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={1.75} aria-hidden="true" />
             <span>Past weeks</span>
           </button>
         </div>
@@ -553,7 +553,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                       ? 'bg-[var(--c-alert-soft)] text-[var(--color-danger)]'
                       : isTightBudget
                       ? 'bg-[var(--c-warning-soft)] text-[var(--color-warning)]'
-                      : 'bg-[var(--c-secondary-soft)] text-[var(--color-success)]'
+                      : 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]'
                   }`}
                 >
                   {isOverBudget ? (
@@ -723,7 +723,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)] mb-3">
               <div className="flex items-center gap-1.5">
                 <Sparkles
-                  className="w-4 h-4 text-[var(--color-primary)] shrink-0"
+                  className="w-4 h-4 text-[var(--c-primary-ink)] shrink-0"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />

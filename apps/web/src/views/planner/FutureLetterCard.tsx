@@ -85,9 +85,9 @@ export const FutureLetterCard: React.FC<{ year: number; showToast?: (m: string) 
     <StitchCard className="space-y-3">
       <div className="flex items-start gap-2.5">
         {status?.isOpen ? (
-          <MailOpen className="w-5 h-5 text-[var(--c-primary)] shrink-0" aria-hidden="true" />
+          <MailOpen className="w-5 h-5 text-[var(--c-primary-ink)] shrink-0" aria-hidden="true" />
         ) : (
-          <Mail className="w-5 h-5 text-[var(--c-primary)] shrink-0" aria-hidden="true" />
+          <Mail className="w-5 h-5 text-[var(--c-primary-ink)] shrink-0" aria-hidden="true" />
         )}
         <div className="min-w-0">
           <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
@@ -201,7 +201,7 @@ export const FutureLetterCard: React.FC<{ year: number; showToast?: (m: string) 
       ) : status.written ? (
         <div className="space-y-2">
           <p className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-            <Lock className="w-4 h-4 text-[var(--c-secondary)]" aria-hidden="true" />
+            <Lock className="w-4 h-4 text-[var(--c-secondary-ink)]" aria-hidden="true" />
             Sealed on {longDate(status.writtenOn!)}
           </p>
           {canWrite && (

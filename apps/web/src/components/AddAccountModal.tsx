@@ -116,7 +116,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <Landmark className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div>
@@ -142,7 +142,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Account Name */}
           <div>
             <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-              Account Name <span className="text-[#A84255]">*</span>
+              Account Name <span className="text-[var(--c-alert)]">*</span>
             </label>
             <input
               type="text"
@@ -158,7 +158,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               }`}
             />
             {nameError && (
-              <p className="mt-1.5 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+              <p className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{nameError}</span>
               </p>
@@ -182,7 +182,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-                Account Type <span className="text-[#A84255]">*</span>
+                Account Type <span className="text-[var(--c-alert)]">*</span>
               </label>
               <select
                 value={type}
@@ -268,7 +268,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Starting Balance */}
           <div>
             <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
-              Starting Balance (PHP) <span className="text-[#A84255]">*</span>
+              Starting Balance (PHP) <span className="text-[var(--c-alert)]">*</span>
             </label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-muted)]">
@@ -294,7 +294,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               />
             </div>
             {balanceError && (
-              <p className="mt-1.5 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+              <p className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{balanceError}</span>
               </p>
@@ -343,7 +343,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />

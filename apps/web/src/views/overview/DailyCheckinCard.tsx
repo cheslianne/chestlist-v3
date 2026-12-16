@@ -609,7 +609,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
             A minute a day for your trackers and your year-end Wrapped.
           </p>
           {data?.offline && (
-            <p role="status" className="text-[12px] font-bold text-[var(--c-primary)] mt-1">
+            <p role="status" className="text-[12px] font-bold text-[var(--c-primary-ink)] mt-1">
               You&apos;re offline. Check-ins save on this phone and sync when you&apos;re back
               online.
             </p>
@@ -618,7 +618,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         <div className="flex items-center gap-2">
           {data && data.streak.current > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--c-primary-soft)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--c-tertiary)] whitespace-nowrap">
-              <CalendarCheck className="w-3.5 h-3.5 text-[var(--c-primary)]" aria-hidden="true" />
+              <CalendarCheck className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />
               {data.streak.current}-day streak
               <span className="sr-only"> of check-ins</span>
             </span>
@@ -683,7 +683,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                   )}
                   {p === 'morning' ? 'Morning' : 'Night'}
                   {done && (
-                    <Check className="w-3.5 h-3.5 text-[var(--c-secondary)]" aria-label="done" />
+                    <Check className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" aria-label="done" />
                   )}
                 </button>
               );

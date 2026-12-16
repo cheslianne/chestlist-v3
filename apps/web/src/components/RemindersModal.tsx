@@ -213,7 +213,7 @@ const RemindersDialog: React.FC<Omit<RemindersModalProps, 'isOpen'>> = ({ onClos
               id="reminders-title"
               className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2"
             >
-              <Bell className="w-5 h-5 text-[var(--c-primary)]" aria-hidden="true" />
+              <Bell className="w-5 h-5 text-[var(--c-primary-ink)]" aria-hidden="true" />
               Reminders
             </h2>
             <p className="text-xs font-medium text-[var(--c-muted)] mt-0.5">
@@ -393,7 +393,7 @@ const RemindersDialog: React.FC<Omit<RemindersModalProps, 'isOpen'>> = ({ onClos
                       'text-xs font-bold',
                       message.kind === 'error'
                         ? 'text-[var(--c-alert)]'
-                        : 'text-[var(--c-secondary)]'
+                        : 'text-[var(--c-secondary-ink)]'
                     )}
                   >
                     {message.text}

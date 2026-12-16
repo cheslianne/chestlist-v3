@@ -224,7 +224,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                 />
               </div>
               {amountError && (
-                <p className="mt-1 text-xs text-[#A84255] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p className="mt-1 text-xs text-[var(--c-alert)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{amountError}</span>
                 </p>
@@ -319,7 +319,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsAddingSub(true)}
-                    className="px-2.5 py-1 rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] text-[var(--color-primary)] hover:bg-[var(--color-container)]/30 inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-full text-xs font-semibold border border-dashed border-[var(--color-primary)] text-[var(--c-primary-ink)] hover:bg-[var(--color-container)]/30 inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add subcategory</span>
@@ -420,7 +420,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -439,7 +439,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
           {isConfirmingDelete ? (
             <div className="pt-4 border-t border-[var(--color-border)] flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-[#A84255]">
+              <span className="text-xs font-semibold text-[var(--c-alert)]">
                 Delete this expense?
               </span>
               <div className="flex items-center gap-2">

@@ -175,7 +175,7 @@ export const CravingsView: React.FC<{
       <StitchCard className="space-y-4">
         <div className="min-w-0">
           <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5 text-[var(--c-primary)]" aria-hidden="true" />
+            <ShoppingBag className="w-5 h-5 text-[var(--c-primary-ink)]" aria-hidden="true" />
             Cravings
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">

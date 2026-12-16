@@ -412,21 +412,21 @@ export const DebtView: React.FC<DebtViewProps> = ({
       case 'paid':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#3D7950]" strokeWidth={2} />
+            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" strokeWidth={2} />
             <span>Paid (100%)</span>
           </span>
         );
       case 'overdue':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-[#842637] border border-rose-200">
-            <AlertCircle className="w-3.5 h-3.5 text-[#A84255]" strokeWidth={2} />
+            <AlertCircle className="w-3.5 h-3.5 text-[var(--c-alert)]" strokeWidth={2} />
             <span>Overdue ({Math.abs(debt.daysLeft)}d ago)</span>
           </span>
         );
       case 'due soon':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-300">
-            <AlertTriangle className="w-3.5 h-3.5 text-[#C26910]" strokeWidth={2} />
+            <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)]" strokeWidth={2} />
             <span>{debt.daysLeft === 0 ? 'Due today' : `Due in ${debt.daysLeft}d`}</span>
           </span>
         );
@@ -463,8 +463,8 @@ export const DebtView: React.FC<DebtViewProps> = ({
             <div
               className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
                 activeReminder.type === 'due_today'
-                  ? 'bg-rose-100 text-[#A84255]'
-                  : 'bg-amber-100 text-[#C26910]'
+                  ? 'bg-rose-100 text-[var(--c-alert)]'
+                  : 'bg-amber-100 text-[var(--color-warning)]'
               }`}
             >
               <AlertTriangle className="w-4 h-4" strokeWidth={2} />
@@ -488,7 +488,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
               className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold text-white transition-all cursor-pointer ${
                 activeReminder.type === 'due_today'
                   ? 'bg-[#A84255] hover:bg-[#8e3244]'
-                  : 'bg-[#C26910] hover:bg-[#a75708]'
+                  : 'bg-[var(--c-primary-btn)] hover:bg-[var(--c-primary-hover)]'
               }`}
             >
               Log payment
@@ -519,7 +519,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
           onClick={() => setIsAddModalOpen(true)}
           className="chest-button-secondary px-4 py-2 text-xs font-semibold flex items-center gap-2 cursor-pointer self-start sm:self-auto"
         >
-          <Plus className="w-4 h-4 text-[var(--color-primary)]" strokeWidth={2} />
+          <Plus className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={2} />
           <span>Add debt</span>
         </button>
       </div>
@@ -538,7 +538,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
       {/* Empty State if no active debts */}
       {activeDebts.length === 0 ? (
         <div className="chest-card p-12 text-center max-w-lg mx-auto space-y-4 my-8">
-          <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-[#3D7950]">
+          <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-[var(--c-secondary-ink)]">
             <CheckCircle2 className="w-8 h-8" strokeWidth={2} />
           </div>
           <div>
@@ -652,7 +652,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           <span className="text-[12px] uppercase font-semibold text-[var(--color-muted)] block">
                             Paid
                           </span>
-                          <span className="text-xs sm:text-sm font-bold text-[#3D7950] tabular-numbers">
+                          <span className="text-xs sm:text-sm font-bold text-[var(--c-secondary-ink)] tabular-numbers">
                             {formatPHP(item.paidCentavos)}
                           </span>
                         </div>
@@ -660,7 +660,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           <span className="text-[12px] uppercase font-semibold text-[var(--color-muted)] block">
                             Remaining
                           </span>
-                          <span className="text-xs sm:text-sm font-extrabold text-[#A84255] tabular-numbers">
+                          <span className="text-xs sm:text-sm font-extrabold text-[var(--c-alert)] tabular-numbers">
                             {formatPHP(item.remainingCentavos)}
                           </span>
                         </div>
@@ -705,7 +705,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
                   <div>
                     <h3 className="text-base font-bold text-[var(--color-text)] flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-[var(--color-primary)]" />
+                      <CreditCard className="w-4 h-4 text-[var(--c-primary-ink)]" />
                       <span>Log Payment for {selectedDebt.title}</span>
                     </h3>
                     <p className="text-xs text-[var(--color-muted)]">
@@ -713,7 +713,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     </p>
                   </div>
 
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-[#A84255] border border-rose-200 tabular-numbers self-start sm:self-auto">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-[var(--c-alert)] border border-rose-200 tabular-numbers self-start sm:self-auto">
                     {formatPHP(selectedDebt.remainingCentavos)} left
                   </span>
                 </div>
@@ -731,7 +731,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                       <button
                         type="button"
                         onClick={handlePayFull}
-                        className="text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                       >
                         Pay full ({formatPHP(selectedDebt.remainingCentavos)})
                       </button>
@@ -764,7 +764,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     </div>
 
                     {payError && (
-                      <div className="mt-1.5 text-xs text-[#A84255] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
+                      <div className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
                         <div className="flex items-center gap-1">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{payError}</span>
@@ -860,7 +860,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                       </select>
                       {channelMismatchError && (
                         <div
-                          className="mt-1.5 text-xs text-[#A84255] flex items-start gap-1 font-medium animate-in fade-in"
+                          className="mt-1.5 text-xs text-[var(--c-alert)] flex items-start gap-1 font-medium animate-in fade-in"
                           role="alert"
                         >
                           <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -909,7 +909,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           role="status"
                           className="mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-[10px] px-2.5 py-2 flex items-start gap-1.5"
                         >
-                          <AlertTriangle className="w-3.5 h-3.5 text-[#C26910] shrink-0 mt-0.5" />
+                          <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)] shrink-0 mt-0.5" />
                           <span>
                             This is more than the balance in {selectedPaidFromAccount.name}. You can still save it, but you may want to update your balance.
                           </span>
@@ -1012,7 +1012,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     <span className="text-2xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans'] tabular-numbers">
                       {donutData.percent}%
                     </span>
-                    <span className="text-[12px] font-bold text-[#3D7950] uppercase tracking-wider mt-0.5">
+                    <span className="text-[12px] font-bold text-[var(--c-secondary-ink)] uppercase tracking-wider mt-0.5">
                       paid
                     </span>
                     <span className="text-xs font-semibold text-[var(--color-muted)] tabular-numbers mt-1">
@@ -1023,14 +1023,14 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
                 {/* Caption: "₱3,200 to go." */}
                 <p className="text-xs font-bold text-[var(--color-text)] mt-3">
-                  <span className="text-[#A84255] tabular-numbers">{formatPHP(donutData.remaining)}</span> to go.
+                  <span className="text-[var(--c-alert)] tabular-numbers">{formatPHP(donutData.remaining)}</span> to go.
                 </p>
               </div>
 
               {/* Target Free Date Stat */}
               <div className="p-3.5 rounded-[16px] bg-[var(--color-container)]/30 border border-[var(--color-border)] flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+                  <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
                     <Calendar className="w-4 h-4" strokeWidth={1.75} />
                   </div>
                   <div>
@@ -1053,7 +1053,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
             <div className="chest-card p-5 sm:p-6 bg-white space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
                 <div className="flex items-center gap-2">
-                  <History className="w-4 h-4 text-[var(--color-primary)]" strokeWidth={1.75} />
+                  <History className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={1.75} />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
                     Payment History
                   </h3>
@@ -1067,7 +1067,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
               {deletePaymentError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                  className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1110,7 +1110,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
                       <div className="flex items-center gap-2.5 shrink-0">
                         <div className="text-right">
-                          <span className="text-xs font-bold text-[#3D7950] tabular-numbers block">
+                          <span className="text-xs font-bold text-[var(--c-secondary-ink)] tabular-numbers block">
                             +{formatPHP(pay.amountCentavos)}
                           </span>
                           {pay.paidFromAccount && (
@@ -1123,7 +1123,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setDeletingPayment(pay)}
-                          className="p-1.5 rounded-[8px] bg-rose-50/70 hover:bg-rose-100 text-[#A84255] transition-colors cursor-pointer shrink-0"
+                          className="p-1.5 rounded-[8px] bg-rose-50/70 hover:bg-rose-100 text-[var(--c-alert)] transition-colors cursor-pointer shrink-0"
                           aria-label={`Delete payment of ${formatPHP(pay.amountCentavos)} for ${pay.debtTitle}`}
                           title="Delete payment"
                         >
@@ -1149,7 +1149,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
             className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-surface)]/70 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-[var(--color-container)]/60 flex items-center justify-center text-[var(--color-primary)]">
+              <div className="w-8 h-8 rounded-full bg-[var(--color-container)]/60 flex items-center justify-center text-[var(--c-primary-ink)]">
                 <Archive className="w-4 h-4" strokeWidth={1.75} />
               </div>
               <div>
@@ -1174,7 +1174,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
               {unarchiveError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                  className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1195,7 +1195,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                 archivedDebts.some((d) => d.id === deletePaymentError.debtId) && (
                   <div
                     role="alert"
-                    className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2"
+                    className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1243,7 +1243,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           </span>
                           <span>
                             Paid:{' '}
-                            <strong className="text-[#3D7950] tabular-numbers">
+                            <strong className="text-[var(--c-secondary-ink)] tabular-numbers">
                               {formatPHP(debt.paidCentavos)}
                             </strong>
                           </span>
@@ -1256,7 +1256,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         onClick={() => performUnarchiveDebt(debt.id)}
                         className="chest-button-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-center shrink-0 disabled:opacity-50"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-[var(--color-primary)]" strokeWidth={1.9} />
+                        <RotateCcw className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" strokeWidth={1.9} />
                         <span>
                           {unarchivingDebtId === debt.id ? 'Unarchiving...' : 'Unarchive'}
                         </span>
@@ -1292,7 +1292,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
                               <div className="flex items-center gap-2.5 shrink-0">
                                 <div className="text-right">
-                                  <span className="text-xs font-bold text-[#3D7950] tabular-numbers block">
+                                  <span className="text-xs font-bold text-[var(--c-secondary-ink)] tabular-numbers block">
                                     +{formatPHP(pay.amountCentavos)}
                                   </span>
                                   {pay.paidFromAccount && (
@@ -1307,7 +1307,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                                   onClick={() =>
                                     setDeletingPayment({ ...pay, debtTitle: debt.title })
                                   }
-                                  className="p-1.5 rounded-[8px] bg-rose-50/70 hover:bg-rose-100 text-[#A84255] transition-colors cursor-pointer shrink-0"
+                                  className="p-1.5 rounded-[8px] bg-rose-50/70 hover:bg-rose-100 text-[var(--c-alert)] transition-colors cursor-pointer shrink-0"
                                   aria-label={`Delete payment of ${formatPHP(pay.amountCentavos)} for ${debt.title}`}
                                   title="Delete payment"
                                 >

@@ -452,7 +452,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               </span>
             </div>
             <p className="text-[12px] text-[var(--color-muted)] mt-0.5 flex items-center gap-1">
-              <Sparkles className="w-3 h-3 text-[var(--color-primary)] shrink-0" />
+              <Sparkles className="w-3 h-3 text-[var(--c-primary-ink)] shrink-0" />
               <span>{CATEGORY_PRIVACY_TEXT}</span>
             </p>
           </div>
@@ -480,7 +480,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           {errorMsg && (
             <div
               role="alert"
-              className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center gap-2"
+              className="p-3 rounded-[14px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span className="font-medium">{errorMsg}</span>
@@ -601,7 +601,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingCatId(null)}
-                  className="text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
                 >
                   Done editing
                 </button>
@@ -775,7 +775,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                             className={
                               sub.userId === null
                                 ? 'inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-100 text-[var(--color-muted)] hover:text-[var(--color-text)] text-[12px] font-semibold cursor-pointer'
-                                : 'p-1 rounded hover:bg-rose-50 text-[#A84255] cursor-pointer'
+                                : 'p-1 rounded hover:bg-rose-50 text-[var(--c-alert)] cursor-pointer'
                             }
                             aria-label={sub.userId === null ? `Hide ${sub.label}` : `Delete ${sub.label}`}
                             title={sub.userId === null ? 'Hide default subcategory' : 'Delete subcategory'}
@@ -888,7 +888,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                           className={
                             cat.userId === null
                               ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-[var(--color-muted)] hover:text-[var(--color-text)] text-xs font-semibold transition-colors cursor-pointer'
-                              : 'p-1.5 rounded-[10px] bg-rose-50/70 hover:bg-rose-100 text-[#A84255] transition-colors cursor-pointer'
+                              : 'p-1.5 rounded-[10px] bg-rose-50/70 hover:bg-rose-100 text-[var(--c-alert)] transition-colors cursor-pointer'
                           }
                           aria-label={cat.userId === null ? `Hide ${cat.label}` : `Delete ${cat.label}`}
                           title={cat.userId === null ? 'Hide default category' : 'Delete category'}
@@ -942,7 +942,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-[var(--color-border)] bg-white hover:bg-slate-100 text-xs font-semibold text-[var(--color-text)] cursor-pointer shrink-0"
                     >
-                      <RotateCcw className="w-3 h-3 text-[var(--color-primary)]" />
+                      <RotateCcw className="w-3 h-3 text-[var(--c-primary-ink)]" />
                       <span>Restore</span>
                     </button>
                   </div>
@@ -971,7 +971,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-[var(--color-border)] bg-white hover:bg-slate-100 text-xs font-semibold text-[var(--color-text)] cursor-pointer shrink-0"
                     >
-                      <RotateCcw className="w-3 h-3 text-[var(--color-primary)]" />
+                      <RotateCcw className="w-3 h-3 text-[var(--c-primary-ink)]" />
                       <span>Restore</span>
                     </button>
                   </div>
@@ -1030,7 +1030,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleDeleteRule(rule.id)}
-                        className="p-1.5 rounded-[8px] hover:bg-rose-50 text-[#A84255] cursor-pointer shrink-0"
+                        className="p-1.5 rounded-[8px] hover:bg-rose-50 text-[var(--c-alert)] cursor-pointer shrink-0"
                         aria-label={`Remove rule for ${rule.keyword}`}
                         title="Remove rule"
                       >

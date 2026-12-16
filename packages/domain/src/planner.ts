@@ -71,6 +71,10 @@ export interface QuietCalendarMarker {
   targetSubTab: 'debt' | 'savings';
 }
 
+/**
+ * `dotColor` is a fixed hex (it is stored on calendar blocks). `softBg` and `inkColor` are theme
+ * tokens so priority chips follow the active Stitch theme and Warm Dark Mode at WCAG AA.
+ */
 export const PRIORITY_META: Record<
   TaskPriority,
   { label: string; shortLabel: string; dotColor: string; softBg: string; inkColor: string }
@@ -79,29 +83,29 @@ export const PRIORITY_META: Record<
     label: 'Very High',
     shortLabel: 'Urgent',
     dotColor: '#A93829',
-    softBg: '#FAE6E3',
-    inkColor: '#8B261A',
+    softBg: 'var(--c-alert-soft)',
+    inkColor: 'var(--c-alert)',
   },
   high: {
     label: 'High Priority',
     shortLabel: 'High',
     dotColor: '#B85D43',
-    softBg: '#F3DFD8',
-    inkColor: '#7F3621',
+    softBg: 'var(--c-primary-soft)',
+    inkColor: 'var(--c-primary-ink)',
   },
   medium: {
     label: 'Medium',
     shortLabel: 'Medium',
     dotColor: '#2C5E5A',
-    softBg: '#DFECEA',
-    inkColor: '#1E4642',
+    softBg: 'var(--c-secondary-soft)',
+    inkColor: 'var(--c-secondary-ink)',
   },
   low: {
     label: 'Low / Anytime',
     shortLabel: 'Low',
     dotColor: '#6C5D57',
-    softBg: '#ECE2DC',
-    inkColor: '#4A3F3B',
+    softBg: 'var(--c-soft)',
+    inkColor: 'var(--c-muted)',
   },
 };
 

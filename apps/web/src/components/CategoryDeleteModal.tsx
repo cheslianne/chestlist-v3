@@ -160,7 +160,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[#A84255] shrink-0">
+            <div className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[var(--c-alert)] shrink-0">
               {isSystemDefault ? (
                 <EyeOff className="w-4 h-4" />
               ) : (
@@ -329,7 +329,7 @@ export const CategoryDeleteModal: React.FC<CategoryDeleteModalProps> = ({
         {errorMsg && (
           <div
             role="alert"
-            className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center gap-2"
+            className="p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center gap-2"
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="font-medium">{errorMsg}</span>

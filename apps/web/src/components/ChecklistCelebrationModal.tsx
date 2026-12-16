@@ -118,7 +118,7 @@ export const ChecklistCelebrationModal: React.FC<ChecklistCelebrationModalProps>
         </button>
 
         {/* Mini badge */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#3D7950] text-xs font-semibold mb-3">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[var(--c-secondary-ink)] text-xs font-semibold mb-3">
           <Sparkles className="w-3.5 h-3.5 text-amber-500" />
           <span>All Tasks Completed!</span>
         </div>

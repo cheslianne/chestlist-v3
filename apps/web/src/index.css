@@ -19,8 +19,12 @@
     --c-primary-btn: #A54E35; /* WCAG AA >= 4.5:1 with white text */
     --c-primary-hover: #8F422C;
     --c-primary-soft: #F3DFD8;
+    /* Accent text ink: AA (>= 4.5:1) on canvas, card, soft and primary-soft surfaces. Use for
+       small accent labels and links instead of --c-primary (fills) or --c-primary-btn (button fills). */
+    --c-primary-ink: var(--c-primary-hover);
     --c-secondary: #2C5E5A;
     --c-secondary-soft: #DFECEA;
+    --c-secondary-ink: var(--c-secondary);
     --c-on-secondary: #FFFFFF;
     --c-tertiary: #2B211E;
     --c-on-tertiary: #FFFFFF;
@@ -72,6 +76,7 @@
     --c-primary-soft: #ECE2E0;
     --c-secondary: #9E6363; /* Deepened AA ink; raw Stitch swatch #C48B8B */
     --c-secondary-soft: #F4E3E3;
+    --c-secondary-ink: #874F4F; /* AA as small text on soft/secondary-soft */
     --c-tertiary: #283C37;
     --c-muted: #6B5B57;
     --c-border: rgba(74, 50, 45, 0.10);
@@ -94,6 +99,7 @@
     --c-primary-soft: #E3EED8;
     --c-secondary: #B1583D; /* Deepened AA ink; raw Stitch swatch #C86D51 */
     --c-secondary-soft: #F6E2DB;
+    --c-secondary-ink: #974830; /* AA as small text on soft/secondary-soft */
     --c-tertiary: #2A3B1E;
     --c-muted: #5B6B4F;
     --c-border: #D6E2CA;
@@ -164,8 +170,10 @@
     --c-primary-btn: #B8563A;
     --c-primary-hover: #CC6447;
     --c-primary-soft: #3F2923;
+    --c-primary-ink: var(--c-primary);
     --c-secondary: #6EB4AD;
     --c-secondary-soft: #203634;
+    --c-secondary-ink: var(--c-secondary);
     --c-on-secondary: #141110;
     --c-tertiary: #F5ECE8;
     --c-on-tertiary: #1B1513;
@@ -215,6 +223,7 @@
     --c-primary-soft: #3D2B2A;
     --c-secondary: #83B4A6;
     --c-secondary-soft: #21342F;
+    --c-secondary-ink: var(--c-secondary);
     --c-tertiary: #F3ECEA;
     --c-muted: #BFB0AC;
     --c-border: rgba(243, 236, 234, 0.11);
@@ -236,6 +245,7 @@
     --c-primary-soft: #2A3A24;
     --c-secondary: #E28A6D;
     --c-secondary-soft: #3E2822;
+    --c-secondary-ink: #E8967A; /* AA as small text on soft */
     --c-tertiary: #EEF5E8;
     --c-muted: #B2C2A8;
     --c-border: rgba(238, 245, 232, 0.11);

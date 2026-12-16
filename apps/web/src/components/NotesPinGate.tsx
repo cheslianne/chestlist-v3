@@ -360,8 +360,8 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
               : isLocked
                 ? 'bg-amber-100 text-amber-700'
                 : isShaking
-                  ? 'bg-rose-100 text-[#A84255]'
-                  : 'bg-[var(--color-container)] text-[var(--color-primary)]'
+                  ? 'bg-rose-100 text-[var(--c-alert)]'
+                  : 'bg-[var(--color-container)] text-[var(--c-primary-ink)]'
           }`}
         >
           {isUnlockedSuccess ? (
@@ -374,7 +374,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         </div>
 
         {/* Headings */}
-        <span className="text-xs font-bold tracking-wider uppercase text-[var(--color-primary)] mb-1">
+        <span className="text-xs font-bold tracking-wider uppercase text-[var(--c-primary-ink)] mb-1">
           {headerTitle}
         </span>
         <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tracking-tight">
@@ -437,7 +437,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         {/* Subtle keyboard-ready pill */}
         {!isLocked && !isUnlockedSuccess && (
           <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--color-muted)] mb-5">
-            <Keyboard className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+            <Keyboard className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
             <span>Keyboard ready · 0–9, Backspace, or click below</span>
           </div>
         )}
@@ -448,7 +448,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             className={`w-full mb-4 p-3 rounded-[12px] text-xs flex items-center justify-between gap-2 font-medium ${
               isLocked
                 ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                : 'bg-rose-50 text-[#A84255] border border-rose-200'
+                : 'bg-rose-50 text-[var(--c-alert)] border border-rose-200'
             }`}
             role="alert"
           >
@@ -464,7 +464,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
               <button
                 type="button"
                 onClick={retryAction}
-                className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[#A84255] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
+                className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[var(--c-alert)] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Retry</span>
@@ -519,7 +519,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
             <button
               type="button"
               onClick={() => setIsForgotModalOpen(true)}
-              className="text-xs text-[var(--color-muted)] hover:text-[var(--color-primary)] font-medium transition-colors cursor-pointer underline underline-offset-4"
+              className="text-xs text-[var(--color-muted)] hover:text-[var(--c-primary-ink)] font-medium transition-colors cursor-pointer underline underline-offset-4"
             >
               Forgot PIN?
             </button>

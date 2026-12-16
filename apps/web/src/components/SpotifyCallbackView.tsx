@@ -38,7 +38,7 @@ export const SpotifyCallbackView: React.FC = () => {
   return (
     <div className="min-h-screen bg-[var(--c-bg)] text-[var(--c-tertiary)] flex items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-[24px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xl p-6 text-center space-y-4">
-        <div className="w-14 h-14 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-btn)] mx-auto flex items-center justify-center">
+        <div className="w-14 h-14 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)] mx-auto flex items-center justify-center">
           {status === 'loading' ? (
             <Loader2 className="w-7 h-7 animate-spin" />
           ) : status === 'success' ? (

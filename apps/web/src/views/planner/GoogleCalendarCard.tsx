@@ -149,7 +149,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
         </StitchButton>
       </form>
       <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-start gap-1.5">
-        <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary)] shrink-0 mt-0.5" />
+        <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0 mt-0.5" />
         <span>
           Treat this link like a password: anyone with it can see your events. Chestlist stores it
           encrypted. A link covers one calendar only, without birthdays or holidays.

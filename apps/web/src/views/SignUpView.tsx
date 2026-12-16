@@ -226,7 +226,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         className="flex items-center gap-2 mb-6 group cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] rounded-full px-3 py-1.5"
         title="Back to Landing page"
       >
-        <div className="w-8 h-8 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] shadow-xs group-hover:scale-105 transition-transform">
+        <div className="w-8 h-8 rounded-xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)] shadow-xs group-hover:scale-105 transition-transform">
           <ChestIcon className="w-4.5 h-4.5" />
         </div>
         <span className="font-bold text-base tracking-tight font-['Plus_Jakarta_Sans'] text-[var(--color-text)]">
@@ -239,7 +239,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
       <div className="w-full max-w-[480px] chest-card p-6 sm:p-8 bg-white border border-[var(--color-border)] shadow-xl relative overflow-hidden">
         {confirmationEmail ? (
           <div className="text-center py-6 space-y-4 animate-in fade-in duration-200">
-            <div className="w-14 h-14 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-primary)] mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--color-container)] border border-[var(--color-border)] flex items-center justify-center text-[var(--c-primary-ink)] mx-auto">
               <Mail className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
@@ -302,7 +302,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
         </div>
 
         {generalError && (
-          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-[#A84255] text-xs font-medium flex items-center justify-between gap-2 animate-in fade-in" role="alert">
+          <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs font-medium flex items-center justify-between gap-2 animate-in fade-in" role="alert">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{generalError}</span>
@@ -409,7 +409,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   aria-invalid={step1Errors.name ? 'true' : 'false'}
                 />
                 {step1Errors.name && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
+                  <p className="mt-1 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{step1Errors.name}</span>
                   </p>
@@ -435,7 +435,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   aria-invalid={step1Errors.email ? 'true' : 'false'}
                 />
                 {step1Errors.email && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
+                  <p className="mt-1 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{step1Errors.email}</span>
                   </p>
@@ -474,7 +474,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   At least 8 characters, with at least one letter and one number.
                 </p>
                 {step1Errors.password && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
+                  <p className="mt-1 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{step1Errors.password}</span>
                   </p>
@@ -529,7 +529,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                     >
                       <span>{opt}</span>
                       {spendingStyle === opt && (
-                        <CheckCircle2 className="w-4 h-4 text-[var(--color-primary)] shrink-0 ml-1" />
+                        <CheckCircle2 className="w-4 h-4 text-[var(--c-primary-ink)] shrink-0 ml-1" />
                       )}
                     </button>
                   ))}
@@ -558,7 +558,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   Creates a Cash stash account in your Wallet with a ₱0 starting balance.
                 </p>
                 {step2Errors.alkansyaName && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
+                  <p className="mt-1 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{step2Errors.alkansyaName}</span>
                   </p>
@@ -762,7 +762,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   You can also set or change this PIN later when you first open your diary.
                 </p>
                 {pinError && (
-                  <p className="mt-1 text-xs text-[#A84255] font-semibold flex items-center gap-1">
+                  <p className="mt-1 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{pinError}</span>
                   </p>
@@ -801,7 +801,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
             <button
               type="button"
               onClick={onGoToLogin}
-              className="text-[var(--color-primary)] font-bold hover:underline cursor-pointer focus:outline-none"
+              className="text-[var(--c-primary-ink)] font-bold hover:underline cursor-pointer focus:outline-none"
             >
               Log in
             </button>

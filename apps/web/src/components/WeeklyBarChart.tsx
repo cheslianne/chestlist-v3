@@ -80,7 +80,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
           <span className="block text-[12px] text-[var(--color-muted)] font-medium">
             {isInspectingToday ? `Today · ${inspectedDay.formatted}` : inspectedDay.formatted}
           </span>
-          <span className="text-sm font-bold text-[var(--color-primary)] tabular-numbers">
+          <span className="text-sm font-bold text-[var(--c-primary-ink)] tabular-numbers">
             {formatPHP(inspectedAmount)}
           </span>
         </div>
@@ -145,7 +145,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
               <span
                 className={`text-[12px] sm:text-[12px] mt-2 whitespace-nowrap text-center leading-tight ${
                   isToday
-                    ? 'font-bold text-[var(--color-primary)]'
+                    ? 'font-bold text-[var(--c-primary-ink)]'
                     : amount > 0
                     ? 'font-medium text-[var(--color-text)]'
                     : 'font-medium text-[var(--color-muted)]'

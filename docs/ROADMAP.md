@@ -92,8 +92,8 @@ Ches starts using Chestlist daily on **January 1, 2027**; everything below "Need
 | When | What | Status |
 |---|---|---|
 | Dec 16–17 | Turn on the safe money saving: apply `supabase/migrations/20261215000200_atomic_finance_rpcs.sql` to the live database | **To do** — the code is live on Render, but the live database does not have these functions yet, so Finances still saves the older way (no overpayment guard, no all-or-nothing saves). Needs Ches's go-ahead (live database change) |
-| Dec 16–17 | Remove `chestlist-skills-plugin.zip` from the repo root | To do — added by mistake in commit `54c09fb` |
-| Dec 16–18 | Accessibility fixes, one at a time (`docs/TESTING.md` §4.1) | Sub-tab panels **done** (PR #13); left: colour contrast, label/visible-text mismatch, scrollable Habits grid |
+| Dec 16–17 | Remove `chestlist-skills-plugin.zip` from the repo root | **Done** (Dec 16 colour-contrast PR) |
+| Dec 16–18 | Accessibility fixes, one at a time (`docs/TESTING.md` §4.1) | Sub-tab panels **done** (PR #13); colour contrast **done** Dec 16 (832 failing elements → 0 across all 300 theme × mode × page checks); left: label/visible-text mismatch, scrollable Habits grid |
 | Dec 16–18 | Pick the redesign direction | **Not decided yet** — the brief (`claude/REDESIGN_BRIEF.md`) is not in the repo; the latest canvas tries a glow look that the brief avoids (glass/blur, glowing orbs); decide before Dec 19 |
 | Dec 19–23 | Apply the chosen design space by space (phone first, laptop wider) | Waiting on the direction |
 | Dec 21 | Ches's original mood icons (11 colours) in Energy & Cycle and Diary | To do — the check-in has 11 colour moods; the Diary still uses a separate 10-emoji set |

@@ -178,8 +178,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div
               className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                 primaryReminder.type === 'due_today'
-                  ? 'bg-rose-100 text-[#A84255]'
-                  : 'bg-amber-100 text-[#C26910]'
+                  ? 'bg-rose-100 text-[var(--c-alert)]'
+                  : 'bg-amber-100 text-[var(--color-warning)]'
               }`}
             >
               <AlertTriangle className="w-4 h-4" strokeWidth={2} />
@@ -202,7 +202,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className={`px-3 py-1.5 rounded-[10px] text-white text-xs font-semibold transition-colors cursor-pointer ${
                 primaryReminder.type === 'due_today'
                   ? 'bg-[#A84255] hover:bg-[#8e3244]'
-                  : 'bg-[#C26910] hover:bg-[#a75708]'
+                  : 'bg-[var(--c-primary-btn)] hover:bg-[var(--c-primary-hover)]'
               }`}
             >
               Log payment
@@ -271,7 +271,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
                 Total saved
               </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#3D7950] mt-1 tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold text-[var(--c-secondary-ink)] mt-1 tracking-tight">
                 <CountUpNumber centavos={financialHealth.totalSavedCentavos} />
               </div>
               <p className="text-xs text-[var(--color-muted)] mt-0.5">
@@ -293,7 +293,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
                 Total debt remaining
               </span>
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#A84255] mt-1 tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold text-[var(--c-alert)] mt-1 tracking-tight">
                 <CountUpNumber centavos={financialHealth.totalDebtCentavos} />
               </div>
               <p className="text-xs text-[var(--color-muted)] mt-0.5">
@@ -315,7 +315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Footer with "All accounts: ₱15,820" and an "Open wallet" button */}
         <div className="mt-6 pt-4 border-t border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--color-primary)]">
+            <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
               <Wallet className="w-4 h-4" />
             </div>
             <div>
@@ -330,7 +330,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={onOpenWallet}
             className="chest-button-secondary px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer self-start sm:self-auto"
           >
-            <Wallet className="w-4 h-4 text-[var(--color-primary)]" strokeWidth={1.75} />
+            <Wallet className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={1.75} />
             <span>Open wallet</span>
           </button>
         </div>
@@ -347,7 +347,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => onQuickAction('addExpense')}
             className="chest-card p-4 text-left hover:border-[var(--color-primary)] hover:scale-[1.01] transition-all cursor-pointer group flex flex-col justify-between h-28"
           >
-            <div className="w-9 h-9 rounded-[12px] bg-[var(--color-container)] text-[var(--color-primary)] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-[12px] bg-[var(--color-container)] text-[var(--c-primary-ink)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <PlusCircle className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
@@ -361,7 +361,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => onQuickAction('addSavings')}
             className="chest-card p-4 text-left hover:border-[#3D7950] hover:scale-[1.01] transition-all cursor-pointer group flex flex-col justify-between h-28"
           >
-            <div className="w-9 h-9 rounded-[12px] bg-emerald-50 text-[#3D7950] flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-[12px] bg-emerald-50 text-[var(--c-secondary-ink)] flex items-center justify-center group-hover:scale-105 transition-transform">
               <PiggyBank className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
@@ -413,7 +413,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
             <button
               onClick={() => onNavigateTab('budget')}
-              className="text-xs text-[var(--color-primary)] font-semibold hover:underline flex items-center cursor-pointer"
+              className="text-xs text-[var(--c-primary-ink)] font-semibold hover:underline flex items-center cursor-pointer"
             >
               Budget view <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -445,7 +445,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
             <button
               onClick={() => onNavigateTab('savings')}
-              className="text-xs text-[var(--color-primary)] font-semibold hover:underline flex items-center cursor-pointer"
+              className="text-xs text-[var(--c-primary-ink)] font-semibold hover:underline flex items-center cursor-pointer"
             >
               All goals <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -468,7 +468,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                 <div>
                   <div className="flex items-baseline justify-between text-xs mb-1.5">
-                    <span className="font-bold text-[#3D7950] tabular-numbers">
+                    <span className="font-bold text-[var(--c-secondary-ink)] tabular-numbers">
                       {formatPHP(nearestGoal.savedCentavos)}
                     </span>
                     <span className="text-[var(--color-muted)] tabular-numbers">
@@ -496,7 +496,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </>
           ) : (
             <div className="py-6 text-center space-y-3 my-auto">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--color-container)]/50 text-[var(--color-primary)] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--color-container)]/50 text-[var(--c-primary-ink)] flex items-center justify-center mx-auto">
                 <PiggyBank className="w-6 h-6" />
               </div>
               <div>
@@ -536,12 +536,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
                   Today's Checklist
                 </span>
               </div>
-              <span className="text-xs font-semibold text-[var(--color-primary)] tabular-numbers">
+              <span className="text-xs font-semibold text-[var(--c-primary-ink)] tabular-numbers">
                 {checklistProgress.label}
               </span>
             </div>
@@ -624,7 +624,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-[12px] text-[var(--color-primary)] font-semibold group-hover:translate-x-0.5 transition-transform">
+          <div className="pt-2 border-t border-[var(--color-border)]/60 flex items-center justify-between text-[12px] text-[var(--c-primary-ink)] font-semibold group-hover:translate-x-0.5 transition-transform">
             <span>Open checklist in Notes</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </div>

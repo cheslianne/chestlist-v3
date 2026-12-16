@@ -91,7 +91,7 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <CheckCircle2 className="w-8 h-8 text-[#3D7950]" strokeWidth={2} />
+            <CheckCircle2 className="w-8 h-8 text-[var(--c-secondary-ink)]" strokeWidth={2} />
           </div>
 
           {showSparkles && (
@@ -101,7 +101,7 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#3D7950] mb-1">
+        <div className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--c-secondary-ink)] mb-1">
           <Sparkles className="w-3.5 h-3.5" />
           <span>Milestone Reached</span>
         </div>
@@ -118,7 +118,7 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
         {archiveError && (
           <div
             role="alert"
-            className="mt-4 p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[#A84255] text-xs flex items-center justify-between gap-2 text-left"
+            className="mt-4 p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2 text-left"
           >
             <div className="flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
