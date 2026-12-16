@@ -594,7 +594,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                       key={wd}
                       type="button"
                       onClick={() => void handleToggleTick(h.id, wd)}
-                      aria-label={`${h.title} Week ${idx + 1}: ${done ? 'done' : 'not done'}`}
+                      aria-label={`W${idx + 1}: ${h.title}, week ${idx + 1}`}
                       aria-pressed={done}
                       className={cn(
                         'flex-1 py-1.5 rounded-[9px] text-[12px] font-extrabold border transition-colors cursor-pointer',
@@ -762,7 +762,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                         key={qd}
                         type="button"
                         onClick={() => void handleToggleTick(h.id, qd)}
-                        aria-label={`${h.title} Q${idx + 1}: ${done ? 'done' : 'not done'}`}
+                        aria-label={`Q${idx + 1}: ${h.title}, quarter ${idx + 1}`}
                         aria-pressed={done}
                         className={cn(
                           'py-1 rounded-[8px] text-[12px] font-extrabold border transition-colors cursor-pointer',

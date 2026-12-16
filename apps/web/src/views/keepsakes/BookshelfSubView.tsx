@@ -863,7 +863,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                         setSelectedDayDate(date);
                         setConfirmDeleteDay(false);
                       }}
-                      aria-label={`Open memories for ${date}`}
+                      aria-label={`${cell.dayNum}: open memories for ${date}${day && day.photos.length > 1 ? `, ${day.photos.length} photos` : ''}`}
                       className={cn(
                         'relative aspect-square rounded-[13px] overflow-hidden border text-left transition-all cursor-pointer group',
                         isSelected
@@ -908,13 +908,13 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                       )}
 
                       {sticker && (
-                        <span className="absolute bottom-1 left-1.5 text-xs leading-none">
+                        <span aria-hidden="true" className="absolute bottom-1 left-1.5 text-xs leading-none">
                           {sticker}
                         </span>
                       )}
 
                       {extraCount > 0 && (
-                        <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[12px] font-extrabold tabular-numbers leading-none">
+                        <span aria-hidden="true" className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[12px] font-extrabold tabular-numbers leading-none">
                           +{extraCount}
                         </span>
                       )}
