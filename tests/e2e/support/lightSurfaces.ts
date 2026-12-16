@@ -18,14 +18,25 @@ export async function findLightSurfacesInDark(page: Page): Promise<LightSurface[
       const s = c / 255;
       return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     };
+    // Computed colours can be oklch()/oklab()/color() (Tailwind v4), so paint each onto a 1×1
+    // canvas and read it back as sRGB before measuring.
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const toSrgb = (css: string): [number, number, number, number] | null => {
+      if (!ctx || css === 'transparent' || css === 'rgba(0, 0, 0, 0)') return null;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
     const found = new Map<string, { background: string; count: number }>();
     for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
       const style = getComputedStyle(el);
-      const match = style.backgroundColor.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/);
-      if (!match) continue;
-      const alpha = match[4] === undefined ? 1 : Number(match[4]);
+      const srgb = toSrgb(style.backgroundColor);
+      if (!srgb) continue;
+      const [r, g, b, alpha] = srgb;
       if (alpha < 0.6) continue;
-      const [r, g, b] = [Number(match[1]), Number(match[2]), Number(match[3])];
       const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
       if (luminance < 0.7) continue;
       const rect = el.getBoundingClientRect();
