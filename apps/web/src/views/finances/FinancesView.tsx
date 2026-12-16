@@ -4,6 +4,7 @@ import {
   StitchAnimatedTabs,
   StitchMedallion,
   StitchCard,
+  StitchTabPanel,
 } from '../../components/ui';
 import { BudgetView } from '../BudgetView';
 import { SavingsView } from '../SavingsView';
@@ -25,6 +26,8 @@ import type {
   SavingsGoal,
 } from '@chestlist/domain/types';
 import type { DebtEditInput } from '../../api';
+
+const FINANCES_PANEL_ID = 'finances-subtab-panel';
 
 interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -160,6 +163,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           value={activeSubTab}
           onValueChange={(v) => onSubTabChange(v as FinancesSubTab)}
           ariaLabel="Finances sections"
+          panelId={FINANCES_PANEL_ID}
           layoutId="finances-subtabs"
           items={[
             { value: 'budget', label: 'Budget' },
@@ -198,7 +202,11 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
       )}
 
       {/* Sub-tab Viewports (blur exact figures when Discrete Mode is on) */}
-      <div className={discreteMode ? 'blur-sm select-none pointer-events-none opacity-80 transition-all' : 'transition-all'}>
+      <StitchTabPanel
+        panelId={FINANCES_PANEL_ID}
+        activeValue={activeSubTab}
+        className={discreteMode ? 'blur-sm select-none pointer-events-none opacity-80 transition-all' : 'transition-all'}
+      >
         {activeSubTab === 'cravings' && (
           <CravingsView
             showToast={showToast}
@@ -299,7 +307,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             )}
           </div>
         )}
-      </div>
+      </StitchTabPanel>
     </div>
   );
 };

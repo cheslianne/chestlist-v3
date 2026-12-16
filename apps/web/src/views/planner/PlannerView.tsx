@@ -25,6 +25,7 @@ import {
   StitchCard,
   StitchMedallion,
   StitchProgressTrack,
+  StitchTabPanel,
 } from '../../components/ui';
 import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { BibleVerseCard } from '../../components/BibleVerseCard';
@@ -138,6 +139,7 @@ interface PlannerViewProps {
   showToast?: (message: string) => void;
 }
 
+const PLANNER_PANEL_ID = 'planner-subtab-panel';
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const PRIORITY_ORDER: readonly TaskPriority[] = ['very_high', 'high', 'medium', 'low'];
 
@@ -614,6 +616,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           value={activeSubTab}
           onValueChange={(v) => onSubTabChange(v as PlannerSubTab)}
           ariaLabel="Planner sections"
+          panelId={PLANNER_PANEL_ID}
           layoutId="planner-subtabs"
           items={[
             { value: 'today', label: 'Today' },
@@ -624,6 +627,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         />
       </div>
 
+      <StitchTabPanel panelId={PLANNER_PANEL_ID} activeValue={activeSubTab} className="space-y-6">
       {/* SUB-TAB 1: TODAY */}
       {activeSubTab === 'today' && (
         <div className="space-y-6">
@@ -1990,6 +1994,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
           showToast={showToast}
         />
       )}
+      </StitchTabPanel>
     </div>
   );
 };

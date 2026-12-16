@@ -19,6 +19,7 @@ import {
   StitchDialogDescription,
   StitchButton,
   StitchAnimatedTabs,
+  StitchTabPanel,
 } from '../../components/ui';
 import {
   completeSundayReset,
@@ -36,6 +37,8 @@ import type {
   WeeklyReview,
 } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
+const SUNDAY_RESET_PANEL_ID = 'sunday-reset-tab-panel';
+
 
 interface SundayResetModalProps {
   open: boolean;
@@ -176,6 +179,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
               value={modalTab}
               onValueChange={(val) => setModalTab(val as 'reset' | 'history')}
               ariaLabel="Sunday Reset tabs"
+              panelId={SUNDAY_RESET_PANEL_ID}
               layoutId="sunday-reset-tabs"
               items={[
                 { value: 'reset', label: 'This Week Reset' },
@@ -194,7 +198,11 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-7 py-5">
+        <StitchTabPanel
+          panelId={SUNDAY_RESET_PANEL_ID}
+          activeValue={modalTab}
+          className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-7 py-5"
+        >
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center text-[var(--c-muted)] gap-2">
               <Loader2 className="w-5 h-5 animate-spin text-[var(--c-primary)]" />
@@ -451,7 +459,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
               )}
             </div>
           )}
-        </div>
+        </StitchTabPanel>
 
         {!loading && !error && modalTab === 'reset' && preview && (
           <div className="shrink-0 px-6 sm:px-7 py-4 bg-[var(--c-card-pure)] border-t border-[var(--c-border-strong)] flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">

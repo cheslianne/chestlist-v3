@@ -30,6 +30,7 @@ import {
   StitchCard,
   StitchMedallion,
   StitchProgressTrack,
+  StitchTabPanel,
 } from '../../components/ui';
 import { EMOTIONS } from '@chestlist/domain/checkins';
 import {
@@ -88,6 +89,8 @@ interface EnergyCycleViewProps {
   onOpenCheckin?: () => void;
   showToast?: (message: string) => void;
 }
+
+const ENERGY_CYCLE_PANEL_ID = 'energy-cycle-subtab-panel';
 
 const PHASE_STYLES: Record<string, { bg: string; ink: string; dot: string }> = {
   Menstrual: { bg: '#FAE6E3', ink: '#8B261A', dot: '#B85D43' },
@@ -596,6 +599,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
           value={activeSubTab}
           onValueChange={(v) => onSubTabChange(v as EnergyCycleSubTab)}
           ariaLabel="Energy & Cycle sections"
+          panelId={ENERGY_CYCLE_PANEL_ID}
           layoutId="energy-cycle-subtabs"
           items={[
             { value: 'dashboard', label: 'Dashboard' },
@@ -611,6 +615,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
         <span>{CYCLE_NON_MEDICAL_DISCLAIMER}</span>
       </div>
 
+      <StitchTabPanel panelId={ENERGY_CYCLE_PANEL_ID} activeValue={activeSubTab}>
       {activeSubTab === 'trackers' ? (
         <TrackersView />
       ) : activeSubTab === 'dashboard' ? (
@@ -1843,6 +1848,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
           </div>
         </div>
       )}
+      </StitchTabPanel>
     </div>
   );
 };

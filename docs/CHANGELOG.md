@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Fixed
+- **Sub-tab bars no longer point screen readers at missing panels (`apps/web/src/components/ui/Tabs.tsx`, WCAG 4.1.2):** `StitchAnimatedTabs` used Radix's default `aria-controls`, which named one panel per tab, but every view renders its content outside the Radix root, so axe flagged `aria-valid-attr-value` (critical) on all 14 sub-tab routes. Tabs now take a `panelId`; only the selected tab points at it, and the new `StitchTabPanel` wraps the content as one `role="tabpanel"` labelled by the selected tab. Applied in Planner, Energy & Cycle, Finances, Keepsakes, the Sunday Reset modal and Chesty's closet. Unit test in `tests/unit/components/stitchTabs.test.tsx`.
+
 ### Added
 - **Theme × accessibility matrix (`playwright.config.ts`, `tests/e2e/`, `scripts/audit-hardcoded-colors.ts`, `docs/TESTING.md` §4.1):** `npm run test:e2e` screenshots every space in all 5 Stitch themes, light and Warm Dark, at phone and laptop width, runs axe (WCAG 2.1 A/AA) on each and writes `test-results/theme-a11y/REPORT.md`; `npm run audit:colors` lists hardcoded `bg-white`, gray and hex colours that bypass the theme tokens. Runs in local Demo Mode on the Vite dev server, so the Render build/start contract is unchanged.
 - **Project skill `tactile-stationery-ui` (`.claude/skills/tactile-stationery-ui/SKILL.md`, `CLAUDE.md`):** Added craft rules for physical stationery UI surfaces (paper, pinned calendar, vinyl, bookshelf flip, Polaroid, postage stamp, bespoke SVG stats), theme-derived from `--c-*` tokens.

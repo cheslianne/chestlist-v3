@@ -2,7 +2,13 @@ export { StitchButton, stitchButtonVariants, type StitchButtonProps } from './Bu
 export { StitchCard, type StitchCardProps } from './Card';
 export { StitchMedallion, type StitchMedallionProps } from './Medallion';
 export { StitchProgressTrack } from './ProgressTrack';
-export { StitchAnimatedTabs, StitchTabContent, type AnimatedTabItem } from './Tabs';
+export {
+  StitchAnimatedTabs,
+  StitchTabContent,
+  StitchTabPanel,
+  stitchTabId,
+  type AnimatedTabItem,
+} from './Tabs';
 export {
   StitchDialog,
   StitchDialogTrigger,
