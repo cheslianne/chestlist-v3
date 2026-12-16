@@ -14,6 +14,12 @@ interface StitchAnimatedTabsProps {
   onValueChange: (value: string) => void;
   items: readonly AnimatedTabItem[];
   ariaLabel: string;
+  /**
+   * id of the single `StitchTabPanel` that shows the selected tab's content. When given, the
+   * selected tab points at it with `aria-controls`; without it no tab claims a panel, because
+   * Radix's default `aria-controls` targets per-tab panels that these views never render.
+   */
+  panelId?: string;
   layoutId?: string;
   className?: string;
   children?: React.ReactNode;
@@ -28,10 +34,13 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
   onValueChange,
   items,
   ariaLabel,
+  panelId,
   layoutId = 'stitch-subtab-pill',
   className,
   children,
 }) => {
+  const fallbackId = React.useId();
+  const idBase = panelId ?? fallbackId;
   return (
     <TabsPrimitive.Root value={value} onValueChange={onValueChange} className={className}>
       <TabsPrimitive.List
@@ -44,6 +53,8 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
             <TabsPrimitive.Trigger
               key={item.value}
               value={item.value}
+              id={stitchTabId(idBase, item.value)}
+              aria-controls={isSelected && panelId ? panelId : undefined}
               className={cn(
                 'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--c-primary-btn)]',
                 isSelected
@@ -70,3 +81,41 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
 };
 
 export const StitchTabContent = TabsPrimitive.Content;
+
+/** Stable DOM id of a `StitchAnimatedTabs` trigger, shared with `StitchTabPanel`'s `aria-labelledby`. */
+export function stitchTabId(panelId: string, value: string): string {
+  return `${panelId}-tab-${value}`;
+}
+
+interface StitchTabPanelProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Same id passed to `StitchAnimatedTabs` as `panelId`. */
+  panelId: string;
+  /** The currently selected tab value. */
+  activeValue: string;
+}
+
+/**
+ * The one `role="tabpanel"` region for a `StitchAnimatedTabs` bar whose content is rendered
+ * conditionally outside the Radix root (WCAG 4.1.2: every `aria-controls` must resolve).
+ */
+export const StitchTabPanel: React.FC<StitchTabPanelProps> = ({
+  panelId,
+  activeValue,
+  children,
+  className,
+  ...rest
+}) => (
+  <div
+    role="tabpanel"
+    id={panelId}
+    aria-labelledby={stitchTabId(panelId, activeValue)}
+    tabIndex={0}
+    className={cn(
+      'rounded-[12px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--c-primary-btn)]',
+      className
+    )}
+    {...rest}
+  >
+    {children}
+  </div>
+);

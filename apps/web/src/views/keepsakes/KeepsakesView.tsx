@@ -3,6 +3,7 @@ import { BookHeart, Lock, Sparkles } from 'lucide-react';
 import {
   StitchAnimatedTabs,
   StitchMedallion,
+  StitchTabPanel,
 } from '../../components/ui';
 import { NotesView } from '../NotesView';
 import { AchievementsView } from './AchievementsView';
@@ -13,6 +14,8 @@ import type {
   DiaryMood,
   KeepsakesSubTab,
 } from '@chestlist/domain/types';
+
+const KEEPSAKES_PANEL_ID = 'keepsakes-subtab-panel';
 
 interface KeepsakesViewProps {
   activeSubTab: KeepsakesSubTab;
@@ -70,6 +73,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
           value={activeSubTab}
           onValueChange={(v) => onSubTabChange(v as KeepsakesSubTab)}
           ariaLabel="Keepsakes sections"
+          panelId={KEEPSAKES_PANEL_ID}
           layoutId="keepsakes-subtabs"
           items={[
             {
@@ -83,6 +87,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
         />
       </div>
 
+      <StitchTabPanel panelId={KEEPSAKES_PANEL_ID} activeValue={activeSubTab}>
       {activeSubTab === 'diary' ? (
         <div className="space-y-3">
           {energyMoodPrefill && isDiaryUnlocked && (
@@ -117,6 +122,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
         /* Unlocked Monthly Photo Bookshelf (Phase E — NO Diary PIN!) */
         <BookshelfSubView showToast={showToast} />
       )}
+      </StitchTabPanel>
     </div>
   );
 };

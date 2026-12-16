@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   StitchAnimatedTabs,
+  StitchTabPanel,
   StitchButton,
   StitchDialog,
   StitchDialogContent,
@@ -31,6 +32,8 @@ interface ChestyClosetModalProps {
   onUpdated: (next: CompanionDashboardPayload) => void;
   showToast?: (message: string) => void;
 }
+
+const CLOSET_PANEL_ID = 'chesty-closet-tab-panel';
 
 type ClosetTab = ChestyClosetSlot | 'history';
 
@@ -254,6 +257,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as ClosetTab)}
             ariaLabel="Chesty closet sections"
+            panelId={CLOSET_PANEL_ID}
             layoutId="chesty-closet-tabs"
             items={[
               { value: 'hat', label: 'Hats' },
@@ -276,6 +280,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
         </div>
 
         {/* Tab Panel Content */}
+        <StitchTabPanel panelId={CLOSET_PANEL_ID} activeValue={activeTab}>
         {activeTab !== 'history' ? (
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             {slotItems.map((item) => {
@@ -406,6 +411,7 @@ export const ChestyClosetModal: React.FC<ChestyClosetModalProps> = ({
             )}
           </div>
         )}
+        </StitchTabPanel>
       </StitchDialogContent>
     </StitchDialog>
   );
