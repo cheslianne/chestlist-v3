@@ -155,3 +155,20 @@ describe('Integration: Huawei movement, goals and periods (ADR-047)', () => {
     expect(kept[0].source).toBe('manual');
   });
 });
+
+describe('Integration: Huawei Health Kit access not approved yet', () => {
+  it('answers HUAWEI_ACCESS_PENDING with a calm message when Huawei returns 403', async () => {
+    const { app, client } = await setup();
+    const { HuaweiCloudForbiddenError } = await import('../../apps/api/src/hono/routes/huawei');
+    (client.fetchSamples as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new HuaweiCloudForbiddenError()
+    );
+    const res = await request(app)
+      .post('/api/v1/integrations/huawei/sync')
+      .set(auth)
+      .send({ days: 1 });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('HUAWEI_ACCESS_PENDING');
+    expect(res.body.error.message).toMatch(/hasn't approved/);
+  });
+});

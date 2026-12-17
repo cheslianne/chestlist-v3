@@ -125,6 +125,14 @@ const HUAWEI_ACTIVITY_RECORDS_URL =
   'https://health-api.cloud.huawei.com/healthkit/v2/activityRecords';
 
 /** Thrown by the cloud client when Huawei rejects the access token (reconnect needed). */
+/** Huawei answered 403: the app's Health Kit access is not approved (or a scope is missing). */
+export class HuaweiCloudForbiddenError extends Error {
+  constructor() {
+    super('Huawei Health Kit access is not approved yet.');
+    this.name = 'HuaweiCloudForbiddenError';
+  }
+}
+
 export class HuaweiCloudAuthError extends Error {
   constructor() {
     super('Huawei rejected the access token.');
@@ -274,6 +282,10 @@ function createLiveHuaweiCloudClient(): HuaweiCloudClient {
         }),
       });
       if (res.status === 401) throw new HuaweiCloudAuthError();
+      if (res.status === 403) {
+        console.warn('[huawei-sync] polymerize returned HTTP 403');
+        throw new HuaweiCloudForbiddenError();
+      }
       if (!res.ok) {
         // Status only: response bodies may echo health data (SECURITY.md §7).
         console.warn(`[huawei-sync] polymerize returned HTTP ${res.status}`);
@@ -879,6 +891,19 @@ export function createHonoHuaweiRouter(options: {
                 },
               },
               401
+            );
+          }
+          if (err instanceof HuaweiCloudForbiddenError) {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'HUAWEI_ACCESS_PENDING',
+                  message:
+                    "Huawei hasn't approved Chestlist's Health Kit access yet. Your connection is saved; syncing starts once Huawei approves.",
+                },
+              },
+              403
             );
           }
           return c.json(

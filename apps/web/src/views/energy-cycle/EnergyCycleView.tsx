@@ -15,7 +15,6 @@ import {
   Heart,
   Clock,
   Info,
-  Copy,
   ChevronDown,
   ChevronUp,
   Cloud,
@@ -201,15 +200,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
     if (minutes == null) return;
     setSleepHours(String(Math.floor(minutes / 60)));
     setSleepMins(String(minutes % 60));
-  };
-
-  const copyTextSafe = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast?.(`${label} copied to clipboard.`);
-    } catch {
-      showToast?.(`Select and copy the ${label.toLowerCase()} manually.`);
-    }
   };
 
   // Tier 3 Direct Huawei Health Kit Cloud OAuth state (ADR-018, ADR-020)
@@ -1380,7 +1370,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </span>
                   </div>
                   <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Once connected, steps, sleep, resting heart rate, stress &amp; recorded walks sync automatically each time you open Chestlist, catching up on any days you missed.
+                    Once connected, steps, distance, active minutes, sleep, heart rate, stress, recorded walks and, with cycle consent, period dates sync each time you open Chestlist, catching up on any days you missed.
                   </p>
                 </div>
               </div>
@@ -1412,7 +1402,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                       {huaweiCloudStatus?.lastSyncedAt
                         ? `Last cloud sync: ${new Date(huaweiCloudStatus.lastSyncedAt).toLocaleString()}`
-                        : 'Minimum read-only scopes: sleep, steps, resting HR & stress. Tokens encrypted with AES-256-GCM.'}
+                        : 'Read-only access. Your Huawei sign-in is encrypted, and you can disconnect anytime.'}
                     </p>
                   </div>
 
@@ -1461,56 +1451,22 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   </div>
                 </div>
 
-                {/* Honest Guide for Infinix & Non-Huawei Android Phones */}
-                <div className="rounded-[16px] bg-[var(--c-soft)]/60 border border-[var(--c-border)] p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
-                      Using an Infinix or Non-Huawei Android Phone?
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyTextSafe(
-                          huaweiCloudStatus?.redirectUri ||
-                            `${typeof window !== 'undefined' ? window.location.origin : ''}/api/v1/integrations/huawei/callback`,
-                          'Callback Redirect URI'
-                        )
-                      }
-                      className="text-[12px] font-extrabold text-[var(--c-primary-ink)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy Callback URI</span>
-                    </button>
-                  </div>
-                  <p className="text-[12px] font-semibold text-[var(--c-tertiary)] leading-relaxed">
-                    If your Huawei Health app only shows <strong>adidas Running</strong> and{' '}
-                    <strong>Strava</strong> under <em>Data sharing and authorization</em>, that’s normal on non-Huawei phones — Huawei hides Health Kit unless Huawei AppGallery + HMS Core and a verified developer app are installed.
+                {/* Other ways in, while cloud sync is unavailable */}
+                <div className="rounded-[16px] bg-[var(--c-soft)]/60 border border-[var(--c-border)] p-4 space-y-2">
+                  <p className="text-xs font-extrabold text-[var(--c-tertiary)]">
+                    Other ways to bring in Huawei data
                   </p>
-                  <ol className="list-decimal list-inside text-[12px] font-semibold text-[var(--c-muted)] space-y-1 leading-relaxed">
+                  <ul className="list-disc list-inside text-[12px] font-semibold text-[var(--c-muted)] space-y-1 leading-relaxed">
                     <li>
-                      <strong className="text-[var(--c-tertiary)]">Easiest Daily Option:</strong> Use{' '}
-                      <strong className="text-[var(--c-tertiary)]">Huawei Screenshot</strong> at the top of this page (2 taps, reads sleep duration, bedtime, wake-up &amp; stages).
+                      <strong className="text-[var(--c-tertiary)]">Huawei Screenshot</strong> at the top of this
+                      page reads one night&rsquo;s sleep (duration, bedtime, wake-up and stages).
                     </li>
                     <li>
-                      <strong className="text-[var(--c-tertiary)]">Best Full History Option (Works on Infinix):</strong> In Huawei Health, tap{' '}
-                      <strong className="text-[var(--c-tertiary)]">Me → your profile picture → Privacy center → Request your data → Health</strong>, download the ZIP Huawei emails you, and upload the JSON file with{' '}
-                      <strong className="text-[var(--c-tertiary)]">Huawei JSON</strong> above!
+                      <strong className="text-[var(--c-tertiary)]">Huawei Export</strong> imports your full history: in
+                      Huawei Health, tap Me › your profile picture › Privacy center › Request your data › Health, then
+                      upload the ZIP Huawei emails you.
                     </li>
-                    <li>
-                      <strong className="text-[var(--c-tertiary)]">Advanced Cloud OAuth:</strong> If you later install Huawei AppGallery + HMS Core and register an AppGallery Connect app, add{' '}
-                      <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_ID</code> &amp;{' '}
-                      <code className="font-bold text-[var(--c-tertiary)]">HUAWEI_CLIENT_SECRET</code> in <code className="font-bold text-[var(--c-tertiary)]">.env</code> with the Callback URI below.
-                    </li>
-                  </ol>
-                  <p className="text-[12px] font-semibold text-[var(--c-muted)] flex items-center gap-1.5 pt-1">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--c-secondary-ink)] shrink-0" />
-                    <span>
-                      Callback URI:{' '}
-                      <code className="font-bold text-[var(--c-tertiary)] break-all">
-                        {huaweiCloudStatus?.redirectUri || '/api/v1/integrations/huawei/callback'}
-                      </code>
-                    </span>
-                  </p>
+                  </ul>
                 </div>
               </div>
             )}

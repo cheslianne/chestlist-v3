@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Changed
+- **Huawei sync while Health Kit is under review (`apps/api/src/hono/routes/huawei.ts`):** a Huawei 403 now returns `HUAWEI_ACCESS_PENDING` with "Huawei hasn't approved Chestlist's Health Kit access yet. Your connection is saved; syncing starts once Huawei approves."
+- **Huawei Health card copy (`apps/web/src/views/energy-cycle/EnergyCycleView.tsx`):** lists the current read-only data and replaces the developer setup notes (`.env`, callback URI, Infinix) with the screenshot and export options.
+
 ### Added
 - **Huawei Health movement, goals and period import (ADR-047, `packages/domain/src/huaweiMovement.ts`, `apps/api/src/hono/routes/huawei.ts`, `apps/web/src/views/energy-cycle/MovementCard.tsx`):** daily distance, active calories, active minutes and active hours with her own Huawei goals; "Today's movement" card in Energy & Cycle; `GET /api/v1/integrations/huawei/movement` with year totals for Wrapped; period dates imported into the cycle log only with cycle consent (manual entries win). Migration `20261217000100_huawei_movement.sql`. Tests in `tests/unit/domain/huaweiMovement.test.ts` and `tests/integration/huawei-movement-sync.test.ts`.
 - **Privacy policy section 3, "Data from Huawei Health"** (`apps/web/public/privacy.html`).
