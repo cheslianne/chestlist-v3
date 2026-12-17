@@ -116,7 +116,7 @@ export const WeeklyBarChart: React.FC<WeeklyBarChartProps> = ({
               key={d.dateStr}
               type="button"
               aria-pressed={isSelected}
-              aria-label={`${d.formatted}${isToday ? ' (Today)' : ''}: ${formatPHP(amount)}`}
+              aria-label={`${d.shortLabel}${isToday ? ', today' : ''}: ${formatPHP(amount)}`}
               className="relative z-10 flex-1 min-w-0 flex flex-col items-center h-full justify-end group cursor-pointer rounded-[10px] px-0.5 focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
               onMouseEnter={() => setHoveredDateStr(d.dateStr)}
               onMouseLeave={() => setHoveredDateStr(null)}

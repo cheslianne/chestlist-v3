@@ -38,7 +38,6 @@ export const FitnessStreakChip: React.FC<FitnessStreakChipProps> = ({
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Walking streak: ${title}. ${hint}. Open Energy & Cycle.`}
       className={cn(
         'inline-flex items-center gap-2 h-11 pl-2 pr-3.5 rounded-full border transition-all cursor-pointer',
         lit
@@ -63,6 +62,8 @@ export const FitnessStreakChip: React.FC<FitnessStreakChipProps> = ({
         </span>
         <span className="text-[12px] font-bold text-[var(--c-muted)]">{hint}</span>
       </span>
+      {/* Visible text stays the accessible name (WCAG 2.5.3); this only adds where it goes. */}
+      <span className="sr-only">, opens Energy &amp; Cycle</span>
     </button>
   );
 };

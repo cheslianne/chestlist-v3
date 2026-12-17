@@ -350,12 +350,14 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 setIsNotifOpen((prev) => !prev);
                 setIsProfileOpen(false);
               }}
-              aria-label={`Notifications (${alertCount})`}
+              aria-label={alertCount > 0 ? `Notifications, ${alertCount} active` : 'Notifications'}
               className="relative w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             >
               <Bell className="w-4 h-4" strokeWidth={2.2} />
               {alertCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[12px] font-extrabold flex items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[12px] font-extrabold flex items-center justify-center">
                   {alertCount}
                 </span>
               )}
