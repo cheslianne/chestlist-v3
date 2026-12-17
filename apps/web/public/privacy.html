@@ -24,7 +24,7 @@
 <header><a href="/">Chestlist</a></header>
 
 <h1>Privacy Policy</h1>
-<p class="muted">Last updated: December 14, 2026</p>
+<p class="muted">Last updated: December 17, 2026</p>
 
 <p>Chestlist (<a href="https://chestlist.onrender.com">chestlist.onrender.com</a>) is a personal life and finance app: a budget, expense, savings and debt tracker, a planner, a password-protected diary, and an energy and fitness log. This policy explains what data Chestlist collects, why, how it is protected, and how you can delete it. Chestlist follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
 
@@ -35,7 +35,7 @@
   <li><strong>Money:</strong> budgets, expenses, savings goals and debts you type in.</li>
   <li><strong>Planner:</strong> tasks, time blocks, habits and goals.</li>
   <li><strong>Diary:</strong> entries you write. Diary text is encrypted (AES-256-GCM) before it is stored and needs your PIN to open.</li>
-  <li><strong>Health and fitness:</strong> steps, sleep, resting heart rate, stress and workouts that you import from a Huawei Health export or connect from Huawei Health. This is sensitive personal information and is stored encrypted or server-only.</li>
+  <li><strong>Health and fitness:</strong> activity, sleep, heart rate, stress, workouts and menstrual period dates that you enter yourself, import from a Huawei Health export, or connect from Huawei Health (see section 3). This is sensitive personal information and is stored encrypted or server-only.</li>
 </ul>
 </div>
 
@@ -54,7 +54,21 @@
 </div>
 
 <div class="card">
-<h2>3. AI features</h2>
+<h2>3. Data from Huawei Health</h2>
+<p>If you choose <strong>Connect</strong> in Energy &amp; Cycle and sign in with your HUAWEI ID, Chestlist asks Huawei Health Kit for <strong>read-only</strong> access to:</p>
+<ul>
+  <li><strong>Activity:</strong> steps, distance (with ascent and altitude), calories burned, medium- and high-intensity minutes, active hours and the daily activity summary, shown in Energy &amp; Cycle, Stats and your year-in-review.</li>
+  <li><strong>Exercise goals:</strong> your own daily goals set in Huawei Health, shown as progress rings and counted as goal days in your year-in-review.</li>
+  <li><strong>Sport achievements:</strong> medals earned in Huawei Health, shown in Keepsakes › Achievements and counted in your year-in-review.</li>
+  <li><strong>Activity records:</strong> recorded walks, runs and other workouts (type, start time, duration, distance and steps). No GPS location or route is requested or stored.</li>
+  <li><strong>Heart rate, stress and sleep:</strong> resting heart rate, daily stress level, and sleep duration, bedtime and wake time, shown in your daily energy check-in.</li>
+  <li><strong>Reproductive:</strong> menstrual period dates, added to your private cycle log only if you have turned on cycle tracking and accepted its consent. Periods you logged yourself are never overwritten.</li>
+</ul>
+<p>Chestlist never writes anything to Huawei Health and reads only data from the day you connect onward. Health views are for personal pattern awareness and calm scheduling only, not medical advice, diagnosis or contraception.</p>
+<p><strong>Storage and sharing:</strong> the Huawei access token is encrypted (AES-256-GCM) and kept server-only; imported data is stored in your private account and is visible only to you. Huawei Health data is not sold, not shared with anyone, and not used for advertising or to train AI models. Raw Huawei records are never sent to an AI service; only when you use pattern insights do summarised numbers (such as your average sleep) go to the AI service described in section 4. Server logs record counts only.</p>
+<p><strong>Removing access:</strong> choose <strong>Disconnect</strong> in Energy &amp; Cycle. Chestlist deletes the token, stops syncing and lets you delete the imported data. You can also turn off HUAWEI Health Kit for Chestlist in the Huawei Health app (Me › Privacy management).</p>
+
+<h2>4. AI features</h2>
 <p>Some features send what you choose to an AI service to create a reply: a diary mood reading, song suggestions, Plan My Day and pattern insights (only summarised numbers, such as average sleep), and reading a Huawei sleep screenshot you upload (read in memory and never stored):</p>
 <ul>
   <li><strong>Groq</strong> is the main AI. Chestlist's Groq account uses Zero Data Retention, so Groq does not keep the text after replying and does not use it to train models.</li>
@@ -65,7 +79,7 @@
 </div>
 
 <div class="card">
-<h2>4. Where data is kept and who can see it</h2>
+<h2>5. Where data is kept and who can see it</h2>
 <ul>
   <li>Data is stored with Supabase (database and sign-in) and the app runs on Render. Both are service providers that store data for Chestlist only.</li>
   <li>All traffic uses HTTPS. Sensitive data (diary text, health data, calendar data and connection tokens) is encrypted at rest.</li>
@@ -77,12 +91,12 @@
 </div>
 
 <div class="card">
-<h2>5. Keeping and deleting your data</h2>
+<h2>6. Keeping and deleting your data</h2>
 <p>Your data stays until you delete it. You can disconnect Google Calendar or Huawei Health at any time, export your data from Settings, and delete individual entries in the app. To delete your whole account and all its data, email the contact address below; it is removed from the database within 30 days.</p>
 </div>
 
 <div class="card">
-<h2>6. Your rights and contact</h2>
+<h2>7. Your rights and contact</h2>
 <p>Under the Data Privacy Act you may ask to see, correct or delete your personal data, or object to its processing. Contact: <a href="mailto:franchescamiranda1104@gmail.com">franchescamiranda1104@gmail.com</a>.</p>
 <p>If this policy changes, the date at the top will be updated.</p>
 </div>
