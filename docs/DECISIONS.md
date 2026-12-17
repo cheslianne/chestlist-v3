@@ -373,3 +373,14 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Chesty** counts the chosen day's tasks only (`dayTaskProgress`); the Overdue list has its own count. The Planner "Unlocked Checklist" card becomes "Daily Companion"; Home's strip reads "Today's tasks" and opens Planner. Chesty's progress bar now uses theme tokens (it was invisible below 100%).
   4. **Diary times** (`packages/domain/src/diaryTimes.ts`, pure): "Written Dec 16, 2026, 9:40 PM" from `created_at`, plus "· Edited …" from `updated_at` when it is at least 2 minutes later (so the mood reading right after saving doesn't count), in Manila time, on each entry card and in the editor. Automatic only; no new column.
   5. Existing `checklist_items` rows are copied into `tasks` once (category, status, due date kept); the old table is left in place as a backup.
+
+### ADR-047 — Huawei Health Kit: movement, goals and period import
+- **Status:** Accepted (2026-12-17)
+- **Context:** Chestlist applied for 13 read-only Health Kit scopes (step, distance, calories, medium/high intensity, active hours, daily activity summary, exercise goals, sport achievement, activity record, heart rate, stress, sleep, reproductive). The existing sync read only steps, sleep, resting heart rate, stress and workouts.
+- **Decision:**
+  1. **Pure readers** (`packages/domain/src/huaweiMovement.ts`): `parseHuaweiMovementDays` (daily activity summary via `sampleSet:dailyPolymerize`, distance and calories via `polymerize`), `parseHuaweiGoals` (`sampleConfigs?type=9002`, ids 900200006–9), `parseHuaweiPeriods` (`healthRecords`, `com.huawei.health.record.menstrual_cycle`, status 1 = period day), `mergeHuaweiPeriods` (manual periods always win), `movementRings`, `movementYearTotals` (Wrapped: total steps and km, walking vs running km, goal days, best step day, longest walk). Every reader is defensive; exact payloads are verified once test rights are granted.
+  2. **Sync:** each new request is optional (a refused scope never stops steps and sleep). Periods are imported only when cycle tracking is on with consent; a re-dated Huawei period replaces its own earlier import. Logs record counts only.
+  3. **Storage:** server-only `daily_movement` (RLS on, no client grants) and `cycle_logs.source` (`manual` / `huawei_api`).
+  4. **UI:** Energy & Cycle "Today's movement" card (engraved rings for steps, active calories, active minutes against her own Huawei goals; distance, active hours, walking/running km; year so far). Imported periods show "From Huawei Health".
+  5. **Scopes:** distance, calories and reproductive read scopes are requested now; active hours, intensity, summary, goals and achievement scope URLs are added once confirmed from the Health Kit console.
+- **Open:** Sport Achievement has no documented cloud REST endpoint; it is not built until test rights show whether it is readable from a web app.

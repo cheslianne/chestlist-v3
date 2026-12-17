@@ -74,6 +74,7 @@ import {
   type HuaweiExportProgress,
 } from '../../lib/huaweiExportReader';
 import { FitnessStreakCard } from './FitnessStreakCard';
+import { MovementCard } from './MovementCard';
 import { TrackersView } from './TrackersView';
 
 interface EnergyCycleViewProps {
@@ -964,6 +965,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
             />
           )}
 
+          {/* Row 1a+: Today's movement from Huawei Health (ADR-047) */}
+          <MovementCard date={selectedDate} refreshKey={data} />
+
           {/* Row 1b: AI Day Recommendation (Energy Day Coach right on Dashboard!) */}
           <StitchCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1315,6 +1319,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                               {log.periodStartDate}
                               {log.periodEndDate ? ` → ${log.periodEndDate}` : ''}
                             </p>
+                            {log.source === 'huawei_api' && (
+                              <p className="text-[12px] font-bold text-[var(--c-muted)]">From Huawei Health</p>
+                            )}
                             {log.notes && (
                               <p className="text-[12px] font-semibold text-[var(--c-muted)] truncate">
                                 {log.notes}

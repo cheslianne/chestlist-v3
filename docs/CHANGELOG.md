@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Added
+- **Huawei Health movement, goals and period import (ADR-047, `packages/domain/src/huaweiMovement.ts`, `apps/api/src/hono/routes/huawei.ts`, `apps/web/src/views/energy-cycle/MovementCard.tsx`):** daily distance, active calories, active minutes and active hours with her own Huawei goals; "Today's movement" card in Energy & Cycle; `GET /api/v1/integrations/huawei/movement` with year totals for Wrapped; period dates imported into the cycle log only with cycle consent (manual entries win). Migration `20261217000100_huawei_movement.sql`. Tests in `tests/unit/domain/huaweiMovement.test.ts` and `tests/integration/huawei-movement-sync.test.ts`.
+- **Privacy policy section 3, "Data from Huawei Health"** (`apps/web/public/privacy.html`).
+
 ### Changed
 - **One task list in Planner (ADR-046, `packages/domain/src/taskList.ts`, `apps/web/src/components/TaskRow.tsx`, `apps/web/src/views/planner/PlannerView.tsx`, `apps/web/src/views/overview/OverviewView.tsx`):** Top 3 and the checklist are now the same list, with categories, category filters and an **Overdue** section (newest first, with dates and Move to today). Chesty counts the day's tasks. At most 3 stars per day. The task checkbox is a real checkbox.
 - **Diary entries show when they were written and edited (ADR-046, `packages/domain/src/diaryTimes.ts`, `apps/web/src/views/NotesView.tsx`).**

@@ -627,6 +627,8 @@ export interface CycleLog {
   periodStartDate: string;
   periodEndDate: string | null;
   notes?: string;
+  /** Where the period came from (ADR-047); manual entries are never overwritten by Huawei. */
+  source?: 'manual' | 'huawei_api';
   createdAt: string;
 }
 

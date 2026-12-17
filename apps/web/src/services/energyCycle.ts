@@ -26,6 +26,13 @@ import {
   nextWalkStreakMilestone,
 } from '@chestlist/domain/fitness';
 import { HUAWEI_MIN_SCOPES, parseHuaweiImport } from '@chestlist/domain/huawei';
+import {
+  movementRings,
+  movementYearTotals,
+  type HuaweiMovementDay,
+  type MovementRing,
+  type MovementYearTotals,
+} from '@chestlist/domain/huaweiMovement';
 import { demoCheckinMoodsByDate } from './checkins';
 import type {
   AiPatternReport,
@@ -786,6 +793,40 @@ async function huaweiApiRequest<T>(path: string, init: RequestInit = {}): Promis
     throw new Error(payload.error?.message || 'Could not complete Huawei Health Cloud request.');
   }
   return payload.data;
+}
+
+export interface HuaweiMovementCard {
+  date: string;
+  day: HuaweiMovementDay | null;
+  rings: MovementRing[];
+  today: { walkingKm: number; runningKm: number };
+  year: MovementYearTotals;
+}
+
+/** ADR-047: Today's movement card + year totals (Huawei Health). Sample data in demo mode. */
+export async function fetchHuaweiMovement(date: string): Promise<HuaweiMovementCard | null> {
+  if (await shouldUseDevDemoStore()) {
+    const day: HuaweiMovementDay = {
+      logDate: date,
+      steps: 6420,
+      distanceMeters: 4630,
+      activeCalories: 238,
+      activeMinutes: 34,
+      activeHours: 7,
+      stepsGoal: 8000,
+      activeCaloriesGoal: 300,
+      activeMinutesGoal: 30,
+      activeHoursGoal: 12,
+    };
+    return {
+      date,
+      day,
+      rings: movementRings(day),
+      today: { walkingKm: 3.2, runningKm: 0 },
+      year: movementYearTotals(Number(date.slice(0, 4)), [day], [], 5000),
+    };
+  }
+  return huaweiApiRequest<HuaweiMovementCard>(`/movement?date=${encodeURIComponent(date)}`);
 }
 
 export async function fetchHuaweiCloudStatus(): Promise<HuaweiIntegrationStatus> {

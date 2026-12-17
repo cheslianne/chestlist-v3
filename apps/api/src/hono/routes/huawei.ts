@@ -17,6 +17,24 @@ import {
 } from '@chestlist/domain/huawei';
 import { toManilaDate } from '@chestlist/domain/huaweiExport';
 import type { ServerConfig } from '../../config.ts';
+import {
+  applyHuaweiGoals,
+  HUAWEI_CALORIES_TYPE,
+  HUAWEI_DAILY_POLYMERIZE_URL,
+  HUAWEI_DAILY_SUMMARY_TYPE,
+  HUAWEI_DISTANCE_TYPE,
+  HUAWEI_GOAL_CONFIG_IDS,
+  HUAWEI_GOALS_URL,
+  HUAWEI_HEALTH_RECORDS_URL,
+  HUAWEI_MENSTRUAL_RECORD_TYPE,
+  mergeHuaweiPeriods,
+  movementRings,
+  movementYearTotals,
+  parseHuaweiGoals,
+  parseHuaweiMovementDays,
+  parseHuaweiPeriods,
+  type HuaweiGoalKey,
+} from '@chestlist/domain/huaweiMovement';
 import type { TokenVerifier } from '../../middleware/authJwt.ts';
 import type { LifeStore } from '../../services/lifeStore.ts';
 import type { PhaseFStore } from '../../services/phaseFStore.ts';
@@ -55,6 +73,52 @@ export interface HuaweiCloudClient {
     startMs: number;
     endMs: number;
   }): Promise<unknown>;
+  /** ADR-047: raw `sampleSet:dailyPolymerize` response for one data type over whole days. */
+  fetchDailyStats?(input: {
+    accessToken: string;
+    clientId: string;
+    dataType: string;
+    startDay: string;
+    endDay: string;
+  }): Promise<unknown>;
+  /** ADR-047: raw `sampleSet:polymerize` response for the given data types. */
+  fetchSampleTypes?(input: {
+    accessToken: string;
+    clientId: string;
+    dataTypes: string[];
+    startMs: number;
+    endMs: number;
+  }): Promise<unknown>;
+  /** ADR-047: raw activity-goal (`sampleConfigs`, type 9002) response for one goal id. */
+  fetchGoal?(input: { accessToken: string; clientId: string; goalId: string }): Promise<unknown>;
+  /** ADR-047: raw `healthRecords` response for one record type. */
+  fetchHealthRecords?(input: {
+    accessToken: string;
+    clientId: string;
+    dataType: string;
+    startMs: number;
+    endMs: number;
+  }): Promise<unknown>;
+}
+
+function huaweiHeaders(accessToken: string, clientId: string): Record<string, string> {
+  return {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json;charset=UTF-8',
+    'x-client-id': clientId,
+    'x-version': '1.0.0',
+    'x-caller-trace-id': crypto.randomUUID(),
+  };
+}
+
+/** Status only: response bodies may echo health data (SECURITY.md §7). */
+async function huaweiJson(res: Response, label: string): Promise<unknown> {
+  if (res.status === 401) throw new HuaweiCloudAuthError();
+  if (!res.ok) {
+    console.warn(`[huawei-sync] ${label} returned HTTP ${res.status}`);
+    throw new Error(`Huawei ${label} request failed.`);
+  }
+  return (await res.json()) as unknown;
 }
 
 const HUAWEI_ACTIVITY_RECORDS_URL =
@@ -236,7 +300,58 @@ function createLiveHuaweiCloudClient(): HuaweiCloudClient {
       }
       return (await res.json()) as unknown;
     },
+
+    async fetchDailyStats({ accessToken, clientId, dataType, startDay, endDay }) {
+      const res = await fetch(HUAWEI_DAILY_POLYMERIZE_URL, {
+        method: 'POST',
+        headers: huaweiHeaders(accessToken, clientId),
+        body: JSON.stringify({
+          dataTypes: [dataType],
+          startDay: startDay.replaceAll('-', ''),
+          endDay: endDay.replaceAll('-', ''),
+          timeZone: '+0800',
+        }),
+      });
+      return huaweiJson(res, 'dailyPolymerize');
+    },
+
+    async fetchSampleTypes({ accessToken, clientId, dataTypes, startMs, endMs }) {
+      const res = await fetch(HUAWEI_HEALTHKIT_POLYMERIZE_URL, {
+        method: 'POST',
+        headers: huaweiHeaders(accessToken, clientId),
+        body: JSON.stringify({
+          polymerizeWith: dataTypes.map((dataTypeName) => ({ dataTypeName })),
+          startTime: startMs,
+          endTime: endMs,
+        }),
+      });
+      return huaweiJson(res, 'polymerize (movement)');
+    },
+
+    async fetchGoal({ accessToken, clientId, goalId }) {
+      const res = await fetch(`${HUAWEI_GOALS_URL}?type=9002&id=${encodeURIComponent(goalId)}`, {
+        headers: huaweiHeaders(accessToken, clientId),
+      });
+      return huaweiJson(res, 'goals');
+    },
+
+    async fetchHealthRecords({ accessToken, clientId, dataType, startMs, endMs }) {
+      const url = `${HUAWEI_HEALTH_RECORDS_URL}?dataType=${encodeURIComponent(dataType)}&startTime=${startMs}&endTime=${endMs}`;
+      const res = await fetch(url, { headers: huaweiHeaders(accessToken, clientId) });
+      return huaweiJson(res, 'healthRecords');
+    },
   };
+}
+
+/** Collects count-only notes for one sync; any step may fail without stopping the others. */
+async function optionalStep<T>(label: string, run: () => Promise<T>): Promise<T | null> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof HuaweiCloudAuthError) throw err;
+    console.warn(`[huawei-sync] ${label} skipped this run`);
+    return null;
+  }
 }
 
 const syncBodySchema = z.object({
@@ -259,6 +374,105 @@ export function createHonoHuaweiRouter(options: {
   const huaweiClient = options.huaweiClient ?? createLiveHuaweiCloudClient();
   const auth = createHonoAuthMiddleware(verifyToken);
   const oauthConfigured = Boolean(config.huaweiClientId && config.huaweiClientSecret);
+
+  async function syncHuaweiExtras(input: {
+    userId: string;
+    accessToken: string;
+    startDate: string;
+    endDate: string;
+    nowMs: number;
+  }): Promise<{ movementDays: number; periods: number }> {
+    const { userId, accessToken, startDate, endDate, nowMs } = input;
+    const clientId = config.huaweiClientId;
+    const payloads: unknown[] = [];
+
+    if (huaweiClient.fetchDailyStats) {
+      const p = await optionalStep('daily activity summary', () =>
+        huaweiClient.fetchDailyStats!({
+          accessToken,
+          clientId,
+          dataType: HUAWEI_DAILY_SUMMARY_TYPE,
+          startDay: startDate,
+          endDay: endDate,
+        })
+      );
+      if (p) payloads.push(p);
+    }
+    if (huaweiClient.fetchSampleTypes) {
+      const p = await optionalStep('distance & calories', () =>
+        huaweiClient.fetchSampleTypes!({
+          accessToken,
+          clientId,
+          dataTypes: [HUAWEI_DISTANCE_TYPE, HUAWEI_CALORIES_TYPE],
+          startMs: manilaDayStartMs(startDate),
+          endMs: Math.min(manilaDayStartMs(endDate) + DAY_MS - 1, nowMs),
+        })
+      );
+      if (p) payloads.push(p);
+    }
+
+    const goalResponses: Partial<Record<HuaweiGoalKey, unknown>> = {};
+    if (huaweiClient.fetchGoal) {
+      for (const key of Object.keys(HUAWEI_GOAL_CONFIG_IDS) as HuaweiGoalKey[]) {
+        goalResponses[key] = await optionalStep(`goal ${key}`, () =>
+          huaweiClient.fetchGoal!({ accessToken, clientId, goalId: HUAWEI_GOAL_CONFIG_IDS[key] })
+        );
+      }
+    }
+
+    let movementDays = 0;
+    const days = applyHuaweiGoals(
+      parseHuaweiMovementDays(payloads),
+      parseHuaweiGoals(goalResponses)
+    ).filter((d) => d.logDate >= startDate && d.logDate <= endDate);
+    if (days.length > 0) movementDays = await lifeStore.upsertMovementDays(userId, days);
+
+    let periods = 0;
+    const cycleSettings = await lifeStore.getCycleSettings(userId);
+    // Periods are imported only when cycle tracking is on and its consent was accepted.
+    if (
+      huaweiClient.fetchHealthRecords &&
+      cycleSettings.trackingEnabled &&
+      cycleSettings.consentAcceptedAt
+    ) {
+      const records = await optionalStep('menstrual cycle', () =>
+        huaweiClient.fetchHealthRecords!({
+          accessToken,
+          clientId,
+          dataType: HUAWEI_MENSTRUAL_RECORD_TYPE,
+          startMs: manilaDayStartMs(addCalendarDays(startDate, -45)),
+          endMs: Math.min(manilaDayStartMs(endDate) + DAY_MS - 1, nowMs),
+        })
+      );
+      if (records) {
+        const existing = await lifeStore.listCycleLogs(userId);
+        const toSave = mergeHuaweiPeriods(parseHuaweiPeriods([records]), existing);
+        for (const p of toSave) {
+          // A period Huawei re-dated replaces its own earlier import instead of duplicating it.
+          for (const old of existing) {
+            const oldEnd = old.periodEndDate ?? old.periodStartDate;
+            if (
+              old.source === 'huawei_api' &&
+              old.periodStartDate !== p.startDate &&
+              old.periodStartDate <= p.endDate &&
+              p.startDate <= oldEnd
+            ) {
+              await lifeStore.deleteCycleLog(userId, old.id);
+            }
+          }
+          await lifeStore.upsertCycleLog(userId, {
+            periodStartDate: p.startDate,
+            periodEndDate: p.endDate,
+            source: 'huawei_api',
+          });
+          periods += 1;
+        }
+      }
+    }
+    // Counts only (SECURITY.md §7).
+    console.info(`[huawei-sync] movement days ${movementDays}, periods ${periods}`);
+    return { movementDays, periods };
+  }
 
   return (
     new Hono<HonoAuthEnv>()
@@ -590,6 +804,15 @@ export function createHonoHuaweiRouter(options: {
             console.warn('[huawei-sync] workouts skipped this run');
           }
 
+          // ADR-047: movement, goals and periods. Each is optional (scope may not be granted yet).
+          const extra = await syncHuaweiExtras({
+            userId,
+            accessToken: activeAccessToken,
+            startDate,
+            endDate,
+            nowMs,
+          });
+
           const [existingLogs, cycleSettings, cycleLogs] = await Promise.all([
             lifeStore.listDailyEnergyLogs(userId, startDate, endDate),
             lifeStore.getCycleSettings(userId),
@@ -634,6 +857,8 @@ export function createHonoHuaweiRouter(options: {
                 skipped: false,
                 syncedDates,
                 activitiesSynced,
+                movementDaysSynced: extra.movementDays,
+                periodsImported: extra.periods,
                 fromDate: startDate,
                 logDate: endDate,
                 source: 'huawei_api',
@@ -665,6 +890,70 @@ export function createHonoHuaweiRouter(options: {
               },
             },
             502
+          );
+        }
+      })
+      // ADR-047: Today's movement card + year totals for Wrapped
+      .get('/movement', auth, async (c) => {
+        const date = c.req.query('date');
+        if (!date || !DATE_RE.test(date)) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'A valid date (YYYY-MM-DD) is required.',
+              },
+            },
+            400
+          );
+        }
+        try {
+          const userId = c.get('auth').userId;
+          const year = Number(date.slice(0, 4));
+          const [days, activities, fitness] = await Promise.all([
+            lifeStore.listMovementDays(userId, `${year}-01-01`, `${year}-12-31`),
+            lifeStore.listFitnessActivities(userId, `${year}-01-01`, `${year}-12-31`),
+            lifeStore.getFitnessSettings(userId),
+          ]);
+          const today = days.find((d) => d.logDate === date) ?? null;
+          const walks = activities.filter((a) => a.activityDate === date);
+          return c.json(
+            {
+              data: {
+                date,
+                day: today,
+                rings: today ? movementRings(today) : [],
+                today: {
+                  walkingKm:
+                    Math.round(
+                      walks
+                        .filter((a) => a.kind === 'walk' || a.kind === 'hike')
+                        .reduce((s, a) => s + (a.distanceMeters ?? 0), 0) / 100
+                    ) / 10,
+                  runningKm:
+                    Math.round(
+                      walks
+                        .filter((a) => a.kind === 'run')
+                        .reduce((s, a) => s + (a.distanceMeters ?? 0), 0) / 100
+                    ) / 10,
+                },
+                year: movementYearTotals(year, days, activities, fitness.dailyStepGoal),
+              },
+              error: null,
+            },
+            200
+          );
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'HUAWEI_MOVEMENT_ERROR',
+                message: 'Could not load your movement right now.',
+              },
+            },
+            500
           );
         }
       })

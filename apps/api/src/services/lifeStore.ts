@@ -17,6 +17,7 @@ import type {
   WeeklyReview,
 } from '@chestlist/domain/types';
 import { DEFAULT_WATER_GOAL, normalizeWaterGoal } from '@chestlist/domain/firstUse';
+import type { HuaweiMovementDay } from '@chestlist/domain/huaweiMovement';
 
 export interface StoredHealthSyncToken {
   userId: string;
@@ -112,9 +113,18 @@ export interface LifeStore {
   listCycleLogs(userId: string): Promise<CycleLog[]>;
   upsertCycleLog(
     userId: string,
-    input: { periodStartDate: string; periodEndDate?: string | null; notes?: string }
+    input: {
+      periodStartDate: string;
+      periodEndDate?: string | null;
+      notes?: string;
+      source?: 'manual' | 'huawei_api';
+    }
   ): Promise<CycleLog>;
   deleteCycleLog(userId: string, logId: string): Promise<boolean>;
+
+  // Huawei daily movement & goals (ADR-047) — server-only table
+  listMovementDays(userId: string, fromDate: string, toDate: string): Promise<HuaweiMovementDay[]>;
+  upsertMovementDays(userId: string, days: HuaweiMovementDay[]): Promise<number>;
 
   saveAiEnergyInsight(
     userId: string,
@@ -595,7 +605,7 @@ export class SupabaseLifeStore implements LifeStore {
   async listCycleLogs(userId: string): Promise<CycleLog[]> {
     const { data, error } = await this.admin
       .from('cycle_logs')
-      .select('id, period_start_date, period_end_date, notes_ciphertext, created_at')
+      .select('id, period_start_date, period_end_date, notes_ciphertext, source, created_at')
       .eq('user_id', userId)
       .order('period_start_date', { ascending: false });
     if (error) throw error;
@@ -604,13 +614,19 @@ export class SupabaseLifeStore implements LifeStore {
       periodStartDate: String(row.period_start_date),
       periodEndDate: row.period_end_date ? String(row.period_end_date) : null,
       notes: decryptCycleNoteSafe(row.notes_ciphertext as string | null, this.encryptionKey),
+      source: row.source === 'huawei_api' ? ('huawei_api' as const) : ('manual' as const),
       createdAt: String(row.created_at),
     }));
   }
 
   async upsertCycleLog(
     userId: string,
-    input: { periodStartDate: string; periodEndDate?: string | null; notes?: string }
+    input: {
+      periodStartDate: string;
+      periodEndDate?: string | null;
+      notes?: string;
+      source?: 'manual' | 'huawei_api';
+    }
   ): Promise<CycleLog> {
     const trimmedNotes = input.notes?.trim() || '';
     const notesCiphertext = trimmedNotes ? encryptText(trimmedNotes, this.encryptionKey) : null;
@@ -623,10 +639,11 @@ export class SupabaseLifeStore implements LifeStore {
           period_start_date: input.periodStartDate,
           period_end_date: input.periodEndDate ?? null,
           notes_ciphertext: notesCiphertext,
+          source: input.source ?? 'manual',
         },
         { onConflict: 'user_id,period_start_date' }
       )
-      .select('id, period_start_date, period_end_date, notes_ciphertext, created_at')
+      .select('id, period_start_date, period_end_date, notes_ciphertext, source, created_at')
       .single();
     if (error) throw error;
     return {
@@ -634,8 +651,62 @@ export class SupabaseLifeStore implements LifeStore {
       periodStartDate: String(data.period_start_date),
       periodEndDate: data.period_end_date ? String(data.period_end_date) : null,
       notes: decryptCycleNoteSafe(data.notes_ciphertext as string | null, this.encryptionKey),
+      source: data.source === 'huawei_api' ? 'huawei_api' : 'manual',
       createdAt: String(data.created_at),
     };
+  }
+
+  async listMovementDays(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<HuaweiMovementDay[]> {
+    const { data, error } = await this.admin
+      .from('daily_movement')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('log_date', fromDate)
+      .lte('log_date', toDate)
+      .order('log_date', { ascending: true });
+    if (error) throw error;
+    const n = (v: unknown) => (v == null ? null : Number(v));
+    return (data || []).map((row) => ({
+      logDate: String(row.log_date),
+      steps: n(row.steps),
+      distanceMeters: n(row.distance_meters),
+      activeCalories: n(row.active_calories),
+      activeMinutes: n(row.active_minutes),
+      activeHours: n(row.active_hours),
+      stepsGoal: n(row.steps_goal),
+      activeCaloriesGoal: n(row.active_calories_goal),
+      activeMinutesGoal: n(row.active_minutes_goal),
+      activeHoursGoal: n(row.active_hours_goal),
+    }));
+  }
+
+  async upsertMovementDays(userId: string, days: HuaweiMovementDay[]): Promise<number> {
+    const rows = days.map((d) => ({
+      user_id: userId,
+      log_date: d.logDate,
+      steps: d.steps,
+      distance_meters: d.distanceMeters,
+      active_calories: d.activeCalories,
+      active_minutes: d.activeMinutes,
+      active_hours: d.activeHours,
+      steps_goal: d.stepsGoal,
+      active_calories_goal: d.activeCaloriesGoal,
+      active_minutes_goal: d.activeMinutesGoal,
+      active_hours_goal: d.activeHoursGoal,
+      source: 'huawei_api',
+      updated_at: new Date().toISOString(),
+    }));
+    for (let i = 0; i < rows.length; i += BULK_UPSERT_CHUNK) {
+      const { error } = await this.admin
+        .from('daily_movement')
+        .upsert(rows.slice(i, i + BULK_UPSERT_CHUNK), { onConflict: 'user_id,log_date' });
+      if (error) throw error;
+    }
+    return rows.length;
   }
 
   async deleteCycleLog(userId: string, logId: string): Promise<boolean> {
@@ -1351,7 +1422,8 @@ export class InMemoryLifeStore implements LifeStore {
   private readonly energyLogs = new Map<string, DailyEnergyLog>(); // `${userId}:${date}`
   private readonly cycleSettings = new Map<string, CycleSettings>();
   public readonly rawCycleLogCiphertexts = new Map<string, string | null>();
-  private readonly cycleLogs = new Map<string, Array<{ userId: string; id: string; periodStartDate: string; periodEndDate: string | null; notesCiphertext: string | null; createdAt: string }>>();
+  private readonly cycleLogs = new Map<string, Array<{ userId: string; id: string; periodStartDate: string; periodEndDate: string | null; notesCiphertext: string | null; source: 'manual' | 'huawei_api'; createdAt: string }>>();
+  private readonly movementDays = new Map<string, Map<string, HuaweiMovementDay>>();
   private readonly aiInsights = new Map<string, StoredAiInsight[]>();
   private readonly projects = new Map<string, PlannerProject[]>();
   private readonly tasks = new Map<string, PlannerTask[]>();
@@ -1505,13 +1577,19 @@ export class InMemoryLifeStore implements LifeStore {
         periodStartDate: item.periodStartDate,
         periodEndDate: item.periodEndDate,
         notes: decryptCycleNoteSafe(item.notesCiphertext, this.encryptionKey),
+        source: item.source,
         createdAt: item.createdAt,
       }));
   }
 
   async upsertCycleLog(
     userId: string,
-    input: { periodStartDate: string; periodEndDate?: string | null; notes?: string }
+    input: {
+      periodStartDate: string;
+      periodEndDate?: string | null;
+      notes?: string;
+      source?: 'manual' | 'huawei_api';
+    }
   ): Promise<CycleLog> {
     const list = this.cycleLogs.get(userId) ?? [];
     const trimmedNotes = input.notes?.trim() || '';
@@ -1523,6 +1601,7 @@ export class InMemoryLifeStore implements LifeStore {
       periodStartDate: input.periodStartDate,
       periodEndDate: input.periodEndDate ?? null,
       notesCiphertext,
+      source: input.source ?? ('manual' as const),
       createdAt: idx >= 0 ? list[idx].createdAt : new Date().toISOString(),
     };
     if (idx >= 0) {
@@ -1537,8 +1616,26 @@ export class InMemoryLifeStore implements LifeStore {
       periodStartDate: record.periodStartDate,
       periodEndDate: record.periodEndDate,
       notes: decryptCycleNoteSafe(record.notesCiphertext, this.encryptionKey),
+      source: record.source,
       createdAt: record.createdAt,
     };
+  }
+
+  async listMovementDays(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<HuaweiMovementDay[]> {
+    return [...(this.movementDays.get(userId)?.values() ?? [])]
+      .filter((d) => d.logDate >= fromDate && d.logDate <= toDate)
+      .sort((a, b) => a.logDate.localeCompare(b.logDate));
+  }
+
+  async upsertMovementDays(userId: string, days: HuaweiMovementDay[]): Promise<number> {
+    const map = this.movementDays.get(userId) ?? new Map<string, HuaweiMovementDay>();
+    for (const d of days) map.set(d.logDate, { ...d });
+    this.movementDays.set(userId, map);
+    return days.length;
   }
 
   async deleteCycleLog(userId: string, logId: string): Promise<boolean> {

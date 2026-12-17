@@ -1,6 +1,6 @@
 /**
  * Pure Huawei Health Kit Cloud REST API normalization & OAuth scope constants (ADR-018, ADR-020).
- * Data minimization: requests ONLY sleep, steps, resting HR, and stress read scopes.
+ * Data minimization: read-only scopes for exactly the data Chestlist shows (ADR-047).
  */
 
 import type { SleepStages } from './types.ts';
@@ -40,6 +40,12 @@ export const HUAWEI_MIN_SCOPES = [
   'https://www.huawei.com/healthkit/stress.read',
   // Recorded workouts (walks, runs, rides) incl. their summary stats (distance, steps)
   'https://www.huawei.com/healthkit/activityrecord.read',
+  // ADR-047: daily distance and calories, and menstrual period dates (only used with cycle consent).
+  // Active hours, intensity, daily summary, goals and achievements scopes are added once their
+  // exact URLs are confirmed from the Health Kit console.
+  'https://www.huawei.com/healthkit/distance.read',
+  'https://www.huawei.com/healthkit/calories.read',
+  'https://www.huawei.com/healthkit/reproductive.read',
 ] as const;
 
 export interface HuaweiNormalizedDayMetrics {
