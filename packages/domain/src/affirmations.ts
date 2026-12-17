@@ -186,3 +186,33 @@ export function nextAffirmation(dateStr: string, current: string): string {
   }
   return current;
 }
+
+/** The automatic affirmation changes at 7:00 AM Manila time, not at midnight. */
+export const AFFIRMATION_RESET_HOUR = 7;
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+function manilaParts(nowMs: number): { date: string; hour: number } {
+  const d = new Date(nowMs + MANILA_OFFSET_MS);
+  return { date: d.toISOString().slice(0, 10), hour: d.getUTCHours() };
+}
+
+/**
+ * Which day's automatic affirmation to show. Before 7 AM on the real current day, yesterday's
+ * line stays up; any other planning date uses its own line.
+ */
+export function affirmationDayFor(selectedDate: string, nowMs: number): string {
+  const { date, hour } = manilaParts(nowMs);
+  if (selectedDate !== date || hour >= AFFIRMATION_RESET_HOUR) return selectedDate;
+  const prev = new Date(`${selectedDate}T00:00:00Z`);
+  prev.setUTCDate(prev.getUTCDate() - 1);
+  return prev.toISOString().slice(0, 10);
+}
+
+/** Milliseconds until the next 7:00 AM Manila reset (for refreshing an open page). */
+export function msUntilAffirmationReset(nowMs: number): number {
+  const local = nowMs + MANILA_OFFSET_MS;
+  const day = 24 * 60 * 60 * 1000;
+  const sinceMidnight = ((local % day) + day) % day;
+  const reset = AFFIRMATION_RESET_HOUR * 60 * 60 * 1000;
+  return sinceMidnight < reset ? reset - sinceMidnight : day - sinceMidnight + reset;
+}

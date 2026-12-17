@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Pencil, Pin, Shuffle, Sparkles, X } from 'lucide-react';
-import { nextAffirmation, resolveDailyAffirmation } from '@chestlist/domain/affirmations';
+import {
+  affirmationDayFor,
+  msUntilAffirmationReset,
+  nextAffirmation,
+  resolveDailyAffirmation,
+} from '@chestlist/domain/affirmations';
 import { saveDailyPlan } from '../services/planner';
 import { cn } from '../lib/cn';
 
@@ -15,7 +20,8 @@ interface AffirmationStickyNoteProps {
 /**
  * Tactile pinned sticky-note widget for the user's Daily Affirmation.
  * Displays the day's affirmation like a real warm yellow sticky note pinned on the board.
- * With nothing saved, it shows the automatic affirmation for that date (ADR-045);
+ * With nothing saved, it shows the automatic affirmation for that date (ADR-045), which changes
+ * at 7:00 AM Manila time and refreshes by itself on an open page;
  * "New one" pins the next one, and Edit lets her write her own.
  */
 export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
@@ -28,7 +34,13 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(affirmation);
   const [saving, setSaving] = useState(false);
-  const shown = resolveDailyAffirmation(affirmation, selectedDate);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNowMs(Date.now()), msUntilAffirmationReset(Date.now()) + 1000);
+    return () => window.clearTimeout(timer);
+  }, [nowMs]);
+  const autoDay = affirmationDayFor(selectedDate, nowMs);
+  const shown = resolveDailyAffirmation(affirmation, autoDay);
 
   const openEditor = () => {
     setDraft(shown.text);
@@ -59,7 +71,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
   };
 
   const handleNewOne = async () => {
-    await pin(nextAffirmation(selectedDate, shown.text), 'New affirmation pinned for today.');
+    await pin(nextAffirmation(autoDay, shown.text), 'New affirmation pinned for today.');
   };
 
   return (

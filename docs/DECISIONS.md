@@ -364,6 +364,8 @@ This log is the permanent record of every product and technical decision. Do not
   2. **Sticky note:** shows today's automatic line labelled "Today's affirmation". **New one** saves the next line for that day; **Edit** saves her own; saving an empty note returns to the automatic one. No database change: `daily_plans.affirmation` is only written when she picks or writes one.
   3. **Water total** (`waterTotals`, pure): adds every glass logged in the year (days with no entry skipped); the year summary reads "N glasses in total · average X a day", ready for Wrapped. The year route counts the higher of the check-in water and the hydration-tracker cups for each day.
 
+- **Amendment (2026-12-17):** the automatic line changes at 7:00 AM Manila time instead of midnight (`affirmationDayFor`, `msUntilAffirmationReset`).
+
 ### ADR-046 — One Task List, Overdue List, and Diary Written/Edited Times
 - **Status:** Accepted (2026-12-16)
 - **Context:** Planner showed two to-do lists: Top 3 & Scheduled Tasks (`tasks`) and the Unlocked Checklist (`checklist_items`). A task in one never appeared in the other, Chesty only counted the checklist, Top 3 showed starred tasks from every day (5 stars under "Star up to 3"), and done checklist items kept a red "Overdue" badge. Diary entries showed only the day, not when they were written or edited.

@@ -30,6 +30,7 @@ import { AffirmationStickyNote } from '../../components/AffirmationStickyNote';
 import { BibleVerseCard } from '../../components/BibleVerseCard';
 import { ChecklistMascot } from '../../components/ChecklistMascot';
 import { TaskRow, type TaskPatch } from '../../components/TaskRow';
+import { HydrationGlass } from '../../components/HydrationGlass';
 import {
   TASK_CATEGORIES,
   canStarTask,
@@ -196,8 +197,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   // Add Task form state
   const [taskTitle, setTaskTitle] = useState('');
   const [taskPriority, setTaskPriority] = useState<TaskPriority>('high');
-  const [taskTopThree, setTaskTopThree] = useState(true);
-  const [taskEstimate, setTaskEstimate] = useState('30');
+  const [taskTopThree, setTaskTopThree] = useState(false);
+  const [taskEstimate, setTaskEstimate] = useState('');
   const [taskProjectId, setTaskProjectId] = useState<string>('');
   const [taskCategory, setTaskCategory] = useState<string>('General');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
@@ -221,6 +222,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   // Daily Plan form state (Hydration, Notes, End-of-Day; Daily Affirmation is handled by AffirmationStickyNote)
   const [hydrationTarget, setHydrationTarget] = useState(8);
   const [hydrationCups, setHydrationCups] = useState(0);
+  const hydrationSaveTimer = useRef<number | null>(null);
+  const [hydrationPending, setHydrationPending] = useState(false);
   const [dailyNotes, setDailyNotes] = useState('');
   const [eodWin, setEodWin] = useState('');
   const [eodGratitude, setEodGratitude] = useState('');
@@ -338,7 +341,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       setEodTomorrowPlan(dp.eodTomorrowPlan || '');
     }
     setHydrationTarget(dp.hydrationTarget || 8);
-    setHydrationCups(dp.hydrationCups || 0);
+    if (!hydrationPending) setHydrationCups(dp.hydrationCups || 0);
   }
 
   // Quiet Cross-Space Finance Markers (ADR-022)
@@ -391,7 +394,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         isTopThree: star,
         scheduledDate: selectedDate,
         dueDate: selectedDate,
-        estimatedMinutes: Number(taskEstimate) || 30,
+        estimatedMinutes: taskEstimate.trim()
+          ? Math.max(5, Math.min(360, Number(taskEstimate) || 30))
+          : null,
         projectId: taskProjectId || null,
       });
       setTaskTitle('');
@@ -535,15 +540,20 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     }
   };
 
-  const handleToggleHydration = async (cupIndex: number) => {
-    const nextCups = cupIndex + 1 === hydrationCups ? cupIndex : cupIndex + 1;
+  // Water: the glass updates instantly; quick taps are saved once, 600 ms after the last tap,
+  // without reloading the whole Planner (that reload used to reset the count mid-tap).
+  const handleSetHydration = (nextCups: number) => {
     setHydrationCups(nextCups);
-    try {
-      await saveDailyPlan(selectedDate, { hydrationCups: nextCups, hydrationTarget });
-      await onRefreshPlanner();
-    } catch {
-      // keep optimistic UI
-    }
+    setHydrationPending(true);
+    if (hydrationSaveTimer.current) window.clearTimeout(hydrationSaveTimer.current);
+    const date = selectedDate;
+    const target = hydrationTarget;
+    hydrationSaveTimer.current = window.setTimeout(() => {
+      hydrationSaveTimer.current = null;
+      saveDailyPlan(date, { hydrationCups: nextCups, hydrationTarget: target })
+        .catch(() => showToast?.('Could not save your water. Tap again to retry.'))
+        .finally(() => setHydrationPending(false));
+    }, 600);
   };
 
   const handleSaveReflection = async () => {
@@ -661,9 +671,6 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 className="chest-input px-3 py-1.5 text-xs tabular-numbers"
               />
             </div>
-            <p className="text-xs font-bold text-[var(--c-muted)]">
-              {todayTasks.filter((t) => t.status === 'done').length} of {todayTasks.length} scheduled tasks complete
-            </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -681,10 +688,13 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               <StitchCard className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                    Tasks &amp; Top 3
+                    Today&rsquo;s tasks
                   </h2>
-                  <span className="text-[12px] font-bold text-[var(--c-primary-ink)]">
-                    Star up to 3 essentials
+                  <span
+                    className="text-[12px] font-bold text-[var(--c-primary-ink)] tabular-numbers"
+                    title="Star up to 3 tasks as your Top 3"
+                  >
+                    ★ Top 3: {todayTasks.filter((t) => t.isTopThree).length} of 3
                   </span>
                 </div>
 
@@ -727,16 +737,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         </option>
                       ))}
                     </select>
-                    <input
-                      type="number"
-                      min={5}
-                      max={360}
-                      value={taskEstimate}
-                      onChange={(e) => setTaskEstimate(e.target.value)}
-                      aria-label="Estimated minutes"
-                      className="w-20 chest-input px-2.5 py-1.5 text-xs tabular-numbers"
-                    />
-                    <span className="text-[12px] font-bold text-[var(--c-muted)]">min</span>
+                    <label className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
+                      <span>Est. time</span>
+                      <input
+                        type="number"
+                        min={5}
+                        max={360}
+                        value={taskEstimate}
+                        onChange={(e) => setTaskEstimate(e.target.value)}
+                        placeholder="optional"
+                        className="w-24 chest-input px-2.5 py-1.5 text-xs tabular-numbers"
+                      />
+                      <span>min</span>
+                    </label>
 
                     {(data?.projects ?? []).length > 0 && (
                       <select
@@ -1109,37 +1122,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 />
 
                 <div className="space-y-2.5 pt-2 border-t border-[var(--c-border)]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                      <Droplets className="w-4 h-4 text-[var(--c-secondary-ink)]" />
-                      <span>Hydration Tracker</span>
-                    </span>
-                    <span className="text-xs font-extrabold tabular-numbers text-[var(--c-secondary-ink)]">
-                      {hydrationCups} / {hydrationTarget} cups
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {Array.from({ length: hydrationTarget }, (_, idx) => {
-                      const filled = idx < hydrationCups;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => void handleToggleHydration(idx)}
-                          aria-label={`Set hydration to ${idx + 1} cups`}
-                          aria-pressed={filled}
-                          className={cn(
-                            'w-9 h-9 rounded-[11px] border flex items-center justify-center transition-all cursor-pointer',
-                            filled
-                              ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] border-transparent scale-105'
-                              : 'bg-[var(--c-card-pure)] text-[var(--c-muted)] border-[var(--c-border)] hover:bg-[var(--c-secondary-soft)]'
-                          )}
-                        >
-                          <Droplets className="w-4 h-4" />
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <span className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
+                    <Droplets className="w-4 h-4 text-[var(--c-secondary-ink)]" aria-hidden="true" />
+                    <span>Water</span>
+                  </span>
+                  <HydrationGlass cups={hydrationCups} target={hydrationTarget} onChange={handleSetHydration} />
                 </div>
               </StitchCard>
 

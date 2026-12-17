@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Changed
+- **Daily affirmation resets at 7:00 AM Manila (ADR-045, `packages/domain/src/affirmations.ts`, `AffirmationStickyNote.tsx`):** before 7 AM yesterday's line stays; an open page switches by itself at 7 AM.
+- **Water glass (`apps/web/src/components/HydrationGlass.tsx`, `PlannerView.tsx`):** the cup buttons are replaced by a matte glass with a moving water surface (stops under reduce-motion), Add a cup and remove; saves once 600 ms after the last tap without reloading the Planner (fixes the lag and jumping count).
+- **Today's tasks (`PlannerView.tsx`):** renamed from "Tasks & Top 3" with a "★ Top 3: n of 3" counter; Top 3 is unticked by default; "Est. time" is labelled and optional; the repeated "n of n scheduled tasks complete" line is removed.
+
+### Changed
 - **Huawei sync while Health Kit is under review (`apps/api/src/hono/routes/huawei.ts`):** a Huawei 403 now returns `HUAWEI_ACCESS_PENDING` with "Huawei hasn't approved Chestlist's Health Kit access yet. Your connection is saved; syncing starts once Huawei approves."
 - **Huawei Health card copy (`apps/web/src/views/energy-cycle/EnergyCycleView.tsx`):** lists the current read-only data and replaces the developer setup notes (`.env`, callback URI, Infinix) with the screenshot and export options.
 

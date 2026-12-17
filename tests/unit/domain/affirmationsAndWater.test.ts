@@ -73,3 +73,22 @@ describe('yearly water total for Wrapped', () => {
     expect(summarizeTracker('water', [day(null)])).toBe('No entries yet');
   });
 });
+
+describe('affirmation resets at 7 AM Manila', () => {
+  // 2026-12-18 06:59 and 07:00 Manila
+  const before = Date.UTC(2026, 11, 17, 22, 59);
+  const after = Date.UTC(2026, 11, 17, 23, 0);
+
+  it('keeps yesterday’s line until 7 AM on the current day only', async () => {
+    const { affirmationDayFor } = await import('@chestlist/domain/affirmations');
+    expect(affirmationDayFor('2026-12-18', before)).toBe('2026-12-17');
+    expect(affirmationDayFor('2026-12-18', after)).toBe('2026-12-18');
+    expect(affirmationDayFor('2026-12-20', before)).toBe('2026-12-20');
+  });
+
+  it('counts down to the next 7 AM', async () => {
+    const { msUntilAffirmationReset } = await import('@chestlist/domain/affirmations');
+    expect(msUntilAffirmationReset(before)).toBe(60_000);
+    expect(msUntilAffirmationReset(after)).toBe(24 * 60 * 60 * 1000);
+  });
+});
