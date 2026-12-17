@@ -1123,7 +1123,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
                 <div className="space-y-2.5 pt-2 border-t border-[var(--c-border)]">
                   <span className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                    <Droplets className="w-4 h-4 text-[var(--c-secondary-ink)]" aria-hidden="true" />
+                    <Droplets className="w-4 h-4 text-[var(--c-water-btn)]" aria-hidden="true" />
                     <span>Water</span>
                   </span>
                   <HydrationGlass cups={hydrationCups} target={hydrationTarget} onChange={handleSetHydration} />

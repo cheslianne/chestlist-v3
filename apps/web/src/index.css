@@ -24,6 +24,10 @@
     --c-primary-ink: var(--c-primary-hover);
     --c-secondary: #2C5E5A;
     --c-secondary-soft: #DFECEA;
+    --c-water: #7DB9E0; /* water glass (clear blue) */
+    --c-water-soft: #CFE6F5;
+    --c-water-btn: #2F6F99; /* AA with white text */
+    --c-on-water: #FFFFFF;
     --c-secondary-ink: var(--c-secondary);
     --c-on-secondary: #FFFFFF;
     --c-tertiary: #2B211E;
@@ -76,6 +80,10 @@
     --c-primary-soft: #ECE2E0;
     --c-secondary: #9E6363; /* Deepened AA ink; raw Stitch swatch #C48B8B */
     --c-secondary-soft: #F4E3E3;
+    --c-water: #7DB9E0; /* water glass (clear blue) */
+    --c-water-soft: #CFE6F5;
+    --c-water-btn: #2F6F99; /* AA with white text */
+    --c-on-water: #FFFFFF;
     --c-secondary-ink: #874F4F; /* AA as small text on soft/secondary-soft */
     --c-tertiary: #283C37;
     --c-muted: #6B5B57;
@@ -99,6 +107,10 @@
     --c-primary-soft: #E3EED8;
     --c-secondary: #B1583D; /* Deepened AA ink; raw Stitch swatch #C86D51 */
     --c-secondary-soft: #F6E2DB;
+    --c-water: #7DB9E0; /* water glass (clear blue) */
+    --c-water-soft: #CFE6F5;
+    --c-water-btn: #2F6F99; /* AA with white text */
+    --c-on-water: #FFFFFF;
     --c-secondary-ink: #974830; /* AA as small text on soft/secondary-soft */
     --c-tertiary: #2A3B1E;
     --c-muted: #5B6B4F;
@@ -122,6 +134,10 @@
     --c-primary-soft: #F6E5D6;
     --c-secondary: #2B3A67;
     --c-secondary-soft: #E1E5F2;
+    --c-water: #7DB9E0; /* water glass (clear blue) */
+    --c-water-soft: #CFE6F5;
+    --c-water-btn: #2F6F99; /* AA with white text */
+    --c-on-water: #FFFFFF;
     --c-tertiary: #2C221B;
     --c-muted: #6C5D52;
     --c-border: rgba(44, 34, 27, 0.10);
@@ -144,6 +160,10 @@
     --c-primary-soft: #F4DFE5;
     --c-secondary: #4A6B53;
     --c-secondary-soft: #E3EDE6;
+    --c-water: #7DB9E0; /* water glass (clear blue) */
+    --c-water-soft: #CFE6F5;
+    --c-water-btn: #2F6F99; /* AA with white text */
+    --c-on-water: #FFFFFF;
     --c-tertiary: #332229;
     --c-muted: #6E5962;
     --c-border: #E8DCE0;
@@ -173,6 +193,10 @@
     --c-primary-ink: var(--c-primary);
     --c-secondary: #6EB4AD;
     --c-secondary-soft: #203634;
+    --c-water: #4F8FBF;
+    --c-water-soft: #1E3447;
+    --c-water-btn: #8CC4EA;
+    --c-on-water: #10202C;
     --c-secondary-ink: var(--c-secondary);
     --c-on-secondary: #141110;
     --c-tertiary: #F5ECE8;
@@ -223,6 +247,10 @@
     --c-primary-soft: #3D2B2A;
     --c-secondary: #83B4A6;
     --c-secondary-soft: #21342F;
+    --c-water: #4F8FBF;
+    --c-water-soft: #1E3447;
+    --c-water-btn: #8CC4EA;
+    --c-on-water: #10202C;
     --c-secondary-ink: var(--c-secondary);
     --c-tertiary: #F3ECEA;
     --c-muted: #BFB0AC;
@@ -245,6 +273,10 @@
     --c-primary-soft: #2A3A24;
     --c-secondary: #E28A6D;
     --c-secondary-soft: #3E2822;
+    --c-water: #4F8FBF;
+    --c-water-soft: #1E3447;
+    --c-water-btn: #8CC4EA;
+    --c-on-water: #10202C;
     --c-secondary-ink: #E8967A; /* AA as small text on soft */
     --c-tertiary: #EEF5E8;
     --c-muted: #B2C2A8;
@@ -267,6 +299,10 @@
     --c-primary-soft: #412F1E;
     --c-secondary: #90A5E0;
     --c-secondary-soft: #232B42;
+    --c-water: #4F8FBF;
+    --c-water-soft: #1E3447;
+    --c-water-btn: #8CC4EA;
+    --c-on-water: #10202C;
     --c-tertiary: #F7EFE8;
     --c-muted: #C4B5A7;
     --c-border: rgba(247, 239, 232, 0.11);
@@ -288,6 +324,10 @@
     --c-primary-soft: #422530;
     --c-secondary: #87B995;
     --c-secondary-soft: #223629;
+    --c-water: #4F8FBF;
+    --c-water-soft: #1E3447;
+    --c-water-btn: #8CC4EA;
+    --c-on-water: #10202C;
     --c-tertiary: #F7EDF1;
     --c-muted: #C4B0B9;
     --c-border: rgba(247, 237, 241, 0.11);

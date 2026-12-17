@@ -62,15 +62,15 @@ export const HydrationGlass: React.FC<HydrationGlassProps> = ({ cups, target, on
               <path
                 className="hydration-wave hydration-wave--back"
                 d="M-120 6 Q-90 0 -60 6 T0 6 T60 6 T120 6 T180 6 T240 6 V180 H-120 Z"
-                fill="var(--c-secondary-soft)"
+                fill="var(--c-water-soft)"
               />
               {/* front wave */}
               <path
                 key={ripple}
                 className="hydration-wave hydration-wave--front hydration-ripple"
                 d="M-120 8 Q-90 2 -60 8 T0 8 T60 8 T120 8 T180 8 T240 8 V180 H-120 Z"
-                fill="var(--c-secondary)"
-                opacity="0.45"
+                fill="var(--c-water)"
+                opacity="0.9"
               />
             </g>
           )}
@@ -121,7 +121,7 @@ export const HydrationGlass: React.FC<HydrationGlassProps> = ({ cups, target, on
           <button
             type="button"
             onClick={() => onChange(Math.min(cups + 1, 40))}
-            className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-extrabold bg-[var(--c-secondary)] text-[var(--c-on-secondary)] hover:opacity-90 active:scale-[0.97] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-10 px-3.5 rounded-full text-xs font-extrabold bg-[var(--c-water-btn)] text-[var(--c-on-water)] hover:opacity-90 active:scale-[0.97] transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <Droplets className="w-3.5 h-3.5" aria-hidden="true" />

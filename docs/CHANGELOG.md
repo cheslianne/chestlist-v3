@@ -9,7 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ### Changed
 - **Daily affirmation resets at 7:00 AM Manila (ADR-045, `packages/domain/src/affirmations.ts`, `AffirmationStickyNote.tsx`):** before 7 AM yesterday's line stays; an open page switches by itself at 7 AM.
-- **Water glass (`apps/web/src/components/HydrationGlass.tsx`, `PlannerView.tsx`):** the cup buttons are replaced by a matte glass with a moving water surface (stops under reduce-motion), Add a cup and remove; saves once 600 ms after the last tap without reloading the Planner (fixes the lag and jumping count).
+- **Water glass (`apps/web/src/components/HydrationGlass.tsx`, `PlannerView.tsx`):** the cup buttons are replaced by a matte glass of clear blue water (new `--c-water*` tokens in all 5 themes and dark mode) with a moving surface (stops under reduce-motion), Add a cup and remove; saves once 600 ms after the last tap without reloading the Planner (fixes the lag and jumping count).
 - **Today's tasks (`PlannerView.tsx`):** renamed from "Tasks & Top 3" with a "★ Top 3: n of 3" counter; Top 3 is unticked by default; "Est. time" is labelled and optional; the repeated "n of n scheduled tasks complete" line is removed.
 
 ### Changed
