@@ -131,6 +131,7 @@ This log is the permanent record of every product and technical decision. Do not
 - **Date:** 2026-12-08
 - **Status:** Accepted
 - **Decision:** Keep lightweight Hydration cups in `Planner → Today`; defer detailed workout sets/weight/reps and meal calorie logging to `ROADMAP.md` → `DEFERRED`.
+- **Amendment (2026-12-17):** Promoted for the January 1 build: a quick workout log ("Move my body": slide to complete, type, minutes) and a **meal tag** on Food expenses (breakfast / lunch / dinner / snack) so Wrapped can count meals. Calorie logging stays out. Lifting sets/reps/kg and the full meal planner with grocery list are planned for January–February (ROADMAP).
 
 ### ADR-020 — Treat Menstrual Cycle & Biometric Sleep Data as RA 10173 Sensitive Personal Information
 - **Date:** 2026-12-08
@@ -176,6 +177,8 @@ This log is the permanent record of every product and technical decision. Do not
   4. **Bold/ExtraBold Poppins Across All Themes:** Bundle `@fontsource/poppins` (`500, 600, 700, 800`) uniformly across all 5 themes (`600` body, `700` controls, `800` headings/wordmark/KPI numbers with `tabular-nums lining-nums`).
   5. **UI & Motion Library Stack:** Use **`shadcn/ui`** (Radix UI accessible primitives) + **`Animate UI`** (open-source copy-paste animated components & icons powered by our existing `motion` `^12.23.24` dependency) + `lucide-react` inside Stitch circular medallions. Skip GSAP (redundant) and UI Lora (freemium/React Native).
   6. **Compact Optional Focus Timer:** Retain a minimal, unobtrusive Focus Timer (`Start / Pause / Reset`) tucked inside `Planner → Today` (Phase D).
+
+- **Amendment (2026-12-17):** New features (Routines, Meals, Reset, Your year, Bucket list, Library, Learning, Workouts) are **tabs inside the 5 spaces**, never new top-level spaces or sidebar items.
 
 ### ADR-026 — Instagram-Style Song Suggestions, Spotify Listening Taste & Backup AI Provider
 - **Date:** 2026-12-12
@@ -386,3 +389,8 @@ This log is the permanent record of every product and technical decision. Do not
   4. **UI:** Energy & Cycle "Today's movement" card (engraved rings for steps, active calories, active minutes against her own Huawei goals; distance, active hours, walking/running km; year so far). Imported periods show "From Huawei Health".
   5. **Scopes:** distance, calories and reproductive read scopes are requested now; active hours, intensity, summary, goals and achievement scope URLs are added once confirmed from the Health Kit console.
 - **Open:** Sport Achievement has no documented cloud REST endpoint; it is not built until test rights show whether it is readable from a web app.
+
+### ADR-048 — Shared activity categories
+- **Status:** Accepted (2026-12-17)
+- **Context:** Wrapped should say "Skincare done 234 times", but tasks had two fixed categories, habits only a life area, and time blocks none.
+- **Decision:** One per-user list, `activity_categories` (name, colour key, optional life area, archived), seeded with 14 defaults including her existing "General" and "School Activity". Tasks, habits (`habits.category`) and time blocks (`time_blocks.category`) store the category **by name**; renaming a category updates every row, so counts never split. Life areas stay separate for the Life Balance wheel; picking a category pre-fills its life area. `countCompletionsByCategory` (pure) counts done tasks, completed habit days and done time blocks per category in Manila days; a done block linked to a done task counts once. Colours are theme-token pairs (clay, sage, sky, butter, stone).

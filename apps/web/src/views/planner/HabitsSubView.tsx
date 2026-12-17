@@ -1,3 +1,5 @@
+import { CategoryPicker } from '../../components/CategoryPicker';
+import { useActivityCategories } from '../../hooks/useActivityCategories';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
@@ -138,6 +140,9 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
   const [newWeeklyGoal, setNewWeeklyGoal] = useState(5);
   const [newDays, setNewDays] = useState<number[]>([]);
   const [newArea, setNewArea] = useState<LifeArea>('growth');
+  const [newCategory, setNewCategory] = useState<string | null>(null);
+  const [editCategory, setEditCategory] = useState<string | null>(null);
+  const { categories, reload: reloadCategories } = useActivityCategories();
   const [addingHabit, setAddingHabit] = useState(false);
 
   // Edit Habit Modal
@@ -243,6 +248,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
     setEditWeeklyGoal(habit.weeklyGoalCount || 5);
     setEditDays(habit.daysOfWeek ?? []);
     setEditArea(habit.lifeArea);
+    setEditCategory(habit.category ?? null);
   };
 
   const handleSaveEditHabit = async (e: React.FormEvent) => {
@@ -259,6 +265,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           editCadence !== 'daily' ? 1 : editDays.length > 0 ? editDays.length : editWeeklyGoal,
         daysOfWeek: editCadence === 'daily' && editDays.length > 0 ? editDays : null,
         lifeArea: editArea,
+        category: editCategory,
         color: LIFE_AREA_META[editArea].color,
       });
       setEditingHabit(null);
@@ -343,6 +350,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           chosenCadence !== 'daily' ? 1 : newDays.length > 0 ? newDays.length : newWeeklyGoal,
         daysOfWeek: chosenCadence === 'daily' && newDays.length > 0 ? newDays : null,
         lifeArea: newArea,
+        category: newCategory,
         color: LIFE_AREA_META[newArea].color,
       });
       setNewTitle('');
@@ -518,6 +526,19 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
             />
           </div>
         )}
+        <CategoryPicker
+          label="Habit category"
+          value={newCategory}
+          onChange={(v) => {
+            setNewCategory(v);
+            const area = categories.find((c) => c.name === v)?.lifeArea;
+            if (area) setNewArea(area);
+          }}
+          categories={categories}
+          onCreated={reloadCategories}
+          allowNone
+          className="sm:col-span-2 chest-input px-2.5 py-2 text-xs"
+        />
         <select
           value={newArea}
           onChange={(e) => setNewArea(e.target.value as LifeArea)}
@@ -1510,7 +1531,8 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                   <div>
                     <p className="text-xs font-extrabold text-[var(--c-tertiary)]">{h.title}</p>
                     <p className="text-[12px] font-semibold text-[var(--c-muted)] capitalize">
-                      {h.cadence} · {LIFE_AREA_META[h.lifeArea]?.label}
+                      {h.cadence} · {h.category ? `${h.category} · ` : ''}
+                      {LIFE_AREA_META[h.lifeArea]?.label}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -1586,6 +1608,18 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                 </select>
               </label>
 
+              <div className="block space-y-1">
+                <span className="text-xs font-extrabold text-[var(--c-tertiary)]">Category</span>
+                <CategoryPicker
+                  label="Edit habit category"
+                  value={editCategory}
+                  onChange={setEditCategory}
+                  categories={categories}
+                  onCreated={reloadCategories}
+                  allowNone
+                  className="w-full chest-input px-3 py-2 text-xs"
+                />
+              </div>
               <label className="block space-y-1">
                 <span className="text-xs font-extrabold text-[var(--c-tertiary)]">Life Area</span>
                 <select

@@ -4,6 +4,11 @@ import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@ches
 import { computePlannedVsActual } from '@chestlist/domain/focus';
 import { parseIcsCalendar } from '@chestlist/domain/ics';
 import {
+  DEFAULT_ACTIVITY_CATEGORIES,
+  type ActivityCategory,
+  type CategoryColor,
+} from '@chestlist/domain/categories';
+import {
   bucketTasksByPriority,
   buildWeeklyReviewSnapshot,
   categorizeSmartQueues,
@@ -888,4 +893,83 @@ export async function refreshGoogleCalendar(): Promise<GoogleCalendarStatus> {
 export async function disconnectGoogleCalendar(): Promise<GoogleCalendarStatus> {
   if (await shouldUseDevDemoStore()) return DEMO_GOOGLE_STATUS;
   return apiRequest<GoogleCalendarStatus>('/planner/google-calendar', { method: 'DELETE' });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared activity categories (ADR-048)
+// ---------------------------------------------------------------------------------------------
+
+const DEMO_CATEGORIES_KEY = 'chestlist-demo-categories';
+
+function demoCategories(): ActivityCategory[] {
+  try {
+    const raw = localStorage.getItem(DEMO_CATEGORIES_KEY);
+    if (raw) return JSON.parse(raw) as ActivityCategory[];
+  } catch {
+    // storage unavailable: fall through to defaults
+  }
+  return DEFAULT_ACTIVITY_CATEGORIES.map((c, i) => ({
+    id: `demo-cat-${i}`,
+    ...c,
+    sortOrder: i,
+    isArchived: false,
+  }));
+}
+
+function saveDemoCategories(list: ActivityCategory[]) {
+  try {
+    localStorage.setItem(DEMO_CATEGORIES_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
+  }
+}
+
+export async function fetchActivityCategories(): Promise<ActivityCategory[]> {
+  if (await shouldUseDevDemoStore()) return demoCategories();
+  const res = await apiRequest<{ categories: ActivityCategory[] }>('/planner/categories');
+  return res.categories;
+}
+
+export async function createActivityCategory(input: {
+  name: string;
+  color?: CategoryColor;
+  lifeArea?: ActivityCategory['lifeArea'];
+}): Promise<ActivityCategory> {
+  if (await shouldUseDevDemoStore()) {
+    const list = demoCategories();
+    if (list.some((c) => c.name.toLowerCase() === input.name.trim().toLowerCase())) {
+      throw new Error('You already have a category with that name.');
+    }
+    const row: ActivityCategory = {
+      id: `demo-cat-${Date.now()}`,
+      name: input.name.trim(),
+      color: input.color ?? 'stone',
+      lifeArea: input.lifeArea ?? null,
+      sortOrder: list.length,
+      isArchived: false,
+    };
+    saveDemoCategories([...list, row]);
+    return row;
+  }
+  const res = await apiRequest<{ category: ActivityCategory }>('/planner/categories', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.category;
+}
+
+export async function updateActivityCategory(
+  id: string,
+  patch: Partial<Pick<ActivityCategory, 'name' | 'color' | 'lifeArea' | 'isArchived' | 'sortOrder'>>
+): Promise<ActivityCategory> {
+  if (await shouldUseDevDemoStore()) {
+    const list = demoCategories().map((c) => (c.id === id ? { ...c, ...patch } : c));
+    saveDemoCategories(list);
+    return list.find((c) => c.id === id)!;
+  }
+  const res = await apiRequest<{ category: ActivityCategory }>(`/planner/categories/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+  return res.category;
 }

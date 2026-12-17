@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Added
+- **Shared activity categories (ADR-048):** `activity_categories` table (RLS) + `habits.category` + `time_blocks.category` (migration `20261218000100_activity_categories.sql`); `GET/POST/PATCH /api/v1/planner/categories` (seeded on first read, rename carries tasks, habits and blocks); `CategoryPicker` with "+ New category" for tasks, time blocks and habits; coloured category chips; pure `countCompletionsByCategory` for Wrapped. Tests in `tests/unit/domain/categories.test.ts` and `tests/integration/planner-categories.test.ts`.
+
 ### Changed
 - **Daily affirmation resets at 7:00 AM Manila (ADR-045, `packages/domain/src/affirmations.ts`, `AffirmationStickyNote.tsx`):** before 7 AM yesterday's line stays; an open page switches by itself at 7 AM.
 - **Water glass (`apps/web/src/components/HydrationGlass.tsx`, `PlannerView.tsx`):** the cup buttons are replaced by a matte glass of clear blue water (new `--c-water*` tokens in all 5 themes and dark mode) with a moving surface (stops under reduce-motion), Add a cup and remove; saves once 600 ms after the last tap without reloading the Planner (fixes the lag and jumping count).

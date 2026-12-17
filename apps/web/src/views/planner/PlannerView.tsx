@@ -31,8 +31,9 @@ import { BibleVerseCard } from '../../components/BibleVerseCard';
 import { ChecklistMascot } from '../../components/ChecklistMascot';
 import { TaskRow, type TaskPatch } from '../../components/TaskRow';
 import { HydrationGlass } from '../../components/HydrationGlass';
+import { CategoryChip, CategoryPicker } from '../../components/CategoryPicker';
+import { useActivityCategories } from '../../hooks/useActivityCategories';
 import {
-  TASK_CATEGORIES,
   canStarTask,
   dayTaskProgress,
   overdueLabel,
@@ -201,6 +202,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [taskEstimate, setTaskEstimate] = useState('');
   const [taskProjectId, setTaskProjectId] = useState<string>('');
   const [taskCategory, setTaskCategory] = useState<string>('General');
+  const { categories, reload: reloadCategories } = useActivityCategories();
+  const [blockCategory, setBlockCategory] = useState<string | null>(null);
+  const [editBlockCategory, setEditBlockCategory] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [addingTask, setAddingTask] = useState(false);
 
@@ -481,6 +485,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         taskId: null,
         title: trimmed,
         lifeArea: null,
+        category: blockCategory,
         priority: blockPriority,
         startMinute,
         endMinute,
@@ -504,12 +509,14 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     startMinute: number;
     endMinute: number;
     priority: TaskPriority;
+    category?: string | null;
   }) => {
     setEditingBlockId(block.id);
     setEditBlockTitle(block.title);
     setEditBlockStart(minutesToTimeString(block.startMinute));
     setEditBlockEnd(minutesToTimeString(block.endMinute));
     setEditBlockPriority(block.priority);
+    setEditBlockCategory(block.category ?? null);
   };
 
   const handleSaveBlockEdit = async (e: React.FormEvent, id: string) => {
@@ -528,6 +535,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         startMinute,
         endMinute,
         priority: editBlockPriority,
+        category: editBlockCategory,
         color: PRIORITY_META[editBlockPriority].dotColor,
       });
       setEditingBlockId(null);
@@ -605,9 +613,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     [data?.tasks, selectedDate, realToday]
   );
   const dayProgress = useMemo(() => dayTaskProgress(todayTasks), [todayTasks]);
+  // Filter chips: only categories used by the day's tasks (ADR-048).
   const categoryOptions = useMemo(() => {
-    const extra = todayTasks.map((t) => t.category).filter((c) => c && !(TASK_CATEGORIES as readonly string[]).includes(c));
-    return ['All', ...TASK_CATEGORIES, ...new Set(extra)];
+    const used = [...new Set(todayTasks.map((t) => t.category).filter(Boolean))];
+    return ['All', ...used];
   }, [todayTasks]);
   const shownTasks =
     categoryFilter === 'All' ? todayTasks : todayTasks.filter((t) => t.category === categoryFilter);
@@ -616,6 +625,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
     onToggleStar: (t: PlannerTask) => void handleToggleStar(t),
     onSave: handleUpdateTask,
     onDelete: (t: PlannerTask) => void handleDeleteTask(t.id),
+    categories,
+    onCategoryCreated: reloadCategories,
   };
 
   const queueTasks = data?.queues?.[activeQueue] ?? [];
@@ -725,18 +736,13 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <option value="medium">Medium</option>
                       <option value="low">Low / Anytime</option>
                     </select>
-                    <select
-                      aria-label="Task category"
+                    <CategoryPicker
+                      label="Task category"
                       value={taskCategory}
-                      onChange={(e) => setTaskCategory(e.target.value)}
-                      className="chest-input px-2.5 py-1.5 text-xs"
-                    >
-                      {TASK_CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(v) => setTaskCategory(v ?? 'General')}
+                      categories={categories}
+                      onCreated={reloadCategories}
+                    />
                     <label className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
                       <span>Est. time</span>
                       <input
@@ -861,7 +867,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     </h2>
                   </div>
                   <span className="text-[12px] font-bold text-[var(--c-muted)]">
-                    Color-coded by priority
+                    Bar colour shows priority
                   </span>
                 </div>
 
@@ -873,6 +879,14 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     placeholder="e.g., Study Accounting Chapter 3"
                     aria-label="Time block title"
                     className="w-full chest-input px-3.5 py-2.5 text-xs"
+                  />
+                  <CategoryPicker
+                    label="Time block category"
+                    value={blockCategory}
+                    onChange={setBlockCategory}
+                    categories={categories}
+                    onCreated={reloadCategories}
+                    allowNone
                   />
                   <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
                     <label className="sm:col-span-4 space-y-1 min-w-0">
@@ -990,6 +1004,14 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                                 aria-label="Edit time block title"
                                 className="w-full chest-input px-3 py-2 text-xs font-bold"
                               />
+                              <CategoryPicker
+                                label="Edit time block category"
+                                value={editBlockCategory}
+                                onChange={setEditBlockCategory}
+                                categories={categories}
+                                onCreated={reloadCategories}
+                                allowNone
+                              />
                               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                 <input
                                   type="time"
@@ -1065,6 +1087,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                                 {formatMinuteOfDay(block.endMinute)}
                                 {block.source === 'ai_plan' ? ' · Energy Coach' : ''}
                               </p>
+                              {block.category && (
+                                <div className="mt-0.5">
+                                  <CategoryChip name={block.category} categories={categories} />
+                                </div>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">

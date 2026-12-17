@@ -97,12 +97,30 @@ const dailyPlanSchema = z.object({
   topFocus: z.string().max(200).optional(),
 });
 
+const categoryNameSchema = z
+  .string()
+  .transform((v) => v.replace(/\s+/g, ' ').trim())
+  .pipe(z.string().min(1).max(40));
+const categorySchema = z.object({
+  name: categoryNameSchema,
+  color: z.enum(['clay', 'sage', 'sky', 'butter', 'stone']).optional().default('stone'),
+  lifeArea: z.enum(LIFE_AREAS).nullable().optional().default(null),
+});
+const categoryPatchSchema = z.object({
+  name: categoryNameSchema.optional(),
+  color: z.enum(['clay', 'sage', 'sky', 'butter', 'stone']).optional(),
+  lifeArea: z.enum(LIFE_AREAS).nullable().optional(),
+  isArchived: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+});
+
 const createTimeBlockSchema = z
   .object({
     planDate: z.string().regex(DATE_RE),
     taskId: z.string().uuid().nullable().optional().default(null),
     title: z.string().trim().min(1).max(160),
     lifeArea: z.enum(LIFE_AREAS).nullable().optional().default(null),
+    category: z.string().trim().min(1).max(40).nullable().optional().default(null),
     priority: z.enum(PRIORITIES).optional().default('medium'),
     startMinute: z.number().int().min(0).max(1439),
     endMinute: z.number().int().min(1).max(1440),
@@ -119,6 +137,7 @@ const updateTimeBlockSchema = z.object({
   taskId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(1).max(160).optional(),
   lifeArea: z.enum(LIFE_AREAS).nullable().optional(),
+  category: z.string().trim().min(1).max(40).nullable().optional(),
   priority: z.enum(PRIORITIES).optional(),
   startMinute: z.number().int().min(0).max(1439).optional(),
   endMinute: z.number().int().min(1).max(1440).optional(),
@@ -421,6 +440,75 @@ export function createHonoPlannerRouter(options: {
               },
             },
             500
+          );
+        }
+      })
+      // ADR-048: shared activity categories (tasks, habits, time blocks). Seeded on first read.
+      .get('/planner/categories', auth, async (c) => {
+        try {
+          const userId = c.get('auth').userId;
+          let categories = await store.listActivityCategories(userId);
+          if (categories.length === 0) categories = await store.seedActivityCategories(userId);
+          return c.json({ data: { categories }, error: null }, 200);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'CATEGORIES_ERROR', message: 'Could not load categories.' } },
+            500
+          );
+        }
+      })
+      .post('/planner/categories', auth, async (c) => {
+        const parsed = categorySchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Give the category a name (up to 40 characters).' } },
+            400
+          );
+        }
+        try {
+          const category = await store.createActivityCategory(c.get('auth').userId, {
+            name: parsed.data.name,
+            color: parsed.data.color,
+            lifeArea: parsed.data.lifeArea,
+          });
+          return c.json({ data: { category }, error: null }, 201);
+        } catch (err) {
+          const duplicate = (err as { code?: string })?.code === '23505';
+          return c.json(
+            {
+              data: null,
+              error: duplicate
+                ? { code: 'CATEGORY_EXISTS', message: 'You already have a category with that name.' }
+                : { code: 'CATEGORY_CREATE_ERROR', message: 'Could not add the category.' },
+            },
+            duplicate ? 409 : 500
+          );
+        }
+      })
+      .patch('/planner/categories/:id', auth, async (c) => {
+        const parsed = categoryPatchSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Check the category name and colour.' } },
+            400
+          );
+        }
+        try {
+          const category = await store.updateActivityCategory(c.get('auth').userId, c.req.param('id'), parsed.data);
+          if (!category) {
+            return c.json({ data: null, error: { code: 'NOT_FOUND', message: 'Category not found.' } }, 404);
+          }
+          return c.json({ data: { category }, error: null }, 200);
+        } catch (err) {
+          const duplicate = (err as { code?: string })?.code === '23505';
+          return c.json(
+            {
+              data: null,
+              error: duplicate
+                ? { code: 'CATEGORY_EXISTS', message: 'You already have a category with that name.' }
+                : { code: 'CATEGORY_UPDATE_ERROR', message: 'Could not update the category.' },
+            },
+            duplicate ? 409 : 500
           );
         }
       })

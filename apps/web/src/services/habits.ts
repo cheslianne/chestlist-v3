@@ -354,6 +354,7 @@ export async function createHabit(input: {
   /** Daily habits: due weekdays (0 = Sunday); null or omitted = every day (ADR-041). */
   daysOfWeek?: number[] | null;
   lifeArea?: LifeArea;
+  category?: string | null;
   color?: string;
 }): Promise<HabitRecord> {
   if (await shouldUseDevDemoStore()) {
@@ -366,6 +367,7 @@ export async function createHabit(input: {
         input.cadence === 'daily' ? normalizeDaysOfWeek(input.daysOfWeek ?? null) : null,
       weeklyGoalCount: input.weeklyGoalCount ?? 5,
       lifeArea: input.lifeArea ?? 'growth',
+      category: input.category ?? null,
       icon: 'sprout',
       color: input.color ?? '#6D8C54',
       isArchived: false,
@@ -389,7 +391,14 @@ export async function updateHabit(
   patch: Partial<
     Pick<
       HabitRecord,
-      'title' | 'cadence' | 'weeklyGoalCount' | 'daysOfWeek' | 'lifeArea' | 'color' | 'isArchived'
+      | 'title'
+      | 'cadence'
+      | 'weeklyGoalCount'
+      | 'daysOfWeek'
+      | 'lifeArea'
+      | 'category'
+      | 'color'
+      | 'isArchived'
     >
   >
 ): Promise<HabitRecord> {

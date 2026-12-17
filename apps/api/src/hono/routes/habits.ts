@@ -27,6 +27,7 @@ const createHabitSchema = z.object({
   weeklyGoalCount: z.number().int().min(1).max(7).optional().default(5),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
   lifeArea: z.enum(LIFE_AREAS).optional().default('growth'),
+  category: z.string().trim().min(1).max(40).nullable().optional().default(null),
   icon: z.string().trim().min(1).max(40).optional().default('sprout'),
   color: z.string().trim().min(3).max(24).optional().default('#6D8C54'),
 });
@@ -37,6 +38,7 @@ const updateHabitSchema = z.object({
   weeklyGoalCount: z.number().int().min(1).max(7).optional(),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).nullable().optional(),
   lifeArea: z.enum(LIFE_AREAS).optional(),
+  category: z.string().trim().min(1).max(40).nullable().optional(),
   icon: z.string().trim().min(1).max(40).optional(),
   color: z.string().trim().min(3).max(24).optional(),
   isArchived: z.boolean().optional(),

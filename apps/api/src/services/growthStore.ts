@@ -137,6 +137,7 @@ export class SupabaseGrowthStore implements GrowthStore {
         Array.isArray(row.days_of_week) ? row.days_of_week.map(Number) : null
       ),
       lifeArea: (row.life_area as HabitRecord['lifeArea']) ?? 'growth',
+      category: row.category ? String(row.category) : null,
       icon: String(row.icon || 'sprout'),
       color: String(row.color || '#6D8C54'),
       isArchived: Boolean(row.is_archived),
@@ -186,6 +187,7 @@ export class SupabaseGrowthStore implements GrowthStore {
         weekly_goal_count: input.weeklyGoalCount,
         days_of_week: input.daysOfWeek,
         life_area: input.lifeArea,
+        category: input.category ?? null,
         icon: input.icon,
         color: input.color,
         is_archived: input.isArchived,
@@ -208,6 +210,7 @@ export class SupabaseGrowthStore implements GrowthStore {
     if (patch.weeklyGoalCount !== undefined) payload.weekly_goal_count = patch.weeklyGoalCount;
     if (patch.daysOfWeek !== undefined) payload.days_of_week = patch.daysOfWeek;
     if (patch.lifeArea !== undefined) payload.life_area = patch.lifeArea;
+    if (patch.category !== undefined) payload.category = patch.category;
     if (patch.icon !== undefined) payload.icon = patch.icon;
     if (patch.color !== undefined) payload.color = patch.color;
     if (patch.isArchived !== undefined) payload.is_archived = patch.isArchived;

@@ -18,6 +18,12 @@ import type {
 } from '@chestlist/domain/types';
 import { DEFAULT_WATER_GOAL, normalizeWaterGoal } from '@chestlist/domain/firstUse';
 import type { HuaweiMovementDay } from '@chestlist/domain/huaweiMovement';
+import {
+  DEFAULT_ACTIVITY_CATEGORIES,
+  isCategoryColor,
+  type ActivityCategory,
+  type CategoryColor,
+} from '@chestlist/domain/categories';
 
 export interface StoredHealthSyncToken {
   userId: string;
@@ -79,6 +85,23 @@ function mergeEnergyLog(
   };
 }
 
+export interface ActivityCategoryInput {
+  name: string;
+  color: CategoryColor;
+  lifeArea: ActivityCategory['lifeArea'];
+}
+
+function mapActivityCategoryRow(row: Record<string, unknown>): ActivityCategory {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    color: isCategoryColor(row.color) ? row.color : 'stone',
+    lifeArea: (row.life_area as ActivityCategory['lifeArea']) ?? null,
+    sortOrder: Number(row.sort_order || 0),
+    isArchived: Boolean(row.is_archived),
+  };
+}
+
 export interface LifeStore {
   // Energy & Cycle (RA 10173 SPI)
   getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null>;
@@ -121,6 +144,16 @@ export interface LifeStore {
     }
   ): Promise<CycleLog>;
   deleteCycleLog(userId: string, logId: string): Promise<boolean>;
+
+  // Shared activity categories (ADR-048)
+  listActivityCategories(userId: string): Promise<ActivityCategory[]>;
+  seedActivityCategories(userId: string): Promise<ActivityCategory[]>;
+  createActivityCategory(userId: string, input: ActivityCategoryInput): Promise<ActivityCategory>;
+  updateActivityCategory(
+    userId: string,
+    id: string,
+    patch: Partial<ActivityCategoryInput> & { isArchived?: boolean; sortOrder?: number }
+  ): Promise<ActivityCategory | null>;
 
   // Huawei daily movement & goals (ADR-047) — server-only table
   listMovementDays(userId: string, fromDate: string, toDate: string): Promise<HuaweiMovementDay[]>;
@@ -656,6 +689,98 @@ export class SupabaseLifeStore implements LifeStore {
     };
   }
 
+  async listActivityCategories(userId: string): Promise<ActivityCategory[]> {
+    const { data, error } = await this.admin
+      .from('activity_categories')
+      .select('*')
+      .eq('user_id', userId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data || []).map((r) => mapActivityCategoryRow(r as Record<string, unknown>));
+  }
+
+  async seedActivityCategories(userId: string): Promise<ActivityCategory[]> {
+    const existing = await this.listActivityCategories(userId);
+    const have = new Set(existing.map((c) => c.name.toLowerCase()));
+    const rows = DEFAULT_ACTIVITY_CATEGORIES.filter((c) => !have.has(c.name.toLowerCase())).map(
+      (c, i) => ({
+        user_id: userId,
+        name: c.name,
+        color: c.color,
+        life_area: c.lifeArea,
+        sort_order: existing.length + i,
+      })
+    );
+    if (rows.length > 0) {
+      const { error } = await this.admin.from('activity_categories').insert(rows);
+      // 23505: a parallel request seeded first — fine.
+      if (error && error.code !== '23505') throw error;
+    }
+    return this.listActivityCategories(userId);
+  }
+
+  async createActivityCategory(
+    userId: string,
+    input: ActivityCategoryInput
+  ): Promise<ActivityCategory> {
+    const existing = await this.listActivityCategories(userId);
+    const { data, error } = await this.admin
+      .from('activity_categories')
+      .insert({
+        user_id: userId,
+        name: input.name,
+        color: input.color,
+        life_area: input.lifeArea,
+        sort_order: existing.length,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return mapActivityCategoryRow(data as Record<string, unknown>);
+  }
+
+  async updateActivityCategory(
+    userId: string,
+    id: string,
+    patch: Partial<ActivityCategoryInput> & { isArchived?: boolean; sortOrder?: number }
+  ): Promise<ActivityCategory | null> {
+    const { data: before } = await this.admin
+      .from('activity_categories')
+      .select('name')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!before) return null;
+    const payload: Record<string, unknown> = {};
+    if (patch.name !== undefined) payload.name = patch.name;
+    if (patch.color !== undefined) payload.color = patch.color;
+    if (patch.lifeArea !== undefined) payload.life_area = patch.lifeArea;
+    if (patch.isArchived !== undefined) payload.is_archived = patch.isArchived;
+    if (patch.sortOrder !== undefined) payload.sort_order = patch.sortOrder;
+    const { data, error } = await this.admin
+      .from('activity_categories')
+      .update(payload)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    // Renaming carries every task, habit and time block along, so counts are never split.
+    const oldName = String(before.name);
+    if (data && patch.name !== undefined && patch.name !== oldName) {
+      for (const table of ['tasks', 'habits', 'time_blocks']) {
+        const { error: renameError } = await this.admin
+          .from(table)
+          .update({ category: patch.name })
+          .eq('user_id', userId)
+          .eq('category', oldName);
+        if (renameError) throw renameError;
+      }
+    }
+    return data ? mapActivityCategoryRow(data as Record<string, unknown>) : null;
+  }
+
   async listMovementDays(
     userId: string,
     fromDate: string,
@@ -1045,6 +1170,7 @@ export class SupabaseLifeStore implements LifeStore {
       taskId: row.task_id ? String(row.task_id) : null,
       title: String(row.title),
       lifeArea: (row.life_area as TimeBlock['lifeArea']) ?? null,
+      category: row.category ? String(row.category) : null,
       priority: (row.priority as TimeBlock['priority']) ?? 'medium',
       startMinute: Number(row.start_minute),
       endMinute: Number(row.end_minute),
@@ -1077,6 +1203,7 @@ export class SupabaseLifeStore implements LifeStore {
         task_id: input.taskId,
         title: input.title,
         life_area: input.lifeArea,
+        category: input.category ?? null,
         priority: input.priority,
         start_minute: input.startMinute,
         end_minute: input.endMinute,
@@ -1101,6 +1228,7 @@ export class SupabaseLifeStore implements LifeStore {
     if (patch.taskId !== undefined) updatePayload.task_id = patch.taskId;
     if (patch.title !== undefined) updatePayload.title = patch.title;
     if (patch.lifeArea !== undefined) updatePayload.life_area = patch.lifeArea;
+    if (patch.category !== undefined) updatePayload.category = patch.category;
     if (patch.priority !== undefined) updatePayload.priority = patch.priority;
     if (patch.startMinute !== undefined) updatePayload.start_minute = patch.startMinute;
     if (patch.endMinute !== undefined) updatePayload.end_minute = patch.endMinute;
@@ -1424,6 +1552,7 @@ export class InMemoryLifeStore implements LifeStore {
   public readonly rawCycleLogCiphertexts = new Map<string, string | null>();
   private readonly cycleLogs = new Map<string, Array<{ userId: string; id: string; periodStartDate: string; periodEndDate: string | null; notesCiphertext: string | null; source: 'manual' | 'huawei_api'; createdAt: string }>>();
   private readonly movementDays = new Map<string, Map<string, HuaweiMovementDay>>();
+  private readonly activityCategories = new Map<string, ActivityCategory[]>();
   private readonly aiInsights = new Map<string, StoredAiInsight[]>();
   private readonly projects = new Map<string, PlannerProject[]>();
   private readonly tasks = new Map<string, PlannerTask[]>();
@@ -1619,6 +1748,51 @@ export class InMemoryLifeStore implements LifeStore {
       source: record.source,
       createdAt: record.createdAt,
     };
+  }
+
+  async listActivityCategories(userId: string): Promise<ActivityCategory[]> {
+    return [...(this.activityCategories.get(userId) ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  async seedActivityCategories(userId: string): Promise<ActivityCategory[]> {
+    const list = this.activityCategories.get(userId) ?? [];
+    for (const c of DEFAULT_ACTIVITY_CATEGORIES) {
+      if (list.some((x) => x.name.toLowerCase() === c.name.toLowerCase())) continue;
+      list.push({ id: crypto.randomUUID(), ...c, sortOrder: list.length, isArchived: false });
+    }
+    this.activityCategories.set(userId, list);
+    return this.listActivityCategories(userId);
+  }
+
+  async createActivityCategory(
+    userId: string,
+    input: ActivityCategoryInput
+  ): Promise<ActivityCategory> {
+    const list = this.activityCategories.get(userId) ?? [];
+    if (list.some((x) => x.name.toLowerCase() === input.name.toLowerCase())) {
+      throw Object.assign(new Error('duplicate'), { code: '23505' });
+    }
+    const row: ActivityCategory = { id: crypto.randomUUID(), ...input, sortOrder: list.length, isArchived: false };
+    list.push(row);
+    this.activityCategories.set(userId, list);
+    return row;
+  }
+
+  async updateActivityCategory(
+    userId: string,
+    id: string,
+    patch: Partial<ActivityCategoryInput> & { isArchived?: boolean; sortOrder?: number }
+  ): Promise<ActivityCategory | null> {
+    const list = this.activityCategories.get(userId) ?? [];
+    const idx = list.findIndex((c) => c.id === id);
+    if (idx < 0) return null;
+    const oldName = list[idx].name;
+    list[idx] = { ...list[idx], ...patch };
+    if (patch.name !== undefined && patch.name !== oldName) {
+      for (const t of this.tasks.get(userId) ?? []) if (t.category === oldName) t.category = patch.name;
+      for (const b of this.timeBlocks.get(userId) ?? []) if (b.category === oldName) b.category = patch.name;
+    }
+    return list[idx];
   }
 
   async listMovementDays(

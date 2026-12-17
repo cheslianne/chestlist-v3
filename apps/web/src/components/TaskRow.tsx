@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { CalendarClock, Check, Pencil, Star, Trash2 } from 'lucide-react';
 import { PRIORITY_META } from '@chestlist/domain/planner';
-import { TASK_CATEGORIES, taskDay } from '@chestlist/domain/taskList';
+import { taskDay } from '@chestlist/domain/taskList';
+import type { ActivityCategory } from '@chestlist/domain/categories';
+import { CategoryChip, CategoryPicker } from './CategoryPicker';
 import type { PlannerTask, TaskPriority } from '@chestlist/domain/types';
 import { StitchButton } from './ui';
 import { cn } from '../lib/cn';
@@ -23,6 +25,9 @@ interface TaskRowProps {
   overdueText?: string;
   /** Overdue list: one tap moves the task to today. */
   onMoveToToday?: (task: PlannerTask) => void;
+  /** Shared category list (ADR-048). */
+  categories: ActivityCategory[];
+  onCategoryCreated?: () => void;
 }
 
 /** One task in the shared task list (ADR-046): Top 3 star, checkbox, chips, inline edit. */
@@ -34,6 +39,8 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   onDelete,
   overdueText,
   onMoveToToday,
+  categories,
+  onCategoryCreated,
 }) => {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,9 +52,6 @@ export const TaskRow: React.FC<TaskRowProps> = ({
 
   const done = task.status === 'done';
   const pMeta = PRIORITY_META[task.priority];
-  const categories = TASK_CATEGORIES.includes(category as (typeof TASK_CATEGORIES)[number])
-    ? TASK_CATEGORIES
-    : [...TASK_CATEGORIES, category];
 
   const startEdit = () => {
     setTitle(task.title);
@@ -101,18 +105,13 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               <option value="medium">Medium</option>
               <option value="low">Low / Anytime</option>
             </select>
-            <select
-              aria-label="Edit task category"
+            <CategoryPicker
+              label="Edit task category"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="chest-input px-2.5 py-1.5 text-xs"
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setCategory(v ?? 'General')}
+              categories={categories}
+              onCreated={onCategoryCreated}
+            />
             <input
               type="number"
               min={5}
@@ -177,11 +176,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
             >
               {pMeta.shortLabel}
             </span>
-            {task.category && (
-              <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-tertiary)]">
-                {task.category}
-              </span>
-            )}
+            {task.category && <CategoryChip name={task.category} categories={categories} />}
             {task.estimatedMinutes ? (
               <span className="text-[12px] font-bold text-[var(--c-muted)] tabular-numbers">
                 {task.estimatedMinutes}m

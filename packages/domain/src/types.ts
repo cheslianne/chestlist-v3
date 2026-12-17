@@ -691,6 +691,8 @@ export interface TimeBlock {
   taskId: string | null;
   title: string;
   lifeArea: LifeArea | null;
+  /** Shared activity category name (ADR-048). */
+  category?: string | null;
   priority: TaskPriority;
   startMinute: number;
   endMinute: number;
@@ -764,6 +766,8 @@ export interface HabitRecord {
   /** Daily habits only: due weekdays, 0 = Sunday … 6 = Saturday; null = every day (ADR-041). */
   daysOfWeek: number[] | null;
   lifeArea: LifeArea;
+  /** Shared activity category name (ADR-048). */
+  category?: string | null;
   icon: string;
   color: string;
   isArchived: boolean;
