@@ -443,3 +443,11 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Debt installments:** optional `debts.installment_count` (1–120, migration `20261218000300`, applied). When set, cups are exact: one cup per installment, filled for each full installment's worth paid; otherwise they estimate at her average payment and say "(estimate)".
   4. **Wallet on laptop:** card stack on the left, totals and the weekly prompt on the right.
   5. **Debts and Wallet copy:** uppercase labels removed; "Obligations" reads "Your debts"; the Wallet subtitle states the manual-accounts promise.
+
+### ADR-054 — Overview "2026 in numbers" and laptop balance
+- **Status:** Accepted (2026-12-18)
+- **Decision:**
+  1. Overview has a **Today / {year} in numbers** switch (tabs, sliding pill). The year view is built from existing data only (no new route, no migration): the check-in year (`/api/v1/checkins/year`), goals and word of the year (`/api/v1/compass/goals`), Planner tasks, and the alkansya total. Diary text is never read; nothing here counts diary entries.
+  2. Pure helpers in `packages/domain/src/yearInNumbers.ts`: `yearNumbers` (days checked in, tasks done by Manila completion day, habit check-offs, water, steps, best step day), `tasksThisWeek`, `habitTicksByWeek`, `energyByMonth`, `yearHeat` (0–4 per day).
+  3. Layout: word of the year on ruled paper (handwriting), six count-up tiles with 3D icons, tasks this week as 3D bars (done / still open), habit check-offs over 16 weeks as a line, life balance ring and goals by area, energy by month as 3D bars, and a day-by-day grid that fills in column by column. Everything animates in each time the tab opens; reduce-motion keeps it still.
+  4. Laptop Today view: "More for today" moves under the check-in so both columns end evenly. Side-by-side overlapping blocks belong to Planner's time grid (Dec 21–22), where her reference comes from.
