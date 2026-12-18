@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { springPop, stagger } from '../../lib/motion';
 import { BookOpen, ChevronLeft } from 'lucide-react';
 
 import { MOOD_CONFIGS } from '../../api';
@@ -20,6 +22,14 @@ const MOOD_DOT_COLORS: Record<DiaryMood, string> = {
   Frustrated: '#CF4444',
   Yearning: '#B05E9C',
 };
+/** Cloth colors for the month books, all mixed from theme tokens. */
+const SPINE_TONES = [
+  'color-mix(in srgb, var(--c-primary-btn) 85%, var(--c-tertiary))',
+  'color-mix(in srgb, var(--c-secondary) 80%, var(--c-tertiary))',
+  'color-mix(in srgb, var(--c-water) 75%, var(--c-tertiary))',
+  'color-mix(in srgb, var(--c-sticky-border) 80%, var(--c-tertiary))',
+];
+
 const moodColor = (m: DiaryMood) => MOOD_DOT_COLORS[m] ?? MOOD_DOT_COLORS.Calm;
 const moodLabel = (m: DiaryMood) => (MOOD_CONFIGS[m] ?? MOOD_CONFIGS.Calm).label;
 
@@ -42,6 +52,7 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
   onOpenMonth,
   currentMonthKey,
 }) => {
+  const reduce = useReducedMotion();
   const books = buildShelf(entries, year);
   const total = books.reduce((s, b) => s + b.count, 0);
 
@@ -54,10 +65,10 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
             className="text-sm font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5"
           >
             <BookOpen className="w-4 h-4 text-[var(--c-primary-ink)]" aria-hidden="true" />
-            {year} diary shelf
+            Your {year} diary
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-            {total === 1 ? '1 entry' : `${total} entries`} · open a month to read it
+            {total === 1 ? '1 entry' : `${total} entries`} · pick a book to read it
           </p>
         </div>
         <label className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)] shrink-0">
@@ -65,7 +76,7 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
           <select
             value={year}
             onChange={(e) => onYearChange(Number(e.target.value))}
-            className="chest-input px-2 py-1 text-xs bg-white cursor-pointer"
+            className="chest-input px-2 py-1 text-xs bg-[var(--c-card-pure)] cursor-pointer"
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -76,53 +87,64 @@ export const DiaryShelf: React.FC<DiaryShelfProps> = ({
         </label>
       </div>
 
-      <ul className="grid grid-cols-3 gap-2">
-        {books.map((book) => {
-          const isCurrent = `${year}-${String(book.month).padStart(2, '0')}` === currentMonthKey;
-          const empty = book.count === 0;
-          return (
-            <li key={book.month}>
-              <button
-                type="button"
-                onClick={() => onOpenMonth(book.month)}
-                aria-label={`${book.name} ${year}, ${book.count === 1 ? '1 entry' : `${book.count} entries`}`}
-                className={cn(
-                  'w-full h-24 rounded-[12px] border text-left p-2 flex flex-col justify-between',
-                  'transition-[transform,background-color] hover:-translate-y-0.5 cursor-pointer',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-primary)]',
-                  'motion-reduce:transition-none motion-reduce:hover:translate-y-0',
-                  empty
-                    ? 'bg-[var(--c-soft)] border-[var(--c-border)] opacity-70'
-                    : 'bg-[var(--c-card-pure)] border-[var(--c-border-strong)] shadow-xs',
-                  isCurrent && 'ring-2 ring-[var(--c-primary)]'
-                )}
-              >
-                <span className="block min-w-0">
-                  <span className="block text-xs font-extrabold text-[var(--c-tertiary)] truncate">
-                    {book.name.slice(0, 3)}
-                    <span className="sr-only">{book.name.slice(3)}</span>
-                  </span>
-                  <span className="block text-[12px] font-semibold text-[var(--c-muted)] tabular-nums">
-                    {empty ? 'No entries' : book.count === 1 ? '1 entry' : `${book.count} entries`}
-                  </span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--c-soft)]"
+      <div className="pt-2">
+        <ul className="flex items-end gap-1 sm:gap-1.5 h-[176px] px-1.5" aria-label={`${year} diary books`}>
+          {books.map((book, i) => {
+            const isCurrent = `${year}-${String(book.month).padStart(2, '0')}` === currentMonthKey;
+            const empty = book.count === 0;
+            const heightPct = empty ? 64 : Math.min(100, 74 + Math.min(book.count, 10) * 2.6);
+            return (
+              <li key={book.month} className="flex-1 min-w-0 h-full flex items-end">
+                <motion.button
+                  type="button"
+                  onClick={() => onOpenMonth(book.month)}
+                  aria-label={`${book.name} ${year}, ${book.count === 1 ? '1 entry' : `${book.count} entries`}`}
+                  initial={reduce ? false : { y: 24, opacity: 0 }}
+                  animate={{ y: 0, opacity: empty ? 0.75 : 1 }}
+                  transition={{ ...springPop, delay: stagger(i, 0.035, 0.05) }}
+                  whileHover={reduce ? undefined : { y: -8, rotate: -2.5 }}
+                  whileTap={{ y: -2, scale: 0.97 }}
+                  style={{ height: `${heightPct}%`, ...(empty ? {} : { ['--spine' as string]: SPINE_TONES[i % SPINE_TONES.length] }) }}
+                  className={cn(
+                    'sk-spine w-full flex flex-col items-center justify-between pt-4 pb-4 cursor-pointer origin-bottom-left',
+                    'outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
+                    empty && 'sk-spine--empty'
+                  )}
                 >
-                  {book.strip.map((m, i) => (
+                  {isCurrent && (
                     <span
-                      key={i}
-                      className="h-full flex-1"
-                      style={{ backgroundColor: moodColor(m) }}
+                      aria-hidden="true"
+                      className="absolute -top-1 left-1 w-2 h-6 [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]"
+                      style={{ backgroundColor: 'var(--c-alert)' }}
                     />
-                  ))}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  )}
+                  <span className="sk-spine-plate rounded-[3px] px-[3px] py-1.5">
+                    <span className="sk-spine-label block text-[12px] font-extrabold tracking-wide leading-none">
+                      {book.name.slice(0, 3)}
+                    </span>
+                  </span>
+                  {!empty && (
+                    <span aria-hidden="true" className="flex flex-col gap-[2px] w-[55%]">
+                      {book.strip.slice(0, 5).map((m, j) => (
+                        <span key={j} className="h-[3px] rounded-full" style={{ backgroundColor: moodColor(m) }} />
+                      ))}
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      'text-[11px] font-extrabold tabular leading-none rounded-[3px] px-1 py-0.5',
+                      empty ? 'text-[var(--c-muted)]' : 'bg-[var(--sk-paper)] text-[var(--c-tertiary)]'
+                    )}
+                  >
+                    {empty ? '·' : book.count}
+                  </span>
+                </motion.button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="sk-shelf" aria-hidden="true" />
+      </div>
     </section>
   );
 };
@@ -154,7 +176,7 @@ export const DiaryMonthHeader: React.FC<DiaryMonthHeaderProps> = ({
   return (
     <section
       aria-labelledby="diary-month-heading"
-      className="chest-card p-3 sm:p-4 bg-white space-y-3"
+      className="sk-card rounded-[20px] p-3 sm:p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
         <StitchButton size="sm" variant="ghost" onClick={onBack}>
@@ -173,7 +195,7 @@ export const DiaryMonthHeader: React.FC<DiaryMonthHeaderProps> = ({
 
       <div className="grid grid-cols-7 gap-1 text-center" aria-hidden="true">
         {WEEKDAYS.map((d) => (
-          <span key={d} className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
+          <span key={d} className="text-[12px] font-extrabold text-[var(--c-muted)]">
             {d.slice(0, 2)}
           </span>
         ))}

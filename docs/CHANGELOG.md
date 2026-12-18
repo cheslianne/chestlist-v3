@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Keepsakes redesign (ADR-058):** paper diary page with ruled lines and handwriting, cloth month spines on a shelf, vinyl record player, Bookshelf spines with a 3D page-turning Flip Book, Polaroid and perforated stamp frames, Achievements trophy shelf. Tests in `tests/unit/components/keepsakesUi.test.tsx`.
+
 - **Energy & Cycle redesign (ADR-057):** energy battery, sleep dial, "Your stats" 3D chart, step gauge with week flames, cycle month calendar with ‹ › and "Period started this day", mood faces calendar, 30-day sleep line; phase colors as `--phase-*` tokens; dashboard adds `moodsByDate`. Tests in `tests/unit/components/energyCycleUi.test.tsx`.
 
 - **Planner routines (ADR-056):** migration `20261218000400_routines.sql`; `/api/v1/planner/routines` routes; `views/planner/RoutinesCard.tsx`; tests in `tests/integration/planner-routines.test.ts`.

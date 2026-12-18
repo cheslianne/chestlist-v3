@@ -35,6 +35,7 @@ export {
   type LegendItem,
 } from './BarChart';
 export { HalfGauge, type HalfGaugeProps } from './Gauge';
+export { VinylRecord } from './Vinyl';
 export { SegmentRing, type SegmentRingProps, type RingSegment } from './SegmentRing';
 export {
   ClayIcon,

@@ -22,6 +22,7 @@ import {
   subscribeSpotifySession,
   type SpotifySession,
 } from '../services/spotify';
+import { VinylRecord } from './ui/Vinyl';
 
 interface AttachedSongPlayerProps {
   song: AttachedSong;
@@ -291,7 +292,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
       : 100;
 
   return (
-    <div className="w-full max-w-full overflow-hidden chest-card p-4 sm:p-5 bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] shadow-xs rounded-[20px] transition-all">
+    <div className="w-full max-w-full overflow-hidden sk-card p-4 sm:p-5 rounded-[20px]">
       {/* Real HTML5 Audio element when falling back to 30s preview */}
       {resolvedPreviewUrl && !isSpotifyClip && (
         <audio
@@ -354,49 +355,12 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
       )}
 
       <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 w-full min-w-0">
-        {/* Spinning Vinyl Record Visual with Tonearm */}
-        <div className="relative shrink-0 flex items-center justify-center w-[112px] h-[112px] sm:w-[116px] sm:h-[116px]">
-          <div
-            className={`w-[104px] h-[104px] sm:w-[108px] sm:h-[108px] rounded-full bg-[#1A1A1A] relative shadow-md flex items-center justify-center select-none overflow-hidden ${
-              isPlaying ? 'spin-vinyl' : 'spin-vinyl-paused'
-            }`}
-            style={{
-              boxShadow:
-                '0 4px 12px rgba(0,0,0,0.18), inset 0 0 0 2px #2A2A2A, inset 0 0 0 10px #1E1E1E, inset 0 0 0 18px #262626, inset 0 0 0 26px #1A1A1A',
-            }}
-          >
-            <div className="absolute inset-2 rounded-full border border-white/5 pointer-events-none" />
-            <div className="absolute inset-4 rounded-full border border-white/5 pointer-events-none" />
-            <div className="absolute inset-6 rounded-full border border-white/5 pointer-events-none" />
-
-            <div
-              style={{ backgroundColor: song.coverColor || 'var(--color-container)' }}
-              className="w-11 h-11 rounded-full border-2 border-white/80 shadow-xs flex items-center justify-center relative z-10 overflow-hidden"
-            >
-              {resolvedArtworkUrl && !artworkBroken && (
-                <img
-                  src={resolvedArtworkUrl}
-                  alt=""
-                  onError={() => setArtworkBroken(true)}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              )}
-              <div className="w-2.5 h-2.5 rounded-full bg-[#1A1A1A] border border-white/40 relative z-10" />
-            </div>
-          </div>
-
-          <div
-            className="absolute top-1 right-1.5 w-8 h-12 origin-top-right transition-transform duration-500 ease-out pointer-events-none z-20"
-            style={{
-              transform: isPlaying ? 'rotate(18deg)' : 'rotate(-12deg)',
-            }}
-            aria-hidden="true"
-          >
-            <div className="w-3.5 h-3.5 rounded-full bg-slate-300 border border-slate-400 absolute top-0 right-0 shadow-xs" />
-            <div className="w-0.5 h-9 bg-slate-400 absolute top-2 right-1.5 rounded-full" />
-            <div className="w-2 h-3.5 bg-slate-700 absolute bottom-0 right-1 rounded-xs shadow-xs" />
-          </div>
-        </div>
+        <VinylRecord
+          playing={isPlaying}
+          artworkUrl={resolvedArtworkUrl && !artworkBroken ? resolvedArtworkUrl : null}
+          labelColor={song.coverColor}
+          onArtworkError={() => setArtworkBroken(true)}
+        />
 
         {/* Song Info, Controls & Progress */}
         <div className="flex-1 min-w-0 w-full sm:w-auto space-y-2.5 text-center sm:text-left">

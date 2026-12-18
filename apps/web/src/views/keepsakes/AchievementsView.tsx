@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy } from 'lucide-react';
 
-import { StitchButton, StitchCard } from '../../components/ui';
+import { motion, useReducedMotion } from 'motion/react';
+import { Icon3D, StitchButton, StitchCard, type Icon3DName } from '../../components/ui';
+import { springPop } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 import { getManilaDateString } from '@chestlist/domain/dates';
 import {
@@ -17,7 +19,61 @@ import {
   saveAchievement,
   type AchievementDraft,
 } from '../../services/extras';
-import type { Achievement } from '@chestlist/domain/types';
+import type { Achievement, AchievementKind } from '@chestlist/domain/types';
+
+/** 3D object that stands on the shelf for each kind (ADR-058). */
+const KIND_ICON: Record<AchievementKind, Icon3DName> = {
+  certificate: 'memo',
+  course: 'graduation-cap',
+  milestone: 'glowing-star',
+  award: 'trophy',
+  other: 'sports-medal',
+};
+
+/** One year's shelf: items stand on the wood with a paper tag; tapping jumps to the card. */
+const TrophyShelf: React.FC<{ items: Achievement[]; onPick: (id: string) => void }> = ({ items, onPick }) => {
+  const reduce = useReducedMotion();
+  return (
+    <div className="relative overflow-x-auto">
+      <div className="sk-shelf absolute left-0 right-0 top-[84px] min-w-full" aria-hidden="true" />
+      <ul className="relative flex items-start gap-4 sm:gap-6 px-3 pt-2 pb-1" aria-label="Trophy shelf">
+        {items.map((a, i) => (
+          <li key={a.id} className="shrink-0 w-[92px]">
+            <motion.button
+              type="button"
+              onClick={() => onPick(a.id)}
+              aria-label={`${a.title}, ${achievementKindInfo(a.kind).label}`}
+              initial={reduce ? false : { y: -26, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ ...springPop, delay: 0.06 * i }}
+              whileHover={reduce ? undefined : { y: -6, rotate: [0, -4, 4, 0] }}
+              whileTap={{ scale: 0.94 }}
+              className="w-full flex flex-col items-center cursor-pointer rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+            >
+              <span className="relative h-[84px] flex items-end">
+                <Icon3D name={KIND_ICON[a.kind] ?? 'sports-medal'} size={60} />
+                <span
+                  aria-hidden="true"
+                  className="absolute left-1/2 -translate-x-1/2 -bottom-1 w-10 h-2 rounded-full"
+                  style={{ background: 'radial-gradient(closest-side, var(--c-shadow), transparent)' }}
+                />
+              </span>
+              <span aria-hidden="true" className="w-px h-4 mt-3 bg-[var(--c-border-strong)]" />
+              <span className="w-full rounded-[4px] bg-[var(--sk-paper)] px-1.5 py-1 shadow-xs rotate-[-1.5deg] origin-top">
+                <span className="block text-[11px] font-extrabold text-[var(--c-tertiary)] leading-tight line-clamp-2">
+                  {a.title}
+                </span>
+                <span className="block font-hand text-[14px] leading-none text-[var(--c-muted)] mt-0.5">
+                  {new Date(`${a.achievedOn}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </span>
+              </span>
+            </motion.button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
 
 const inputClass =
   'h-9 w-full min-w-0 rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-sm font-semibold text-[var(--c-tertiary)]';
@@ -184,6 +240,8 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
     null
   );
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     let ignore = false;
@@ -240,7 +298,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[var(--c-primary-ink)]" aria-hidden="true" />
+              <Icon3D name="trophy" size={30} />
               Achievements
             </h2>
             <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -310,22 +368,35 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
             <h3 id={`ach-year-${year}`} className="text-sm font-extrabold text-[var(--c-tertiary)]">
               {year} · {items.length} achievement{items.length === 1 ? '' : 's'}
             </h3>
+            <StitchCard className="!pb-4">
+              <TrophyShelf
+                items={items}
+                onPick={(id) => {
+                  setHighlight(id);
+                  document.getElementById(`ach-${id}`)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+                  window.setTimeout(() => setHighlight((h) => (h === id ? null : h)), 1800);
+                }}
+              />
+            </StitchCard>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {items.map((a) => {
                 const info = achievementKindInfo(a.kind);
                 return (
-                  <li key={a.id}>
-                    <StitchCard className="h-full space-y-2">
+                  <li key={a.id} id={`ach-${a.id}`} className="scroll-mt-24">
+                    <StitchCard
+                      className={cn(
+                        'h-full space-y-2 transition-shadow',
+                        highlight === a.id && 'ring-2 ring-[var(--c-primary-btn)]'
+                      )}
+                    >
                       <div className="flex items-start gap-3">
-                        <span aria-hidden="true" className="text-2xl leading-none">
-                          {info.emoji}
-                        </span>
+                        <Icon3D name={KIND_ICON[a.kind] ?? 'sports-medal'} size={36} />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-extrabold text-[var(--c-tertiary)] break-words">
                             {a.title}
                           </p>
                           <p className="text-[12px] font-bold text-[var(--c-muted)]">
-                            {info.label} · {formatDate(a.achievedOn)}
+                            {info.label} · <span className="font-hand text-[15px] font-normal">{formatDate(a.achievedOn)}</span>
                           </p>
                         </div>
                       </div>

@@ -52,6 +52,7 @@ import type {
   MonthlyBookDetailPayload,
 } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
+import { FlipBook } from './FlipBook';
 
 interface BookshelfSubViewProps {
   showToast?: (message: string) => void;
@@ -93,6 +94,11 @@ function getSpinePatternStyle(pattern: BookSpinePattern): React.CSSProperties {
 /**
  * Renders a memory photo card in its user-selected tactile frame style (ADR-017).
  */
+const shortMemoryDate = (iso: string): string => {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
 const FramedMemoryPhoto: React.FC<{
   photo: MemoryPhotoRecord;
   frameStyle: MemoryFrameStyle;
@@ -107,9 +113,9 @@ const FramedMemoryPhoto: React.FC<{
       <button
         type="button"
         onClick={onClick}
-        className="group w-full text-left rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-2.5 pb-4 shadow-[0_6px_18px_-8px_var(--c-shadow)] hover:-translate-y-0.5 transition-transform cursor-pointer"
+        className="group sk-polaroid w-full text-left cursor-pointer transition-transform hover:-translate-y-1 hover:rotate-0"
       >
-        <div className="aspect-[4/3] w-full overflow-hidden rounded-[6px] bg-[var(--c-soft)]">
+        <div className="sk-photo-well aspect-square w-full overflow-hidden bg-[var(--c-soft)]">
           <img
             src={photo.imageUrl}
             alt={caption || `Memory from ${dateLabel || 'bookshelf'}`}
@@ -117,21 +123,12 @@ const FramedMemoryPhoto: React.FC<{
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
           />
         </div>
-        {(dateLabel || caption) && (
-          <div className="mt-2.5 px-1 space-y-0.5">
-            {dateLabel && (
-              <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center justify-between">
-                <span>{dateLabel}</span>
-                {stickerGlyph && <span>{stickerGlyph}</span>}
-              </p>
-            )}
-            {caption && (
-              <p className="text-xs font-bold text-[var(--c-tertiary)] line-clamp-2 leading-snug">
-                {caption}
-              </p>
-            )}
-          </div>
-        )}
+        <div className="h-[46px] px-1 flex items-center justify-between gap-2">
+          <span className="font-hand text-[17px] leading-tight text-[var(--c-tertiary)] line-clamp-2">
+            {caption || (dateLabel ? shortMemoryDate(dateLabel) : '')}
+          </span>
+          {stickerGlyph && <span aria-hidden="true">{stickerGlyph}</span>}
+        </div>
       </button>
     );
   }
@@ -141,31 +138,36 @@ const FramedMemoryPhoto: React.FC<{
       <button
         type="button"
         onClick={onClick}
-        className="group w-full text-left rounded-[14px] bg-[var(--c-card-pure)] p-2.5 border-2 border-dashed shadow-[0_4px_14px_-6px_var(--c-shadow)] hover:-translate-y-0.5 transition-transform cursor-pointer"
-        style={{ borderColor: accentColor }}
+        className="group sk-stamp-wrap w-full text-left cursor-pointer transition-transform hover:-translate-y-1"
       >
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[8px] bg-[var(--c-soft)] border border-[var(--c-border)]">
-          <img
-            src={photo.imageUrl}
-            alt={caption || `Stamp memory from ${dateLabel || 'bookshelf'}`}
-            loading="lazy"
-            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-          />
-          {dateLabel && (
-            <span
-              className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[12px] font-extrabold text-white shadow-sm"
-              style={{ backgroundColor: accentColor }}
-            >
+        <span className="sk-stamp block">
+          <span className="relative block aspect-[4/5] w-full overflow-hidden" style={{ outline: `2px solid ${accentColor}`, outlineOffset: -2 }}>
+            <img
+              src={photo.imageUrl}
+              alt={caption || `Stamp memory from ${dateLabel || 'bookshelf'}`}
+              loading="lazy"
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            />
+            {dateLabel && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-2 w-[64px] h-[64px] rounded-full border-2 flex items-center justify-center rotate-[-14deg] opacity-60"
+                style={{ borderColor: 'var(--c-tertiary)', color: 'var(--c-tertiary)' }}
+              >
+                <span className="absolute inset-[5px] rounded-full border" style={{ borderColor: 'var(--c-tertiary)' }} />
+                <span className="text-[10px] font-extrabold leading-tight text-center tabular">
+                  {shortMemoryDate(dateLabel)}
+                </span>
+              </span>
+            )}
+          </span>
+          {caption && (
+            <span className="block mt-1.5 font-hand text-[16px] leading-tight text-[var(--c-tertiary)] line-clamp-2">
               {stickerGlyph ? `${stickerGlyph} ` : ''}
-              {dateLabel}
+              {caption}
             </span>
           )}
-        </div>
-        {caption && (
-          <p className="mt-2 px-1 text-xs font-bold text-[var(--c-tertiary)] line-clamp-2 leading-snug">
-            {caption}
-          </p>
-        )}
+        </span>
       </button>
     );
   }
@@ -188,8 +190,8 @@ const FramedMemoryPhoto: React.FC<{
       {(dateLabel || caption) && (
         <div className="px-3 py-2.5 space-y-0.5">
           {dateLabel && (
-            <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center justify-between">
-              <span>{dateLabel}</span>
+            <p className="text-[12px] font-bold text-[var(--c-muted)] flex items-center justify-between">
+              <span>{shortMemoryDate(dateLabel)}</span>
               {stickerGlyph && <span>{stickerGlyph}</span>}
             </p>
           )}
@@ -534,12 +536,12 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                 <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
                   Shelf of {shelfYear}
                 </h2>
-                <span className="text-[12px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]">
-                  Unlocked · Private
+                <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]">
+                  Private · no PIN
                 </span>
               </div>
               <p className="text-xs font-semibold text-[var(--c-muted)]">
-                Pick any month to open its calendar &amp; photo dump book — up to 5 EXIF-stripped photos per day.
+                Pick a month to open its photo book. Up to 5 photos a day.
               </p>
             </div>
           </div>
@@ -570,16 +572,16 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
         {/* Year Counters */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {[
-            { label: 'Active Books', value: `${yearStats.activeBooksCount}/12` },
-            { label: 'Days Captured', value: String(yearStats.totalDaysCount) },
-            { label: 'Total Photos', value: String(yearStats.totalPhotosCount) },
-            { label: 'Starred Days', value: String(yearStats.favoriteDaysCount) },
+            { label: 'Books started', value: `${yearStats.activeBooksCount} of 12` },
+            { label: 'Days captured', value: String(yearStats.totalDaysCount) },
+            { label: 'Photos', value: String(yearStats.totalPhotosCount) },
+            { label: 'Starred days', value: String(yearStats.favoriteDaysCount) },
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] px-3.5 py-2.5"
+              className="rounded-[14px] sk-well px-3.5 py-2.5"
             >
-              <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                 {stat.label}
               </p>
               <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)]">
@@ -589,68 +591,81 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
           ))}
         </div>
 
-        {/* Tactile Bookshelf Rail */}
-        <div className="rounded-[20px] bg-[var(--c-soft)] border border-[var(--c-border-strong)] p-4 pb-3">
+        {/* Wooden shelf with cloth month spines (ADR-058) */}
+        <div className="pt-2">
           {loadingShelf && !shelfData ? (
-            <div className="flex items-center justify-center py-10 text-xs font-bold text-[var(--c-muted)] gap-2">
+            <div className="flex items-center justify-center py-10 text-xs font-bold text-[var(--c-muted)] gap-2" role="status">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Arranging your bookshelf...</span>
             </div>
           ) : (
-            <div className="flex items-end gap-2.5 overflow-x-auto pb-3 border-b-4 border-[var(--c-border-strong)]">
-              {(shelfData?.books ?? []).map((book) => {
-                const isSelected = book.month === openMonth;
-                const hasContent = book.photoCount > 0 || book.dayCount > 0 || book.hasCustomMeta;
-                const spineHeight = hasContent ? 156 : 124;
-
-                return (
-                  <motion.button
-                    key={book.month}
-                    ref={isSelected ? activeBookSpineRef : undefined}
-                    type="button"
-                    whileHover={{ y: -6 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      setOpenMonth(book.month);
-                      setCustomizeOpen(false);
-                    }}
-                    aria-pressed={isSelected}
-                    className={cn(
-                      'relative shrink-0 w-[86px] sm:w-[96px] rounded-t-[13px] rounded-b-[4px] p-2.5 text-left flex flex-col justify-between transition-shadow cursor-pointer overflow-hidden',
-                      isSelected
-                        ? 'ring-2 ring-offset-2 ring-[var(--c-tertiary)] ring-offset-[var(--c-soft)] shadow-lg'
-                        : 'shadow-sm opacity-90 hover:opacity-100'
-                    )}
-                    style={{
-                      height: `${spineHeight}px`,
-                      backgroundColor: hasContent ? book.spineColor : 'var(--c-card-pure)',
-                      color: hasContent ? '#FFFFFF' : 'var(--c-tertiary)',
-                      border: hasContent ? 'none' : '1.5px dashed var(--c-border-strong)',
-                      ...(hasContent ? getSpinePatternStyle(book.spinePattern) : {}),
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[12px] font-extrabold uppercase tracking-widest opacity-90">
-                        {MONTH_SHORT_NAMES[book.month - 1]}
-                      </span>
-                      {book.favoriteCount > 0 && (
-                        <Star className="w-3 h-3 fill-current shrink-0" />
+            <>
+              <div className="flex items-end gap-1.5 sm:gap-2 overflow-x-auto px-2 pt-4 h-[212px]">
+                {(shelfData?.books ?? []).map((book, i) => {
+                  const isSelected = book.month === openMonth;
+                  const hasContent = book.photoCount > 0 || book.dayCount > 0 || book.hasCustomMeta;
+                  const spineHeight = hasContent ? 178 - (i % 3) * 8 : 140;
+                  return (
+                    <motion.button
+                      key={book.month}
+                      ref={isSelected ? activeBookSpineRef : undefined}
+                      type="button"
+                      initial={{ y: 20, opacity: 0 }}
+                      animate={{ y: isSelected ? -12 : 0, rotate: isSelected ? -3 : 0, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 26, delay: 0.03 * i }}
+                      whileHover={isSelected ? undefined : { y: -7, rotate: -1.5 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => {
+                        setOpenMonth(book.month);
+                        setCustomizeOpen(false);
+                      }}
+                      aria-pressed={isSelected}
+                      aria-label={`${MONTH_FULL_NAMES[book.month - 1]}: ${hasContent ? book.title : 'empty'}, ${book.photoCount} photos`}
+                      className={cn(
+                        'sk-spine shrink-0 w-[56px] sm:w-[62px] flex flex-col items-center justify-between py-4 cursor-pointer origin-bottom-left overflow-hidden',
+                        'outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
+                        !hasContent && 'sk-spine--empty'
                       )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <p className="text-[12px] font-extrabold leading-tight line-clamp-2">
-                        {hasContent ? book.title : 'Start book'}
-                      </p>
-                      <p className="text-[12px] font-bold opacity-85 tabular-numbers flex items-center gap-1">
-                        <Camera className="w-3 h-3 shrink-0" />
-                        <span>{book.photoCount}</span>
-                      </p>
-                    </div>
-                  </motion.button>
-                );
-              })}
-            </div>
+                      style={{
+                        height: `${spineHeight}px`,
+                        ...(hasContent ? { ['--spine' as string]: book.spineColor } : {}),
+                      }}
+                    >
+                      {hasContent && (
+                        <span aria-hidden="true" className="absolute inset-0 pointer-events-none" style={getSpinePatternStyle(book.spinePattern)} />
+                      )}
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1 left-2 w-2.5 h-8 [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]"
+                          style={{ backgroundColor: 'var(--c-alert)' }}
+                        />
+                      )}
+                      <span className="relative flex items-center gap-1 text-[11px] font-extrabold" style={{ color: hasContent ? 'var(--sk-paper)' : 'var(--c-muted)' }}>
+                        {MONTH_SHORT_NAMES[book.month - 1]}
+                        {book.favoriteCount > 0 && <Star className="w-3 h-3 fill-current" aria-hidden="true" />}
+                      </span>
+                      {hasContent ? (
+                        <>
+                          <span className="relative sk-spine-plate rounded-[3px] px-1 py-2 max-h-[96px] overflow-hidden">
+                            <span className="sk-spine-label block text-[12px] font-extrabold leading-tight line-clamp-1">
+                              {book.title}
+                            </span>
+                          </span>
+                          <span className="relative text-[11px] font-extrabold tabular flex items-center gap-0.5" style={{ color: 'var(--sk-paper)' }}>
+                            <Camera className="w-3 h-3" aria-hidden="true" />
+                            {book.photoCount}
+                          </span>
+                        </>
+                      ) : (
+                        <span aria-hidden="true" />
+                      )}
+                    </motion.button>
+                  );
+                })}
+              </div>
+              <div className="sk-shelf" aria-hidden="true" />
+            </>
           )}
 
           <p className="text-[12px] font-semibold text-[var(--c-muted)] mt-2.5 flex items-center gap-1.5">
@@ -872,27 +887,50 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                         !cover && (cell.isSunday ? 'bg-[var(--c-primary-soft)]/35' : 'bg-[var(--c-card-pure)]')
                       )}
                       style={
-                        cover && !isSelected && day?.accentColor
+                        cover && !isSelected && day?.accentColor && day.frameStyle === 'clean_minimal'
                           ? { borderColor: day.accentColor }
-                          : undefined
+                          : cover && day?.frameStyle !== 'clean_minimal'
+                            ? { backgroundColor: 'var(--c-soft)', borderColor: 'transparent' }
+                            : undefined
                       }
                     >
                       {cover ? (
-                        <>
-                          <img
-                            src={cover.thumbUrl || cover.imageUrl}
-                            alt={`Memory thumbnail ${date}`}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
-                        </>
+                        day?.frameStyle === 'instant_print' ? (
+                          <span className="absolute inset-[3px] sk-polaroid !p-[3px] !pb-[13px] rotate-[-2deg] group-hover:rotate-0 transition-transform">
+                            <img
+                              src={cover.thumbUrl || cover.imageUrl}
+                              alt=""
+                              loading="lazy"
+                              className="sk-photo-well w-full h-full object-cover"
+                            />
+                          </span>
+                        ) : day?.frameStyle === 'postage_stamp' ? (
+                          <span className="absolute inset-[2px] sk-stamp-wrap rotate-[1.5deg] group-hover:rotate-0 transition-transform">
+                            <span className="sk-stamp !p-[6px] block w-full h-full">
+                              <img src={cover.thumbUrl || cover.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
+                            </span>
+                          </span>
+                        ) : (
+                          <>
+                            <img
+                              src={cover.thumbUrl || cover.imageUrl}
+                              alt=""
+                              loading="lazy"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+                          </>
+                        )
                       ) : null}
 
                       <span
                         className={cn(
-                          'absolute top-1.5 left-1.5 text-[12px] font-extrabold tabular-numbers leading-none',
-                          cover ? 'text-white drop-shadow-sm' : 'text-[var(--c-tertiary)]'
+                          'absolute top-1.5 left-1.5 z-10 text-[12px] font-extrabold tabular-numbers leading-none',
+                          cover
+                            ? day?.frameStyle === 'clean_minimal'
+                              ? 'text-white drop-shadow-sm'
+                              : 'rounded-[4px] px-1 py-0.5 bg-[var(--sk-paper)] text-[var(--c-tertiary)] shadow-xs'
+                            : 'text-[var(--c-tertiary)]'
                         )}
                       >
                         {cell.dayNum}
@@ -901,20 +939,20 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                       {day?.isFavorite && (
                         <Star
                           className={cn(
-                            'absolute top-1.5 right-1.5 w-3 h-3 fill-current',
-                            cover ? 'text-amber-300' : 'text-[var(--c-primary-ink)]'
+                            'absolute top-1.5 right-1.5 z-10 w-3.5 h-3.5 fill-current drop-shadow-sm',
+                            cover ? 'text-[var(--c-sticky-border)]' : 'text-[var(--c-primary-ink)]'
                           )}
                         />
                       )}
 
                       {sticker && (
-                        <span aria-hidden="true" className="absolute bottom-1 left-1.5 text-xs leading-none">
+                        <span aria-hidden="true" className="absolute bottom-1 left-1.5 z-10 text-xs leading-none">
                           {sticker}
                         </span>
                       )}
 
                       {extraCount > 0 && (
-                        <span aria-hidden="true" className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[12px] font-extrabold tabular-numbers leading-none">
+                        <span aria-hidden="true" className="absolute bottom-1 right-1 z-10 px-1.5 py-0.5 rounded-full bg-black/65 text-white text-[12px] font-extrabold tabular-numbers leading-none">
                           +{extraCount}
                         </span>
                       )}
@@ -925,11 +963,11 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
             </div>
 
             {/* Right 5 Cols: Selected Day Memory Editor (Up to 5 Photos/Day) */}
-            <div className="lg:col-span-5 rounded-[20px] bg-[var(--c-card-pure)] border border-[var(--c-border-strong)] p-4 sm:p-5 space-y-4">
+            <div className="lg:col-span-5 rounded-[20px] sk-card p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
-                    Day Memory
+                  <span className="text-[12px] font-bold text-[var(--c-primary-ink)]">
+                    Day memory
                   </span>
                   <h3 className="text-base font-extrabold text-[var(--c-tertiary)] tabular-numbers whitespace-nowrap">
                     {effectiveSelectedDate}
@@ -1225,71 +1263,77 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                 </StitchButton>
               </div>
             ) : (
-              <div className="space-y-6">
-                {flipbookDays.map((day) => {
+              <FlipBook
+                title={bookDetail?.book.title || `${MONTH_FULL_NAMES[openMonth - 1]} ${shelfYear}`}
+                pages={flipbookDays.map((day) => {
                   const stickerGlyph = getStickerGlyph(day.stickerKey);
-                  return (
-                    <div
-                      key={day.id}
-                      className="rounded-[22px] bg-[var(--c-soft)]/45 border border-[var(--c-border)] p-4 sm:p-5 space-y-3.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="w-2.5 h-6 rounded-full"
-                            style={{ backgroundColor: day.accentColor }}
-                          />
-                          <h3 className="text-sm font-extrabold text-[var(--c-tertiary)] tabular-numbers">
-                            {day.memoryDate}
-                          </h3>
-                          {stickerGlyph && <span className="text-sm">{stickerGlyph}</span>}
-                          {day.isFavorite && (
-                            <Star className="w-3.5 h-3.5 text-[var(--c-primary-ink)] fill-current" />
-                          )}
+                  const label = new Date(`${day.memoryDate}T00:00:00`).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                  });
+                  return {
+                    key: day.id,
+                    label,
+                    starred: day.isFavorite,
+                    content: (
+                      <div className="space-y-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-hand text-[26px] leading-none text-[var(--c-tertiary)] flex items-center gap-2">
+                              {new Date(`${day.memoryDate}T00:00:00`).toLocaleDateString('en-US', {
+                                weekday: 'long',
+                                month: 'long',
+                                day: 'numeric',
+                              })}
+                              {stickerGlyph && <span className="text-xl" aria-hidden="true">{stickerGlyph}</span>}
+                              {day.isFavorite && (
+                                <Star className="w-4 h-4 text-[var(--c-sticky-border)] fill-current" aria-label="Starred" />
+                              )}
+                            </p>
+                            <span className="mt-2 block h-1 w-14 rounded-full" style={{ backgroundColor: day.accentColor }} aria-hidden="true" />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDayDate(day.memoryDate);
+                              setBookViewMode('calendar');
+                            }}
+                            className="text-[13px] font-extrabold text-[var(--c-primary-ink)] hover:underline cursor-pointer shrink-0"
+                          >
+                            Edit day →
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedDayDate(day.memoryDate);
-                            setBookViewMode('calendar');
-                          }}
-                          className="text-[12px] font-extrabold text-[var(--c-primary-ink)] hover:underline cursor-pointer"
-                        >
-                          Edit day →
-                        </button>
+                        {day.photos.length > 0 && (
+                          <div className="grid grid-cols-2 gap-4">
+                            {day.photos.map((photo, idx) => (
+                              <div key={photo.id} style={{ transform: `rotate(${[-2.5, 2, -1, 3, -2][idx % 5]}deg)` }}>
+                                <FramedMemoryPhoto
+                                  photo={photo}
+                                  frameStyle={day.frameStyle}
+                                  accentColor={day.accentColor}
+                                  dateLabel={day.memoryDate}
+                                  stickerGlyph={stickerGlyph}
+                                  onClick={() =>
+                                    setLightboxState({
+                                      photos: day.photos,
+                                      index: idx,
+                                      caption: day.caption,
+                                      date: day.memoryDate,
+                                    })
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {day.caption && (
+                          <p className="font-hand text-[21px] leading-snug text-[var(--c-tertiary)]">{day.caption}</p>
+                        )}
                       </div>
-
-                      {day.photos.length > 0 ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {day.photos.map((photo, idx) => (
-                            <FramedMemoryPhoto
-                              key={photo.id}
-                              photo={photo}
-                              frameStyle={day.frameStyle}
-                              accentColor={day.accentColor}
-                              dateLabel={day.memoryDate}
-                              stickerGlyph={stickerGlyph}
-                              caption={idx === 0 ? day.caption : undefined}
-                              onClick={() =>
-                                setLightboxState({
-                                  photos: day.photos,
-                                  index: idx,
-                                  caption: day.caption,
-                                  date: day.memoryDate,
-                                })
-                              }
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-xs font-semibold text-[var(--c-tertiary)] italic px-2">
-                          “{day.caption}”
-                        </p>
-                      )}
-                    </div>
-                  );
+                    ),
+                  };
                 })}
-              </div>
+              />
             )}
           </div>
         )}
