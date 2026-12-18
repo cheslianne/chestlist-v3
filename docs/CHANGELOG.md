@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Vision board on Overview (ADR-051):** private corkboard photo upload and "Change vision"; migration `20261218000200_vision_board_photo.sql`; `POST /api/v1/vision/:year/photo/upload-url`, `PUT /api/v1/vision/:year/photo`; tests in `tests/integration/vision-board-photo.test.ts`.
+- **Finances redesign (ADR-052):** receipt hero and animated daily spending chart (`components/finance/BudgetHero.tsx`, `SpendingWeekChart.tsx`); alkansya jars with coin drops (`AlkansyaJar.tsx`) and a new bamboo style; debt installment cups, paid ring and PAID stamp (`DebtCups.tsx`); wallet cards with chip and slide-to-front stack.
+
 - **Overview redesign (ADR-050, `apps/web/src/views/overview/`):** "Your day" capsule timeline (`DayTimeline.tsx`, pure `packages/domain/src/dayTimeline.ts`) with live fill, minutes remaining, breaks and round check buttons; money tile and 2×2 tiles for Habits, Water, Steps and Sleep (`TodayTiles.tsx`); compact Chesty with his face riding the progress bar (`ChestyStrip.tsx`); "More for today" fold. Tests in `tests/unit/domain/dayTimeline.test.ts`.
 - **3D icons (ADR-050):** 41 Fluent Emoji 3D WebP icons (MIT) in `apps/web/public/icons3d/`, `Icon3D` component, 3D hopping space icons in the dock and sidebar; cached offline by `sw.js`.
 

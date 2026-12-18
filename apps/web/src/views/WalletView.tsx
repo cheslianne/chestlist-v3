@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
+import { Icon3D } from '../components/ui';
 import {
   AccountType,
   AccountWallet,
   CategoryName,
   ExpenseCategory,
-  ParsedMessageResult,
   SavingsGoal,
 } from '@chestlist/domain/types';
 import {
@@ -28,10 +29,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
-  Landmark,
   PiggyBank,
-  Check,
-  ChevronDown,
   Layers,
   Sparkles,
   AlertCircle,
@@ -66,27 +64,6 @@ interface WalletViewProps {
 }
 
 // Minimalist Empty Chest Illustration for Empty State
-const EmptyChestSvg = () => (
-  <svg
-    viewBox="0 0 120 100"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className="w-24 h-20 mx-auto opacity-75"
-  >
-    <rect x="20" y="38" width="80" height="48" rx="10" fill="#F0D5DD" stroke="#945366" strokeWidth="2" />
-    <path
-      d="M20 44C20 32.9543 28.9543 24 40 24H80C91.0457 24 100 32.9543 100 44V44H20V44Z"
-      fill="#FFD9E1"
-      stroke="#945366"
-      strokeWidth="2"
-    />
-    <line x1="20" y1="44" x2="100" y2="44" stroke="#945366" strokeWidth="2" />
-    <rect x="54" y="40" width="12" height="14" rx="3" fill="#FFF8F8" stroke="#945366" strokeWidth="2" />
-    <circle cx="60" cy="46" r="1.75" fill="#945366" />
-    <path d="M12 56H20" stroke="#945366" strokeWidth="2" strokeLinecap="round" />
-    <path d="M100 56H108" stroke="#945366" strokeWidth="2" strokeLinecap="round" />
-  </svg>
-);
 
 export const WalletView: React.FC<WalletViewProps> = ({
   accounts,
@@ -168,7 +145,11 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
   // Selected goal to link
   const [selectedGoalToLink, setSelectedGoalToLink] = useState<string>('');
-  const [linkError, setLinkError] = useState<{ goalId: string; accountName: string; message: string } | null>(null);
+  const [linkError, setLinkError] = useState<{
+    goalId: string;
+    accountName: string;
+    message: string;
+  } | null>(null);
   const [isLinkingGoal, setIsLinkingGoal] = useState(false);
 
   const performLinkGoal = async (goalId: string, accountName: string) => {
@@ -197,7 +178,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
           {onBack && (
             <button
               onClick={onBack}
-              className="w-10 h-10 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-white hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer text-[var(--color-text)]"
+              className="w-10 h-10 rounded-full flex items-center justify-center border border-[var(--color-border)] bg-[var(--c-card-pure)] hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer text-[var(--color-text)]"
               aria-label="Back to previous page"
             >
               <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
@@ -234,17 +215,22 @@ export const WalletView: React.FC<WalletViewProps> = ({
       </div>
 
       {/* 2. Top Summary Card: "All accounts" total & "Last updated: [date]" */}
-      <div className="chest-card p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] block">
-            All accounts total
-          </span>
-          <div className="text-3xl sm:text-4xl font-extrabold text-[var(--color-text)] tracking-tight tabular-numbers font-['Plus_Jakarta_Sans'] mt-1">
-            {formatPHP(allAccountsTotalCentavos)}
+      <div className="chest-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Icon3D name="credit-card" size={56} />
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] block">
+              All accounts total
+            </span>
+            <div className="text-3xl sm:text-4xl font-extrabold text-[var(--color-text)] tracking-tight tabular-numbers font-['Plus_Jakarta_Sans'] mt-1">
+              {formatPHP(allAccountsTotalCentavos)}
+            </div>
+            <p className="text-xs text-[var(--color-muted)] mt-1">
+              Last updated:{' '}
+              <span className="font-semibold text-[var(--color-text)]">{lastUpdatedDateLabel}</span>{' '}
+              · {activeAccounts.length} active sources
+            </p>
           </div>
-          <p className="text-xs text-[var(--color-muted)] mt-1">
-            Last updated: <span className="font-semibold text-[var(--color-text)]">{lastUpdatedDateLabel}</span> · {activeAccounts.length} active sources
-          </p>
         </div>
 
         {activeAccounts.length > 0 && (
@@ -254,7 +240,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
               className={`px-3 py-1.5 rounded-[12px] text-xs font-semibold border flex items-center gap-1.5 transition-colors cursor-pointer ${
                 isSpreadView
                   ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)]'
-                  : 'bg-white text-[var(--color-muted)] border-[var(--color-border)] hover:text-[var(--color-text)]'
+                  : 'bg-[var(--c-card-pure)] text-[var(--color-muted)] border-[var(--color-border)] hover:text-[var(--color-text)]'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -266,14 +252,14 @@ export const WalletView: React.FC<WalletViewProps> = ({
 
       {/* 3. Weekly Prompt: on Mondays or when any account is stale */}
       {showWeeklyPrompt && (
-        <div className="p-4 rounded-[18px] bg-amber-50/90 border border-amber-200/90 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-up duration-300">
+        <div className="p-4 rounded-[18px] bg-[var(--c-warning-soft)] border border-[var(--c-border-strong)] text-[var(--c-tertiary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-in fade-up duration-300">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-amber-100 text-[var(--color-warning)] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-full bg-[var(--c-card-pure)] text-[var(--color-warning)] flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" strokeWidth={2} />
             </div>
             <div>
               <p className="text-sm font-bold">New week! Update your balances?</p>
-              <p className="text-xs text-amber-900/80 mt-0.5">
+              <p className="text-xs text-[var(--c-muted)] mt-0.5">
                 {staleAccounts.length > 0
                   ? `${staleAccounts.map((a) => a.name).join(', ')} hasn't been confirmed in over 7 days.`
                   : 'A quick 1-minute check-in keeps your Chestlist weekly budget accurate.'}
@@ -300,7 +286,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
       {/* 4. Empty State if no accounts */}
       {activeAccounts.length === 0 ? (
         <div className="chest-card p-12 text-center max-w-md mx-auto space-y-4 my-8">
-          <EmptyChestSvg />
+          <Icon3D name="purse" size={80} className="mx-auto" />
           <div>
             <h3 className="text-lg font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
               No accounts yet. Add your first one.
@@ -321,7 +307,13 @@ export const WalletView: React.FC<WalletViewProps> = ({
         /* 5. Phone Wallet Card Stack (Centered Column, max 420px) */
         <div className="max-w-[420px] mx-auto py-2">
           <div className={isSpreadView ? 'space-y-4' : 'relative pb-10'}>
-            {activeAccounts.map((acc, index) => {
+            {(isSpreadView
+              ? activeAccounts
+              : // Stack view: the card she taps slides to the front (top) of the stack (ADR-052).
+                [...activeAccounts].sort(
+                  (a, b) => Number(b.id === expandedAccountId) - Number(a.id === expandedAccountId)
+                )
+            ).map((acc, index, ordered) => {
               const isExpanded = expandedAccountId === acc.id;
               const isStale = acc.isStale;
               const isRevealed = Boolean(revealedAccountIds[acc.id]);
@@ -330,22 +322,19 @@ export const WalletView: React.FC<WalletViewProps> = ({
               const maskedNumber = isRevealed
                 ? acc.accountNumber || `•••• ${acc.last4 || '0000'}`
                 : acc.last4
-                ? `•••• ${acc.last4}`
-                : '••••';
+                  ? `•••• ${acc.last4}`
+                  : '••••';
 
               // Text color paired with background for 4.5:1 contrast
-              const cardBg = acc.color || '#EFECE6';
-              const cardText = acc.textColor || '#2B1C20';
+              const cardBg = acc.color || 'var(--c-soft)';
+              const cardText = acc.textColor || 'var(--c-tertiary)';
 
               // Find backing savings goals for this account
-              const linkedGoals = savingsGoals.filter(
-                (g) => g.backingAccount === acc.name
-              );
+              const linkedGoals = savingsGoals.filter((g) => g.backingAccount === acc.name);
 
               // Stack overlap: an open card gets space above it, and the card after an
               // open card starts below it instead of tucking under it.
-              const followsExpanded =
-                index > 0 && expandedAccountId === activeAccounts[index - 1].id;
+              const followsExpanded = index > 0 && expandedAccountId === ordered[index - 1].id;
               const stackStyle: React.CSSProperties = isSpreadView
                 ? {}
                 : {
@@ -354,10 +343,12 @@ export const WalletView: React.FC<WalletViewProps> = ({
                   };
 
               return (
-                <div
+                <motion.div
                   key={acc.id}
-                  className={`rounded-[20px] p-5 border border-black/10 shadow-[0_8px_24px_rgba(148,83,102,0.08)] transition-all duration-300 ease-out cursor-pointer relative ${
-                    isExpanded ? 'ring-2 ring-slate-800/20 scale-[1.01]' : 'hover:-translate-y-1'
+                  layout
+                  transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                  className={`rounded-[20px] p-5 border border-[var(--c-border)] shadow-[var(--sk-card-lift)] cursor-pointer relative overflow-hidden ${
+                    isExpanded ? '' : 'hover:-translate-y-1 transition-transform'
                   }`}
                   style={{
                     backgroundColor: cardBg,
@@ -372,32 +363,36 @@ export const WalletView: React.FC<WalletViewProps> = ({
                   role="region"
                   aria-label={`${acc.name} card`}
                 >
+                  {/* Card sheen and gold chip: a real card under one top light */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(115deg, color-mix(in srgb, var(--sk-light) 28%, transparent) 0%, transparent 38%, transparent 70%, color-mix(in srgb, var(--sk-light) 12%, transparent) 100%)',
+                    }}
+                  />
+
                   {/* Top Row: Account Name & Nickname + Type Chip */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-base font-extrabold tracking-tight">
-                          {acc.name}
-                        </span>
+                        <span className="text-base font-extrabold tracking-tight">{acc.name}</span>
                         {acc.nickname && (
-                          <span className="text-xs opacity-75 font-medium">
-                            · {acc.nickname}
-                          </span>
+                          <span className="text-xs opacity-75 font-medium">· {acc.nickname}</span>
                         )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       {isStale && (
-                        <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-[#A84255] text-white flex items-center gap-1 shadow-xs animate-pulse">
+                        <span className="px-2 py-0.5 rounded-full text-[12px] font-bold bg-[var(--c-alert)] text-white flex items-center gap-1 shadow-xs">
                           <AlertTriangle className="w-3 h-3" />
                           <span>Needs update</span>
                         </span>
                       )}
 
-                      <span
-                        className="px-2.5 py-1 rounded-full text-[12px] font-bold uppercase tracking-wider border border-current/20 opacity-90"
-                      >
+                      <span className="px-2.5 py-1 rounded-full text-[12px] font-bold uppercase tracking-wider border border-current/20 opacity-90">
                         {fromDbAccountType(acc.type)}
                       </span>
                     </div>
@@ -406,6 +401,16 @@ export const WalletView: React.FC<WalletViewProps> = ({
                   {/* Mid Row: Account Number with Eye Toggle */}
                   <div className="mt-4 flex items-center justify-between">
                     <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="h-6 w-8 shrink-0 rounded-[5px] opacity-90"
+                        style={{
+                          background:
+                            'linear-gradient(135deg, var(--coin-gold-hi), var(--coin-gold) 55%, var(--coin-gold-rim))',
+                          boxShadow:
+                            'inset 0 0 0 1px color-mix(in srgb, var(--coin-gold-rim) 60%, transparent)',
+                        }}
+                      />
                       <span className="font-mono text-xs tracking-wider opacity-90 font-medium">
                         {maskedNumber}
                       </span>
@@ -418,7 +423,11 @@ export const WalletView: React.FC<WalletViewProps> = ({
                             handleToggleRevealNumber(acc.id);
                           }}
                           className="w-6 h-6 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-black/10 transition-colors cursor-pointer"
-                          aria-label={isRevealed ? 'Hide account number' : 'Show account number for 10 seconds'}
+                          aria-label={
+                            isRevealed
+                              ? 'Hide account number'
+                              : 'Show account number for 10 seconds'
+                          }
                           title={isRevealed ? 'Hide number' : 'Show number (auto-hides after 10s)'}
                         >
                           {isRevealed ? (
@@ -487,9 +496,15 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                   <div className="flex items-center gap-2">
                                     <div className="w-6 h-6 rounded-full bg-white/60 flex items-center justify-center shrink-0">
                                       {isInflow ? (
-                                        <ArrowDownLeft className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" strokeWidth={2.5} />
+                                        <ArrowDownLeft
+                                          className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]"
+                                          strokeWidth={2.5}
+                                        />
                                       ) : (
-                                        <ArrowUpRight className="w-3.5 h-3.5 text-[var(--c-alert)]" strokeWidth={2.5} />
+                                        <ArrowUpRight
+                                          className="w-3.5 h-3.5 text-[var(--c-alert)]"
+                                          strokeWidth={2.5}
+                                        />
                                       )}
                                     </div>
                                     <div>
@@ -503,7 +518,8 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                   </div>
 
                                   <span className="font-bold tabular-numbers text-xs">
-                                    {isInflow ? '+' : '-'}{formatPHP(tx.amountCentavos)}
+                                    {isInflow ? '+' : '-'}
+                                    {formatPHP(tx.amountCentavos)}
                                   </span>
                                 </div>
                               );
@@ -557,7 +573,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                   setSelectedGoalToLink(e.target.value);
                                   if (linkError) setLinkError(null);
                                 }}
-                                className="chest-input py-1.5 px-2.5 text-xs flex-1 bg-white text-slate-800"
+                                className="chest-input py-1.5 px-2.5 text-xs flex-1"
                                 aria-label="Select savings goal to back"
                               >
                                 <option value="">Link a goal to this account...</option>
@@ -575,7 +591,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                     performLinkGoal(selectedGoalToLink, acc.name);
                                   }
                                 }}
-                                className="px-3 py-1.5 rounded-[10px] bg-slate-900 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer min-h-[36px]"
+                                className="px-3 py-1.5 rounded-[10px] bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] text-xs font-semibold disabled:opacity-40 cursor-pointer min-h-[36px]"
                               >
                                 {isLinkingGoal ? 'Linking...' : 'Link'}
                               </button>
@@ -583,7 +599,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                             {linkError && (
                               <div
                                 role="alert"
-                                className="p-2.5 rounded-[10px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
+                                className="p-2.5 rounded-[10px] bg-[var(--c-alert-soft)] text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                               >
                                 <div className="flex items-center gap-1.5">
                                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -591,9 +607,11 @@ export const WalletView: React.FC<WalletViewProps> = ({
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => performLinkGoal(linkError.goalId, linkError.accountName)}
+                                  onClick={() =>
+                                    performLinkGoal(linkError.goalId, linkError.accountName)
+                                  }
                                   disabled={isLinkingGoal}
-                                  className="px-2 py-0.5 rounded-[6px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] cursor-pointer shrink-0"
+                                  className="px-2 py-0.5 rounded-[6px] bg-[var(--c-alert)] text-white font-semibold hover:brightness-95 cursor-pointer shrink-0"
                                 >
                                   Retry
                                 </button>
@@ -604,7 +622,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
                       </div>
                     </div>
                   )}
-                </div>
+                </motion.div>
               );
             })}
           </div>

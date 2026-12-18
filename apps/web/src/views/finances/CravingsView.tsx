@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Loader2, Plus, RefreshCw, ShoppingBag, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Loader2, Plus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 
-import { StitchButton, StitchCard } from '../../components/ui';
+import { Icon3D, StitchButton, StitchCard } from '../../components/ui';
 import { getManilaDateString } from '@chestlist/domain/dates';
 import {
   combineCravingsWithExpenses,
@@ -174,8 +174,8 @@ export const CravingsView: React.FC<{
     <div className="space-y-5">
       <StitchCard className="space-y-4">
         <div className="min-w-0">
-          <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5 text-[var(--c-primary-ink)]" aria-hidden="true" />
+          <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2.5">
+            <Icon3D name="shopping-cart" size={36} />
             Cravings
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">

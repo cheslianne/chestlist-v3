@@ -159,3 +159,8 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 | POST | `/api/v1/reminders/unsubscribe` | JWT | `{ endpoint }` |
 | POST | `/api/v1/reminders/test` | JWT | Sends a test to the user's devices |
 | POST | `/api/v1/reminders/run` | `X-Cron-Token` | Called by pg_cron every 5 minutes |
+
+### Vision board photo (ADR-051)
+- `POST /api/v1/vision/:year/photo/upload-url` — body `{ mimeType: 'image/webp', byteSize (≤ 524288), width, height }` → `{ storageKey, mode, uploadUrl }` (private signed upload link into `memories/<user_id>/vision/`).
+- `PUT /api/v1/vision/:year/photo` — body `{ storageKey }` → `{ visionYear }` with `boardPhotoUrl` (1-hour signed link). 403 for a key outside her folder or year; 409 if the upload didn't finish.
+

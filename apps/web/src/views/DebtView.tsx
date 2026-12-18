@@ -1,3 +1,4 @@
+import { DebtCups, PaidStamp } from '../components/finance/DebtCups';
 import React, { useState, useId, useMemo, useEffect, useRef } from 'react';
 import { AccountWallet, DebtItem, DebtPayment, DebtType } from '@chestlist/domain/types';
 import {
@@ -62,10 +63,7 @@ interface DebtViewProps {
     notes?: string;
   }) => Promise<void>;
   onArchiveDebt: (debtId: string) => Promise<void>;
-  onUpdateDebt: (
-    debtId: string,
-    data: DebtEditInput
-  ) => Promise<void>;
+  onUpdateDebt: (debtId: string, data: DebtEditInput) => Promise<void>;
   onUnarchiveDebt: (debtId: string) => Promise<void>;
   onDeletePayment: (debtId: string, paymentId: string) => Promise<void>;
 }
@@ -103,7 +101,9 @@ export const DebtView: React.FC<DebtViewProps> = ({
   const [payAmountStr, setPayAmountStr] = useState('');
   const [payDate, setPayDate] = useState(() => getManilaDateString());
   const [payTime, setPayTime] = useState('12:00');
-  const [payChannel, setPayChannel] = useState<'GCash' | 'Maya' | 'Bank' | 'Cash' | 'Other'>('GCash');
+  const [payChannel, setPayChannel] = useState<'GCash' | 'Maya' | 'Bank' | 'Cash' | 'Other'>(
+    'GCash'
+  );
   const [paidFromAccount, setPaidFromAccount] = useState<string>('');
   const [accountClearedNote, setAccountClearedNote] = useState<string | null>(null);
   const [isNoAccountConfirmOpen, setIsNoAccountConfirmOpen] = useState(false);
@@ -112,7 +112,9 @@ export const DebtView: React.FC<DebtViewProps> = ({
   const [isSubmittingPay, setIsSubmittingPay] = useState(false);
 
   // Delete payment modal & error state
-  const [deletingPayment, setDeletingPayment] = useState<(DebtPayment & { debtTitle: string }) | null>(null);
+  const [deletingPayment, setDeletingPayment] = useState<
+    (DebtPayment & { debtTitle: string }) | null
+  >(null);
   const [isDeletingPayment, setIsDeletingPayment] = useState(false);
   const [deletePaymentError, setDeletePaymentError] = useState<{
     debtId: string;
@@ -159,18 +161,13 @@ export const DebtView: React.FC<DebtViewProps> = ({
   const archivedDebts = useMemo(() => debts.filter((d) => d.isArchived), [debts]);
 
   const selectedPaidFromAccount = useMemo(
-    () =>
-      paidFromAccount
-        ? accounts.find((acc) => acc.name === paidFromAccount)
-        : undefined,
+    () => (paidFromAccount ? accounts.find((acc) => acc.name === paidFromAccount) : undefined),
     [accounts, paidFromAccount]
   );
 
   const parsedPayAmount = parseFloat(payAmountStr);
   const payAmountCentavos =
-    !isNaN(parsedPayAmount) && parsedPayAmount > 0
-      ? pesosToCentavos(parsedPayAmount)
-      : 0;
+    !isNaN(parsedPayAmount) && parsedPayAmount > 0 ? pesosToCentavos(parsedPayAmount) : 0;
   const exceedsPaidFromAccountBalance = Boolean(
     selectedPaidFromAccount && payAmountCentavos > selectedPaidFromAccount.balanceCentavos
   );
@@ -262,7 +259,15 @@ export const DebtView: React.FC<DebtViewProps> = ({
       remaining: current.remainingCentavos,
       percent: current.percentagePaid,
     };
-  }, [donutScopeId, selectedDebt, activeDebts, allDebtsTotalCentavos, allDebtsPaidCentavos, allDebtsRemainingCentavos, allDebtsPercentage]);
+  }, [
+    donutScopeId,
+    selectedDebt,
+    activeDebts,
+    allDebtsTotalCentavos,
+    allDebtsPaidCentavos,
+    allDebtsRemainingCentavos,
+    allDebtsPercentage,
+  ]);
 
   // Target free date: latest due date among active debts
   const computedTargetFreeDate = useMemo(() => {
@@ -272,7 +277,20 @@ export const DebtView: React.FC<DebtViewProps> = ({
     const sorted = [...unpaid].sort((a, b) => b.dueDate.localeCompare(a.dueDate));
     const latest = sorted[0].dueDate;
     const [y, m, d] = latest.split('-').map(Number);
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return `${months[m - 1]} ${d}`;
   }, [targetFreeDateLabel, activeDebts]);
 
@@ -487,7 +505,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
               }}
               className={`px-3 py-1.5 rounded-[10px] text-xs font-semibold text-white transition-all cursor-pointer ${
                 activeReminder.type === 'due_today'
-                  ? 'bg-[#A84255] hover:bg-[#8e3244]'
+                  ? 'bg-[var(--c-alert)] hover:brightness-95'
                   : 'bg-[var(--c-primary-btn)] hover:bg-[var(--c-primary-hover)]'
               }`}
             >
@@ -510,9 +528,6 @@ export const DebtView: React.FC<DebtViewProps> = ({
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
             Debt & Installment Tracker
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5">
-            Keep clear tabs on student loans, PayLater balances, and friends' splits
-          </p>
         </div>
 
         <button
@@ -546,7 +561,8 @@ export const DebtView: React.FC<DebtViewProps> = ({
               You have no debts. Great job!
             </h3>
             <p className="text-xs text-[var(--color-muted)] mt-1 max-w-sm mx-auto leading-relaxed">
-              All your student dues, PayLater installments, and borrowed amounts are completely settled.
+              All your student dues, PayLater installments, and borrowed amounts are completely
+              settled.
             </p>
           </div>
           <button
@@ -569,7 +585,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                   Obligations ({activeDebts.length})
                 </span>
                 <span className="text-xs text-[var(--color-muted)]">
-                  Click a row to select & log payments
+                  Tap a debt to log a payment
                 </span>
               </div>
 
@@ -585,11 +601,9 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         setSelectedDebtId(item.id);
                         setDonutScopeId(item.id);
                       }}
-                      className={`chest-card p-4 sm:p-5 transition-all cursor-pointer relative overflow-hidden ${
-                        isSelected
-                          ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20 shadow-md bg-white'
-                          : 'hover:border-slate-300 hover:shadow-xs bg-white'
-                      } ${isOverdue ? 'border-l-4 border-l-[#A84255]' : ''}`}
+                      className={`chest-card sk-press p-4 sm:p-5 cursor-pointer relative overflow-hidden ${
+                        isSelected ? 'ring-2 ring-[var(--color-primary)]/40' : ''
+                      } ${isOverdue ? 'border-l-4 border-l-[var(--c-alert)]' : ''}`}
                     >
                       {/* Top Row: Title, Creditor, Status Chip */}
                       <div className="flex items-start justify-between gap-3">
@@ -631,7 +645,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                             }}
                             title={`Archive ${item.title}`}
                             aria-label={`Archive ${item.title}`}
-                            className="p-1.5 rounded-full text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-rose-50 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-full text-[var(--color-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--c-alert-soft)] transition-colors cursor-pointer"
                           >
                             <Archive className="w-3.5 h-3.5" />
                           </button>
@@ -666,14 +680,14 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Progress Bar & Percentage */}
-                      <div className="mt-3 space-y-1.5">
-                        <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[#3D7950] transition-all duration-700"
-                            style={{ width: `${item.percentagePaid}%` }}
-                          />
-                        </div>
+                      {/* Installment cups + paid ring (ADR-052) */}
+                      <div className="mt-3.5 space-y-2">
+                        <DebtCups
+                          paymentsMade={item.payments.length}
+                          paidCentavos={item.paidCentavos}
+                          remainingCentavos={item.remainingCentavos}
+                          percentagePaid={item.percentagePaid}
+                        />
                         <div className="flex items-center justify-between text-[12px] text-[var(--color-muted)]">
                           <div className="flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5" />
@@ -682,9 +696,6 @@ export const DebtView: React.FC<DebtViewProps> = ({
                               {item.dueTime ? ` at ${item.dueTime}` : ''}
                             </span>
                           </div>
-                          <span className="font-semibold tabular-numbers text-[var(--color-text)]">
-                            {item.percentagePaid}% paid
-                          </span>
                         </div>
                       </div>
 
@@ -701,7 +712,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
             {/* Log Payment Card for the Selected Debt */}
             {selectedDebt && (
-              <div className="chest-card p-6 bg-white space-y-4 border-t-2 border-t-[var(--color-primary)]">
+              <div className="chest-card p-6 space-y-4 border-t-2 border-t-[var(--color-primary)]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
                   <div>
                     <h3 className="text-base font-bold text-[var(--color-text)] flex items-center gap-2">
@@ -713,7 +724,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     </p>
                   </div>
 
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-[var(--c-alert)] border border-rose-200 tabular-numbers self-start sm:self-auto">
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--c-alert-soft)] text-[var(--c-alert)] tabular-numbers self-start sm:self-auto">
                     {formatPHP(selectedDebt.remainingCentavos)} left
                   </span>
                 </div>
@@ -753,18 +764,25 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           const val = e.target.value;
                           setPayAmountStr(val);
                           const num = parseFloat(val);
-                          if (!isNaN(num) && num > 0 && num <= selectedDebt.remainingCentavos / 100) {
+                          if (
+                            !isNaN(num) &&
+                            num > 0 &&
+                            num <= selectedDebt.remainingCentavos / 100
+                          ) {
                             setPayError(null);
                           }
                         }}
                         className={`chest-input w-full pl-8 pr-3.5 py-2.5 text-sm tabular-numbers font-medium ${
-                          payError ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                          payError ? 'border-[var(--c-alert)] focus:border-[var(--c-alert)]' : ''
                         }`}
                       />
                     </div>
 
                     {payError && (
-                      <div className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center justify-between gap-2 font-medium animate-in fade-in" role="alert">
+                      <div
+                        className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center justify-between gap-2 font-medium animate-in fade-in"
+                        role="alert"
+                      >
                         <div className="flex items-center gap-1">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{payError}</span>
@@ -774,7 +792,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                             type="button"
                             onClick={performSavePayment}
                             disabled={isSubmittingPay}
-                            className="px-2.5 py-0.5 rounded-[6px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                            className="px-2.5 py-0.5 rounded-[6px] bg-[var(--c-alert)] text-white font-semibold hover:brightness-95 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                           >
                             Retry
                           </button>
@@ -849,7 +867,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           }
                         }}
                         className={`chest-input w-full px-3.5 py-2 text-sm cursor-pointer ${
-                          channelMismatchError ? 'border-[#A84255] focus:border-[#A84255]' : ''
+                          channelMismatchError ? 'border-[var(--c-alert)] focus:border-[var(--c-alert)]' : ''
                         }`}
                       >
                         <option value="GCash">GCash</option>
@@ -911,7 +929,8 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         >
                           <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)] shrink-0 mt-0.5" />
                           <span>
-                            This is more than the balance in {selectedPaidFromAccount.name}. You can still save it, but you may want to update your balance.
+                            This is more than the balance in {selectedPaidFromAccount.name}. You can
+                            still save it, but you may want to update your balance.
                           </span>
                         </p>
                       )}
@@ -940,11 +959,11 @@ export const DebtView: React.FC<DebtViewProps> = ({
           {/* ================= RIGHT COLUMN (Donut + Scope Dropdown + Free Date + History) ================= */}
           <div className="lg:col-span-5 space-y-6">
             {/* Progress Donut Card */}
-            <div className="chest-card p-6 bg-white space-y-5">
+            <div className="chest-card p-6 space-y-5">
               {/* Scope Switcher Dropdown */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--color-border)]">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] whitespace-nowrap">
-                  Progress Donut
+                  Paid so far
                 </span>
 
                 <div className="relative min-w-0 max-w-full">
@@ -956,12 +975,10 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         setSelectedDebtId(e.target.value);
                       }
                     }}
-                    className="chest-input py-1.5 pl-3 pr-7 text-xs font-semibold cursor-pointer appearance-none bg-white max-w-full"
+                    className="chest-input py-1.5 pl-3 pr-7 text-xs font-semibold cursor-pointer appearance-none max-w-full"
                     aria-label="Select donut scope"
                   >
-                    <option value="all">
-                      All debts ({allDebtsPercentage}% paid)
-                    </option>
+                    <option value="all">All debts ({allDebtsPercentage}% paid)</option>
                     {activeDebts.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.title} ({d.percentagePaid}% paid)
@@ -990,13 +1007,13 @@ export const DebtView: React.FC<DebtViewProps> = ({
                       stroke="#E5E7EB"
                       strokeWidth="11"
                     />
-                    {/* Paid arc (income green #3D7950) */}
+                    {/* Paid arc (secondary) */}
                     <circle
                       cx="60"
                       cy="60"
                       r={radius}
                       fill="transparent"
-                      stroke="#3D7950"
+                      stroke="var(--c-secondary)"
                       strokeWidth="11"
                       strokeDasharray={circumference}
                       strokeDashoffset={strokeDashoffset}
@@ -1023,7 +1040,10 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
                 {/* Caption: "₱3,200 to go." */}
                 <p className="text-xs font-bold text-[var(--color-text)] mt-3">
-                  <span className="text-[var(--c-alert)] tabular-numbers">{formatPHP(donutData.remaining)}</span> to go.
+                  <span className="text-[var(--c-alert)] tabular-numbers">
+                    {formatPHP(donutData.remaining)}
+                  </span>{' '}
+                  to go.
                 </p>
               </div>
 
@@ -1050,7 +1070,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
             </div>
 
             {/* Payment History Card */}
-            <div className="chest-card p-5 sm:p-6 bg-white space-y-4">
+            <div className="chest-card p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={1.75} />
@@ -1079,7 +1099,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     onClick={() =>
                       performDeletePayment(deletePaymentError.debtId, deletePaymentError.paymentId)
                     }
-                    className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-[8px] bg-[var(--c-alert)] text-white font-semibold hover:brightness-95 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                   >
                     Retry
                   </button>
@@ -1141,7 +1161,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
 
       {/* 4. Collapsed Archived Debts Section at the bottom (hidden when there are none) */}
       {archivedDebts.length > 0 && (
-        <div className="chest-card bg-white overflow-hidden">
+        <div className="chest-card overflow-hidden">
           <button
             type="button"
             aria-expanded={isArchivedExpanded}
@@ -1184,7 +1204,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                     type="button"
                     disabled={unarchivingDebtId === unarchiveError.debtId}
                     onClick={() => performUnarchiveDebt(unarchiveError.debtId)}
-                    className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-[8px] bg-[var(--c-alert)] text-white font-semibold hover:brightness-95 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                   >
                     Retry
                   </button>
@@ -1210,7 +1230,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
                           deletePaymentError.paymentId
                         )
                       }
-                      className="px-2.5 py-1 rounded-[8px] bg-[#A84255] text-white font-semibold hover:bg-[#933446] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                      className="px-2.5 py-1 rounded-[8px] bg-[var(--c-alert)] text-white font-semibold hover:brightness-95 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                     >
                       Retry
                     </button>
@@ -1221,8 +1241,9 @@ export const DebtView: React.FC<DebtViewProps> = ({
                 {archivedDebts.map((debt) => (
                   <div
                     key={debt.id}
-                    className="p-4 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border)] space-y-3"
+                    className="relative overflow-hidden p-4 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border)] space-y-3"
                   >
+                    {debt.remainingCentavos <= 0 && <PaidStamp />}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1256,7 +1277,10 @@ export const DebtView: React.FC<DebtViewProps> = ({
                         onClick={() => performUnarchiveDebt(debt.id)}
                         className="chest-button-secondary px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-center shrink-0 disabled:opacity-50"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" strokeWidth={1.9} />
+                        <RotateCcw
+                          className="w-3.5 h-3.5 text-[var(--c-primary-ink)]"
+                          strokeWidth={1.9}
+                        />
                         <span>
                           {unarchivingDebtId === debt.id ? 'Unarchiving...' : 'Unarchive'}
                         </span>
@@ -1270,15 +1294,13 @@ export const DebtView: React.FC<DebtViewProps> = ({
                       </span>
 
                       {debt.payments.length === 0 ? (
-                        <p className="text-xs text-[var(--color-muted)]">
-                          No payments recorded.
-                        </p>
+                        <p className="text-xs text-[var(--color-muted)]">No payments recorded.</p>
                       ) : (
                         <div className="space-y-2">
                           {debt.payments.map((pay) => (
                             <div
                               key={pay.id}
-                              className="p-2.5 rounded-[12px] bg-white border border-[var(--color-border)] flex items-center justify-between gap-3"
+                              className="p-2.5 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--color-border)] flex items-center justify-between gap-3"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] flex-wrap">
@@ -1364,7 +1386,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
           }}
         >
           <div
-            className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+            className="relative w-full max-w-sm rounded-[24px] bg-[var(--c-card)] border border-[var(--color-border)] p-6 shadow-2xl animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1425,7 +1447,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
           }}
         >
           <div
-            className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+            className="relative w-full max-w-sm rounded-[24px] bg-[var(--c-card)] border border-[var(--color-border)] p-6 shadow-2xl animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1445,7 +1467,8 @@ export const DebtView: React.FC<DebtViewProps> = ({
               Record without an account?
             </h3>
             <p className="text-xs text-[var(--color-muted)] mt-2 leading-relaxed">
-              No account is selected, so this payment won't change any account balance in Chestlist. Record it anyway?
+              No account is selected, so this payment won't change any account balance in Chestlist.
+              Record it anyway?
             </p>
 
             <div className="mt-5 flex items-center justify-end gap-2.5">

@@ -420,3 +420,17 @@ This log is the permanent record of every product and technical decision. Do not
   6. **Energy quick-set** leaves Overview; energy is set in the morning check-in (shared answers, ADR-034).
   7. **Motion:** cards and rows rise in one after another, numbers count up (`useCountUp`), bars, ring, gauge and capsules draw in, check marks draw, buttons press; all still under reduce-motion.
 - **Unchanged:** every Overview feature (New Year card, Sunday Reset, check-in, closet, deposit, debt reminder, affirmation, cycle status with Discrete Mode).
+
+### ADR-051 — Vision board photo on Overview
+- **Status:** Accepted (2026-12-18)
+- **Context:** Her vision board is a physical corkboard; she wants a photo of it at the top of Overview, shown whole, with "Change vision".
+- **Decision:** `vision_board_years.board_photo_key` (migration `20261218000200`, applied; key format checked in the database). The image is a client-compressed WebP of at most 500 KB in the existing private `memories` bucket under `<user_id>/vision/<year>-<uuid>.webp`, so that bucket's per-user folder policies apply. `POST /api/v1/vision/:year/photo/upload-url` returns a private signed upload link; `PUT /api/v1/vision/:year/photo` checks the key is in her own folder for that year, that the object exists, then saves it and deletes the previous photo. Reads return a 1-hour signed link (`boardPhotoUrl`). Overview shows a wooden frame with the cork as the empty state; phones get a short strip that opens the full photo.
+
+### ADR-052 — Finances redesign (laptop first)
+- **Status:** Accepted (2026-12-18)
+- **Decision:**
+  1. **Budget:** `BudgetHero` (allowance summary with count-up, raised bar, safe daily amount, days left) beside a receipt that prints out of a slot with the week's latest expenses and the total. `SpendingWeekChart` (Mon–Sun, opens on the whole week in colour, tap a day to split it into categories, dashed average, safe daily band). The allowance editor shows only while editing.
+  2. **Savings:** each goal is an alkansya on a wooden shelf: glass jar, bamboo (new `container_skin` value; the column is free text, so no migration) or glass piggy, filling with ₱20/₱10/₱5/₱1 coins; coins a deposit adds fall in; a full jar gets a ribbon. Older 'treasure chest' and 'tin can' goals show as a glass jar.
+  3. **Debts:** installment cups (one filled per payment logged, empty ones for an estimate of payments left at her average, labelled as an estimate) and a paid ring; settled debts get a PAID stamp.
+  4. **Wallet:** cards have a sheen and a gold chip; in stack view the card she taps slides to the front.
+  5. Hard-coded whites, greys and hex colours in these views are replaced with theme tokens; coin and bamboo colours live in `styles/tactile.css`.
