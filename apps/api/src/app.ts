@@ -102,6 +102,17 @@ export function createApp(options: CreateAppOptions = {}): {
       ? new SupabaseNotesStore(config)
       : new InMemoryNotesStore(config.diaryEncryptionKey));
 
+  // One-time catch-up: encrypt diary rows saved before encryption covered them (SECURITY.md P0).
+  // Runs in the background; logs a count only, never text.
+  if (notesStore instanceof SupabaseNotesStore && config.diaryEncryptionKey && !options.notesStore) {
+    void notesStore
+      .encryptLegacyDiaryRows()
+      .then((n) => {
+        if (n > 0) console.info(`[Chestlist] Encrypted ${n} older diary row(s).`);
+      })
+      .catch(() => console.warn('[Chestlist] Older diary rows could not be encrypted yet; will retry next start.'));
+  }
+
   const lifeStore: LifeStore =
     options.lifeStore ??
     (config.supabaseUrl && config.supabaseServiceRoleKey

@@ -57,6 +57,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Diary entries show when they were written and edited (ADR-046, `packages/domain/src/diaryTimes.ts`, `apps/web/src/views/NotesView.tsx`).**
 
 ### Fixed
+- **Security (diary):** real accounts no longer keep decrypted diary entries in browser storage, and any already saved there are removed on next load; locking clears entries from memory. Older plain-text diary rows are encrypted once at server start, and diary title, place, AI summary and themes are now encrypted at rest. Tests: `tests/unit/web/fallbackPrivacy.test.ts`, `tests/unit/services/diaryLegacyEncrypt.test.ts`.
 - **Bookshelf frames (ADR-058):** picking Instant Print, Postage Stamp or Clean Minimal now updates the calendar day, the day editor preview and the full-size photo right away, with a "Not saved yet" hint until Save. One shared `views/keepsakes/MemoryFrame.tsx` draws the frame in all three places.
 - **Diary PIN keypad on phones:** the hidden number field that opened Android's own keyboard on top of the keypad is gone; a laptop keyboard and paste still work through page-wide listeners. The keypad, dots and lock now move: keys press down and stagger in, dots pop in, the row shakes and the lock wiggles on a wrong PIN, the lock pops open on success (`components/NotesPinGate.tsx`).
 - **Top 3 showed starred tasks from every day** (5 stars under "Star up to 3"); it now shows the chosen day only.

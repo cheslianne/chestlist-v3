@@ -30,7 +30,7 @@ Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle
 - **Explicit Opt-In Consent:** Menstrual cycle tracking (`cycle_settings.tracking_enabled`) and Huawei Health integration MUST default to OFF and record explicit `consent_accepted_at` before storing data.
 - **Data Minimization:** Only request the minimum Huawei Health Kit scopes needed (`sleep`, optional `resting_hr`/`stress`/`steps`) — never request restricted medical scopes unnecessarily.
 - **Encryption at Rest:**
-  - `diary_entries.body_ciphertext` and optional `cycle_logs.notes_ciphertext`: **AES-256-GCM** encrypted with server-managed `DIARY_ENCRYPTION_KEY` (per-row random 12-byte IV).
+  - `diary_entries.body_ciphertext` (plus diary `title`, `location`, `ai_summary`, `ai_themes`) and optional `cycle_logs.notes_ciphertext`: **AES-256-GCM** encrypted with server-managed `DIARY_ENCRYPTION_KEY` (per-row random 12-byte IV).
   - `health_integrations` Huawei OAuth access/refresh tokens: **AES-256-GCM** encrypted with `HEALTH_TOKEN_ENCRYPTION_KEY` in a service-role-only table.
   - **Huawei Sleep Screenshots (`Tier 1`):** Processed strictly in server memory via Gemini Vision and **discarded immediately** after extracting structured numbers — never saved to disk or Storage.
 - **One-Way Diary Isolation (`ADR-021`):** Moods logged in `Energy & Cycle` may pre-fill a suggestion in `Diary`, while PIN-locked `Diary` moods and text NEVER leak into unlocked views or APIs.
@@ -84,6 +84,8 @@ Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle
 |---|---|---|
 | **P0** | Client-side 32-bit FNV-1a `hashPin` (`src/api.ts:860`) + client-readable `notes_pin_hash` on `profiles` & signup metadata | Move to server-only `notes_security` (Argon2id/scrypt) + `/api/v1/notes/*` (`ADR-006`) |
 | **P0** | Plaintext `diary_entries.content` in DB & `localStorage` fallback | AES-256-GCM encryption + ban `localStorage` sensitive cache in prod (`ADR-006`, `ADR-011`) |
+
+> **2026-12-18 check:** the browser fallback copy (`chestlist_fb_<userId>`) was still saving decrypted diary entries for real accounts, and 4 rows from before encryption still held plain text. Fixed: `apps/web/src/lib/fallbackPrivacy.ts` keeps diary entries out of browser storage for real accounts and removes any already saved; locking clears them from memory; the server encrypts leftover plain-text rows once at startup (`SupabaseNotesStore.encryptLegacyDiaryRows`), and diary title, place, AI summary and AI themes are now encrypted too.
 | **P0** | Unauthenticated, un-rate-limited `/api/categorize-expense` & `/api/analyze-note` (`server.ts`) | Add `authJwt`, `helmet`, `cors`, Zod, `express-rate-limit`, DB daily cap |
 | **P1** | Prohibited `accounts.account_number` column & missing RLS migrations for `categories`/`subcategories`/`learned_category_rules` | Migration `0002`: drop `account_number`, add missing tables + strict RLS (`ADR-007`) |
 

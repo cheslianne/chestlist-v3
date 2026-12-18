@@ -6,6 +6,7 @@
 
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { fallbackHadPrivate, stripPrivateForFallback } from './lib/fallbackPrivacy';
 import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
 import { isDevDemoModeEnabled } from './lib/demoMode';
 import {
@@ -1366,25 +1367,19 @@ function readFallbackData(userId: string): Partial<AppState> {
   try {
     const raw = localStorage.getItem(fallbackStorageKey(userId));
     if (raw) {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw) as Partial<AppState>;
+      // Older versions saved decrypted diary text here; remove it for real accounts.
+      if (isSupabaseConfigured && fallbackHadPrivate(parsed)) {
+        const cleaned = stripPrivateForFallback(parsed, true);
+        localStorage.setItem(fallbackStorageKey(userId), JSON.stringify(cleaned));
+        return cleaned;
+      }
+      return parsed;
     }
   } catch {
     // ignore
   }
   return {};
-}
-
-function stripDiaryAiFields(entries: DiaryEntry[]): DiaryEntry[] {
-  return entries.map(
-    ({
-      detectedLanguage: _detectedLanguage,
-      aiSummary: _aiSummary,
-      aiEnergy: _aiEnergy,
-      aiThemes: _aiThemes,
-      analyzedHash: _analyzedHash,
-      ...rest
-    }) => rest
-  );
 }
 
 function assertSessionCurrent(expectedUserId: string): void {
@@ -1398,12 +1393,8 @@ function writeFallbackData(userId: string) {
     return;
   }
   try {
-    const cleanDiaryEntries = stripDiaryAiFields(state.diaryEntries || []);
-    const serializedState: AppState = {
-      ...state,
-      diaryEntries: cleanDiaryEntries,
-      notes: cleanDiaryEntries,
-    };
+    // Real accounts never keep diary text in the browser (SECURITY.md P0, ADR-006).
+    const serializedState = stripPrivateForFallback(state, isSupabaseConfigured);
     localStorage.setItem(fallbackStorageKey(userId), JSON.stringify(serializedState));
   } catch {
     // ignore
@@ -6396,6 +6387,9 @@ export async function getNotesPinState(): Promise<NotesPinState> {
 
 export async function lockNotesSession(): Promise<void> {
   if (isSupabaseConfigured) {
+    // Drop decrypted entries from memory as soon as the Diary locks.
+    state.diaryEntries = [];
+    state.notes = [];
     try {
       await lockServerNotes();
     } catch {

@@ -170,6 +170,61 @@ export class SupabaseNotesStore implements NotesSecurityStore {
       .is('revoked_at', null);
   }
 
+  /** Encrypts a short diary-derived text field (title, place, AI summary/themes). */
+  private seal(value: string | null | undefined): string | null {
+    if (value == null || value === '') return null;
+    return encryptText(value, this.encryptionKey);
+  }
+
+  /** Reads a field that may be encrypted, or plain text from before encryption covered it. */
+  private open(value: unknown): string {
+    if (typeof value !== 'string' || value === '') return '';
+    return isEncryptedPayload(value) ? decryptText(value, this.encryptionKey) : value;
+  }
+
+  /**
+   * One-time catch-up (SECURITY.md P0): encrypts diary rows still holding plain text from
+   * before encryption existed (body, title, place, AI summary/themes). Idempotent; returns
+   * how many rows changed. Never logs any text.
+   */
+  async encryptLegacyDiaryRows(): Promise<number> {
+    const { data, error } = await this.admin
+      .from('diary_entries')
+      .select('id, user_id, content, body_ciphertext, title, location, ai_summary, ai_themes');
+    if (error) throw error;
+    let changed = 0;
+    for (const row of data ?? []) {
+      const patch: Record<string, unknown> = {};
+      const legacyBody = typeof row.content === 'string' && row.content.length > 0;
+      if (legacyBody) {
+        if (!(row.body_ciphertext && isEncryptedPayload(row.body_ciphertext))) {
+          patch.body_ciphertext = encryptText(row.content, this.encryptionKey);
+        }
+        patch.content = '';
+      }
+      for (const col of ['title', 'location', 'ai_summary'] as const) {
+        const v = row[col];
+        if (typeof v === 'string' && v !== '' && !isEncryptedPayload(v)) {
+          patch[col] = encryptText(v, this.encryptionKey);
+        }
+      }
+      if (Array.isArray(row.ai_themes) && row.ai_themes.some((t: unknown) => typeof t === 'string' && t !== '' && !isEncryptedPayload(t))) {
+        patch.ai_themes = (row.ai_themes as unknown[]).map((t) =>
+          typeof t === 'string' && t !== '' && !isEncryptedPayload(t) ? encryptText(t, this.encryptionKey) : t
+        );
+      }
+      if (Object.keys(patch).length === 0) continue;
+      const { error: upErr } = await this.admin
+        .from('diary_entries')
+        .update(patch)
+        .eq('id', row.id)
+        .eq('user_id', row.user_id);
+      if (upErr) throw upErr;
+      changed += 1;
+    }
+    return changed;
+  }
+
   async listDiaryEntries(userId: string): Promise<StoredDiaryEntry[]> {
     const { data, error } = await this.admin
       .from('diary_entries')
@@ -192,7 +247,7 @@ export class SupabaseNotesStore implements NotesSecurityStore {
       return {
         id: row.id,
         userId: row.user_id,
-        title: row.title || undefined,
+        title: this.open(row.title) || undefined,
         date: row.date,
         formattedDate: row.formatted_date || undefined,
         content: plaintext,
@@ -200,11 +255,13 @@ export class SupabaseNotesStore implements NotesSecurityStore {
         mood: row.mood || 'Calm',
         moodSource: row.mood_source || 'auto',
         detectedLanguage: row.detected_language || undefined,
-        aiSummary: row.ai_summary || undefined,
+        aiSummary: this.open(row.ai_summary) || undefined,
         aiEnergy: row.ai_energy || undefined,
-        aiThemes: Array.isArray(row.ai_themes) ? row.ai_themes : undefined,
+        aiThemes: Array.isArray(row.ai_themes)
+          ? (row.ai_themes as unknown[]).map((t) => this.open(t)).filter(Boolean)
+          : undefined,
         analyzedHash: row.analyzed_hash || undefined,
-        location: row.location || undefined,
+        location: this.open(row.location) || undefined,
         stickers: Array.isArray(row.stickers) ? row.stickers : [],
         attachedSong: row.attached_song || undefined,
         createdAt: Number(row.created_at || Date.now()),
@@ -219,7 +276,7 @@ export class SupabaseNotesStore implements NotesSecurityStore {
       {
         id: entry.id,
         user_id: userId,
-        title: entry.title ?? null,
+        title: this.seal(entry.title),
         date: entry.date,
         formatted_date: entry.formattedDate ?? null,
         // Never write plaintext diary prose to the DB once encryption is enabled
@@ -229,11 +286,11 @@ export class SupabaseNotesStore implements NotesSecurityStore {
         mood: entry.mood,
         mood_source: entry.moodSource,
         detected_language: entry.detectedLanguage ?? null,
-        ai_summary: entry.aiSummary ?? null,
+        ai_summary: this.seal(entry.aiSummary),
         ai_energy: entry.aiEnergy ?? null,
-        ai_themes: entry.aiThemes ?? null,
+        ai_themes: entry.aiThemes ? entry.aiThemes.map((t) => this.seal(t) ?? '') : null,
         analyzed_hash: entry.analyzedHash ?? null,
-        location: entry.location ?? null,
+        location: this.seal(entry.location),
         stickers: entry.stickers || [],
         attached_song: entry.attachedSong ?? null,
         created_at: entry.createdAt,
