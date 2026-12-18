@@ -164,7 +164,7 @@ export const BudgetHero: React.FC<BudgetHeroProps> = ({
       <section aria-labelledby="receipt-heading" className="relative">
         <div
           aria-hidden="true"
-          className="relative z-10 mx-auto h-5 w-[92%] rounded-full bg-[var(--c-tertiary)]"
+          className="relative z-10 mx-auto h-5 w-[92%] rounded-full bg-[var(--sk-slot)]"
           style={{ boxShadow: 'var(--sk-btn-shadow)' }}
         >
           <span className="absolute inset-x-6 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--c-canvas)]/30" />

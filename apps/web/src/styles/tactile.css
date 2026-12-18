@@ -53,6 +53,7 @@
   --sk-grain-opacity: 0.035;
   --sk-light: #fff;
   --sk-clay-base: var(--c-card-pure);
+  --sk-slot: var(--c-tertiary);
   /* Real-object colours that stay the same in every theme: coins and bamboo */
   --coin-gold: #d9b45a;
   --coin-gold-hi: #f0d58f;
@@ -81,6 +82,7 @@
   --sk-grain-opacity: 0.05;
   --sk-light: color-mix(in srgb, #fff 55%, var(--c-card-pure));
   --sk-clay-base: color-mix(in srgb, #fff 28%, var(--c-card-pure));
+  --sk-slot: color-mix(in srgb, #000 55%, var(--c-canvas));
 }
 
 @layer components {
