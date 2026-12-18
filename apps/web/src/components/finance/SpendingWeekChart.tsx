@@ -137,6 +137,7 @@ export const SpendingWeekChart: React.FC<{
         }
         legend={legend}
         height={180}
+        depth3d
       />
       {dailyTarget > 0 && (
         <p className="mt-3 flex items-center gap-2 text-[12px] font-semibold text-[var(--c-muted)]">

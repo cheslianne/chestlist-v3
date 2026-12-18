@@ -3,7 +3,9 @@ import { motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Plus, Wallet } from 'lucide-react';
 import type { AccountWallet, SavingsGoal } from '@chestlist/domain/types';
 import { formatPHP } from '@chestlist/domain/money';
-import { Icon3D, StitchButton, TactileShelf } from '../components/ui';
+import { AnimatedLineChart, Icon3D, StitchButton, TactileShelf } from '../components/ui';
+import { savingsGrowth } from '@chestlist/domain/savings';
+import { getManilaDateString } from '@chestlist/domain/dates';
 import { AlkansyaJar } from '../components/finance/AlkansyaJar';
 import { useCountUp } from '../hooks/useCountUp';
 import { springSoft, stagger } from '../lib/motion';
@@ -39,6 +41,16 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
   onOpenWallet,
 }) => {
   const total = useCountUp(totalSavedCentavos);
+  const growth = React.useMemo(() => savingsGrowth(goals, getManilaDateString(), 12), [goals]);
+  const shortDate = (d: string) =>
+    new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const lastWeekAdded =
+    growth.length > 1
+      ? growth[growth.length - 1].savedCentavos - growth[growth.length - 2].savedCentavos
+      : 0;
+  const ahead = growth.length
+    ? growth[growth.length - 1].savedCentavos - growth[growth.length - 1].paceCentavos
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -68,6 +80,64 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
           </StitchButton>
         </div>
       </header>
+
+      {goals.length > 0 && (
+        <motion.section
+          aria-labelledby="savings-growth-heading"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={springSoft}
+          className="sk-card grid gap-5 rounded-[24px] border bg-[var(--c-card)] p-5 lg:grid-cols-[minmax(0,1fr)_220px]"
+        >
+          <div className="min-w-0">
+            <h2
+              id="savings-growth-heading"
+              className="text-[15px] font-extrabold text-[var(--c-tertiary)]"
+            >
+              Savings growth
+            </h2>
+            <AnimatedLineChart
+              label="Total saved across goals, last 12 weeks"
+              points={growth.map((g) => ({ label: shortDate(g.date), value: g.savedCentavos }))}
+              pace={growth.map((g) => ({ label: shortDate(g.date), value: g.paceCentavos }))}
+              format={(v) => formatPHP(v)}
+              height={200}
+            />
+            <p className="mt-1 flex items-center gap-4 text-[12px] font-semibold text-[var(--c-muted)]">
+              <span className="flex items-center gap-1.5">
+                <span className="h-1 w-5 rounded-full bg-[var(--c-secondary)]" aria-hidden="true" />{' '}
+                Saved
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span
+                  className="w-5 border-t-2 border-dashed border-[var(--c-muted)]"
+                  aria-hidden="true"
+                />{' '}
+                Even pace to your deadlines
+              </span>
+            </p>
+          </div>
+          <div className="grid content-start gap-3">
+            <div className="rounded-[16px] sk-well px-4 py-3">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                Added in the last 7 days
+              </p>
+              <p className="text-[20px] font-extrabold text-[var(--c-secondary-ink)] tabular">
+                {lastWeekAdded >= 0 ? '+' : '−'}
+                {formatPHP(Math.abs(lastWeekAdded))}
+              </p>
+            </div>
+            <div className="rounded-[16px] sk-well px-4 py-3">
+              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                {ahead >= 0 ? 'Ahead of pace' : 'Behind pace'}
+              </p>
+              <p className="text-[20px] font-extrabold text-[var(--c-tertiary)] tabular">
+                {formatPHP(Math.abs(ahead))}
+              </p>
+            </div>
+          </div>
+        </motion.section>
+      )}
 
       {goals.length === 0 ? (
         <section className="sk-card flex flex-col items-center gap-3 rounded-[24px] border bg-[var(--c-card)] p-10 text-center">
