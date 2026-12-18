@@ -324,12 +324,11 @@ export function createAiDailyQuota(
   return async (c, next) => {
     const auth = c.get('auth') as { userId?: string } | undefined;
     if (!auth?.userId) return next();
-    let allowed = true;
-    try {
-      allowed = (await usage.consume(auth.userId, 'ai', today(), limit)).allowed;
-    } catch {
-      allowed = true;
-    }
+    // An unreachable counter store allows the request (see the note above).
+    const allowed = await usage
+      .consume(auth.userId, 'ai', today(), limit)
+      .then((r) => r.allowed)
+      .catch(() => true);
     if (!allowed) {
       return c.json(
         {
