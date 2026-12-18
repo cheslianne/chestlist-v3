@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Lock, Unlock, AlertCircle, ArrowLeft, ShieldAlert, RefreshCw, Keyboard } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Lock, Unlock, AlertCircle, ArrowLeft, ShieldAlert, RefreshCw, Delete } from 'lucide-react';
+import { springPop, springSoft, stagger } from '../lib/motion';
+import { cn } from '../lib/cn';
 import { NotesPinState } from '@chestlist/domain/types';
 import * as api from '../api';
 import { ForgotPinModal } from './ForgotPinModal';
@@ -42,7 +45,6 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
   // Refs to keep keyboard listener stable and prevent dropped rapid keystrokes
-  const pinInputRef = useRef<HTMLInputElement | null>(null);
   const digitsRef = useRef<string[]>(digits);
   const isLockedRef = useRef<boolean>(false);
   const isUnlockedSuccessRef = useRef<boolean>(false);
@@ -60,11 +62,6 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
     isUnlockedSuccessRef.current = isUnlockedSuccess;
     isForgotModalOpenRef.current = isForgotModalOpen;
   }, [digits, isLocked, isUnlockedSuccess, isForgotModalOpen]);
-
-  const focusPinInput = useCallback(() => {
-    if (isForgotModalOpenRef.current || isLockedRef.current || isUnlockedSuccessRef.current) return;
-    pinInputRef.current?.focus({ preventScroll: true });
-  }, []);
 
   // Load initial pin state
   const refreshPinState = useCallback(async () => {
@@ -121,13 +118,6 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
       active = false;
     };
   }, []);
-
-  // Auto-focus hidden numeric input on mount & when returning from modal so physical keyboard works immediately
-  useEffect(() => {
-    if (!isForgotModalOpen && !isLocked && !isUnlockedSuccess) {
-      focusPinInput();
-    }
-  }, [isForgotModalOpen, isLocked, isUnlockedSuccess, focusPinInput]);
 
   // Lockout live countdown timer
   useEffect(() => {
@@ -189,7 +179,6 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
               setDigits([]);
               setSetupStep('create');
               setFirstPin('');
-              focusPinInput();
             }, 600);
           }
           return;
@@ -219,7 +208,6 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
               setIsShaking(false);
               digitsRef.current = [];
               setDigits([]);
-              focusPinInput();
             }, 500);
           }
         } catch (err) {
@@ -235,7 +223,7 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
         isVerifyingRef.current = false;
       }
     },
-    [isFirstTime, setupStep, firstPin, onUnlock, focusPinInput]
+    [isFirstTime, setupStep, firstPin, onUnlock]
   );
 
   useEffect(() => {
@@ -287,7 +275,6 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
       const target = e.target as HTMLElement | null;
       if (
         target &&
-        target !== pinInputRef.current &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
@@ -319,26 +306,27 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [pushDigit, popDigit, clearDigits]);
 
-  // Fallback handler for mobile virtual keyboards, IME input, and paste on the hidden numeric input
-  const handleHiddenInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawDigits = e.target.value.replace(/\D/g, '');
-    if (!rawDigits) return;
-    for (const ch of rawDigits.slice(0, 4)) {
-      pushDigit(ch);
-    }
-  };
+  // Paste a PIN anywhere on the page (no hidden input, so phones never open their own keyboard)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (isForgotModalOpenRef.current) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const pasted = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, '');
+      if (!pasted) return;
+      e.preventDefault();
+      for (const ch of pasted.slice(0, 4)) pushDigit(ch);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [pushDigit]);
 
-  const handleHiddenInputPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
-    if (!pasted) return;
-    e.preventDefault();
-    for (const ch of pasted.slice(0, 4)) {
-      pushDigit(ch);
-    }
-  };
+  const reduce = useReducedMotion();
+  const [hasFinePointer] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches === true
+  );
 
   // Title & subtitle copy
-  const headerTitle = 'Private space';
   let headerSubtitle = 'Enter your PIN to open your diary.';
 
   if (isFirstTime) {
@@ -349,192 +337,205 @@ export const NotesPinGate: React.FC<NotesPinGateProps> = ({
     }
   }
 
-  return (
-    <div className="flex flex-col items-center justify-center min-h-[620px] py-10 px-4 animate-in fade-in duration-300">
-      <div className="max-w-sm w-full mx-auto flex flex-col items-center text-center">
-        {/* Soft Circle with Lock / Unlock Icon */}
-        <div
-          className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 shadow-xs mb-4 ${
-            isUnlockedSuccess
-              ? 'bg-emerald-100 text-emerald-600 scale-110'
-              : isLocked
-                ? 'bg-amber-100 text-amber-700'
-                : isShaking
-                  ? 'bg-rose-100 text-[var(--c-alert)]'
-                  : 'bg-[var(--color-container)] text-[var(--c-primary-ink)]'
-          }`}
-        >
-          {isUnlockedSuccess ? (
-            <Unlock className="w-7 h-7 animate-in zoom-in-75 duration-200" />
-          ) : isLocked ? (
-            <ShieldAlert className="w-7 h-7" />
-          ) : (
-            <Lock className="w-7 h-7" />
-          )}
-        </div>
+  const tone = isUnlockedSuccess ? 'success' : isLocked ? 'locked' : isShaking ? 'wrong' : 'idle';
+  const keyDisabled = isLocked || isUnlockedSuccess;
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
-        {/* Headings */}
-        <span className="text-xs font-bold tracking-wider uppercase text-[var(--c-primary-ink)] mb-1">
-          {headerTitle}
-        </span>
-        <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--color-text)] tracking-tight">
+  return (
+    <div className="flex flex-col items-center justify-center sm:min-h-[620px] py-4 sm:py-10 px-4">
+      <motion.div
+        initial={reduce ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={springSoft}
+        className="max-w-sm w-full mx-auto flex flex-col items-center text-center"
+      >
+        {/* Lock: wiggles on a wrong PIN, pops open on success */}
+        <motion.div
+          animate={
+            tone === 'wrong'
+              ? { rotate: [0, -14, 12, -8, 6, 0] }
+              : tone === 'success'
+                ? { scale: [1, 1.18, 1.08], rotate: 0 }
+                : { scale: 1, rotate: 0 }
+          }
+          transition={tone === 'wrong' ? { duration: 0.5 } : springPop}
+          className={cn(
+            'w-16 h-16 rounded-full flex items-center justify-center mb-4 sk-raised',
+            tone === 'success' && 'text-[var(--c-secondary-ink)]',
+            tone === 'locked' && 'text-[var(--c-muted)]',
+            tone === 'wrong' && 'text-[var(--c-alert)]',
+            tone === 'idle' && 'text-[var(--c-primary-ink)]'
+          )}
+          style={{
+            backgroundColor:
+              tone === 'success'
+                ? 'var(--c-secondary-soft)'
+                : tone === 'wrong'
+                  ? 'var(--c-alert-soft)'
+                  : 'var(--c-card-pure)',
+          }}
+          aria-hidden="true"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={tone === 'success' ? 'open' : tone === 'locked' ? 'shield' : 'lock'}
+              initial={{ scale: 0.4, opacity: 0, y: 4 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.4, opacity: 0, y: -4 }}
+              transition={springPop}
+            >
+              {tone === 'success' ? (
+                <Unlock className="w-7 h-7" />
+              ) : tone === 'locked' ? (
+                <ShieldAlert className="w-7 h-7" />
+              ) : (
+                <Lock className="w-7 h-7" />
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </motion.div>
+
+        <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
           {headerSubtitle}
         </h2>
-        <p id="diary-pin-hint" className="text-xs text-[var(--color-muted)] mt-1 max-w-[280px]">
+        <p id="diary-pin-hint" className="text-[13px] font-semibold text-[var(--c-muted)] mt-1 max-w-[280px]">
           {isLocked
-            ? 'Keypad disabled until countdown finishes.'
-            : isFirstTime
-              ? 'Type a 4-digit PIN on your keyboard or tap the keypad below.'
-              : 'Type your 4-digit PIN on your keyboard or tap the keypad below.'}
+            ? 'The keypad opens again when the countdown ends.'
+            : hasFinePointer
+              ? 'Tap the keypad or type it on your keyboard.'
+              : 'Tap your 4 digits below.'}
         </p>
 
-        {/* Visually-hidden single numeric input for seamless keyboard focus, paste, & mobile numeric keypad */}
-        <input
-          ref={pinInputRef}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxLength={4}
-          autoComplete="off"
-          value=""
-          disabled={isLocked || isUnlockedSuccess}
-          onChange={handleHiddenInputChange}
-          onPaste={handleHiddenInputPaste}
-          aria-label="Enter 4-digit Diary PIN"
-          aria-describedby="diary-pin-hint"
-          className="sr-only"
-        />
-
-        {/* 4 PIN Fill Circles (clickable to focus numeric keyboard) */}
-        <div
-          onClick={focusPinInput}
-          className={`flex items-center justify-center gap-4 my-6 cursor-text ${
-            isShaking ? 'animate-pin-shake' : ''
-          }`}
+        {/* 4 PIN dots: each one pops in, the row shakes on a wrong PIN */}
+        <motion.div
+          role="status"
+          aria-live="polite"
+          aria-label={`${digits.length} of 4 digits entered`}
+          animate={tone === 'wrong' && !reduce ? { x: [0, -10, 10, -7, 7, -3, 0] } : { x: 0 }}
+          transition={{ duration: 0.45 }}
+          className="flex items-center justify-center gap-4 my-5 sm:my-6"
         >
           {[0, 1, 2, 3].map((index) => {
             const isFilled = index < digits.length;
-            const isNextSlot = !isLocked && !isUnlockedSuccess && index === digits.length;
+            const isNext = !keyDisabled && index === digits.length;
             return (
-              <div
+              <span
                 key={index}
-                className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${
-                  isShaking
-                    ? 'border-[#A84255] bg-[#A84255]'
-                    : isUnlockedSuccess
-                      ? 'border-emerald-500 bg-emerald-500 scale-110'
-                      : isFilled
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] scale-110 shadow-xs'
-                        : isNextSlot
-                          ? 'border-[var(--color-primary)]/70 bg-white ring-4 ring-[var(--color-primary)]/15'
-                          : 'border-[var(--color-border)] bg-white'
-                }`}
-              />
+                className={cn(
+                  'relative w-4 h-4 rounded-full sk-well transition-shadow',
+                  isNext && 'ring-2 ring-offset-2 ring-offset-[var(--c-canvas)] ring-[var(--c-primary-btn)]/60'
+                )}
+              >
+                <AnimatePresence>
+                  {(isFilled || tone === 'success') && (
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: tone === 'success' ? [1, 1.35, 1] : 1 }}
+                      exit={{ scale: 0 }}
+                      transition={tone === 'success' ? { duration: 0.35, delay: index * 0.05 } : springPop}
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        backgroundColor:
+                          tone === 'wrong'
+                            ? 'var(--c-alert)'
+                            : tone === 'success'
+                              ? 'var(--c-secondary)'
+                              : 'var(--c-primary-btn)',
+                      }}
+                    />
+                  )}
+                </AnimatePresence>
+              </span>
             );
           })}
-        </div>
+        </motion.div>
 
-        {/* Subtle keyboard-ready pill */}
-        {!isLocked && !isUnlockedSuccess && (
-          <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--color-muted)] mb-5">
-            <Keyboard className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
-            <span>Keyboard ready · 0–9, Backspace, or click below</span>
-          </div>
-        )}
-
-        {/* Error / Lockout Message banner (never rely on color alone) */}
-        {errorMessage && (
-          <div
-            className={`w-full mb-4 p-3 rounded-[12px] text-xs flex items-center justify-between gap-2 font-medium ${
-              isLocked
-                ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                : 'bg-rose-50 text-[var(--c-alert)] border border-rose-200'
-            }`}
-            role="alert"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>
-                {isLocked
-                  ? `Locked out: wait ${remainingLockoutSec}s before retrying.`
-                  : errorMessage}
-              </span>
-            </div>
-            {!isLocked && retryAction && (
-              <button
-                type="button"
-                onClick={retryAction}
-                className="px-2.5 py-1 rounded-[8px] bg-white border border-rose-200 text-[var(--c-alert)] font-semibold hover:bg-rose-100/60 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Retry</span>
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Numeric Keypad (3x4) with large touch targets >= 44px */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full max-w-[280px]">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-            <button
-              key={num}
-              type="button"
-              disabled={isLocked || isUnlockedSuccess}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pushDigit(num.toString())}
-              className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
+        <AnimatePresence>
+          {errorMessage && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: 'auto' }}
+              exit={{ opacity: 0, y: -6, height: 0 }}
+              transition={springSoft}
+              className="w-full mb-4 overflow-hidden"
+              role="alert"
             >
-              {num}
-            </button>
-          ))}
+              <div
+                className="p-3 rounded-[12px] text-[13px] flex items-center justify-between gap-2 font-semibold sk-well"
+                style={{ color: isLocked ? 'var(--c-tertiary)' : 'var(--c-alert)' }}
+              >
+                <div className="flex items-center gap-2 min-w-0 text-left">
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isLocked ? `Locked for now. Try again in ${remainingLockoutSec}s.` : errorMessage}
+                  </span>
+                </div>
+                {!isLocked && retryAction && (
+                  <button
+                    type="button"
+                    onClick={retryAction}
+                    className="px-2.5 py-1 rounded-[8px] sk-raised font-bold cursor-pointer shrink-0 inline-flex items-center gap-1"
+                  >
+                    <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                    <span>Retry</span>
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-          {/* Row 4: Empty space, 0, Delete */}
-          <div className="flex items-center justify-center" />
-
-          <button
-            type="button"
-            disabled={isLocked || isUnlockedSuccess}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => pushDigit('0')}
-            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-text)] font-semibold text-xl sm:text-2xl hover:bg-[var(--color-container)]/40 active:scale-95 transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center"
-          >
-            0
-          </button>
-
-          <button
-            type="button"
-            disabled={isLocked || digits.length === 0}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={popDigit}
-            aria-label="Delete digit"
-            className="h-14 sm:h-16 rounded-[16px] bg-white border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-container)]/30 active:scale-95 transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center text-xs font-semibold"
-          >
-            Delete
-          </button>
+        {/* Keypad: raised keys that press down, staggered in */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4 w-full max-w-[280px]" role="group" aria-label="PIN keypad">
+          {keys.map((k, i) =>
+            k === '' ? (
+              <span key="blank" aria-hidden="true" />
+            ) : (
+              <motion.button
+                key={k}
+                type="button"
+                initial={reduce ? false : { opacity: 0, y: 10, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ ...springPop, delay: stagger(i, 0.03, 0.05) }}
+                whileTap={keyDisabled || (k === 'del' && digits.length === 0) ? undefined : { scale: 0.9, y: 2 }}
+                disabled={k === 'del' ? isLocked || digits.length === 0 : keyDisabled}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => (k === 'del' ? popDigit() : pushDigit(k))}
+                aria-label={k === 'del' ? 'Delete last digit' : undefined}
+                className={cn(
+                  'h-14 sm:h-16 rounded-[18px] sk-raised flex items-center justify-center cursor-pointer',
+                  'text-[var(--c-tertiary)] font-extrabold text-2xl tabular',
+                  'outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
+                  'disabled:opacity-40 disabled:cursor-not-allowed',
+                  k === 'del' && 'text-[var(--c-muted)]'
+                )}
+              >
+                {k === 'del' ? <Delete className="w-6 h-6" aria-hidden="true" /> : k}
+              </motion.button>
+            )
+          )}
         </div>
 
-        {/* Bottom Actions: Back to dashboard & Forgot PIN */}
-        <div className="mt-8 flex flex-col items-center gap-3 w-full">
+        <div className="mt-6 sm:mt-8 flex flex-col items-center gap-3 w-full">
           {!isFirstTime && (
             <button
               type="button"
               onClick={() => setIsForgotModalOpen(true)}
-              className="text-xs text-[var(--color-muted)] hover:text-[var(--c-primary-ink)] font-medium transition-colors cursor-pointer underline underline-offset-4"
+              className="text-[13px] font-semibold text-[var(--c-muted)] hover:text-[var(--c-primary-ink)] transition-colors cursor-pointer underline underline-offset-4"
             >
               Forgot PIN?
             </button>
           )}
-
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] hover:text-[var(--color-text)] font-medium py-2 px-3 rounded-full hover:bg-[var(--color-container)]/40 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--c-muted)] hover:text-[var(--c-tertiary)] py-2 px-3 rounded-full transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to dashboard</span>
           </button>
         </div>
-      </div>
+      </motion.div>
 
       {/* Forgot PIN Modal */}
       <ForgotPinModal

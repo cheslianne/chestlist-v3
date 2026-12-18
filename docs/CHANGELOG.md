@@ -55,6 +55,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Diary entries show when they were written and edited (ADR-046, `packages/domain/src/diaryTimes.ts`, `apps/web/src/views/NotesView.tsx`).**
 
 ### Fixed
+- **Diary PIN keypad on phones:** the hidden number field that opened Android's own keyboard on top of the keypad is gone; a laptop keyboard and paste still work through page-wide listeners. The keypad, dots and lock now move: keys press down and stagger in, dots pop in, the row shakes and the lock wiggles on a wrong PIN, the lock pops open on success (`components/NotesPinGate.tsx`).
 - **Top 3 showed starred tasks from every day** (5 stars under "Star up to 3"); it now shows the chosen day only.
 - **Chesty's progress bar was invisible below 100%** (it used a colour variable the themes no longer define).
 
