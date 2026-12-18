@@ -208,8 +208,10 @@ export function createHonoAiRouter(options: {
   config: ServerConfig;
   aiLimiter: MiddlewareHandler;
   authGuard?: MiddlewareHandler;
+  /** Per-account daily AI limit (ADR-059); runs after auth on routes that call the model. */
+  aiQuota?: MiddlewareHandler;
 }) {
-  const { config, aiLimiter, authGuard } = options;
+  const { config, aiLimiter, authGuard, aiQuota } = options;
   const router = new Hono();
 
   let cachedClient: GoogleGenAI | null = null;
@@ -379,7 +381,11 @@ export function createHonoAiRouter(options: {
     return aiLimiter(c, next);
   };
 
-  router.post('/categorize-expense', aiGuard, async (c) => {
+  /** For routes that call the model: auth, then the per-account daily count, then the per-minute limit. */
+  const aiAuth: MiddlewareHandler = authGuard ?? (async (_c, next) => next());
+  const aiQuotaStep: MiddlewareHandler = aiQuota ?? (async (_c, next) => next());
+
+  router.post('/categorize-expense', aiAuth, aiQuotaStep, aiLimiter, async (c) => {
     const startedAt = Date.now();
     const rawBody = await readJsonBodySafe(c);
     const parsedBody = categorizeBodySchema.safeParse(rawBody);
@@ -618,7 +624,7 @@ export function createHonoAiRouter(options: {
     }
   });
 
-  router.post('/analyze-note', aiGuard, async (c) => {
+  router.post('/analyze-note', aiAuth, aiQuotaStep, aiLimiter, async (c) => {
     const startedAt = Date.now();
     const rawBody = await readJsonBodySafe(c);
     const parsedBody = analyzeNoteBodySchema.safeParse(rawBody);
@@ -1072,7 +1078,7 @@ Keys: "mood" (one of ${ALLOWED_MOODS.join(', ')}), "language" (English, Tagalog 
     return merged;
   }
 
-  router.post('/recommend-songs', aiGuard, async (c) => {
+  router.post('/recommend-songs', aiAuth, aiQuotaStep, aiLimiter, async (c) => {
     const rawBody = await readJsonBodySafe(c);
     const parsedBody = recommendSongsSchema.safeParse(rawBody ?? {});
     if (!parsedBody.success) {

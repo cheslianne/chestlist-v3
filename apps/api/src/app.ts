@@ -29,6 +29,7 @@ import {
   type ReminderStore,
 } from './services/reminderStore.ts';
 import { createWebPushSender, type PushSender } from './services/pushSender.ts';
+import type { UsageStore } from './services/usageStore.ts';
 import {
   InMemoryExtrasStore,
   SupabaseExtrasStore,
@@ -79,6 +80,9 @@ export interface CreateAppOptions {
   checkDatabase?: DatabaseReadinessCheck;
   enableRateLimits?: boolean;
   enforceAiAuth?: boolean;
+  /** Per-account daily AI counters (ADR-059). */
+  usageStore?: UsageStore;
+  aiDailyLimit?: number;
   nowFn?: () => number;
 }
 
@@ -198,6 +202,8 @@ export function createApp(options: CreateAppOptions = {}): {
     nowFn: options.nowFn,
     enableRateLimits: options.enableRateLimits,
     enforceAiAuth: options.enforceAiAuth,
+    usageStore: options.usageStore,
+    aiDailyLimit: options.aiDailyLimit,
   });
 
   const app = getRequestListener(honoApp.fetch);

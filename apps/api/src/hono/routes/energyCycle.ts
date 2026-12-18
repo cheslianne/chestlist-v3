@@ -401,6 +401,8 @@ export function createHonoEnergyCycleRouter(options: {
   store: LifeStore;
   verifyToken: TokenVerifier;
   aiLimiter: MiddlewareHandler;
+  /** Per-account daily AI limit (ADR-059); runs after auth on routes that call the model. */
+  aiQuota?: MiddlewareHandler;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   /** Chesty Stars ledger for walking-streak milestones (optional). */
   rewardStore?: WalkStreakRewardStore;
@@ -408,6 +410,7 @@ export function createHonoEnergyCycleRouter(options: {
   checkinStore?: CheckinStore;
 }) {
   const { config, store, verifyToken, aiLimiter, rewardStore, checkinStore } = options;
+  const aiQuota: MiddlewareHandler = options.aiQuota ?? (async (_c, next) => next());
   const auth = createHonoAuthMiddleware(verifyToken);
   const checkinMoods = async (userId: string, from: string, to: string) =>
     checkinStore
@@ -790,7 +793,7 @@ export function createHonoEnergyCycleRouter(options: {
   });
 
   // 5. Huawei Health Sleep Screenshot Import (RAM-only, magic-byte verified, never stored)
-  router.post('/import-huawei-screenshot', auth, aiLimiter, async (c) => {
+  router.post('/import-huawei-screenshot', auth, aiQuota, aiLimiter, async (c) => {
     const rawBody = await readJsonBodySafe(c);
     const parsed = screenshotBodySchema.safeParse(rawBody);
     if (!parsed.success) {
@@ -1080,7 +1083,7 @@ export function createHonoEnergyCycleRouter(options: {
   });
 
   // 6. Gemini Energy Day Coach ("Plan my day") — deterministic math + optional Gemini refinement
-  router.post('/day-plan', auth, aiLimiter, async (c) => {
+  router.post('/day-plan', auth, aiQuota, aiLimiter, async (c) => {
     const rawBody = await readJsonBodySafe(c);
     const parsed = dayPlanBodySchema.safeParse(rawBody ?? {});
     if (!parsed.success) {
@@ -1248,7 +1251,7 @@ export function createHonoEnergyCycleRouter(options: {
   });
 
   // 7. 14–60 Day Personal Pattern Insights (Non-medical)
-  router.post('/patterns', auth, aiLimiter, async (c) => {
+  router.post('/patterns', auth, aiQuota, aiLimiter, async (c) => {
     const rawBody = await readJsonBodySafe(c);
     const parsed = patternsBodySchema.safeParse(rawBody ?? {});
     if (!parsed.success) {

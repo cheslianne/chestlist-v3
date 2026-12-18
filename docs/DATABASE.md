@@ -133,3 +133,7 @@ Server-only tables (RLS on, `anon`/`authenticated` revoked): `reminder_settings`
 - **`vision_board_years.board_photo_key`** *(ADR-051)*: `text`, nullable, must match `<user_id>/vision/<year>-<uuid>.webp`; the photo lives in the private `memories` bucket. `savings_goals.container_skin` also accepts `bamboo` (ADR-052).
 - **`debts.installment_count`** *(ADR-053)*: `smallint`, nullable, 1–120; drives exact installment cups.
 - **`routines`, `routine_items`, `routine_item_checks`** *(ADR-056)*: owner-only RLS on all three; items cascade with their routine, ticks cascade with their item; one tick row per item per day (`primary key (item_id, check_date)`).
+
+### `usage_counters` (ADR-059, migration `20261218000500_usage_counters.sql`)
+Server-only daily counters per account. Columns: `user_id` (→ `auth.users`, cascade), `day` (Manila date), `kind` (`'ai'`), `count`, `updated_at`; primary key (`user_id`, `day`, `kind`). RLS on with no client policies; `anon`/`authenticated` have no grants. `consume_usage(p_user_id, p_day, p_kind, p_limit)` adds one use if under the limit and returns the new count, or `-1` at the limit; execute is granted to `service_role` only.
+

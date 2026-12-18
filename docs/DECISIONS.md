@@ -484,3 +484,8 @@ This log is the permanent record of every product and technical decision. Do not
   5. **Achievements:** a trophy shelf per year, one 3D object per kind (certificate, course, milestone, award, other) standing on the wood with a paper tag hanging below; tapping one scrolls to and highlights its card.
 - **Tokens:** `.sk-spine`, `.sk-spine-plate`, `.sk-lined`, `.sk-washi`, `.sk-vinyl`, `.sk-sleeve`, `.sk-polaroid`, `.sk-photo-well`, `.sk-stamp`, `--sk-vinyl*`, `--sk-metal*`, `--sk-sleeve`. No database or API change.
 
+### ADR-059 — Per-account daily AI limit
+- **Status:** Accepted (2026-12-18)
+- **Context:** Sign-ups stay open for now, so any account could use up the shared free Gemini quota. Usage must be counted per signed-in account, not per device or network. Ches is the only user, so photos get no account-wide cap.
+- **Decision:** Table `usage_counters` (account, Manila day, kind) in migration `20261218000500_usage_counters.sql`, RLS on with no client policies; function `consume_usage` counts and checks in one atomic step and only the service role may run it. Every route that calls the model (`/api/categorize-expense`, `/api/analyze-note`, `/api/recommend-songs`, Energy & Cycle `import-huawei-screenshot`, `day-plan`, `patterns`) runs auth → daily count (`createAiDailyQuota`, 100 a day per account) → the per-minute limiter. Song search, trending, previews and lyrics do not count. At the limit: 429 `AI_DAILY_LIMIT`, "You've used today's AI helps. They come back at midnight." If the counter store is unreachable the request is allowed so a database hiccup never blocks her; the per-minute limit still applies. Photos keep the 5-per-day limit and no account-wide cap.
+

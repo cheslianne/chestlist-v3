@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Per-account daily AI limit (ADR-059):** 100 AI helps a day per signed-in account, counted on the server in `usage_counters` (migration `20261218000500_usage_counters.sql`); song search and previews do not count. Tests in `tests/integration/ai-daily-quota.test.ts`.
+
 - **Keepsakes redesign (ADR-058):** paper diary page with ruled lines and handwriting, cloth month spines on a shelf, vinyl record player, Bookshelf spines with a 3D page-turning Flip Book, Polaroid and perforated stamp frames, Achievements trophy shelf. Tests in `tests/unit/components/keepsakesUi.test.tsx`.
 
 - **Energy & Cycle redesign (ADR-057):** energy battery, sleep dial, "Your stats" 3D chart, step gauge with week flames, cycle month calendar with ‹ › and "Period started this day", mood faces calendar, 30-day sleep line; phase colors as `--phase-*` tokens; dashboard adds `moodsByDate`. Tests in `tests/unit/components/energyCycleUi.test.tsx`.

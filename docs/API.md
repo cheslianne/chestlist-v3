@@ -171,3 +171,4 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 - `POST /api/v1/planner/routines/:id/items` `{ title }` · `PATCH|DELETE /api/v1/planner/routine-items/:id`.
 - `PUT /api/v1/planner/routine-items/:id/check` `{ date, done }`.
 
+**Daily AI limit (ADR-059):** routes that call the model return `429` with `error.code = "AI_DAILY_LIMIT"` once the signed-in account has used 100 AI helps that Manila day.

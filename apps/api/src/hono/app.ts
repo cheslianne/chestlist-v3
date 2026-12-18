@@ -19,7 +19,9 @@ import {
   createHonoAuthMiddleware,
   createNormalizeEmptyJsonMiddleware,
 } from './middleware.ts';
-import { createHonoRateLimiters } from './rateLimit.ts';
+import { AI_DAILY_LIMIT_PER_ACCOUNT, createAiDailyQuota, createHonoRateLimiters } from './rateLimit.ts';
+import { InMemoryUsageStore, SupabaseUsageStore, type UsageStore } from '../services/usageStore.ts';
+import { getManilaDateString } from '@chestlist/domain/dates';
 import { createHonoAiRouter } from './routes/ai.ts';
 import { createHonoBookshelfRouter } from './routes/bookshelf.ts';
 import { createHonoCheckinsRouter } from './routes/checkins.ts';
@@ -78,6 +80,10 @@ export interface CreateHonoAppOptions {
   nowFn?: () => number;
   enableRateLimits?: boolean;
   enforceAiAuth?: boolean;
+  /** Per-account daily AI counters (ADR-059); defaults to Supabase when configured. */
+  usageStore?: UsageStore;
+  /** Override the daily AI limit per account (tests). */
+  aiDailyLimit?: number;
 }
 
 function createDefaultDatabaseCheck(config: ServerConfig): DatabaseReadinessCheck {
@@ -158,6 +164,17 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     options.enforceAiAuth ??
     (config.isProd || (!devDemoEnabled && Boolean(config.supabaseUrl && config.supabaseAnonKey)));
 
+  const usageStore: UsageStore =
+    options.usageStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabaseUsageStore(config)
+      : new InMemoryUsageStore());
+  const aiQuota = createAiDailyQuota(
+    usageStore,
+    options.aiDailyLimit ?? AI_DAILY_LIMIT_PER_ACCOUNT,
+    () => getManilaDateString()
+  );
+
   const spotifyAuthRouter = createHonoSpotifyAuthRouter(config);
   const financesRouter = createHonoFinancesRouter({ store: financeStore, verifyToken });
   const companionRouter = createHonoCompanionRouter({ store: phaseFStore, verifyToken });
@@ -194,6 +211,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     store: lifeStore,
     verifyToken,
     aiLimiter,
+    aiQuota,
     huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
     rewardStore: phaseFStore,
     checkinStore,
@@ -217,6 +235,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     config,
     aiLimiter,
     authGuard: shouldProtectAi ? createHonoAuthMiddleware(verifyToken) : undefined,
+    aiQuota,
   });
 
   const app = new Hono({ strict: false })

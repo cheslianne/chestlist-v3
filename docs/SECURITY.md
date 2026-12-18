@@ -49,7 +49,7 @@ Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle
 ## 5. API, Web & File Upload Security
 
 - **Validation & Headers:** Zod validation on 100% of inputs; `helmet` with strict CSP (allowing Google Fonts, Supabase URL, Deezer preview `media-src`, and `open.spotify.com` `frame-src` only); explicit `ALLOWED_ORIGINS` CORS allowlist; HSTS; `X-Frame-Options: DENY`.
-- **Rate Limits:** General API `120 req/min`; AI endpoints `15–30 req/min` + daily per-user cap (`50`); Diary PIN unlock `10 req/min` + 5-attempt DB lockout; Vision screenshot upload `10 req/min`; Exports `5 req/hr`.
+- **Rate Limits:** General API `120 req/min`; AI endpoints `20 req/min` per IP + daily per-account cap (`100` AI helps, counted by signed-in user id; ADR-059); Diary PIN unlock `10 req/min` + 5-attempt DB lockout; Vision screenshot upload `10 req/min`; Exports `5 req/hr`.
 - **File Uploads & Media Protection:**
   - **Bookshelf & Vision Board Photos (`R-47`):** Allowed formats `image/webp` (compressed client-side from JPEG/PNG/HEIC), max `500 KB` stored (`<= 3 MB` raw pre-compression), max **5 photos/day** on Bookshelf. **EXIF GPS/camera metadata MUST be stripped** prior to upload. Served via private Supabase Storage signed URLs (`1h` expiry) — never public URLs.
   - **Huawei Sleep Screenshots:** Allowed MIME `image/jpeg`, `image/png`, `image/webp`, magic-byte verified, max `3 MB`, processed in RAM only.

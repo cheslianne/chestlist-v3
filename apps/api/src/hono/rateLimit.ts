@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
+import type { UsageStore } from '../services/usageStore.ts';
 
 interface RateLimitBucket {
   count: number;
@@ -304,4 +305,44 @@ export function createHonoRateLimiters(
   });
 
   return { apiLimiter, aiLimiter, pinLimiter };
+}
+
+/** Daily AI helps per account (ADR-059). Generous for one person; stops any one account draining the shared Gemini quota. */
+export const AI_DAILY_LIMIT_PER_ACCOUNT = 100;
+
+/**
+ * Counts one AI help against the signed-in account (never the IP or device) and refuses
+ * once that account reaches its daily limit. Must run after the auth middleware.
+ * If the counter store is unreachable the request is allowed, so a database hiccup never
+ * blocks her own app; the per-minute limiter still applies.
+ */
+export function createAiDailyQuota(
+  usage: UsageStore,
+  limit: number = AI_DAILY_LIMIT_PER_ACCOUNT,
+  today: () => string
+): MiddlewareHandler {
+  return async (c, next) => {
+    const auth = c.get('auth') as { userId?: string } | undefined;
+    if (!auth?.userId) return next();
+    let allowed = true;
+    try {
+      allowed = (await usage.consume(auth.userId, 'ai', today(), limit)).allowed;
+    } catch {
+      allowed = true;
+    }
+    if (!allowed) {
+      return c.json(
+        {
+          data: null,
+          error: {
+            code: 'AI_DAILY_LIMIT',
+            message: "You've used today's AI helps. They come back at midnight.",
+          },
+          message: "You've used today's AI helps. They come back at midnight.",
+        },
+        429
+      );
+    }
+    return next();
+  };
 }
