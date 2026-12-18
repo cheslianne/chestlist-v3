@@ -22,13 +22,14 @@ import { cn } from '../../lib/cn';
 /** Picks a clay icon from a block or task's category / title words. */
 export function iconForActivity(text: string): ClayIconName {
   const t = text.toLowerCase();
+  if (/water|drink|hydrat|glass/.test(t)) return 'drop';
   if (/breakfast|lunch|dinner|meal|food|eat|snack|cook/.test(t)) return 'bowl';
   if (/coffee|tea|break/.test(t)) return 'cup';
   if (/study|school|class|read|book|exam|thesis|capstone|homework/.test(t)) return 'book';
   if (/workout|gym|walk|run|exercise|stretch|yoga/.test(t)) return 'dumbbell';
   if (/sleep|nap|bed|wind down/.test(t)) return 'moon';
   if (/wake|morning|routine/.test(t)) return 'sun';
-  if (/money|budget|pay|bill|bank/.test(t)) return 'coin';
+  if (/money|budget|pay|bill|bank|expense|allowance|save|saving/.test(t)) return 'coin';
   if (/shop|grocer|errand|buy/.test(t)) return 'cart';
   if (/clean|chore|laundry|home|house/.test(t)) return 'home';
   if (/commute|travel|bus|jeep|train/.test(t)) return 'bus';

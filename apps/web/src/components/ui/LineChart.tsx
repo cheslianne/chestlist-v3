@@ -19,7 +19,6 @@ export interface AnimatedLineChartProps {
   className?: string;
 }
 
-const W = 600;
 const PAD = { top: 16, right: 16, bottom: 28, left: 8 };
 
 /** Smooth curve through points (monotone-ish cubic), so the line never overshoots badly. */
@@ -51,6 +50,19 @@ export const AnimatedLineChart: React.FC<AnimatedLineChartProps> = ({
 }) => {
   const id = React.useId().replace(/:/g, '');
   const [active, setActive] = React.useState<number | null>(null);
+  // Draw in real pixels so labels stay 12px however wide the card is.
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const [W, setW] = React.useState(600);
+  React.useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry.contentRect.width);
+      if (w > 0) setW(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const H = height;
   const all = [...points, ...(pace ?? [])].map((p) => p.value);
   const max = Math.max(1, ...all) * 1.1;
@@ -86,130 +98,134 @@ export const AnimatedLineChart: React.FC<AnimatedLineChartProps> = ({
           · {points[shown].label}
         </p>
       )}
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="block h-auto w-full touch-none select-none"
-        role="img"
-        aria-label={label}
-        onPointerMove={onMove}
-        onPointerDown={onMove}
-        onPointerLeave={() => setActive(null)}
-      >
-        <defs>
-          <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" style={{ stopColor: color, stopOpacity: 0.32 }} />
-            <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
-          </linearGradient>
-          <filter id={`s${id}`} x="-5%" y="-20%" width="110%" height="140%">
-            <feDropShadow
-              dx="0"
-              dy="4"
-              stdDeviation="3"
-              floodColor="var(--c-shadow)"
-              floodOpacity="0.9"
+      <div ref={boxRef} className="w-full">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          width="100%"
+          height={H}
+          className="block w-full touch-none select-none"
+          role="img"
+          aria-label={label}
+          onPointerMove={onMove}
+          onPointerDown={onMove}
+          onPointerLeave={() => setActive(null)}
+        >
+          <defs>
+            <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" style={{ stopColor: color, stopOpacity: 0.32 }} />
+              <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
+            </linearGradient>
+            <filter id={`s${id}`} x="-5%" y="-20%" width="110%" height="140%">
+              <feDropShadow
+                dx="0"
+                dy="4"
+                stdDeviation="3"
+                floodColor="var(--c-shadow)"
+                floodOpacity="0.9"
+              />
+            </filter>
+          </defs>
+
+          {[0.25, 0.5, 0.75, 1].map((g) => (
+            <line
+              key={g}
+              x1={PAD.left}
+              x2={W - PAD.right}
+              y1={y((max * g) / 1.1)}
+              y2={y((max * g) / 1.1)}
+              stroke="var(--c-border)"
+              strokeWidth="1"
             />
-          </filter>
-        </defs>
+          ))}
 
-        {[0.25, 0.5, 0.75, 1].map((g) => (
-          <line
-            key={g}
-            x1={PAD.left}
-            x2={W - PAD.right}
-            y1={y((max * g) / 1.1)}
-            y2={y((max * g) / 1.1)}
-            stroke="var(--c-border)"
-            strokeWidth="1"
-          />
-        ))}
+          {paceLine && (
+            <motion.path
+              d={paceLine}
+              fill="none"
+              stroke="var(--c-muted)"
+              strokeWidth="2"
+              strokeDasharray="6 6"
+              opacity={0.6}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.6 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+            />
+          )}
 
-        {paceLine && (
-          <motion.path
-            d={paceLine}
-            fill="none"
-            stroke="var(--c-muted)"
-            strokeWidth="2"
-            strokeDasharray="6 6"
-            opacity={0.6}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.6 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-          />
-        )}
+          {area && (
+            <motion.path
+              d={area}
+              fill={`url(#a${id})`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.8, delay: 0.5 }}
+            />
+          )}
+          {line && (
+            <motion.path
+              d={line}
+              fill="none"
+              stroke={color}
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              filter={`url(#s${id})`}
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+            />
+          )}
 
-        {area && (
-          <motion.path
-            d={area}
-            fill={`url(#a${id})`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.5 }}
-          />
-        )}
-        {line && (
-          <motion.path
-            d={line}
-            fill="none"
-            stroke={color}
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            filter={`url(#s${id})`}
-            initial={{ pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-          />
-        )}
+          {active !== null && (
+            <line
+              x1={xy[active][0]}
+              x2={xy[active][0]}
+              y1={PAD.top}
+              y2={H - PAD.bottom}
+              stroke="var(--c-border-strong)"
+              strokeWidth="1.5"
+              strokeDasharray="3 4"
+            />
+          )}
 
-        {active !== null && (
-          <line
-            x1={xy[active][0]}
-            x2={xy[active][0]}
-            y1={PAD.top}
-            y2={H - PAD.bottom}
-            stroke="var(--c-border-strong)"
-            strokeWidth="1.5"
-            strokeDasharray="3 4"
-          />
-        )}
-
-        {xy.map(([cx, cy], i) => (
-          <motion.circle
-            key={i}
-            cx={cx}
-            cy={cy}
-            r={active === i || (active === null && i === xy.length - 1) ? 7 : 4.5}
-            fill="var(--c-card-pure)"
-            stroke={color}
-            strokeWidth="3"
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{
-              type: 'spring',
-              stiffness: 500,
-              damping: 20,
-              delay: 0.3 + (i / Math.max(1, xy.length)) * 0.9,
-            }}
-            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-          />
-        ))}
-
-        {Array.from({ length: n }, (_, i) =>
-          (i % tickEvery === 0 && n - 1 - i >= tickEvery) || i === n - 1 ? (
-            <text
+          {xy.map(([cx, cy], i) => (
+            <motion.circle
               key={i}
-              x={x(i)}
-              y={H - 8}
-              textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
-              fontSize="12"
-              fontWeight="600"
-              fill="var(--c-muted)"
-            >
-              {(points[i] ?? pace?.[i])?.label}
-            </text>
-          ) : null
-        )}
-      </svg>
+              cx={cx}
+              cy={cy}
+              r={active === i || (active === null && i === xy.length - 1) ? 7 : 4.5}
+              fill="var(--c-card-pure)"
+              stroke={color}
+              strokeWidth="3"
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{
+                type: 'spring',
+                stiffness: 500,
+                damping: 20,
+                delay: 0.3 + (i / Math.max(1, xy.length)) * 0.9,
+              }}
+              style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+            />
+          ))}
+
+          {Array.from({ length: n }, (_, i) =>
+            (i % tickEvery === 0 && n - 1 - i >= tickEvery) || i === n - 1 ? (
+              <text
+                key={i}
+                x={x(i)}
+                y={H - 8}
+                textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
+                fontSize="12"
+                fontWeight="600"
+                fill="var(--c-muted)"
+              >
+                {(points[i] ?? pace?.[i])?.label}
+              </text>
+            ) : null
+          )}
+        </svg>
+      </div>
       <ul className="sr-only">
         {points.map((p) => (
           <li key={p.label}>

@@ -451,3 +451,13 @@ This log is the permanent record of every product and technical decision. Do not
   2. Pure helpers in `packages/domain/src/yearInNumbers.ts`: `yearNumbers` (days checked in, tasks done by Manila completion day, habit check-offs, water, steps, best step day), `tasksThisWeek`, `habitTicksByWeek`, `energyByMonth`, `yearHeat` (0–4 per day).
   3. Layout: word of the year on ruled paper (handwriting), six count-up tiles with 3D icons, tasks this week as 3D bars (done / still open), habit check-offs over 16 weeks as a line, life balance ring and goals by area, energy by month as 3D bars, and a day-by-day grid that fills in column by column. Everything animates in each time the tab opens; reduce-motion keeps it still.
   4. Laptop Today view: "More for today" moves under the check-in so both columns end evenly. Side-by-side overlapping blocks belong to Planner's time grid (Dec 21–22), where her reference comes from.
+
+### ADR-055 — Planner redesign (laptop first)
+- **Status:** Accepted (2026-12-18)
+- **Decision:**
+  1. **Today › Time blocks** opens as a **Grid**: an hour rail (at least 7 AM–9 PM, wider for early or late blocks), blocks placed by time, overlapping blocks side by side (`layoutTimeGrid`, pure greedy lanes), Google events dashed, and a red "now" line that moves on today. Tapping a block opens its editor in **List** view, which keeps the existing edit, done and delete controls.
+  2. **Today at a glance:** four tinted tiles with 3D icons and big counts: tasks done, Top 3 done, planned time, water.
+  3. **Habits › Your habits:** one row per daily habit with its icon, an amber streak line (or its schedule when there's no streak), and the last 5 days as squares (done) or dots (not done); tap a day to tick it.
+  4. **Habits › Yearly overview:** "Habit completion by month" as an animated line.
+  5. `AnimatedLineChart` now draws at its real width so labels stay 12px on wide cards.
+- **Not built:** morning/night routines. They only existed in the mockup; real routines need their own table (a migration) and are left for her decision.

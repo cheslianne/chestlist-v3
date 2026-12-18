@@ -70,3 +70,42 @@ describe('day timeline', () => {
     expect(manilaMinuteOfDay(new Date('2026-12-18T01:41:00Z'))).toBe(9 * 60 + 41);
   });
 });
+
+import { gridHourRange, layoutTimeGrid } from '@chestlist/domain/dayTimeline';
+
+describe('time grid lanes (ADR-055)', () => {
+  it('puts overlapping blocks side by side and leaves others full width', () => {
+    const p = layoutTimeGrid([
+      { id: 'routine', startMinute: 420, endMinute: 540 },
+      { id: 'plants', startMinute: 510, endMinute: 525 },
+      { id: 'standup', startMinute: 555, endMinute: 570 },
+      { id: 'deep', startMinute: 570, endMinute: 825 },
+      { id: 'lunch', startMinute: 840, endMinute: 900 },
+    ]);
+    const by = Object.fromEntries(p.map((x) => [x.id, x]));
+    expect(by.routine).toEqual({ id: 'routine', lane: 0, lanes: 2 });
+    expect(by.plants).toEqual({ id: 'plants', lane: 1, lanes: 2 });
+    expect(by.standup.lanes).toBe(1);
+    expect(by.deep.lanes).toBe(1);
+    expect(by.lunch).toEqual({ id: 'lunch', lane: 0, lanes: 1 });
+  });
+
+  it('reuses a lane once it frees up inside a chain of overlaps', () => {
+    const p = layoutTimeGrid([
+      { id: 'a', startMinute: 0, endMinute: 60 },
+      { id: 'b', startMinute: 30, endMinute: 90 },
+      { id: 'c', startMinute: 60, endMinute: 120 },
+    ]);
+    const by = Object.fromEntries(p.map((x) => [x.id, x]));
+    expect(by.c.lane).toBe(0);
+    expect(p.every((x) => x.lanes === 2)).toBe(true);
+  });
+
+  it('shows at least 7 AM to 9 PM and widens for early or late blocks', () => {
+    expect(gridHourRange([])).toEqual({ startHour: 7, endHour: 21 });
+    expect(gridHourRange([{ id: 'x', startMinute: 330, endMinute: 1410 }])).toEqual({
+      startHour: 5,
+      endHour: 24,
+    });
+  });
+});

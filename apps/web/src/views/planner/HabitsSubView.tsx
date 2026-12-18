@@ -18,6 +18,9 @@ import {
   Pencil,
 } from 'lucide-react';
 import {
+  AnimatedLineChart,
+  ClayIcon,
+  Icon3D,
   StitchButton,
   StitchCard,
   StitchDialog,
@@ -46,6 +49,9 @@ import {
 } from '../../services/habits';
 import type { HabitCadence, HabitRecord, LifeArea, TreeIconPack } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
+import { motion } from 'motion/react';
+import { springSoft, stagger } from '../../lib/motion';
+import { iconForActivity } from '../overview/DayTimeline';
 
 interface HabitsSubViewProps {
   year: number;
@@ -396,7 +402,9 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
         logDate,
         completed: !currentlyDone,
         durationMinutes:
-          !currentlyDone && parsedDur && parsedDur > 0 ? Math.min(1440, Math.round(parsedDur)) : undefined,
+          !currentlyDone && parsedDur && parsedDur > 0
+            ? Math.min(1440, Math.round(parsedDur))
+            : undefined,
       });
       await onRefresh();
       if (!currentlyDone && logDate === todayStr && res.dayTree.stage === 5) {
@@ -440,12 +448,14 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
 
   // Weekly habits ring calculation (5 weeks of selected month)
   const weeklyDates = useMemo(
-    () => [1, 8, 15, 22, 29].filter((d) => d <= daysInMonth).map((d) => `${ymPrefix}-${String(d).padStart(2, '0')}`),
+    () =>
+      [1, 8, 15, 22, 29]
+        .filter((d) => d <= daysInMonth)
+        .map((d) => `${ymPrefix}-${String(d).padStart(2, '0')}`),
     [daysInMonth, ymPrefix]
   );
   const weeklyDoneCount = activeWeeklyHabits.reduce(
-    (sum, h) =>
-      sum + weeklyDates.filter((wd) => completedLogMap.has(`${h.id}:${wd}`)).length,
+    (sum, h) => sum + weeklyDates.filter((wd) => completedLogMap.has(`${h.id}:${wd}`)).length,
     0
   );
   const weeklyTotalPossible = activeWeeklyHabits.length * weeklyDates.length;
@@ -473,7 +483,10 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
 
   const renderAddHabitBar = () => (
     <StitchCard className="p-4">
-      <form onSubmit={handleAddHabit} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+      <form
+        onSubmit={handleAddHabit}
+        className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
+      >
         <input
           ref={addInputRef}
           type="text"
@@ -693,9 +706,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                   <span
                     className={cn(
                       'text-xs font-extrabold truncate',
-                      done
-                        ? 'line-through text-[var(--c-muted)]'
-                        : 'text-[var(--c-tertiary)]'
+                      done ? 'line-through text-[var(--c-muted)]' : 'text-[var(--c-tertiary)]'
                     )}
                   >
                     {h.title}
@@ -734,10 +745,13 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
       ) : (
         <div className="space-y-3">
           {activeYearlyHabits.map((h) => {
-            const quarterDates = [`${year}-01-01`, `${year}-04-01`, `${year}-07-01`, `${year}-10-01`];
-            const qDone = quarterDates.filter((qd) =>
-              completedLogMap.has(`${h.id}:${qd}`)
-            ).length;
+            const quarterDates = [
+              `${year}-01-01`,
+              `${year}-04-01`,
+              `${year}-07-01`,
+              `${year}-10-01`,
+            ];
+            const qDone = quarterDates.filter((qd) => completedLogMap.has(`${h.id}:${qd}`)).length;
             const pct = Math.round((qDone / 4) * 100);
             return (
               <div
@@ -774,7 +788,11 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     </button>
                   </div>
                 </div>
-                <StitchProgressTrack value={pct} tone="primary" label={`${h.title} yearly progress`} />
+                <StitchProgressTrack
+                  value={pct}
+                  tone="primary"
+                  label={`${h.title} yearly progress`}
+                />
                 <div className="grid grid-cols-4 gap-1.5">
                   {quarterDates.map((qd, idx) => {
                     const done = completedLogMap.has(`${h.id}:${qd}`);
@@ -897,10 +915,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
         <div className="space-y-6">
           {/* Hero Row: Today's Growing Habit Tree + 4 Momentum Rings */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <StitchCard
-              tone="secondarySoft"
-              className="lg:col-span-5 flex items-center gap-4 p-5"
-            >
+            <StitchCard tone="secondarySoft" className="lg:col-span-5 flex items-center gap-4 p-5">
               <HabitTreeIllustration
                 stage={analytics?.todayTree.stage ?? 1}
                 size="lg"
@@ -957,6 +972,126 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           {/* Add New Habit Bar */}
           {renderAddHabitBar()}
 
+          {/* Habit rows with streaks and the last 5 days (ADR-055) */}
+          {ymPrefix === todayStr.slice(0, 7) && activeDailyHabits.length > 0 && (
+            <StitchCard className="space-y-1">
+              {(() => {
+                const dayN = Number(todayStr.slice(8, 10));
+                const recent = Array.from({ length: Math.min(5, dayN) }, (_, k) => {
+                  const d = dayN - (Math.min(5, dayN) - 1) + k;
+                  return `${ymPrefix}-${String(d).padStart(2, '0')}`;
+                });
+                const short = (d: string) =>
+                  new Date(`${d}T00:00:00`)
+                    .toLocaleDateString('en-US', { weekday: 'short' })
+                    .slice(0, 2);
+                return (
+                  <>
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                        Your habits
+                      </h3>
+                      <div className="flex gap-1.5 pr-1" aria-hidden="true">
+                        {recent.map((d) => (
+                          <span
+                            key={d}
+                            className={cn(
+                              'w-7 text-center text-[12px] font-bold',
+                              d === todayStr
+                                ? 'rounded-[8px] bg-[var(--c-soft)] text-[var(--c-tertiary)]'
+                                : 'text-[var(--c-muted)]'
+                            )}
+                          >
+                            {short(d)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <ul className="divide-y divide-[var(--c-border)]">
+                      {activeDailyHabits.map((habit, i) => {
+                        const streak = statsByHabitId.get(habit.id)?.currentStreak ?? 0;
+                        return (
+                          <motion.li
+                            key={habit.id}
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ ...springSoft, delay: stagger(i, 0.05) }}
+                            className="flex items-center gap-3 py-2.5"
+                          >
+                            <span
+                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                              style={{
+                                backgroundColor: `color-mix(in srgb, ${habit.color} 22%, var(--c-card-pure))`,
+                              }}
+                              aria-hidden="true"
+                            >
+                              <ClayIcon name={iconForActivity(habit.title)} size={26} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[15px] font-bold text-[var(--c-tertiary)]">
+                                {habit.title}
+                              </p>
+                              {streak > 0 ? (
+                                <p className="flex items-center gap-1 text-[13px] font-bold text-[var(--c-sticky-muted)]">
+                                  <Icon3D name="fire" size={15} />
+                                  {streak} {streak === 1 ? 'day' : 'days'}
+                                </p>
+                              ) : (
+                                <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+                                  {habit.daysOfWeek?.length
+                                    ? describeHabitDays(habit.daysOfWeek)
+                                    : 'Every day'}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex gap-1.5">
+                              {recent.map((d) => {
+                                const done = completedLogMap.has(`${habit.id}:${d}`);
+                                const due = isHabitDueOn(habit, d);
+                                return (
+                                  <button
+                                    key={d}
+                                    type="button"
+                                    disabled={!due && !done}
+                                    onClick={() => void handleToggleTick(habit.id, d)}
+                                    aria-pressed={done}
+                                    aria-label={`${habit.title} on ${d}: ${done ? 'done' : due ? 'not done' : 'not due'}`}
+                                    className="flex h-7 w-7 items-center justify-center rounded-[8px] cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] disabled:cursor-default"
+                                  >
+                                    <motion.span
+                                      initial={false}
+                                      animate={
+                                        done
+                                          ? { width: 22, height: 22, borderRadius: 7 }
+                                          : { width: 8, height: 8, borderRadius: 8 }
+                                      }
+                                      transition={{ type: 'spring', stiffness: 500, damping: 24 }}
+                                      className="block"
+                                      style={{
+                                        backgroundColor: done
+                                          ? habit.color
+                                          : due
+                                            ? `color-mix(in srgb, ${habit.color} 35%, var(--c-card-pure))`
+                                            : 'transparent',
+                                        boxShadow: done
+                                          ? 'inset 0 1px 0 var(--sk-highlight)'
+                                          : undefined,
+                                      }}
+                                    />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </motion.li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                );
+              })()}
+            </StitchCard>
+          )}
+
           {/* 1-Click Monthly Daily Habit Grid */}
           <StitchCard className="space-y-3 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -966,7 +1101,8 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                   tabIndex={-1}
                   className="text-base font-extrabold text-[var(--c-tertiary)] outline-none"
                 >
-                  {MONTH_LABELS_SHORT[month - 1]} {year} Daily Habit Grid ({activeDailyHabits.length}/15)
+                  {MONTH_LABELS_SHORT[month - 1]} {year} Daily Habit Grid (
+                  {activeDailyHabits.length}/15)
                 </h3>
                 <p className="text-[12px] font-semibold text-[var(--c-muted)]">
                   Tick any box once — streaks, rings, bars, and your Habit Tree update immediately.
@@ -990,7 +1126,10 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                       <th className="px-1.5 py-2 text-center min-w-[44px]" title="Current streak">
                         <Flame className="w-3.5 h-3.5 inline text-[var(--c-primary-ink)]" />
                       </th>
-                      <th className="px-1.5 py-2 text-center min-w-[54px]" title="Optional minutes today">
+                      <th
+                        className="px-1.5 py-2 text-center min-w-[54px]"
+                        title="Optional minutes today"
+                      >
                         <Clock className="w-3.5 h-3.5 inline text-[var(--c-secondary-ink)]" />
                       </th>
                       {Array.from({ length: daysInMonth }, (_, i) => {
@@ -1036,8 +1175,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                                   {habit.daysOfWeek?.length
                                     ? describeHabitDays(habit.daysOfWeek)
                                     : `Goal ${habit.weeklyGoalCount}d/wk`}{' '}
-                                  · {rowStats?.doneDays ?? 0}/
-                                  {rowStats?.goalDays ?? daysInMonth}
+                                  · {rowStats?.doneDays ?? 0}/{rowStats?.goalDays ?? daysInMonth}
                                   {rowStats && rowStats.totalMinutes > 0
                                     ? ` · ${rowStats.totalMinutes}m`
                                     : ''}
@@ -1128,7 +1266,6 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           <td className="sticky right-0 z-10 bg-[var(--c-card)] px-1 py-2 text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">
                             {renderHabitActions(habit)}
                           </td>
-
                         </tr>
                       );
                     })}
@@ -1147,7 +1284,8 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     Weekly · Monthly · Yearly Habits
                   </h3>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                    Habits you planted with a weekly, monthly, or yearly rhythm appear right here too.
+                    Habits you planted with a weekly, monthly, or yearly rhythm appear right here
+                    too.
                   </p>
                 </div>
                 <button
@@ -1161,9 +1299,17 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               <div
                 className={cn(
                   'grid grid-cols-1 gap-5',
-                  [activeWeeklyHabits.length > 0, activeMonthlyHabits.length > 0, activeYearlyHabits.length > 0].filter(Boolean).length === 2
+                  [
+                    activeWeeklyHabits.length > 0,
+                    activeMonthlyHabits.length > 0,
+                    activeYearlyHabits.length > 0,
+                  ].filter(Boolean).length === 2
                     ? 'lg:grid-cols-2'
-                    : [activeWeeklyHabits.length > 0, activeMonthlyHabits.length > 0, activeYearlyHabits.length > 0].filter(Boolean).length >= 3
+                    : [
+                          activeWeeklyHabits.length > 0,
+                          activeMonthlyHabits.length > 0,
+                          activeYearlyHabits.length > 0,
+                        ].filter(Boolean).length >= 3
                       ? 'lg:grid-cols-3'
                       : ''
                 )}
@@ -1215,7 +1361,9 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                       <span
                         className={cn(
                           'text-[12px] font-extrabold tabular-numbers',
-                          pt.date === todayStr ? 'text-[var(--c-primary-ink)]' : 'text-[var(--c-muted)]'
+                          pt.date === todayStr
+                            ? 'text-[var(--c-primary-ink)]'
+                            : 'text-[var(--c-muted)]'
                         )}
                       >
                         {pt.dayNum}
@@ -1314,7 +1462,12 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     placeholder="What I learned this month..."
                     className="flex-1 chest-input px-2.5 py-1.5 text-xs"
                   />
-                  <StitchButton size="sm" variant="secondary" onClick={handleAddLearning} aria-label="Add learning">
+                  <StitchButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleAddLearning}
+                    aria-label="Add learning"
+                  >
                     <Plus className="w-3.5 h-3.5" />
                   </StitchButton>
                 </div>
@@ -1352,7 +1505,12 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                     placeholder="Add a mini reminder..."
                     className="flex-1 chest-input px-2.5 py-1.5 text-xs"
                   />
-                  <StitchButton size="sm" variant="secondary" onClick={handleAddReminder} aria-label="Add reminder">
+                  <StitchButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleAddReminder}
+                    aria-label="Add reminder"
+                  >
                     <Plus className="w-3.5 h-3.5" />
                   </StitchButton>
                 </div>
@@ -1421,7 +1579,10 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
                   { label: 'Habits Ticked', value: String(yearlyData.yearInNumbers.habitsTicked) },
-                  { label: '100% Bloom Days', value: String(yearlyData.yearInNumbers.perfectDaysCount) },
+                  {
+                    label: '100% Bloom Days',
+                    value: String(yearlyData.yearInNumbers.perfectDaysCount),
+                  },
                   {
                     label: 'Best Month',
                     value: yearlyData.yearInNumbers.bestMonthLabel
@@ -1445,6 +1606,22 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                   </StitchCard>
                 ))}
               </div>
+
+              {/* Monthly habit completion as a line (ADR-055) */}
+              <StitchCard className="space-y-2">
+                <h3 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                  Habit completion by month
+                </h3>
+                <AnimatedLineChart
+                  label={`Habit completion each month of ${year}`}
+                  points={yearlyData.months
+                    .filter((m) => m.doneCount + m.leftCount > 0)
+                    .map((m) => ({ label: m.label, value: m.percentage }))}
+                  format={(v) => `${Math.round(v)}%`}
+                  color="var(--c-secondary)"
+                  height={190}
+                />
+              </StitchCard>
 
               {/* Year At A Glance — All 12 Months + Monthly Trees */}
               <StitchCard className="space-y-4">
@@ -1519,7 +1696,8 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           </div>
           {archivedHabits.length === 0 ? (
             <p className="text-xs font-semibold text-[var(--c-muted)] py-4 text-center">
-              No archived habits yet. Finished or paused habits you archive will stay safely stored here.
+              No archived habits yet. Finished or paused habits you archive will stay safely stored
+              here.
             </p>
           ) : (
             <div className="space-y-2">
@@ -1646,9 +1824,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
 
             {editCadence === 'daily' && editDays.length === 0 && (
               <label className="block space-y-1">
-                <span className="text-xs font-extrabold text-[var(--c-tertiary)]">
-                  Weekly Goal
-                </span>
+                <span className="text-xs font-extrabold text-[var(--c-tertiary)]">Weekly Goal</span>
                 <select
                   value={editWeeklyGoal}
                   onChange={(e) => setEditWeeklyGoal(Number(e.target.value))}
@@ -1672,11 +1848,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               >
                 Cancel
               </StitchButton>
-              <StitchButton
-                type="submit"
-                size="sm"
-                disabled={savingEdit || !editTitle.trim()}
-              >
+              <StitchButton type="submit" size="sm" disabled={savingEdit || !editTitle.trim()}>
                 {savingEdit ? 'Saving...' : 'Save Changes'}
               </StitchButton>
             </div>

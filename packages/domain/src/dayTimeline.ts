@@ -112,3 +112,71 @@ export function buildDayTimeline<B extends TimelineBlockInput>(
   }
   return rows;
 }
+
+// =============================================================================
+// Time grid lanes (ADR-055): overlapping blocks sit side by side
+// =============================================================================
+
+export interface GridItemInput {
+  id: string;
+  startMinute: number;
+  endMinute: number;
+}
+
+export interface GridPlacement {
+  id: string;
+  /** 0-based column inside its overlap group. */
+  lane: number;
+  /** Columns in its overlap group (1 when nothing overlaps). */
+  lanes: number;
+}
+
+/**
+ * Greedy interval colouring: each item takes the first free lane; items that overlap
+ * (directly or through a chain) share a group whose width is its highest lane count.
+ */
+export function layoutTimeGrid(items: readonly GridItemInput[]): GridPlacement[] {
+  const sorted = [...items]
+    .filter((i) => i.endMinute > i.startMinute)
+    .sort((a, b) => a.startMinute - b.startMinute || b.endMinute - a.endMinute);
+  const out: GridPlacement[] = [];
+  let group: { id: string; lane: number }[] = [];
+  let laneEnds: number[] = [];
+  let groupEnd = -1;
+
+  const flush = () => {
+    const lanes = Math.max(1, laneEnds.length);
+    for (const g of group) out.push({ id: g.id, lane: g.lane, lanes });
+    group = [];
+    laneEnds = [];
+  };
+
+  for (const it of sorted) {
+    if (it.startMinute >= groupEnd && group.length) flush();
+    let lane = laneEnds.findIndex((end) => end <= it.startMinute);
+    if (lane === -1) {
+      lane = laneEnds.length;
+      laneEnds.push(it.endMinute);
+    } else {
+      laneEnds[lane] = it.endMinute;
+    }
+    group.push({ id: it.id, lane });
+    groupEnd = Math.max(groupEnd, it.endMinute);
+  }
+  if (group.length) flush();
+  return out;
+}
+
+/** Hour range to show: covers every item with an hour of air, at least 7 AM–9 PM. */
+export function gridHourRange(items: readonly GridItemInput[]): {
+  startHour: number;
+  endHour: number;
+} {
+  let start = 7;
+  let end = 21;
+  for (const i of items) {
+    start = Math.min(start, Math.floor(i.startMinute / 60));
+    end = Math.max(end, Math.ceil(i.endMinute / 60));
+  }
+  return { startHour: Math.max(0, start), endHour: Math.min(24, end) };
+}

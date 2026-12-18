@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Planner redesign (ADR-055):** day time grid with side-by-side overlaps and a moving now line (`views/planner/TimeGrid.tsx`, pure `layoutTimeGrid`/`gridHourRange` in `dayTimeline.ts`); Today at-a-glance tiles; habit rows with streaks and last-5-days squares; monthly habit completion line. Tests in `tests/unit/domain/dayTimeline.test.ts`.
+
 - **Overview "2026 in numbers" (ADR-054, `views/overview/YearDashboard.tsx`, pure `packages/domain/src/yearInNumbers.ts`):** word of the year, count-up tiles, 3D task and energy bars, habit line, life balance ring, goals by area and a day-by-day grid; Today / year switch. Tests in `tests/unit/domain/yearInNumbers.test.ts`.
 
 - **3D spending bars, Savings growth line, exact debt installments (ADR-053):** `AnimatedBarChart` `depth3d`; `AnimatedLineChart` and pure `savingsGrowth` (`tests/unit/domain/savingsGrowth.test.ts`); optional "Number of installments" on debts (migration `20261218000300_debt_installments.sql`) with exact cups; Wallet two-column laptop layout; Debts/Wallet labels in sentence case.
