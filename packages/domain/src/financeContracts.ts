@@ -85,7 +85,7 @@ export const createSavingsGoalInputSchema = z.object({
   deadline: isoDateSchema,
   backingAccount: z.string().trim().min(1).max(80),
   containerSkin: z
-    .enum(['glass jar', 'piggy bank', 'treasure chest', 'tin can'])
+    .enum(['glass jar', 'bamboo', 'piggy bank', 'treasure chest', 'tin can'])
     .default('glass jar'),
   note: z.string().trim().max(300).optional(),
   emoji: z.string().trim().max(16).optional(),

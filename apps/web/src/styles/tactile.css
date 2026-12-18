@@ -53,6 +53,17 @@
   --sk-grain-opacity: 0.035;
   --sk-light: #fff;
   --sk-clay-base: var(--c-card-pure);
+  /* Real-object colours that stay the same in every theme: coins and bamboo */
+  --coin-gold: #d9b45a;
+  --coin-gold-hi: #f0d58f;
+  --coin-gold-rim: #b38a3a;
+  --coin-silver: #c9cdd2;
+  --coin-silver-hi: #eef0f2;
+  --coin-silver-rim: #9aa0a8;
+  --sk-bamboo: #e2c27e;
+  --sk-bamboo-dark: color-mix(in srgb, #c9a45c 80%, var(--c-tertiary));
+  --sk-bamboo-node: color-mix(in srgb, #a9803a 80%, var(--c-tertiary));
+  --sk-bamboo-inside: color-mix(in srgb, var(--c-tertiary) 55%, #3b2a17);
   --sk-leaf: color-mix(in srgb, var(--c-secondary) 40%, #6f9a5a);
 
   /* Motion presets (CSS side; JS side lives in lib/motion.ts) */

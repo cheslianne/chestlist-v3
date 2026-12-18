@@ -90,7 +90,8 @@ export interface Expense {
   createdAt: number;
 }
 
-export type ContainerSkin = 'glass jar' | 'piggy bank' | 'treasure chest' | 'tin can';
+/** Alkansya style (ADR-052). 'treasure chest' and 'tin can' are older values, shown as a glass jar. */
+export type ContainerSkin = 'glass jar' | 'bamboo' | 'piggy bank' | 'treasure chest' | 'tin can';
 
 export interface GoalDeposit {
   id: string;

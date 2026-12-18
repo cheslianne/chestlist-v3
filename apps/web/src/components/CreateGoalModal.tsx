@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { AccountWallet, ContainerSkin } from '@chestlist/domain/types';
-import { pesosToCentavos, getManilaDateString, fromDbAccountType, getUserSafeErrorMessage } from '../api';
-import { ContainerIllustration } from './ContainerIllustration';
+import {
+  pesosToCentavos,
+  getManilaDateString,
+  fromDbAccountType,
+  getUserSafeErrorMessage,
+} from '../api';
+import { AlkansyaJar } from './finance/AlkansyaJar';
 import { X, Target, AlertCircle } from 'lucide-react';
 
 interface CreateGoalModalProps {
@@ -24,10 +29,9 @@ const CONTAINER_SKINS: Array<{
   label: string;
   description: string;
 }> = [
-  { id: 'glass jar', label: 'Glass Jar', description: 'See your coins stack up' },
-  { id: 'piggy bank', label: 'Piggy Bank', description: 'Classic porcelain saver' },
-  { id: 'treasure chest', label: 'Treasure Chest', description: 'Keepsake vault' },
-  { id: 'tin can', label: 'Tin Can', description: 'Vintage pantry coin box' },
+  { id: 'glass jar', label: 'Glass jar', description: 'See every coin' },
+  { id: 'bamboo', label: 'Bamboo', description: 'Classic alkansya' },
+  { id: 'piggy bank', label: 'Glass piggy', description: 'Cute and see-through' },
 ];
 
 export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
@@ -40,7 +44,9 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
   const [title, setTitle] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [deadline, setDeadline] = useState('');
-  const [backingAccount, setBackingAccount] = useState(activeAccounts[0]?.name || accounts[0]?.name || 'GCash');
+  const [backingAccount, setBackingAccount] = useState(
+    activeAccounts[0]?.name || accounts[0]?.name || 'GCash'
+  );
   const [containerSkin, setContainerSkin] = useState<ContainerSkin>('glass jar');
   const [note, setNote] = useState('');
 
@@ -126,7 +132,9 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-[var(--color-text)]">Create Savings Goal</h3>
-              <p className="text-xs text-[var(--color-muted)]">Set a target with an earmarked backing account</p>
+              <p className="text-xs text-[var(--color-muted)]">
+                Set a target with an earmarked backing account
+              </p>
             </div>
           </div>
           <button
@@ -163,7 +171,10 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
               }`}
             />
             {errors.title && (
-              <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+              <p
+                className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in"
+                role="alert"
+              >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.title}</span>
               </p>
@@ -205,7 +216,10 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 />
               </div>
               {errors.targetAmount && (
-                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p
+                  className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in"
+                  role="alert"
+                >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.targetAmount}</span>
                 </p>
@@ -237,7 +251,10 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                 }`}
               />
               {errors.deadline && (
-                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p
+                  className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in"
+                  role="alert"
+                >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.deadline}</span>
                 </p>
@@ -266,16 +283,17 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
               ))}
             </select>
             <p className="text-[12px] text-[var(--color-muted)] mt-1">
-              Goals are earmarks: deposits increase the goal's saved figure while remaining in this account.
+              Goals are earmarks: deposits increase the goal's saved figure while remaining in this
+              account.
             </p>
           </div>
 
-          {/* Choose Your Container (4 skins) */}
+          {/* Choose your alkansya (3 styles, ADR-052) */}
           <div>
             <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-2">
-              Choose your container
+              Choose your alkansya
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-3 gap-2.5">
               {CONTAINER_SKINS.map((s) => {
                 const isSelected = containerSkin === s.id;
                 return (
@@ -286,11 +304,11 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
                     className={`p-2.5 rounded-[16px] border text-center transition-all cursor-pointer flex flex-col items-center justify-between ${
                       isSelected
                         ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/20 bg-[var(--color-container)]/30'
-                        : 'border-[var(--color-border)] hover:border-slate-300 bg-white'
+                        : 'border-[var(--color-border)] hover:border-[var(--c-border-strong)] bg-[var(--c-card-pure)]'
                     }`}
                   >
                     <div className="w-16 h-16 flex items-center justify-center my-1 pointer-events-none">
-                      <ContainerIllustration skin={s.id} percentage={45} size="small" />
+                      <AlkansyaJar skin={s.id} percentage={45} size={52} />
                     </div>
                     <span className="text-xs font-bold text-[var(--color-text)] capitalize mt-1">
                       {s.label}

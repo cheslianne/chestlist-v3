@@ -8,18 +8,14 @@ import {
   getUserSafeErrorMessage,
   GENERIC_USER_ERROR,
 } from '../api';
-import { ContainerIllustration } from '../components/ContainerIllustration';
+import { AlkansyaJar } from '../components/finance/AlkansyaJar';
 import { CountUpNumber } from '../components/CountUpNumber';
 import {
   ArrowLeft,
   Pencil,
   Plus,
   Coins,
-  Calendar,
-  Wallet,
-  Clock,
   Sparkles,
-  CheckCircle2,
   AlertTriangle,
   AlertCircle,
   History,
@@ -48,10 +44,9 @@ const CONTAINER_SKIN_OPTIONS: Array<{
   label: string;
   emoji: string;
 }> = [
-  { id: 'glass jar', label: 'Jar', emoji: '🫙' },
-  { id: 'piggy bank', label: 'Piggy', emoji: '🐷' },
-  { id: 'treasure chest', label: 'Chest', emoji: '🪙' },
-  { id: 'tin can', label: 'Can', emoji: '🥫' },
+  { id: 'glass jar', label: 'Glass jar', emoji: '' },
+  { id: 'bamboo', label: 'Bamboo', emoji: '' },
+  { id: 'piggy bank', label: 'Glass piggy', emoji: '' },
 ];
 
 export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
@@ -71,7 +66,6 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
   );
 
   const [isSubmittingDeposit, setIsSubmittingDeposit] = useState(false);
-  const [isDroppingCoin, setIsDroppingCoin] = useState(false);
   const [depositError, setDepositError] = useState<string | null>(null);
   const [skinError, setSkinError] = useState<{ skin: ContainerSkin; message: string } | null>(null);
 
@@ -107,9 +101,6 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
     try {
       setIsSubmittingDeposit(true);
       setDepositError(null);
-
-      // Trigger coin drop animation in the large jar
-      setIsDroppingCoin(true);
 
       const centavos = pesosToCentavos(numericAmount);
       await onAddDeposit(
@@ -190,7 +181,8 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
         </button>
 
         <span className="text-xs text-[var(--color-muted)]">
-          Backing account: <strong className="text-[var(--color-text)]">{goal.backingAccount}</strong>
+          Backing account:{' '}
+          <strong className="text-[var(--color-text)]">{goal.backingAccount}</strong>
         </span>
       </div>
 
@@ -223,9 +215,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                 </div>
 
                 {goal.note && (
-                  <p className="text-xs text-[var(--color-muted)] mt-1 italic">
-                    "{goal.note}"
-                  </p>
+                  <p className="text-xs text-[var(--color-muted)] mt-1 italic">"{goal.note}"</p>
                 )}
               </div>
 
@@ -234,8 +224,8 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                   goal.isCompleted
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : goal.isOffPace
-                    ? 'bg-amber-50 text-amber-900 border-amber-300'
-                    : 'bg-[var(--color-container)] text-[var(--c-primary-ink)] border-[var(--color-border)]'
+                      ? 'bg-amber-50 text-amber-900 border-amber-300'
+                      : 'bg-[var(--color-container)] text-[var(--c-primary-ink)] border-[var(--color-border)]'
                 }`}
               >
                 {goal.isCompleted ? 'Target Reached' : `${goal.percentage}% saved`}
@@ -245,7 +235,9 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
             {/* Summary Lines: Target, Saved, Remaining, Deadline */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--color-border)]/60 text-xs">
               <div>
-                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Target</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">
+                  Target
+                </span>
                 <span className="font-extrabold text-sm text-[var(--color-text)] tabular-numbers">
                   {formatPHP(goal.targetCentavos)}
                 </span>
@@ -257,13 +249,17 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                 </span>
               </div>
               <div>
-                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Remaining</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">
+                  Remaining
+                </span>
                 <span className="font-extrabold text-sm text-[var(--c-alert)] tabular-numbers">
                   {formatPHP(goal.remainingCentavos)}
                 </span>
               </div>
               <div>
-                <span className="text-[12px] text-[var(--color-muted)] uppercase block">Deadline</span>
+                <span className="text-[12px] text-[var(--color-muted)] uppercase block">
+                  Deadline
+                </span>
                 <span className="font-semibold text-xs text-[var(--color-text)] block truncate">
                   {formatPrettyDate(goal.deadline)}
                 </span>
@@ -283,7 +279,9 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               </span>
               <p className="text-[var(--color-muted)] leading-relaxed">
                 To reach your goal on time, deposit about{' '}
-                <strong className="text-[var(--color-text)] tabular-numbers">{formatPHP(goal.requiredPerDayCentavos)} a day</strong>{' '}
+                <strong className="text-[var(--color-text)] tabular-numbers">
+                  {formatPHP(goal.requiredPerDayCentavos)} a day
+                </strong>{' '}
                 ({formatPHP(goal.requiredPerWeekCentavos)} a week).
               </p>
             </div>
@@ -330,7 +328,10 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                   />
                 </div>
                 {depositError && (
-                  <p className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                  <p
+                    className="mt-1.5 text-xs text-[var(--c-alert)] flex items-center gap-1 font-medium animate-in fade-in"
+                    role="alert"
+                  >
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{depositError}</span>
                   </p>
@@ -389,12 +390,14 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                       >
                         <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)] shrink-0 mt-0.5" />
                         <span>
-                          This is more than the balance in {selectedTransferAccount.name}. You can still save it, but you may want to update your balance.
+                          This is more than the balance in {selectedTransferAccount.name}. You can
+                          still save it, but you may want to update your balance.
                         </span>
                       </p>
                     )}
                     <p className="text-[12px] text-[var(--color-muted)] mt-1">
-                      Moves funds to {goal.backingAccount} while keeping all-accounts total identical.
+                      Moves funds to {goal.backingAccount} while keeping all-accounts total
+                      identical.
                     </p>
                   </div>
                 )}
@@ -497,20 +500,14 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
 
             {/* Large Jar Illustration (~360px tall) with coin slot on top and side ticks at 25, 50, 75, 100% */}
             <div className="my-2 flex items-center justify-center">
-              <ContainerIllustration
-                skin={goal.containerSkin}
-                percentage={goal.percentage}
-                size="large"
-                isDroppingCoin={isDroppingCoin}
-                onCoinDropComplete={() => setIsDroppingCoin(false)}
-                showTicks={true}
-              />
+              {/* New coins drop in through the slot when a deposit lands (ADR-052) */}
+              <AlkansyaJar skin={goal.containerSkin} percentage={goal.percentage} size={230} />
             </div>
 
             {/* Small Skin Switcher under the jar (circular thumbnails) */}
             <div className="mt-4 pt-3 border-t border-[var(--color-border)]/60 w-full flex flex-col items-center">
               <span className="text-[12px] font-semibold text-[var(--color-muted)] uppercase tracking-wider mb-2">
-                Container Skin
+                Alkansya style
               </span>
               <div className="flex items-center gap-2">
                 {CONTAINER_SKIN_OPTIONS.map((skinOpt) => {
@@ -522,11 +519,11 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
                         isSelected
                           ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-xs scale-105'
-                          : 'bg-slate-50 text-[var(--color-muted)] border-slate-200 hover:text-[var(--color-text)] hover:bg-slate-100'
+                          : 'sk-raised text-[var(--color-muted)] hover:text-[var(--color-text)]'
                       }`}
                       title={`Switch skin to ${skinOpt.label}`}
                     >
-                      <span>{skinOpt.emoji}</span>
+                      <AlkansyaJar skin={skinOpt.id} percentage={50} size={18} />
                       <span>{skinOpt.label}</span>
                     </button>
                   );
@@ -535,7 +532,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               {skinError && (
                 <div
                   role="alert"
-                  className="mt-3 w-full p-2.5 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
+                  className="mt-3 w-full p-2.5 rounded-[12px] bg-[var(--c-alert-soft)] text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
