@@ -238,15 +238,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
-            {selectedDate} · {isSunday ? 'Sunday Reset Day' : 'Daily Overview'}
+          <p className="text-sm font-bold text-[var(--c-primary-ink)]">
+            {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('en-US', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+            {isSunday ? ' · Reset day' : ''}
           </p>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight mt-1">
             Good day{userName ? `, ${userName.split(' ')[0]}` : ''}
           </h1>
-          <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)] mt-1">
-            Everything calm in one glance — tasks, energy, and money.
-          </p>
         </div>
 
         {isWeekendStretch && (

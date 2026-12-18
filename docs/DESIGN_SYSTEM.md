@@ -34,32 +34,32 @@ Grounded, expressive yet calm, modern, and deeply human — inspired by tactile 
 
 ---
 
-## 3. Color Palette — 5 Stitch UI Kit Light Themes (WCAG 2.1 AA Hardened)
+## 3. Color Palette — 4 Launch Themes + Warm Dark (WCAG 2.1 AA Hardened, ADR-049)
 
 All themes are controlled via `[data-theme="<slug>"]` on `<html>` with **Warm Dark Mode** layered on top via `[data-mode="dark"]` (§3.4).
 
-**Default Theme:** **`sand-terracotta`** (*Sand & Terracotta*). All 5 themes are selectable anytime in Settings and during Onboarding.
+**Default Theme:** **`blush-espresso`** (*Blush & Espresso*). The 4 themes are selectable anytime in Settings and during Onboarding. Sand & Terracotta was retired (ADR-049): a stored `sand-terracotta` value still loads and shows as Blush & Espresso.
 
-### 3.1 Exact 5 Stitch Theme Tokens (Light-First MVP — Phases A–C)
+### 3.1 Theme Tokens (light)
 
-| Token | Sand & Terracotta *(DEFAULT)* | Blush & Espresso | Pistachio Cream | Honeybee Amber | Sakura Blossom | Role |
-|---|---|---|---|---|---|---|
-| `--c-canvas` | `#F4ECE8` | `#F3EEED` | `#EEF4E6` | `#F5EEEB` | `#F5ECEF` | Warm matte app canvas |
-| `--c-card` | `#FAF7F5` | `#FAF7F6` | `#F6FBEE` | `#FAF6F4` | `#FBF8F9` | Primary card & sidebar surface |
-| `--c-card-pure` | `#FFF8F6` | `#FDF7F6` | `#FAFEF5` | `#FFF8F6` | `#FFF8F8` | Elevated nested tiles, inputs, dialogs |
-| `--c-soft` | `#ECE2DC` | `#EAE1DF` | `#E5EEDD` | `#EDE4DF` | `#F2E4E8` | Soft tracks, recessed rows, subtle pills |
-| `--c-primary` | `#B85D43` | `#4A322D` | `#6D8C54` | `#C26D1F` | `#C45B76` | Exact Stitch primary accent (bars, medallions, swatches, active borders) |
-| `--c-primary-btn` | `#A54E35` | `#4A322D` | `#526E3C` | `#A15714` | `#A8445E` | **WCAG AA (`>= 4.5:1`)** white-on-primary button & small text ink |
-| `--c-primary-soft` | `#F3DFD8` | `#ECE2E0` | `#E3EED8` | `#F6E5D6` | `#F4DFE5` | Tinted primary cards & soft pill fills |
-| `--c-secondary` | `#2C5E5A` | `#9E6363` *(fill `#C48B8B`)* | `#B1583D` *(fill `#C86D51`)* | `#2B3A67` | `#4A6B53` | Contrasting secondary accent (`>= 4.5:1` ink; exact Stitch fill on swatches/bars) |
-| `--c-secondary-soft` | `#DFECEA` | `#F4E3E3` | `#F6E2DB` | `#E1E5F2` | `#E3EDE6` | Tinted secondary cards & calm pills |
-| `--c-tertiary` | `#2B211E` | `#283C37` | `#2A3B1E` | `#2C221B` | `#332229` | Primary headings, body text & Inverted button fill (`>= 10:1` on card) |
-| `--c-muted` | `#6C5D57` | `#6B5B57` | `#5B6B4F` | `#6C5D52` | `#6E5962` | Secondary labels & metadata (`>= 4.5:1` contrast) |
-| `--c-border` | `rgba(43,33,30,0.10)` | `rgba(74,50,45,0.10)` | `#D6E2CA` | `rgba(44,34,27,0.10)` | `#E8DCE0` | Crisp `1px` hairline border |
-| `--c-alert` | `#A93829` | `#A93434` | `#B13B2E` | `#B33329` | `#AE3544` | Expenses, over-limit (`>= 100%`), destructive actions |
-| `--c-alert-soft` | `#FAE6E3` | `#FAE6E6` | `#F9E4E1` | `#FBE6E4` | `#FCE5E8` | Over-limit / error pill tint |
+| Token | Blush & Espresso *(DEFAULT)* | Pistachio Cream | Honeybee Amber | Sakura Blossom | Role |
+|---|---|---|---|---|---|
+| `--c-canvas` | `#F3EEED` | `#EEF4E6` | `#F5EEEB` | `#F5ECEF` | Warm matte app canvas |
+| `--c-card` | `#FAF7F6` | `#F6FBEE` | `#FAF6F4` | `#FBF8F9` | Primary card & sidebar surface |
+| `--c-card-pure` | `#FDF7F6` | `#FAFEF5` | `#FFF8F6` | `#FFF8F8` | Elevated nested tiles, inputs, dialogs |
+| `--c-soft` | `#EAE1DF` | `#E5EEDD` | `#EDE4DF` | `#F2E4E8` | Soft tracks, recessed rows, subtle pills |
+| `--c-primary` | `#4A322D` | `#6D8C54` | `#C26D1F` | `#C45B76` | Exact Stitch primary accent (bars, medallions, swatches, active borders) |
+| `--c-primary-btn` | `#4A322D` | `#526E3C` | `#A15714` | `#A8445E` | **WCAG AA (`>= 4.5:1`)** white-on-primary button & small text ink |
+| `--c-primary-soft` | `#ECE2E0` | `#E3EED8` | `#F6E5D6` | `#F4DFE5` | Tinted primary cards & soft pill fills |
+| `--c-secondary` | `#9E6363` *(fill `#C48B8B`)* | `#B1583D` *(fill `#C86D51`)* | `#2B3A67` | `#4A6B53` | Contrasting secondary accent (`>= 4.5:1` ink; exact Stitch fill on swatches/bars) |
+| `--c-secondary-soft` | `#F4E3E3` | `#F6E2DB` | `#E1E5F2` | `#E3EDE6` | Tinted secondary cards & calm pills |
+| `--c-tertiary` | `#283C37` | `#2A3B1E` | `#2C221B` | `#332229` | Primary headings, body text & Inverted button fill (`>= 10:1` on card) |
+| `--c-muted` | `#6B5B57` | `#5B6B4F` | `#6C5D52` | `#6E5962` | Secondary labels & metadata (`>= 4.5:1` contrast) |
+| `--c-border` | `rgba(74,50,45,0.10)` | `#D6E2CA` | `rgba(44,34,27,0.10)` | `#E8DCE0` | Crisp `1px` hairline border |
+| `--c-alert` | `#A93434` | `#B13B2E` | `#B33329` | `#AE3544` | Expenses, over-limit (`>= 100%`), destructive actions |
+| `--c-alert-soft` | `#FAE6E6` | `#F9E4E1` | `#FBE6E4` | `#FCE5E8` | Over-limit / error pill tint |
 
-> **WCAG 2.1 AA Hardening Rule:** Raw Stitch accent hexes (`#B85D43`, `#6D8C54`, `#C26D1F`, `#C45B76`) remain untouched on large fills, progress bars, chart bars, circular medallions, and theme swatches. For small white button labels use `--c-primary-btn` (6–8% deepened same-hue token guaranteed `>= 4.5:1` with white). For small accent **text** use `--c-primary-ink` / `--c-secondary-ink`, which stay `>= 4.5:1` on canvas, card, soft and tinted surfaces in light and Warm Dark Mode (`--c-primary-btn` is too dark to read as text in Warm Dark). White text on a user-picked swatch uses `inkSafeFill()` (`@chestlist/domain/colorContrast`).
+> **WCAG 2.1 AA Hardening Rule:** Raw Stitch accent hexes (`#6D8C54`, `#C26D1F`, `#C45B76`) remain untouched on large fills, progress bars, chart bars, circular medallions, and theme swatches. For small white button labels use `--c-primary-btn` (6–8% deepened same-hue token guaranteed `>= 4.5:1` with white). For small accent **text** use `--c-primary-ink` / `--c-secondary-ink`, which stay `>= 4.5:1` on canvas, card, soft and tinted surfaces in light and Warm Dark Mode (`--c-primary-btn` is too dark to read as text in Warm Dark). White text on a user-picked swatch uses `inkSafeFill()` (`@chestlist/domain/colorContrast`).
 
 ### 3.2 Legacy v3 Theme Migration Mapping (`profiles.theme`)
 Existing v3 profiles map seamlessly without breaking user accounts:
@@ -90,9 +90,26 @@ Warm dark variants for all 5 Stitch themes (never pure `#000000`) live under `[d
 - **Legacy Tailwind tints:** in dark mode, `bg-emerald|green-50/100`, `bg-amber|yellow-50/100` and `bg-rose|red-50/100` (with any `/opacity`) map to those soft tokens, and `text-emerald|amber|rose-600…900` map to the matching ink, so light chips such as "On pace" stay readable. Prefer the tokens in new code.
 - **Focus ring:** `2px` outline, offset `2px`; `--c-primary-btn` in light mode, the brighter `--c-primary` in dark mode.
 
+### 3.5 Tactile Materials & Elevation (`apps/web/src/styles/tactile.css`, ADR-049)
+
+Clean Skeuomorphism 80/20: the shell and cards stay warm-matte; real-object realism only on hero surfaces. One top light source. Every material is a `color-mix()` of the active theme's `--c-*` tokens, so all 4 themes and Warm Dark follow.
+
+| Token / class | Use |
+|---|---|
+| `--sk-elevated`, `.sk-elevated` | 1px top highlight + tight contact shadow + soft ambient shadow |
+| `--sk-raised` / `--sk-pressed`, `.sk-raised` | Tactile buttons that press down 1.5px on tap |
+| `--sk-well-shadow`, `.sk-well` | Recessed wells (tracks, photo wells) |
+| `.sk-paper` (+ `--ruled`, `--margin`, `--stacked`) | Paper with 3.5% inline-SVG grain, 28px baseline lines, red margin, stacked edge |
+| `.sk-receipt` (inside `.sk-receipt-wrap`) | Receipt with torn zigzag bottom (the wrapper carries the shadow because masks clip it) |
+| `.sk-sticky`, `.sk-cork`, `.sk-shelf` | Sticky note, corkboard, wooden ledge |
+| `--sk-clay-base`, `--sk-light`, `--sk-leaf` | Clay icon mixing base, highlight and leaf tone (brighter base in dark) |
+| `.fab-safe` | Bottom room on `<main>` so the last row scrolls clear of the floating + |
+
+Classes live in `@layer components`, so Tailwind utilities can still override them.
+
 ---
 
-## 4. Typography — Bold / ExtraBold Poppins Across All 5 Themes
+## 4. Typography — Bold / ExtraBold Poppins + Patrick Hand for her own words
 
 - **Single Unified Font Family:** **`Poppins`** bundled self-hosted via **`@fontsource/poppins`** (`500`, `600`, `700`, `800`) — no serif switching or per-theme font overrides in MVP (`ADR-025`).
 - **Weight Hierarchy (Bold-Forward Readability):**
@@ -100,6 +117,8 @@ Warm dark variants for all 5 Stitch themes (never pure `#000000`) live under `[d
   - **Buttons, Inactive Nav/Sub-Tabs, Sub-Headings, Labels & Badges:** `font-weight: 700` (`Bold`).
   - **Body Copy, Descriptions, Inputs & Checklist Rows:** `font-weight: 600` (`SemiBold`, `13.5–15px`, `line-height: 1.55–1.65`; Diary reading prose `15–16px`, `line-height: 1.8`).
   - **Numeric Alignment (Mandatory):** Apply `.tabular-numbers` (`font-variant-numeric: tabular-nums lining-nums; font-weight: 800;`) on every `₱` amount, hour counter, percentage, timer, and streak.
+- **Handwriting (`.font-hand`, ADR-049):** **Patrick Hand** 400, self-hosted via `@fontsource/patrick-hand` (latin subset). Only for text she wrote herself: diary entries, notes, task names on paper, sticky notes, photo captions. Never for labels, buttons, numbers or navigation.
+- **No filler kickers:** no uppercase date kickers ("2026-12-17 · DAILY OVERVIEW") and no subtitles that list a page's features. Dates read as "Friday, December 18".
 - **Scale:** `12px` (`kicker/badge/subtext`), `13.5px` (`body`), `15px` (`card-title`), `20px` (`section-title`), `24–28px` (`page-h1 / KPI`), `30–34px` (`hero-peso`).
 - **Minimum size:** no text below `12px`. The one exception is the mobile dock labels at `11px` with tight tracking, so "Keepsakes" fits a `360px` phone. Where a word can't fit a narrow cell (the Sunday "Reset" tag in the week strip on phones), show a dot and keep the word for screen readers.
 
@@ -153,16 +172,26 @@ Every space fits directly into **5 clean, self-explanatory top-level UIs** — e
 - **Stitch 3-Track Thin Progress Bars:** `6px` rounded pill tracks (`--c-soft` track, animated `--c-primary` / `--c-secondary` / `--c-alert` fill) with numeric labels beside every bar.
 - **Recessed Inline Inputs:** `--c-soft` / `--c-card-pure` rounded (`11px`) inputs with `1.5px` border and `:focus-visible` `2px` `--c-primary-btn` outline.
 - **Compact Optional Focus Timer (`Planner → Today` — Phase D):** Small horizontal card (`Start` / `Pause` / `Reset` + `25:00` tabular readout) tucked neatly below Hydration inside `Planner → Today` — never crowding `Overview`.
+- **Tactile kit (`apps/web/src/components/ui/`, ADR-049):**
+  - `TactilePaper`, `TactileReceipt`, `TactileSticky`, `TactilePushpin`, `TactileShelf`.
+  - `TactileCheckButton`: raised square or round check that presses down, fills with `--c-secondary` and draws its check mark; `aria-pressed` + a label naming the task.
+  - `AnimatedBarChart`: bars grow with a stagger, dashed **avg** line slides in, optional target band; the selected bar shows its category segments and the others stay muted; each bar is a button named for screen readers ("Monday: ₱120"); optional legend with totals.
+  - `HalfGauge`: half-circle gauge with engraved ticks; arc draws in and the pointer sweeps to the value (steps, goals).
+  - `SegmentRing`: ring split per habit with rounded segments that draw in one after another, icons on each segment, score in the middle; a 0% habit shows only its track.
+  - Dev-only gallery: `apps/web/ui-kit.html` (`?theme=…&mode=dark`), not part of the production build.
 - **Growing Habit Tree, Daily Companion & Alkansya Jars:** Original minimalist vector illustrations styled cleanly with active Stitch theme variables (`--c-primary`, `--c-secondary`, `--c-tertiary`).
 
 ---
 
 ## 8. Icons, Motion & Accessibility
 
-- **Icons:** `lucide-react` (`1.85px–2px` stroke matching Bold Poppins weight) + `Animate UI` animated Lucide variants for micro-feedback on check/deposit/unlock actions. No bank logos or copyrighted characters.
-- **Motion:** Spring (`cubic-bezier(0.22, 1.2, 0.36, 1)`) for gliding tab indicators, checkboxes, and coin-drop feedback; Smooth (`cubic-bezier(0.16, 1, 0.3, 1)`) for cards and theme switches. Strict `@media (prefers-reduced-motion: reduce)` fallback disabling all non-essential transitions.
+- **Icons:** two families (ADR-049).
+  - **Clay icons** (`ClayIcon`, 30 hand-drawn SVGs): soft rounded matte shapes, one top highlight, one contact shadow, tinted from the theme (`primary`, `secondary`, `water`, `butter`, `rose`, `leaf`). Used for categories, list tiles, habits, empty states. Replaces emoji in the UI, since emoji look different on every phone.
+  - **Line icons** (`lucide-react`, `1.85–2px` stroke) stay for small controls: back, close, search, edit, menu.
+  - No bank logos or copyrighted characters.
+- **Motion:** presets in `apps/web/src/lib/motion.ts` (`springSoft`, `springPop`, `easeSoft`, `stagger`, `drawIn`); CSS easings `--ease-soft`, `--ease-bounce`. Bars grow, rings and gauges draw in, check marks draw, the floating + slides away while scrolling down and returns on scroll up. `<MotionConfig reducedMotion="user">` wraps the app and the CSS `prefers-reduced-motion` rule stops transitions, so everything is still when the phone asks for less motion.
 - **Accessibility (WCAG 2.1 AA Mandatory):**
-  - `>= 4.5:1` text contrast across all **5 Stitch Light Themes** and their Dark variants, including status chips (§3.4).
+  - `>= 4.5:1` text contrast across all **4 themes** and their Warm Dark variants, including status chips (§3.4).
   - Full keyboard navigation (`Tab`, `Escape`, `ArrowLeft`/`ArrowRight` on sub-tabs and Energy selector).
   - Minimum `44×44px` touch targets on mobile capsule dock & primary controls.
   - Native `<dialog>` / Radix Dialog focus trapping, `aria-label` on all icon buttons, `role="status"` live toasts, and text + icon pairing (never color-only meaning).

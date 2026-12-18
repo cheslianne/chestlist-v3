@@ -691,9 +691,6 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 >
                   Recent expenses
                 </h2>
-                <p className="text-xs text-[var(--color-muted)]">
-                  Grouped by day with search, category filter, and quick edit
-                </p>
               </div>
               <span className="text-xs text-[var(--color-muted)] font-medium tabular-numbers">
                 {expenses.length} {expenses.length === 1 ? 'record' : 'records'} this week

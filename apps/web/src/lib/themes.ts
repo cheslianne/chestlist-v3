@@ -12,24 +12,13 @@ export interface StitchThemeMeta {
   tertiary: string;
 }
 
-export const DEFAULT_THEME: ThemeName = 'sand-terracotta';
+export const DEFAULT_THEME: ThemeName = 'blush-espresso';
 
 /**
- * The 5 approved Stitch UI Kit Light Themes (ADR-025).
- * Sand & Terracotta is the default theme across onboarding and new sessions.
+ * The 4 launch themes, each with Warm Dark (ADR-049). Blush & Espresso is the default.
+ * `sand-terracotta` stays a valid stored value (DB check constraint) but maps to Blush & Espresso.
  */
 export const STITCH_THEMES: readonly StitchThemeMeta[] = [
-  {
-    id: 'sand-terracotta',
-    label: 'Sand & Terracotta',
-    shortLabel: 'Terracotta',
-    canvas: '#F4ECE8',
-    card: '#FAF7F5',
-    primary: '#B85D43',
-    primaryBtn: '#A54E35',
-    secondary: '#2C5E5A',
-    tertiary: '#2B211E',
-  },
   {
     id: 'blush-espresso',
     label: 'Blush & Espresso',
@@ -83,11 +72,10 @@ export const STITCH_THEMES: readonly StitchThemeMeta[] = [
 export function normalizeThemeName(raw: string | null | undefined): ThemeName {
   const key = (raw || '').trim().toLowerCase();
   switch (key) {
+    case 'blush-espresso':
     case 'sand-terracotta':
     case 'sky':
     case 'sky breeze':
-      return 'sand-terracotta';
-    case 'blush-espresso':
     case 'blush':
     case 'blush rose':
       return 'blush-espresso';

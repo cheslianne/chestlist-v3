@@ -63,9 +63,6 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
               Keepsakes
             </h1>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
-              Your PIN-locked Private Diary, Monthly Photo Bookshelf and Achievements
-            </p>
           </div>
         </div>
 

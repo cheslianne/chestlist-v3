@@ -1,15 +1,15 @@
 @import "tailwindcss";
+@import "./styles/tactile.css";
 
 @layer base {
   /* =========================================================================
-     CHESTLIST v4.0 — APPROVED 5-THEME STITCH UI KIT + BOLD POPPINS (ADR-025)
+     CHESTLIST v4.0 — 4 LAUNCH THEMES + WARM DARK + BOLD POPPINS (ADR-025, ADR-049)
      Light-first warm matte palettes with WCAG 2.1 AA small-text hardening.
      Warm Dark Mode is scheduled for Phase D.
      ========================================================================= */
 
-  /* 1. SAND & TERRACOTTA (DEFAULT) */
-  :root,
-  [data-theme="sand-terracotta"] {
+  /* BASE TOKENS (shared fallbacks; Blush & Espresso below overrides the palette) */
+  :root {
     color-scheme: light;
     --c-canvas: #F4ECE8;
     --c-card: #FAF7F5;
@@ -69,6 +69,7 @@
   }
 
   /* 2. BLUSH & ESPRESSO */
+  :root,
   [data-theme="blush-espresso"] {
     --c-canvas: #F3EEED;
     --c-card: #FAF7F6;
@@ -179,8 +180,7 @@
      WCAG 2.1 AA small-text contrast >= 4.5:1 verified across every token pair.
      ========================================================================= */
 
-  [data-mode="dark"],
-  [data-theme="sand-terracotta"][data-mode="dark"] {
+  [data-mode="dark"] {
     color-scheme: dark;
     --c-canvas: #1B1513;
     --c-card: #241C19;
@@ -236,6 +236,7 @@
     --shadow-tint: var(--c-shadow);
   }
 
+  [data-mode="dark"],
   [data-theme="blush-espresso"][data-mode="dark"] {
     --c-canvas: #1A1515;
     --c-card: #241D1D;

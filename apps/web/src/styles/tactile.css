@@ -1,0 +1,193 @@
+/* =========================================================================
+   Clean Skeuomorphism 80/20 (ADR-049): one top light source, matte materials.
+   Every tint comes from the active theme's --c-* tokens, so all 4 themes and
+   Warm Dark follow automatically. No external texture URLs.
+   ========================================================================= */
+
+:root {
+  /* Single top light: 1px top highlight + tight contact shadow + soft ambient */
+  --sk-highlight: color-mix(in srgb, #fff 70%, transparent);
+  --sk-elevated:
+    inset 0 1px 0 var(--sk-highlight),
+    0 1px 1.5px color-mix(in srgb, var(--c-shadow) 90%, transparent),
+    0 8px 20px -10px var(--c-shadow);
+  --sk-raised:
+    inset 0 1px 0 var(--sk-highlight),
+    0 2px 0 color-mix(in srgb, var(--c-tertiary) 14%, transparent),
+    0 6px 12px -8px var(--c-shadow);
+  --sk-pressed:
+    inset 0 2px 3px color-mix(in srgb, var(--c-tertiary) 14%, transparent);
+  --sk-well-shadow:
+    inset 0 2px 4px color-mix(in srgb, var(--c-tertiary) 10%, transparent),
+    inset 0 -1px 0 var(--sk-highlight);
+
+  /* Materials (all derived from the theme) */
+  --sk-paper: color-mix(in srgb, var(--c-card-pure) 88%, var(--c-sticky-bg));
+  --sk-paper-line: color-mix(in srgb, var(--c-water) 32%, transparent);
+  --sk-paper-margin: color-mix(in srgb, var(--c-alert) 45%, transparent);
+  --sk-receipt: color-mix(in srgb, var(--c-card-pure) 94%, var(--sk-light));
+  --sk-cork: color-mix(in srgb, #b88a5a 55%, var(--c-soft));
+  --sk-wood: color-mix(in srgb, #9a6b43 62%, var(--c-soft));
+  --sk-wood-edge: color-mix(in srgb, #9a6b43 62%, var(--c-tertiary));
+  --sk-pin: var(--c-primary);
+  --sk-grain-opacity: 0.035;
+  --sk-light: #fff;
+  --sk-clay-base: var(--c-card-pure);
+  --sk-leaf: color-mix(in srgb, var(--c-secondary) 40%, #6f9a5a);
+
+  /* Motion presets (CSS side; JS side lives in lib/motion.ts) */
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+[data-mode='dark'] {
+  --sk-highlight: color-mix(in srgb, #fff 7%, transparent);
+  --sk-paper: color-mix(in srgb, var(--c-card-pure) 92%, var(--c-sticky-bg));
+  --sk-paper-line: color-mix(in srgb, var(--c-water) 26%, transparent);
+  --sk-cork: color-mix(in srgb, #8a6440 45%, var(--c-card));
+  --sk-wood: color-mix(in srgb, #7a5434 50%, var(--c-card));
+  --sk-wood-edge: color-mix(in srgb, #7a5434 40%, #000);
+  --sk-grain-opacity: 0.05;
+  --sk-light: color-mix(in srgb, #fff 55%, var(--c-card-pure));
+  --sk-clay-base: color-mix(in srgb, #fff 28%, var(--c-card-pure));
+}
+
+@layer components {
+/* ---- Surfaces ---------------------------------------------------------- */
+
+.sk-elevated {
+  box-shadow: var(--sk-elevated);
+}
+
+.sk-well {
+  background-color: var(--c-soft);
+  box-shadow: var(--sk-well-shadow);
+}
+
+/* Paper: 3.5% grain, optional ruled lines locked to a 28px baseline */
+.sk-paper {
+  position: relative;
+  background-color: var(--sk-paper);
+  box-shadow: var(--sk-elevated);
+  isolation: isolate;
+}
+.sk-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  opacity: var(--sk-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+[data-mode='dark'] .sk-paper::before {
+  mix-blend-mode: screen;
+}
+.sk-paper--ruled {
+  --sk-line: 28px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--sk-line) - 1px),
+    var(--sk-paper-line) calc(var(--sk-line) - 1px),
+    var(--sk-paper-line) var(--sk-line)
+  );
+  line-height: var(--sk-line);
+}
+.sk-paper--margin {
+  background-image:
+    linear-gradient(to right, transparent 39px, var(--sk-paper-margin) 39px, var(--sk-paper-margin) 40px, transparent 40px),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 27px,
+      var(--sk-paper-line) 27px,
+      var(--sk-paper-line) 28px
+    );
+}
+/* Soft stacked-page edge */
+.sk-paper--stacked {
+  box-shadow:
+    var(--sk-elevated),
+    3px 3px 0 -1px var(--sk-paper),
+    3px 3px 0 0 var(--c-border-strong);
+}
+
+/* Receipt: torn zigzag bottom edge via mask; shadow comes from the wrapper (masks clip box-shadow) */
+.sk-receipt-wrap {
+  filter: drop-shadow(0 1px 1px var(--c-shadow)) drop-shadow(0 6px 8px color-mix(in srgb, var(--c-shadow) 60%, transparent));
+}
+.sk-receipt {
+  background-color: var(--sk-receipt);
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 8px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 8px repeat-x;
+}
+
+/* Sticky note */
+.sk-sticky {
+  background-color: var(--c-sticky-bg);
+  color: var(--c-sticky-ink);
+  box-shadow:
+    inset 0 1px 0 var(--sk-highlight),
+    0 1px 1px var(--c-shadow),
+    0 10px 14px -12px var(--c-shadow);
+  border-bottom-right-radius: 18px 6px;
+}
+
+.sk-cork {
+  background-color: var(--sk-cork);
+  background-image:
+    radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--c-tertiary) 10%, transparent) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 70% 60%, color-mix(in srgb, #fff 12%, transparent) 0 1px, transparent 1.5px);
+  background-size: 7px 7px, 11px 11px;
+  box-shadow: var(--sk-well-shadow);
+}
+
+.sk-shelf {
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, var(--sk-wood) 0 70%, var(--sk-wood-edge) 70% 100%);
+  box-shadow: 0 8px 10px -6px var(--c-shadow);
+}
+
+/* Raised tactile button (Finch-style check); presses down on :active */
+.sk-raised {
+  background-color: var(--c-card-pure);
+  border: 1px solid var(--c-border-strong);
+  box-shadow: var(--sk-raised);
+  transition: transform 120ms var(--ease-soft), box-shadow 120ms var(--ease-soft), background-color 160ms ease;
+}
+.sk-raised:active:not(:disabled),
+.sk-raised[aria-pressed='true'] {
+  transform: translateY(1.5px);
+  box-shadow: var(--sk-pressed);
+}
+
+/* Handwriting: only for the user's own words (diary, notes, captions) */
+.font-hand {
+  font-family: 'Patrick Hand', 'Poppins', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottom room so the last item can scroll clear of the floating + button.
+   Phone: + sits 88px up and is 56px tall, so 88 + 56 + 24 of air. Tablet/laptop: 24 + 56 + 24. */
+.fab-safe {
+  padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .fab-safe {
+    padding-bottom: 104px;
+  }
+}
+}

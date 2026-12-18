@@ -580,9 +580,6 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
               Energy &amp; Cycle
             </h1>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
-              Sleep, Huawei screenshot import, energy pacing, opt-in cycle tracking &amp; mood
-            </p>
           </div>
         </div>
 

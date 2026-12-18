@@ -153,9 +153,6 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
               Finances
             </h1>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
-              Weekly budget, Alkansya savings, debts, and wallets in one clean space
-            </p>
           </div>
         </div>
 

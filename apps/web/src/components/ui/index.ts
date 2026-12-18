@@ -17,3 +17,30 @@ export {
   StitchDialogTitle,
   StitchDialogDescription,
 } from './Dialog';
+export {
+  TactilePaper,
+  TactileReceipt,
+  TactileSticky,
+  TactilePushpin,
+  TactileShelf,
+  type TactilePaperProps,
+  type TactileStickyProps,
+} from './Tactile';
+export { TactileCheckButton, type TactileCheckButtonProps } from './CheckButton';
+export {
+  AnimatedBarChart,
+  type AnimatedBarChartProps,
+  type BarDatum,
+  type BarSegment,
+  type LegendItem,
+} from './BarChart';
+export { HalfGauge, type HalfGaugeProps } from './Gauge';
+export { SegmentRing, type SegmentRingProps, type RingSegment } from './SegmentRing';
+export {
+  ClayIcon,
+  CLAY_ICONS,
+  CLAY_ICON_NAMES,
+  type ClayIconName,
+  type ClayIconProps,
+  type ClayTone,
+} from './ClayIcon';

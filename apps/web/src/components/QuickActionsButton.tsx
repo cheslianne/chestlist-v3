@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookHeart, ClipboardCheck, Plus, Wallet, X } from 'lucide-react';
+import { useHideOnScroll } from '../hooks/useHideOnScroll';
+import { cn } from '../lib/cn';
 
 export type QuickAction = 'expense' | 'checkin' | 'diary';
 
@@ -20,6 +22,10 @@ export const QuickActionsButton: React.FC<{ onSelect: (action: QuickAction) => v
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const firstItemRef = useRef<HTMLButtonElement>(null);
+  // Slides away while scrolling down so it never sits on a row; comes back on scroll up,
+  // at the top and bottom, and whenever it has keyboard focus.
+  const scrollHidden = useHideOnScroll();
+  const hidden = scrollHidden && !open;
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +50,11 @@ export const QuickActionsButton: React.FC<{ onSelect: (action: QuickAction) => v
   return (
     <div
       ref={rootRef}
-      className="fixed z-40 right-4 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] md:right-6 md:bottom-6 flex flex-col items-end gap-2"
+      className={cn(
+        'fixed z-40 right-4 bottom-[calc(88px+env(safe-area-inset-bottom,0px))] md:right-6 md:bottom-6 flex flex-col items-end gap-2',
+        'transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+        hidden && 'translate-y-[calc(100%+96px)] opacity-0 focus-within:translate-y-0 focus-within:opacity-100'
+      )}
     >
       {open && (
         <ul

@@ -725,7 +725,7 @@ export function fromDbTransactionSource(dbSource: string | null | undefined): Tr
   return DB_TO_TRANSACTION_SOURCE[transactionSourceToDb(dbSource)];
 }
 
-// 5. profiles.theme (ADR-025: 5 Stitch Light Themes, sand-terracotta default)
+// 5. profiles.theme (ADR-049: 4 launch themes, blush-espresso default; legacy sand-terracotta maps to blush)
 export type DbThemeName = ThemeName;
 
 export const THEME_TO_DB: Record<ThemeName, DbThemeName> = {

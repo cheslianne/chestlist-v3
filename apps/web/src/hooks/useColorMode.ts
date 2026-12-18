@@ -36,7 +36,7 @@ function applyDocumentColorMode(mode: ColorMode): void {
 
 /**
  * Warm Dark Mode & Swappable Tree Style hook (Phase D — ADR-025).
- * - Defaults to Warm Light Mode (Sand & Terracotta light-first)
+ * - Defaults to Warm Light Mode (Blush & Espresso light-first)
  * - Syncs `data-mode`, `<meta name="color-scheme">`, cross-tab `storage` events, and Supabase `profiles`
  */
 export function useColorMode(

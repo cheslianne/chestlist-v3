@@ -8,6 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Redesign foundation (ADR-049):** tactile material tokens and classes (`apps/web/src/styles/tactile.css`); shared pieces in `apps/web/src/components/ui/` (`TactilePaper`, `TactileReceipt`, `TactileSticky`, `TactilePushpin`, `TactileShelf`, `TactileCheckButton`, `AnimatedBarChart`, `HalfGauge`, `SegmentRing`, `ClayIcon` with 30 icons); motion presets (`apps/web/src/lib/motion.ts`) and app-wide `MotionConfig reducedMotion="user"`; Patrick Hand handwriting font (`@fontsource/patrick-hand`, `.font-hand`); dev-only gallery `apps/web/ui-kit.html`. Tests in `tests/unit/components/tactileUi.test.tsx`.
+
+### Changed
+- **Themes (ADR-049):** Sand & Terracotta retired; Blush & Espresso is the default; stored `sand-terracotta` profiles load as Blush & Espresso (no migration).
+- **Floating + button (`QuickActionsButton.tsx`, `hooks/useHideOnScroll.ts`, `layout/AppShell.tsx`):** slides away while scrolling down and returns on scroll up, at the top and bottom, and on keyboard focus; pages get bottom room so the last row is never under it.
+- **Page headers:** Overview shows "Friday, December 18" instead of "2026-12-18 · DAILY OVERVIEW"; the feature-list subtitles under Overview, Planner, Finances, Energy & Cycle, Keepsakes and Recent expenses are removed.
+
+### Added
 - **Shared activity categories (ADR-048):** `activity_categories` table (RLS) + `habits.category` + `time_blocks.category` (migration `20261218000100_activity_categories.sql`); `GET/POST/PATCH /api/v1/planner/categories` (seeded on first read, rename carries tasks, habits and blocks); `CategoryPicker` with "+ New category" for tasks, time blocks and habits; coloured category chips; pure `countCompletionsByCategory` for Wrapped. Tests in `tests/unit/domain/categories.test.ts` and `tests/integration/planner-categories.test.ts`.
 
 ### Changed

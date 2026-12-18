@@ -25,7 +25,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ...controls }) => 
       <div className="flex-1 flex flex-col min-w-0">
         <MobileHeaderBar {...controls} />
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-12">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 fab-safe">
           {children}
         </main>
       </div>

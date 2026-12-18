@@ -1,7 +1,6 @@
 import type { ColorMode, ThemeName } from '@chestlist/domain/types';
 
 export const THEMES: readonly ThemeName[] = [
-  'sand-terracotta',
   'blush-espresso',
   'pistachio-cream',
   'honeybee-amber',

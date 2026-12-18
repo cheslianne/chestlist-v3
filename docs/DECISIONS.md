@@ -162,7 +162,7 @@ This log is the permanent record of every product and technical decision. Do not
 
 ### ADR-025 — Approved Stitch UI Kit Design System, 5-UI Consolidated Architecture, Bold Poppins & Light-First Rollout
 - **Date:** 2026-12-09
-- **Status:** Accepted (Supersedes `ADR-013` 8-space nav & Quick Capture; Resolves `ADR-016` Visual Approval Gate)
+- **Status:** Accepted (Supersedes `ADR-013` 8-space nav & Quick Capture; Resolves `ADR-016` Visual Approval Gate). **Amended by ADR-049 (2026-12-18):** 4 themes instead of 5 (Sand & Terracotta retired, Blush & Espresso default).
 - **Context:** After evaluating interactive layout prototypes and user-provided Stitch UI Kit screens, the user approved consolidating Chestlist to **5 clean, zero-overflow UIs** styled with the exact **5-Theme Stitch UI Kit**, **ExtraBold/Bold Poppins**, and tactile micro-interactions.
 - **Decision:**
   1. **5 Cohesive UI Spaces (Zero Mobile "More" Drawer):**
@@ -394,3 +394,16 @@ This log is the permanent record of every product and technical decision. Do not
 - **Status:** Accepted (2026-12-17)
 - **Context:** Wrapped should say "Skincare done 234 times", but tasks had two fixed categories, habits only a life area, and time blocks none.
 - **Decision:** One per-user list, `activity_categories` (name, colour key, optional life area, archived), seeded with 14 defaults including her existing "General" and "School Activity". Tasks, habits (`habits.category`) and time blocks (`time_blocks.category`) store the category **by name**; renaming a category updates every row, so counts never split. Life areas stay separate for the Life Balance wheel; picking a category pre-fills its life area. `countCompletionsByCategory` (pure) counts done tasks, completed habit days and done time blocks per category in Manila days; a done block linked to a done task counts once. Colours are theme-token pairs (clay, sage, sky, butter, stone).
+
+### ADR-049 — Redesign foundation: 4 themes, tactile kit, clay icons, motion
+- **Status:** Accepted (2026-12-18)
+- **Context:** The mockup round (claude/MOCKUPS.md) settled the look: cutesy, minimalist, realistic, not AI-looking. Her picks retired Sand & Terracotta, chose a handwriting font, and added references for a capsule timeline, habit rows, installment cups, a Screen Time style chart, a step gauge and clay icons.
+- **Decision:**
+  1. **Themes:** launch with Blush & Espresso (default), Pistachio Cream, Honeybee Amber and Sakura Blossom, each with Warm Dark. `sand-terracotta` stays a valid stored value (no migration) and `normalizeThemeName` maps it to Blush & Espresso. Amends ADR-025 (5 themes → 4).
+  2. **Materials:** `styles/tactile.css` holds the single-top-light shadows and paper, receipt, sticky, cork and wood materials, all mixed from `--c-*`.
+  3. **Handwriting:** Patrick Hand (self-hosted), only for her own words.
+  4. **Shared pieces** in `components/ui/`: paper, receipt, sticky, pushpin, shelf, check button, animated bar chart, half gauge, segment ring, clay icons. Space-specific motion (capsule timeline, wallet card swap, installment cups, Chesty's progress slider) is built with each space on its own day.
+  5. **Icons:** hand-drawn clay SVGs for content, Lucide line icons for controls; no emoji in UI chrome.
+  6. **Motion:** shared presets; every animation honours reduce-motion.
+  7. **Shell:** `<main>` gets `.fab-safe` bottom room; the + hides while scrolling down; feature-list subtitles and uppercase date kickers are removed.
+- **Rejected:** frosted-glass dark dashboards (fail contrast and the matte look); full illustrated scenes behind content (too heavy for 80/20); 3D-rendered icon images (large files, can't follow the theme).

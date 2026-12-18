@@ -63,7 +63,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
   const [retryAction, setRetryAction] = useState<(() => Promise<void>) | null>(null);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
 
-  // Stitch UI Kit 5 Light Themes (Sand & Terracotta default)
+  // 4 launch themes (Blush & Espresso default), ADR-049
   const themePreviews = STITCH_THEMES.map((t) => ({
     name: t.id,
     title: t.label,

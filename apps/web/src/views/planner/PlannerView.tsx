@@ -643,9 +643,6 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
               Planner
             </h1>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
-              Time blocks, Top 3 priorities, hydration, projects &amp; Sunday Reset calendar
-            </p>
           </div>
         </div>
 

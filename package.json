@@ -30,6 +30,7 @@
     "audit:colors": "tsx scripts/audit-hardcoded-colors.ts"
   },
   "dependencies": {
+    "@fontsource/patrick-hand": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
     "@google/genai": "^3.3.0",
     "@hono/node-server": "^1.19.14",

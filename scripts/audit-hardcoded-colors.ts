@@ -10,8 +10,8 @@ import path from 'node:path';
 
 const WEB_SRC = path.resolve('apps/web/src');
 const OUT = path.resolve('test-results/hardcoded-colors.md');
-// Theme swatch metadata is allowed to hold the palette hexes.
-const SKIP = new Set([path.join(WEB_SRC, 'lib/themes.ts')]);
+// Theme swatch metadata and the material token sheet (cork/wood base tones) may hold hexes.
+const SKIP = new Set([path.join(WEB_SRC, 'lib/themes.ts'), path.join(WEB_SRC, 'styles/tactile.css')]);
 
 const GRAY_RE =
   /(?<![\w-])(?:[a-z-]+:)*(?:bg|text|border(?:-[trblxy])?|ring|divide|from|via|to|fill|stroke|outline|placeholder|shadow|decoration|caret|accent)-(?:white|black|(?:slate|gray|zinc|neutral|stone)-\d{2,3})(?:\/\d{1,3})?(?![\w-])/g;

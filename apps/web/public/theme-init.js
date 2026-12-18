@@ -8,6 +8,6 @@
       if (meta) meta.setAttribute('content', mode);
     }
   } catch (e) {
-    // Ignore restricted storage environments; defaults to Sand & Terracotta Light
+    // Ignore restricted storage environments; defaults to Blush & Espresso Light
   }
 })();
