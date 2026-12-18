@@ -407,3 +407,16 @@ This log is the permanent record of every product and technical decision. Do not
   6. **Motion:** shared presets; every animation honours reduce-motion.
   7. **Shell:** `<main>` gets `.fab-safe` bottom room; the + hides while scrolling down; feature-list subtitles and uppercase date kickers are removed.
 - **Rejected:** frosted-glass dark dashboards (fail contrast and the matte look); full illustrated scenes behind content (too heavy for 80/20); 3D-rendered icon images (large files, can't follow the theme).
+
+### ADR-050 — Overview redesign, soft raised cards, Fluent 3D icons
+- **Status:** Accepted (2026-12-18)
+- **Context:** After the foundation (ADR-049) she found the app flat, too long to scroll on her phone, and its actions hard to find. She chose: every card soft and raised, a mix of real 3D icons and clay icons, and Overview redone first.
+- **Decision:**
+  1. **Soft raised everywhere:** `StitchCard` and `.chest-card` use `.sk-card` (lit top edge, faint lower lip, contact + ambient shadow). Filled buttons use `.sk-btn` and press down 2px; outlined buttons are `.sk-raised`. Tabs sit in a recessed well with a raised active pill. Tappable tiles use `.sk-press` (lift on hover, press on tap).
+  2. **3D icons:** 41 Microsoft Fluent Emoji 3D images (MIT, `apps/web/public/icons3d/LICENSE.txt`), resized to 160px WebP (about 280 KB in total), self-hosted, cached by the service worker, shown through `Icon3D`. Used for tiles, the phone dock and sidebar (each space's icon hops when it becomes active), and empty states. Clay icons (`ClayIcon`, now with puffy radial shading) stay for small activity chips because they follow the theme.
+  3. **Overview layout (phone order):** date and greeting with a Reset button → week strip (raised days, dots for open tasks, ring on today) → **Your day** capsule timeline → money tile + 2×2 tiles (Habits ring, Water, Steps gauge, Sleep) → daily check-in → Chesty → "More for today" fold (affirmation, energy & cycle, Discrete note). On laptop: day + check-in on the left, tiles + Chesty + fold on the right.
+  4. **Your day** (`packages/domain/src/dayTimeline.ts`, pure): blocks sorted by start; past / now / next / later from the Manila clock; capsules as tall as the block is long; the current one fills as time passes and shows minutes remaining; gaps of 30 minutes or more read "A 1 hour break."; each block and task has a round check button (a block linked to a task checks the task); then "Anytime today", "From earlier days" (3 shown) and an add row.
+  5. **Chesty** is one compact card: his face rides the progress bar to the next stage, Say hi, Closet.
+  6. **Energy quick-set** leaves Overview; energy is set in the morning check-in (shared answers, ADR-034).
+  7. **Motion:** cards and rows rise in one after another, numbers count up (`useCountUp`), bars, ring, gauge and capsules draw in, check marks draw, buttons press; all still under reduce-motion.
+- **Unchanged:** every Overview feature (New Year card, Sunday Reset, check-in, closet, deposit, debt reminder, affirmation, cycle status with Discrete Mode).

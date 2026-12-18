@@ -75,3 +75,21 @@ describe('tactile UI pieces', () => {
     expect(renderToStaticMarkup(<ClayIcon name="jar" label="Savings" />)).toContain('role="img"');
   });
 });
+
+describe('Overview pieces (ADR-050)', () => {
+  it('3D icons load from the self-hosted set and stay decorative unless labelled', async () => {
+    const { Icon3D } = await import('@/components/ui/Icon3D');
+    const html = renderToStaticMarkup(<Icon3D name="purse" />);
+    expect(html).toContain('src="/icons3d/purse.webp"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('alt=""');
+  });
+
+  it('picks a clay icon from activity words', async () => {
+    const { iconForActivity } = await import('@/views/overview/DayTimeline');
+    expect(iconForActivity('Lunch break')).toBe('bowl');
+    expect(iconForActivity('Study Chapter 4')).toBe('book');
+    expect(iconForActivity('Evening Workout')).toBe('dumbbell');
+    expect(iconForActivity('Something else')).toBe('calendar');
+  });
+});

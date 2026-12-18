@@ -103,6 +103,9 @@ Clean Skeuomorphism 80/20: the shell and cards stay warm-matte; real-object real
 | `.sk-receipt` (inside `.sk-receipt-wrap`) | Receipt with torn zigzag bottom (the wrapper carries the shadow because masks clip it) |
 | `.sk-sticky`, `.sk-cork`, `.sk-shelf` | Sticky note, corkboard, wooden ledge |
 | `--sk-clay-base`, `--sk-light`, `--sk-leaf` | Clay icon mixing base, highlight and leaf tone (brighter base in dark) |
+| `.sk-card`, `--sk-card-shadow` | Every card: soft and raised (ADR-050) |
+| `.sk-press`, `--sk-card-lift` | Tappable tiles: lift on hover, press on tap |
+| `.sk-btn`, `--sk-btn-shadow` / `--sk-btn-pressed` | Filled buttons with a 2px thickness that press down |
 | `.fab-safe` | Bottom room on `<main>` so the last row scrolls clear of the floating + |
 
 Classes live in `@layer components`, so Tailwind utilities can still override them.
@@ -187,6 +190,7 @@ Every space fits directly into **5 clean, self-explanatory top-level UIs** — e
 
 - **Icons:** two families (ADR-049).
   - **Clay icons** (`ClayIcon`, 30 hand-drawn SVGs): soft rounded matte shapes, one top highlight, one contact shadow, tinted from the theme (`primary`, `secondary`, `water`, `butter`, `rose`, `leaf`). Used for categories, list tiles, habits, empty states. Replaces emoji in the UI, since emoji look different on every phone.
+  - **3D icons** (`Icon3D`, ADR-050): 41 Microsoft Fluent Emoji 3D images (MIT) as 160px WebP in `public/icons3d/`. For big friendly spots: tiles, the dock and sidebar, empty states. Their colours are fixed, so they never carry meaning that depends on the theme.
   - **Line icons** (`lucide-react`, `1.85–2px` stroke) stay for small controls: back, close, search, edit, menu.
   - No bank logos or copyrighted characters.
 - **Motion:** presets in `apps/web/src/lib/motion.ts` (`springSoft`, `springPop`, `easeSoft`, `stagger`, `drawIn`); CSS easings `--ease-soft`, `--ease-bounce`. Bars grow, rings and gauges draw in, check marks draw, the floating + slides away while scrolling down and returns on scroll up. `<MotionConfig reducedMotion="user">` wraps the app and the CSS `prefers-reduced-motion` rule stops transitions, so everything is still when the phone asks for less motion.

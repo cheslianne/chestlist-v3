@@ -11,18 +11,18 @@ import { cn } from '../../lib/cn';
  * - outlined: matte card fill with crisp `--c-border-strong` border
  */
 const stitchButtonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[11px] font-bold tracking-[-0.01em] transition-all duration-150 cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-primary-btn)] active:scale-[0.98]',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[12px] font-bold tracking-[-0.01em] transition-all duration-150 cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-primary-btn)]',
   {
     variants: {
       variant: {
         primary:
-          'bg-[var(--c-primary-btn)] text-white hover:brightness-95 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
+          'bg-[var(--c-primary-btn)] text-white hover:brightness-95 sk-btn',
         secondary:
-          'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] hover:brightness-95 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
+          'bg-[var(--c-secondary)] text-[var(--c-on-secondary)] hover:brightness-95 sk-btn',
         inverted:
-          'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] hover:opacity-92 shadow-[0_6px_16px_-10px_var(--c-shadow)]',
+          'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)] hover:opacity-92 sk-btn',
         outlined:
-          'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[1.5px] border-[var(--c-border-strong)] hover:bg-[var(--c-soft)]',
+          'sk-raised text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]',
         ghost:
           'bg-transparent text-[var(--c-tertiary)] hover:bg-[var(--c-soft)]',
       },

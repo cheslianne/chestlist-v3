@@ -44,3 +44,4 @@ export {
   type ClayIconProps,
   type ClayTone,
 } from './ClayIcon';
+export { Icon3D, type Icon3DName, type Icon3DProps } from './Icon3D';

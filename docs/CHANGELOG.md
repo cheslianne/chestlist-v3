@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Overview redesign (ADR-050, `apps/web/src/views/overview/`):** "Your day" capsule timeline (`DayTimeline.tsx`, pure `packages/domain/src/dayTimeline.ts`) with live fill, minutes remaining, breaks and round check buttons; money tile and 2×2 tiles for Habits, Water, Steps and Sleep (`TodayTiles.tsx`); compact Chesty with his face riding the progress bar (`ChestyStrip.tsx`); "More for today" fold. Tests in `tests/unit/domain/dayTimeline.test.ts`.
+- **3D icons (ADR-050):** 41 Fluent Emoji 3D WebP icons (MIT) in `apps/web/public/icons3d/`, `Icon3D` component, 3D hopping space icons in the dock and sidebar; cached offline by `sw.js`.
+
+### Changed
+- **Every card soft and raised (ADR-050):** cards, buttons, tabs, the phone dock and the sidebar use the new raised styles; buttons press down when tapped. Clay icons have puffier shading.
+
 - **Redesign foundation (ADR-049):** tactile material tokens and classes (`apps/web/src/styles/tactile.css`); shared pieces in `apps/web/src/components/ui/` (`TactilePaper`, `TactileReceipt`, `TactileSticky`, `TactilePushpin`, `TactileShelf`, `TactileCheckButton`, `AnimatedBarChart`, `HalfGauge`, `SegmentRing`, `ClayIcon` with 30 icons); motion presets (`apps/web/src/lib/motion.ts`) and app-wide `MotionConfig reducedMotion="user"`; Patrick Hand handwriting font (`@fontsource/patrick-hand`, `.font-hand`); dev-only gallery `apps/web/ui-kit.html`. Tests in `tests/unit/components/tactileUi.test.tsx`.
 
 ### Changed

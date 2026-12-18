@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/cn';
 
 const stitchCardVariants = cva(
-  'rounded-[22px] border border-[var(--c-border)] p-5 transition-colors duration-200 shadow-[0_2px_10px_-4px_var(--c-shadow)]',
+  'sk-card rounded-[24px] border p-5 transition-colors duration-200',
   {
     variants: {
       tone: {

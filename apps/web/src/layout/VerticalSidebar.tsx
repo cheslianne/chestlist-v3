@@ -44,6 +44,7 @@ import { ChestIcon } from '../components/Navbar';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { PRIMARY_SPACES } from './navigation';
 import { cn } from '../lib/cn';
+import { Icon3D, type Icon3DName } from '../components/ui/Icon3D';
 
 export interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -93,6 +94,32 @@ export function getSpaceIcon(space: PrimarySpace) {
       return BookHeart;
   }
 }
+
+/** 3D icon per space for the sidebar and the phone dock (ADR-050). */
+export const SPACE_ICON_3D: Record<PrimarySpace, Icon3DName> = {
+  overview: 'house',
+  planner: 'spiral-calendar',
+  'energy-cycle': 'high-voltage',
+  finances: 'purse',
+  keepsakes: 'notebook-with-decorative-cover',
+};
+
+/** Space icon that hops a little when its space becomes active. */
+export const SpaceNavIcon: React.FC<{ space: PrimarySpace; active: boolean; size?: number }> = ({
+  space,
+  active,
+  size = 24,
+}) => (
+  <motion.span
+    className="inline-flex"
+    initial={false}
+    animate={active ? { y: [0, -4, 0], scale: [1, 1.12, 1] } : { y: 0, scale: 1 }}
+    transition={{ duration: 0.45, ease: [0.34, 1.56, 0.64, 1] }}
+    style={{ filter: active ? 'none' : 'saturate(0.55) opacity(0.8)' }}
+  >
+    <Icon3D name={SPACE_ICON_3D[space]} size={size} />
+  </motion.span>
+);
 
 interface VerticalSidebarProps extends ShellControlsProps {
   collapsed: boolean;
@@ -233,7 +260,6 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
         {/* 5 Stitch Primary Spaces */}
         <nav className="space-y-1.5" aria-label="Spaces">
           {PRIMARY_SPACES.map((space) => {
-            const Icon = getSpaceIcon(space.id);
             const isActive = activeSpace === space.id;
             return (
               <button
@@ -254,16 +280,10 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                   <motion.span
                     layoutId="stitch-sidebar-active-pill"
                     transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 -z-10 rounded-[14px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] shadow-[0_2px_8px_-4px_var(--c-shadow)]"
+                    className="absolute inset-0 -z-10 rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] sk-elevated"
                   />
                 )}
-                <Icon
-                  className={cn(
-                    'w-5 h-5 shrink-0',
-                    isActive ? 'text-[var(--c-primary-ink)]' : 'text-[var(--c-muted)]'
-                  )}
-                  strokeWidth={isActive ? 2.4 : 2}
-                />
+                <SpaceNavIcon space={space.id} active={isActive} />
                 {!collapsed && <span className="text-[13px] truncate">{space.label}</span>}
               </button>
             );

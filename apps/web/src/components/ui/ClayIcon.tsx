@@ -310,24 +310,25 @@ export const ClayIcon: React.FC<ClayIconProps> = ({
         {used.map((f) => {
           const c = fillColor(f, main);
           return (
-            <linearGradient key={f} id={`${uid}${f}`} x1="0" x2="0" y1="0" y2="1">
+            // Puffy clay: soft highlight up-left, body colour, slightly deeper rim.
+            <radialGradient key={f} id={`${uid}${f}`} cx="0.36" cy="0.26" r="0.9" fx="0.3" fy="0.2">
               <stop
                 offset="0"
-                style={{ stopColor: `color-mix(in srgb, ${c} 72%, var(--sk-light))` }}
+                style={{ stopColor: `color-mix(in srgb, ${c} 50%, var(--sk-light))` }}
               />
-              <stop offset="0.55" style={{ stopColor: c }} />
+              <stop offset="0.5" style={{ stopColor: c }} />
               <stop
                 offset="1"
-                style={{ stopColor: `color-mix(in srgb, ${c} 88%, var(--c-tertiary))` }}
+                style={{ stopColor: `color-mix(in srgb, ${c} 80%, var(--c-tertiary))` }}
               />
-            </linearGradient>
+            </radialGradient>
           );
         })}
         <filter id={`${uid}s`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="1.4" />
         </filter>
       </defs>
-      <ellipse cx="24" cy="44.5" rx="14" ry="2.2" fill="var(--c-shadow)" filter={`url(#${uid}s)`} />
+      <ellipse cx="25" cy="45" rx="15" ry="2.6" fill="var(--c-shadow)" filter={`url(#${uid}s)`} />
       {parts.map((p, i) => {
         const fill = `url(#${uid}${p.f})`;
         const edge =

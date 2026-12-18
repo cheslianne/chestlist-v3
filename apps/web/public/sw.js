@@ -106,7 +106,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Icons, manifest and other small public files: cached copy first, refreshed in the background.
-  if (/^\/(icons\/|manifest\.webmanifest$|theme-init\.js$|offline\.html$)/.test(url.pathname)) {
+  if (/^\/(icons\/|icons3d\/|manifest\.webmanifest$|theme-init\.js$|offline\.html$)/.test(url.pathname)) {
     event.respondWith(
       caches.match(request, MATCH).then((hit) => {
         const fresh = fetch(request)

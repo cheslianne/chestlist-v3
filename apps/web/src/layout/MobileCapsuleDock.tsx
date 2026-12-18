@@ -15,7 +15,7 @@ import {
   Trees,
 } from 'lucide-react';
 import { PRIMARY_SPACES } from './navigation';
-import { getSpaceIcon, type ShellControlsProps } from './VerticalSidebar';
+import { SpaceNavIcon, type ShellControlsProps } from './VerticalSidebar';
 import { ChestIcon } from '../components/Navbar';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { CATEGORY_WARNING_THRESHOLD_PERCENT } from '@chestlist/domain/budget';
@@ -283,11 +283,10 @@ export const MobileCapsuleDock: React.FC<{
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1 shadow-[0_12px_28px_-8px_var(--c-shadow)]"
+      className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] rounded-[26px] border border-[var(--c-border)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1.5 shadow-[var(--sk-card-lift)]"
     >
       <div className="grid grid-cols-5 gap-0.5">
         {PRIMARY_SPACES.map((space) => {
-          const Icon = getSpaceIcon(space.id);
           const isActive = activeSpace === space.id;
           return (
             <button
@@ -296,7 +295,7 @@ export const MobileCapsuleDock: React.FC<{
               onClick={() => onSelectSpace(space.id)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'relative flex flex-col items-center justify-center rounded-full py-2 min-h-[48px] transition-colors cursor-pointer',
+                'relative flex flex-col items-center justify-center rounded-[20px] py-1.5 min-h-[52px] transition-colors cursor-pointer',
                 isActive ? 'text-[var(--c-tertiary)]' : 'text-[var(--c-muted)]'
               )}
             >
@@ -304,16 +303,10 @@ export const MobileCapsuleDock: React.FC<{
                 <motion.span
                   layoutId="stitch-mobile-capsule-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-full bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)]"
+                  className="absolute inset-0 -z-10 rounded-[20px] sk-well"
                 />
               )}
-              <Icon
-                className={cn(
-                  'w-[18px] h-[18px]',
-                  isActive ? 'text-[var(--c-primary-ink)]' : 'text-[var(--c-muted)]'
-                )}
-                strokeWidth={isActive ? 2.4 : 2}
-              />
+              <SpaceNavIcon space={space.id} active={isActive} size={24} />
               {/* 11px is the one exception to the 12px minimum: "Keepsakes" must fit a 360px phone. */}
               <span className="text-[11px] font-extrabold tracking-tight mt-0.5 leading-none whitespace-nowrap">
                 {space.shortLabel}

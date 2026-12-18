@@ -53,7 +53,13 @@ export const SegmentRing: React.FC<SegmentRingProps> = ({
       className={cn('relative mx-auto', className)}
       style={{ width: size, maxWidth: '100%', aspectRatio: '1' }}
     >
-      <svg viewBox="0 0 200 200" className="block h-full w-full" role="img" aria-label={label}>
+      <svg
+        viewBox="0 0 200 200"
+        className="block h-full w-full"
+        role={label ? 'img' : undefined}
+        aria-label={label || undefined}
+        aria-hidden={label ? undefined : true}
+      >
         {segments.map((s, i) => {
           const a0 = -Math.PI / 2 + i * span + gap / 2;
           const a1 = a0 + span - gap;
@@ -79,7 +85,9 @@ export const SegmentRing: React.FC<SegmentRingProps> = ({
                   transition={drawIn(stagger(i, 0.08))}
                 />
               )}
-              <title>{`${s.label}: ${Math.round(Math.max(0, Math.min(1, s.progress)) * 100)}%`}</title>
+              {label && (
+                <title>{`${s.label}: ${Math.round(Math.max(0, Math.min(1, s.progress)) * 100)}%`}</title>
+              )}
             </g>
           );
         })}

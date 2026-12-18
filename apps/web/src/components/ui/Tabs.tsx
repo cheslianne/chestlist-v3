@@ -45,7 +45,7 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
     <TabsPrimitive.Root value={value} onValueChange={onValueChange} className={className}>
       <TabsPrimitive.List
         aria-label={ariaLabel}
-        className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-[14px] border border-[var(--c-border)] bg-[var(--c-soft)] p-1"
+        className="sk-well inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-[16px] p-1.5"
       >
         {items.map((item) => {
           const isSelected = value === item.value;
@@ -66,7 +66,7 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
                 <motion.span
                   layoutId={layoutId}
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-0 -z-10 rounded-[10px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] shadow-[0_2px_8px_-4px_var(--c-shadow)]"
+                  className="absolute inset-0 -z-10 rounded-[11px] border border-[var(--c-border)] bg-[var(--c-card-pure)] sk-elevated"
                 />
               )}
               <span>{item.label}</span>
