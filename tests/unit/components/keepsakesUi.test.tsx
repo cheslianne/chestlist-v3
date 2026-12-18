@@ -5,6 +5,7 @@ import { NotesPinGate } from '@/components/NotesPinGate';
 import { VinylRecord } from '@/components/ui/Vinyl';
 import { FlipBook } from '@/views/keepsakes/FlipBook';
 import { DiaryShelf } from '@/views/keepsakes/DiaryShelf';
+import { MemoryFrame } from '@/views/keepsakes/MemoryFrame';
 
 const noop = () => {};
 
@@ -53,5 +54,14 @@ describe('Keepsakes tactile pieces (ADR-058)', () => {
     );
     expect(html.match(/class="sk-spine /g)).toHaveLength(12);
     expect(html).toContain('aria-label="December 2026, 0 entries"');
+  });
+
+  it('memory frame draws the frame that was picked', () => {
+    const base = { src: '/p.webp', alt: 'x', size: 'lg' as const, dateLabel: 'Dec 18' };
+    expect(renderToStaticMarkup(<MemoryFrame {...base} frameStyle="postage_stamp" />)).toContain('sk-stamp');
+    expect(renderToStaticMarkup(<MemoryFrame {...base} frameStyle="instant_print" />)).toContain('sk-polaroid');
+    const clean = renderToStaticMarkup(<MemoryFrame {...base} frameStyle="clean_minimal" />);
+    expect(clean).not.toMatch(/sk-stamp|sk-polaroid/);
+    expect(clean).toContain('data-frame="clean_minimal"');
   });
 });

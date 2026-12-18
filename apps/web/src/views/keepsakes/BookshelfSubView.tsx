@@ -53,6 +53,7 @@ import type {
 } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
 import { FlipBook } from './FlipBook';
+import { MemoryFrame } from './MemoryFrame';
 
 interface BookshelfSubViewProps {
   showToast?: (message: string) => void;
@@ -259,6 +260,8 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
     index: number;
     caption: string;
     date: string;
+    frameStyle: MemoryFrameStyle;
+    accentColor?: string;
   } | null>(null);
 
   const loadShelf = useCallback(async (year: number) => {
@@ -867,6 +870,10 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                   const isSelected = date === effectiveSelectedDate;
                   const day = cell.day;
                   const cover = day?.photos[0];
+                  // The selected day follows the frame picked in the editor right away, before Save.
+                  const cellFrame: MemoryFrameStyle =
+                    date === effectiveSelectedDate ? dayFrameStyle : (day?.frameStyle ?? 'instant_print');
+                  const cellAccent = date === effectiveSelectedDate ? dayAccentColor : day?.accentColor;
                   const extraCount = day ? Math.max(0, day.photos.length - 1) : 0;
                   const sticker = day && day.stickerKey ? getStickerGlyph(day.stickerKey) : '';
 
@@ -887,47 +894,41 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                         !cover && (cell.isSunday ? 'bg-[var(--c-primary-soft)]/35' : 'bg-[var(--c-card-pure)]')
                       )}
                       style={
-                        cover && !isSelected && day?.accentColor && day.frameStyle === 'clean_minimal'
-                          ? { borderColor: day.accentColor }
-                          : cover && day?.frameStyle !== 'clean_minimal'
+                        cover && !isSelected && cellAccent && cellFrame === 'clean_minimal'
+                          ? { borderColor: cellAccent }
+                          : cover && cellFrame !== 'clean_minimal'
                             ? { backgroundColor: 'var(--c-soft)', borderColor: 'transparent' }
                             : undefined
                       }
                     >
-                      {cover ? (
-                        day?.frameStyle === 'instant_print' ? (
-                          <span className="absolute inset-[3px] sk-polaroid !p-[3px] !pb-[13px] rotate-[-2deg] group-hover:rotate-0 transition-transform">
-                            <img
-                              src={cover.thumbUrl || cover.imageUrl}
-                              alt=""
-                              loading="lazy"
-                              className="sk-photo-well w-full h-full object-cover"
-                            />
-                          </span>
-                        ) : day?.frameStyle === 'postage_stamp' ? (
-                          <span className="absolute inset-[2px] sk-stamp-wrap rotate-[1.5deg] group-hover:rotate-0 transition-transform">
-                            <span className="sk-stamp !p-[6px] block w-full h-full">
-                              <img src={cover.thumbUrl || cover.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
-                            </span>
-                          </span>
-                        ) : (
-                          <>
-                            <img
-                              src={cover.thumbUrl || cover.imageUrl}
-                              alt=""
-                              loading="lazy"
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
-                          </>
-                        )
+                      {cover && cellFrame !== 'clean_minimal' ? (
+                        <span className={cn('absolute inset-[3px] transition-transform', cellFrame === 'instant_print' ? 'rotate-[-2deg]' : 'rotate-[1.5deg]', 'group-hover:rotate-0')}>
+                          <MemoryFrame
+                            frameStyle={cellFrame}
+                            src={cover.thumbUrl || cover.imageUrl}
+                            alt=""
+                            size="sm"
+                            accentColor={cellAccent}
+                            fill
+                          />
+                        </span>
+                      ) : cover ? (
+                        <>
+                          <img
+                            src={cover.thumbUrl || cover.imageUrl}
+                            alt=""
+                            loading="lazy"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45" />
+                        </>
                       ) : null}
 
                       <span
                         className={cn(
                           'absolute top-1.5 left-1.5 z-10 text-[12px] font-extrabold tabular-numbers leading-none',
                           cover
-                            ? day?.frameStyle === 'clean_minimal'
+                            ? cellFrame === 'clean_minimal'
                               ? 'text-white drop-shadow-sm'
                               : 'rounded-[4px] px-1 py-0.5 bg-[var(--sk-paper)] text-[var(--c-tertiary)] shadow-xs'
                             : 'text-[var(--c-tertiary)]'
@@ -1050,15 +1051,23 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                             index,
                             caption: dayCaption,
                             date: effectiveSelectedDate,
+                            frameStyle: dayFrameStyle,
+                            accentColor: dayAccentColor,
                           })
                         }
-                        className="w-full aspect-square rounded-[12px] overflow-hidden border border-[var(--c-border-strong)] bg-[var(--c-soft)] cursor-pointer block"
+                        className="w-full aspect-square cursor-pointer block p-1 transition-transform group-hover:-translate-y-0.5"
                         aria-label={`Open photo ${index + 1}`}
                       >
-                        <img
+                        <MemoryFrame
+                          key={dayFrameStyle}
+                          frameStyle={dayFrameStyle}
                           src={photo.thumbUrl || photo.imageUrl}
                           alt={`Day memory ${index + 1}`}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          size="md"
+                          accentColor={dayAccentColor}
+                          dateLabel={shortMemoryDate(effectiveSelectedDate)}
+                          fill
+                          className="animate-in zoom-in-95 duration-200"
                         />
                       </button>
                       <button
@@ -1077,8 +1086,13 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
               {/* Day Frame Style, Sticker, Accent & Caption Form */}
               <form onSubmit={handleSaveDay} className="space-y-3.5 pt-2 border-t border-[var(--c-border)]">
                 <div className="space-y-1.5">
-                  <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
-                    Frame Style in Book
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-extrabold text-[var(--c-muted)]">Frame style</span>
+                    {currentDayPhotos.length > 0 && selectedDayRecord && dayFrameStyle !== selectedDayRecord.frameStyle && (
+                      <span className="text-[12px] font-bold text-[var(--c-primary-ink)]" role="status">
+                        Not saved yet
+                      </span>
+                    )}
                   </span>
                   <div className="grid grid-cols-3 gap-1.5">
                     {MEMORY_FRAME_STYLES.map((frame) => (
@@ -1319,6 +1333,8 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                                       index: idx,
                                       caption: day.caption,
                                       date: day.memoryDate,
+                                      frameStyle: day.frameStyle,
+                                      accentColor: day.accentColor,
                                     })
                                   }
                                 />
@@ -1380,11 +1396,20 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
               </div>
             </div>
 
-            <div className="relative rounded-[14px] overflow-hidden bg-black/20 flex items-center justify-center max-h-[68vh]">
-              <img
+            <div className="relative rounded-[14px] sk-well flex items-center justify-center p-4 sm:p-6 max-h-[76vh]">
+              <MemoryFrame
+                key={`${lightboxState.index}-${lightboxState.frameStyle}`}
+                frameStyle={lightboxState.frameStyle}
                 src={lightboxState.photos[lightboxState.index].imageUrl}
                 alt={lightboxState.caption || `Photo from ${lightboxState.date}`}
-                className="max-h-[68vh] w-auto object-contain"
+                size="lg"
+                accentColor={lightboxState.accentColor}
+                dateLabel={shortMemoryDate(lightboxState.date)}
+                className={cn(
+                  'relative max-w-full animate-in zoom-in-95 fade-in duration-200',
+                  lightboxState.frameStyle === 'instant_print' && 'rotate-[-1.5deg]',
+                  lightboxState.frameStyle === 'postage_stamp' && 'rotate-[1deg]'
+                )}
               />
 
               {lightboxState.photos.length > 1 && (
