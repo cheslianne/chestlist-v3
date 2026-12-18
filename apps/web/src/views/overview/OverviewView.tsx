@@ -33,6 +33,7 @@ import { NewYearCard } from './NewYearCard';
 import { DayTimeline } from './DayTimeline';
 import { TodayTiles } from './TodayTiles';
 import { ChestyStrip } from './ChestyStrip';
+import { VisionBoard } from './VisionBoard';
 import { cn } from '../../lib/cn';
 import { isHabitDueOn } from '@chestlist/domain/habits';
 
@@ -210,6 +211,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="space-y-4 lg:space-y-5">
+      {/* Her corkboard photo sits above everything (ADR-051) */}
+      <VisionBoard year={Number(selectedDate.slice(0, 4))} showToast={showToast} />
+
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-bold text-[var(--c-primary-ink)]">

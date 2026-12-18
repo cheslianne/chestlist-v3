@@ -66,9 +66,7 @@ function createInitialDemoCompass(): DemoCompassState {
           '7–8 hours of sleep whenever possible',
           'Sunday Reset every week with zero guilt',
         ],
-        gratitudeIntentions: [
-          'Celebrate small consistent wins every Friday night',
-        ],
+        gratitudeIntentions: ['Celebrate small consistent wins every Friday night'],
         updatedAt: now,
       },
     },
@@ -83,9 +81,30 @@ function createInitialDemoCompass(): DemoCompassState {
         targetDate: `${year}-12-31`,
         createdAt: now,
         subgoals: [
-          { id: 'demo-sg-1', goalId: 'demo-goal-1', title: 'Save first ₱2,500 milestone', completed: true, sortOrder: 0, createdAt: now },
-          { id: 'demo-sg-2', goalId: 'demo-goal-1', title: 'Reach ₱5,000 halfway mark', completed: true, sortOrder: 1, createdAt: now },
-          { id: 'demo-sg-3', goalId: 'demo-goal-1', title: 'Reach ₱10,000 target', completed: false, sortOrder: 2, createdAt: now },
+          {
+            id: 'demo-sg-1',
+            goalId: 'demo-goal-1',
+            title: 'Save first ₱2,500 milestone',
+            completed: true,
+            sortOrder: 0,
+            createdAt: now,
+          },
+          {
+            id: 'demo-sg-2',
+            goalId: 'demo-goal-1',
+            title: 'Reach ₱5,000 halfway mark',
+            completed: true,
+            sortOrder: 1,
+            createdAt: now,
+          },
+          {
+            id: 'demo-sg-3',
+            goalId: 'demo-goal-1',
+            title: 'Reach ₱10,000 target',
+            completed: false,
+            sortOrder: 2,
+            createdAt: now,
+          },
         ],
       },
       {
@@ -98,8 +117,22 @@ function createInitialDemoCompass(): DemoCompassState {
         targetDate: `${year}-12-20`,
         createdAt: now,
         subgoals: [
-          { id: 'demo-sg-4', goalId: 'demo-goal-2', title: 'Organize lecture notes by week', completed: true, sortOrder: 0, createdAt: now },
-          { id: 'demo-sg-5', goalId: 'demo-goal-2', title: 'Complete midterm reviewer 3 days early', completed: false, sortOrder: 1, createdAt: now },
+          {
+            id: 'demo-sg-4',
+            goalId: 'demo-goal-2',
+            title: 'Organize lecture notes by week',
+            completed: true,
+            sortOrder: 0,
+            createdAt: now,
+          },
+          {
+            id: 'demo-sg-5',
+            goalId: 'demo-goal-2',
+            title: 'Complete midterm reviewer 3 days early',
+            completed: false,
+            sortOrder: 1,
+            createdAt: now,
+          },
         ],
       },
       {
@@ -362,7 +395,10 @@ export async function createLifeSubgoal(goalId: string, title: string): Promise<
   return res.subgoal;
 }
 
-export async function toggleLifeSubgoal(subgoalId: string, completed: boolean): Promise<LifeSubgoal> {
+export async function toggleLifeSubgoal(
+  subgoalId: string,
+  completed: boolean
+): Promise<LifeSubgoal> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemoCompassState();
     for (const goal of state.goals) {
@@ -447,4 +483,84 @@ export async function deleteCompassItem(itemId: string): Promise<boolean> {
     { method: 'DELETE' }
   );
   return res.deleted;
+}
+
+const emptyDemoVision = (year: number): VisionBoardYear => ({
+  id: `demo-vision-${year}`,
+  year,
+  wordOfYear: '',
+  yearlyFocus: '',
+  bigVision: [],
+  nonNegotiables: [],
+  gratitudeIntentions: [],
+  boardPhotoUrl: null,
+  updatedAt: new Date().toISOString(),
+});
+
+/** The year's vision board (word of the year, focus, and the corkboard photo link). */
+export async function fetchVisionYear(year: number): Promise<VisionBoardYear> {
+  if (await shouldUseDevDemoStore()) {
+    return loadDemoCompassState().visionYears[year] ?? emptyDemoVision(year);
+  }
+  const res = await apiRequest<{ visionYear: VisionBoardYear }>(
+    `/vision/${encodeURIComponent(year)}`
+  );
+  return res.visionYear;
+}
+
+/**
+ * Uploads a new corkboard photo (ADR-051): asks for a private upload link, sends the
+ * already-compressed WebP straight to private storage, then points the year at it.
+ */
+export async function uploadVisionPhoto(
+  year: number,
+  photo: { blob: Blob; dataUrl: string; width: number; height: number; byteSize: number }
+): Promise<VisionBoardYear> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoCompassState();
+    const updated: VisionBoardYear = {
+      ...(state.visionYears[year] ?? emptyDemoVision(year)),
+      boardPhotoUrl: photo.dataUrl,
+      updatedAt: new Date().toISOString(),
+    };
+    state.visionYears[year] = updated;
+    saveDemoCompassState(state);
+    return updated;
+  }
+
+  const grant = await apiRequest<{
+    storageKey: string;
+    mode: 'signed_url' | 'direct';
+    uploadUrl: string | null;
+  }>(`/vision/${encodeURIComponent(year)}/photo/upload-url`, {
+    method: 'POST',
+    body: JSON.stringify({
+      mimeType: 'image/webp',
+      byteSize: photo.byteSize,
+      width: photo.width,
+      height: photo.height,
+    }),
+  });
+
+  if (grant.mode === 'signed_url' && grant.uploadUrl) {
+    const put = await fetch(grant.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/webp' },
+      body: photo.blob,
+    });
+    if (!put.ok)
+      throw new Error('Could not upload your photo. Check your connection and try again.');
+  }
+
+  const res = await apiRequest<{ visionYear: VisionBoardYear }>(
+    `/vision/${encodeURIComponent(year)}/photo`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        storageKey: grant.storageKey,
+        ...(grant.mode === 'direct' ? { imageBase64: photo.dataUrl } : {}),
+      }),
+    }
+  );
+  return res.visionYear;
 }

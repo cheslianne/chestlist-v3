@@ -8,7 +8,11 @@ import {
   computeYearGoalDonut,
 } from '@chestlist/domain/goals';
 import type { TokenVerifier } from '../../middleware/authJwt.ts';
-import type { GrowthStore } from '../../services/growthStore.ts';
+import {
+  buildVisionPhotoKey,
+  isOwnVisionPhotoKey,
+  type GrowthStore,
+} from '../../services/growthStore.ts';
 import { createHonoAuthMiddleware, createValidationHook, type HonoAuthEnv } from '../middleware.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,6 +76,27 @@ const visionYearSchema = z.object({
   nonNegotiables: z.array(z.string().trim().min(1).max(220)).max(12).optional(),
   gratitudeIntentions: z.array(z.string().trim().min(1).max(220)).max(12).optional(),
 });
+
+/** Same cap as Bookshelf photos: one WebP of at most 500 KB (ADR-051). */
+const VISION_PHOTO_MAX_BYTES = 524_288;
+
+const visionPhotoUploadSchema = z.object({
+  mimeType: z.literal('image/webp'),
+  byteSize: z.number().int().positive().max(VISION_PHOTO_MAX_BYTES),
+  width: z.number().int().positive().max(4096),
+  height: z.number().int().positive().max(4096),
+});
+
+const visionPhotoCommitSchema = z.object({
+  storageKey: z.string().min(10).max(200),
+  // Only used by the local in-memory store (no Supabase Storage); capped near 500 KB as base64.
+  imageBase64: z.string().startsWith('data:image/webp;base64,').max(700_000).optional(),
+});
+
+const parseYear = (raw: string): number | null => {
+  const year = Number(raw);
+  return Number.isInteger(year) && year >= 2020 && year <= 2100 ? year : null;
+};
 
 export function createHonoCompassRouter(options: {
   growthStore: GrowthStore;
@@ -458,6 +483,103 @@ export function createHonoCompassRouter(options: {
                 error: { code: 'VISION_SAVE_ERROR', message: 'Could not save Word of the Year.' },
               },
               500
+            );
+          }
+        }
+      )
+      // 5. Vision board photo (ADR-051): private upload link, then point the year at it.
+      .post(
+        '/vision/:year/photo/upload-url',
+        zValidator(
+          'json',
+          visionPhotoUploadSchema,
+          createValidationHook('INVALID_VISION_PHOTO', 'Use a WebP photo under 500 KB.')
+        ),
+        async (c) => {
+          const year = parseYear(c.req.param('year'));
+          if (year === null) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'INVALID_YEAR', message: 'Please provide a valid year.' },
+              },
+              400
+            );
+          }
+          try {
+            const storageKey = buildVisionPhotoKey(c.get('auth').userId, year, crypto.randomUUID());
+            const grant = await growthStore.createVisionPhotoUpload(storageKey);
+            return c.json({ data: { storageKey, ...grant }, error: null }, 201);
+          } catch {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'VISION_UPLOAD_ERROR',
+                  message: 'Could not start the upload. Try again.',
+                },
+              },
+              500
+            );
+          }
+        }
+      )
+      .put(
+        '/vision/:year/photo',
+        zValidator(
+          'json',
+          visionPhotoCommitSchema,
+          createValidationHook('INVALID_VISION_PHOTO', 'The photo details are incomplete.')
+        ),
+        async (c) => {
+          const year = parseYear(c.req.param('year'));
+          const userId = c.get('auth').userId;
+          const { storageKey, imageBase64 } = c.req.valid('json');
+          if (year === null) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'INVALID_YEAR', message: 'Please provide a valid year.' },
+              },
+              400
+            );
+          }
+          if (!isOwnVisionPhotoKey(userId, year, storageKey)) {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'INVALID_STORAGE_SCOPE',
+                  message: 'Storage path does not match your private account folder.',
+                },
+              },
+              403
+            );
+          }
+          try {
+            const visionYear = await growthStore.setVisionPhoto(
+              userId,
+              year,
+              storageKey,
+              imageBase64
+            );
+            return c.json({ data: { visionYear }, error: null }, 200);
+          } catch (err) {
+            const missing = (err as { code?: string }).code === 'VISION_PHOTO_MISSING';
+            return c.json(
+              {
+                data: null,
+                error: missing
+                  ? {
+                      code: 'VISION_PHOTO_MISSING',
+                      message: 'The photo did not finish uploading. Try again.',
+                    }
+                  : {
+                      code: 'VISION_SAVE_ERROR',
+                      message: 'Could not save your vision board. Try again.',
+                    },
+              },
+              missing ? 409 : 500
             );
           }
         }

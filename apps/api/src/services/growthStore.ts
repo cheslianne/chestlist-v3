@@ -85,6 +85,15 @@ export interface GrowthStore {
     year: number,
     patch: Partial<Omit<VisionBoardYear, 'id' | 'year' | 'updatedAt'>>
   ): Promise<VisionBoardYear>;
+  /** Private upload slot for a new vision board photo (ADR-051). */
+  createVisionPhotoUpload(storageKey: string): Promise<VisionPhotoUploadGrant>;
+  /** Makes `storageKey` the year's photo and removes the previous one. */
+  setVisionPhoto(
+    userId: string,
+    year: number,
+    storageKey: string,
+    imageDataUrl?: string
+  ): Promise<VisionBoardYear>;
 }
 
 function emptyMonthlyLearning(year: number, month: number): MonthlyLearningRecord {
@@ -100,6 +109,29 @@ function emptyMonthlyLearning(year: number, month: number): MonthlyLearningRecor
   };
 }
 
+export interface VisionPhotoUploadGrant {
+  mode: 'signed_url' | 'direct';
+  uploadUrl: string | null;
+}
+
+/** Private bucket shared with Bookshelf photos; per-user folder policies apply. */
+const VISION_PHOTO_BUCKET = 'memories';
+const VISION_SIGNED_URL_TTL_SECONDS = 3600;
+
+/** `<userId>/vision/<year>-<uuid>.webp` — the only shape a vision photo key may take. */
+export function buildVisionPhotoKey(userId: string, year: number, id: string): string {
+  return `${userId}/vision/${year}-${id}.webp`;
+}
+
+export function isOwnVisionPhotoKey(userId: string, year: number, key: string): boolean {
+  return (
+    key.startsWith(`${userId}/vision/${year}-`) &&
+    key.endsWith('.webp') &&
+    !key.includes('..') &&
+    /^[A-Za-z0-9-]+\/vision\/\d{4}-[0-9a-f-]{36}\.webp$/.test(key)
+  );
+}
+
 function emptyVisionYear(year: number): VisionBoardYear {
   return {
     id: `draft-vision-${year}`,
@@ -109,6 +141,7 @@ function emptyVisionYear(year: number): VisionBoardYear {
     bigVision: [],
     nonNegotiables: [],
     gratitudeIntentions: [],
+    boardPhotoUrl: null,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -613,6 +646,28 @@ export class SupabaseGrowthStore implements GrowthStore {
     return (count ?? 0) > 0;
   }
 
+  private async mapVisionRow(data: Record<string, unknown>): Promise<VisionBoardYear> {
+    const key = typeof data.board_photo_key === 'string' ? data.board_photo_key : null;
+    let boardPhotoUrl: string | null = null;
+    if (key) {
+      const { data: signed } = await this.admin.storage
+        .from(VISION_PHOTO_BUCKET)
+        .createSignedUrl(key, VISION_SIGNED_URL_TTL_SECONDS);
+      boardPhotoUrl = signed?.signedUrl ?? null;
+    }
+    return {
+      id: String(data.id),
+      year: Number(data.year),
+      wordOfYear: String(data.word_of_year || ''),
+      yearlyFocus: String(data.yearly_focus || ''),
+      bigVision: toStringArray(data.big_vision),
+      nonNegotiables: toStringArray(data.non_negotiables),
+      gratitudeIntentions: toStringArray(data.gratitude_intentions),
+      boardPhotoUrl,
+      updatedAt: String(data.updated_at),
+    };
+  }
+
   async getVisionYear(userId: string, year: number): Promise<VisionBoardYear> {
     const { data, error } = await this.admin
       .from('vision_board_years')
@@ -622,16 +677,7 @@ export class SupabaseGrowthStore implements GrowthStore {
       .maybeSingle();
     if (error) throw error;
     if (!data) return emptyVisionYear(year);
-    return {
-      id: String(data.id),
-      year: Number(data.year),
-      wordOfYear: String(data.word_of_year || ''),
-      yearlyFocus: String(data.yearly_focus || ''),
-      bigVision: toStringArray(data.big_vision),
-      nonNegotiables: toStringArray(data.non_negotiables),
-      gratitudeIntentions: toStringArray(data.gratitude_intentions),
-      updatedAt: String(data.updated_at),
-    };
+    return this.mapVisionRow(data as Record<string, unknown>);
   }
 
   async upsertVisionYear(
@@ -658,16 +704,60 @@ export class SupabaseGrowthStore implements GrowthStore {
       .select('*')
       .single();
     if (error) throw error;
-    return {
-      id: String(data.id),
-      year: Number(data.year),
-      wordOfYear: String(data.word_of_year || ''),
-      yearlyFocus: String(data.yearly_focus || ''),
-      bigVision: toStringArray(data.big_vision),
-      nonNegotiables: toStringArray(data.non_negotiables),
-      gratitudeIntentions: toStringArray(data.gratitude_intentions),
-      updatedAt: String(data.updated_at),
-    };
+    return this.mapVisionRow(data as Record<string, unknown>);
+  }
+
+  async createVisionPhotoUpload(storageKey: string): Promise<VisionPhotoUploadGrant> {
+    const { data, error } = await this.admin.storage
+      .from(VISION_PHOTO_BUCKET)
+      .createSignedUploadUrl(storageKey);
+    if (error || !data?.signedUrl) throw new Error('Could not create a private upload link.');
+    return { mode: 'signed_url', uploadUrl: data.signedUrl };
+  }
+
+  async setVisionPhoto(userId: string, year: number, storageKey: string): Promise<VisionBoardYear> {
+    // The object must exist in her own folder before the row points at it.
+    const folder = storageKey.slice(0, storageKey.lastIndexOf('/'));
+    const name = storageKey.slice(storageKey.lastIndexOf('/') + 1);
+    const { data: listed, error: listErr } = await this.admin.storage
+      .from(VISION_PHOTO_BUCKET)
+      .list(folder, { search: name, limit: 1 });
+    if (listErr || !listed?.some((o) => o.name === name)) {
+      throw Object.assign(new Error('Uploaded photo not found.'), { code: 'VISION_PHOTO_MISSING' });
+    }
+
+    const { data: prev } = await this.admin
+      .from('vision_board_years')
+      .select('board_photo_key')
+      .eq('user_id', userId)
+      .eq('year', year)
+      .maybeSingle();
+    const prevKey = (prev as { board_photo_key?: string | null } | null)?.board_photo_key ?? null;
+
+    const existing = await this.getVisionYear(userId, year);
+    const { data, error } = await this.admin
+      .from('vision_board_years')
+      .upsert(
+        {
+          user_id: userId,
+          year,
+          word_of_year: existing.wordOfYear,
+          yearly_focus: existing.yearlyFocus,
+          big_vision: existing.bigVision,
+          non_negotiables: existing.nonNegotiables,
+          gratitude_intentions: existing.gratitudeIntentions,
+          board_photo_key: storageKey,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,year' }
+      )
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (prevKey && prevKey !== storageKey) {
+      await this.admin.storage.from(VISION_PHOTO_BUCKET).remove([prevKey]);
+    }
+    return this.mapVisionRow(data as Record<string, unknown>);
   }
 }
 
@@ -831,7 +921,9 @@ export class InMemoryGrowthStore implements GrowthStore {
   }
 
   async listGoals(userId: string, year?: number): Promise<LifeGoal[]> {
-    const list = (this.goals.get(userId) ?? []).filter((g) => (year != null ? g.year === year : true));
+    const list = (this.goals.get(userId) ?? []).filter((g) =>
+      year != null ? g.year === year : true
+    );
     const subs = this.subgoals.get(userId) ?? [];
     return list.map((g) => ({
       ...g,
@@ -937,5 +1029,21 @@ export class InMemoryGrowthStore implements GrowthStore {
     };
     this.visionYears.set(key, saved);
     return saved;
+  }
+
+  async createVisionPhotoUpload(): Promise<VisionPhotoUploadGrant> {
+    return { mode: 'direct', uploadUrl: null };
+  }
+
+  async setVisionPhoto(
+    userId: string,
+    year: number,
+    _storageKey: string,
+    imageDataUrl?: string
+  ): Promise<VisionBoardYear> {
+    if (!imageDataUrl) {
+      throw Object.assign(new Error('Uploaded photo not found.'), { code: 'VISION_PHOTO_MISSING' });
+    }
+    return this.upsertVisionYear(userId, year, { boardPhotoUrl: imageDataUrl });
   }
 }

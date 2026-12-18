@@ -837,6 +837,8 @@ export interface VisionBoardYear {
   bigVision: string[];
   nonNegotiables: string[];
   gratitudeIntentions: string[];
+  /** Short-lived private link to the uploaded vision board photo (ADR-051); null when none. */
+  boardPhotoUrl?: string | null;
   updatedAt: string;
 }
 
