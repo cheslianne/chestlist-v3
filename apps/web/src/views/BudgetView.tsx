@@ -11,7 +11,8 @@ import { AddExpenseForm } from '../components/AddExpenseForm';
 import { CategoryLimitsGrid } from '../components/CategoryLimitsGrid';
 import { ExpensesList } from '../components/ExpensesList';
 import { DonutChart, DonutSlice } from '../components/DonutChart';
-import { WeeklyBarChart } from '../components/WeeklyBarChart';
+import { BudgetHero } from '../components/finance/BudgetHero';
+import { SpendingWeekChart } from '../components/finance/SpendingWeekChart';
 import { WeeklyRecapModal } from '../components/WeeklyRecapModal';
 import {
   CATEGORY_PASTEL_SWATCHES,
@@ -23,17 +24,7 @@ import {
 } from '../api';
 import { WEEKLY_ALLOWANCE_PRESETS_CENTAVOS } from '@chestlist/domain/budget';
 import { parsePesoToCentavos } from '@chestlist/domain/money';
-import {
-  AlertOctagon,
-  AlertTriangle,
-  Calendar,
-  Check,
-  CheckCircle2,
-  History,
-  Pencil,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Calendar, Check, History, Pencil, Sparkles, X } from 'lucide-react';
 
 interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -143,10 +134,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     }
   };
 
-  const activeCategories = useMemo(
-    () => categories.filter((c) => !c.isArchived),
-    [categories]
-  );
+  const activeCategories = useMemo(() => categories.filter((c) => !c.isArchived), [categories]);
 
   const totalSpentCentavos = financialHealth.budgetSpentCentavos;
 
@@ -187,10 +175,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   }, [expenses, categories]);
 
   const effectiveBreakdownCatId = useMemo(() => {
-    if (
-      selectedBreakdownCatId &&
-      activeCategories.some((c) => c.id === selectedBreakdownCatId)
-    ) {
+    if (selectedBreakdownCatId && activeCategories.some((c) => c.id === selectedBreakdownCatId)) {
       return selectedBreakdownCatId;
     }
     if (primaryCategoryTotals.length > 0) {
@@ -280,9 +265,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
   const activeCategoryFilter = useMemo(() => {
     if (!selectedCategoryFilterId) return null;
-    const fromTotals = primaryCategoryTotals.find(
-      (p) => p.cat.id === selectedCategoryFilterId
-    );
+    const fromTotals = primaryCategoryTotals.find((p) => p.cat.id === selectedCategoryFilterId);
     if (fromTotals) {
       return {
         id: fromTotals.cat.id,
@@ -357,7 +340,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             </h1>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted)] mt-1">
-            <Calendar className="w-3.5 h-3.5 text-[var(--color-muted)] shrink-0" aria-hidden="true" />
+            <Calendar
+              className="w-3.5 h-3.5 text-[var(--color-muted)] shrink-0"
+              aria-hidden="true"
+            />
             <span>{financialHealth.weekRangeLabel}</span>
           </div>
         </div>
@@ -366,10 +352,16 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
           {onSetWeeklyBudget && (
             <button
               type="button"
-              onClick={() => (isEditingAllowance ? setIsEditingAllowance(false) : openAllowanceEditor())}
+              onClick={() =>
+                isEditingAllowance ? setIsEditingAllowance(false) : openAllowanceEditor()
+              }
               className="chest-button-secondary px-3.5 py-2 min-h-[40px] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" strokeWidth={1.9} aria-hidden="true" />
+              <Pencil
+                className="w-3.5 h-3.5 text-[var(--c-primary-ink)]"
+                strokeWidth={1.9}
+                aria-hidden="true"
+              />
               <span>{hasWeeklyBudget ? 'Edit allowance' : 'Set allowance'}</span>
             </button>
           )}
@@ -378,24 +370,22 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             onClick={() => setIsRecapOpen(true)}
             className="chest-button-secondary px-3.5 py-2 min-h-[40px] text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
-            <History className="w-4 h-4 text-[var(--c-primary-ink)]" strokeWidth={1.75} aria-hidden="true" />
+            <History
+              className="w-4 h-4 text-[var(--c-primary-ink)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Past weeks</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Weekly Budget Card */}
-      <section
-        aria-label="Weekly budget summary"
-        className={`chest-card p-5 sm:p-7 relative overflow-hidden ${
-          isOverBudget
-            ? 'bg-rose-50/55 border-rose-300'
-            : isTightBudget
-            ? 'bg-amber-50/45 border-amber-300'
-            : 'bg-white'
-        }`}
-      >
-        {isEditingAllowance && onSetWeeklyBudget && (
+      {/* 2. Allowance editor (only while editing), then the hero: summary + receipt (ADR-052) */}
+      {isEditingAllowance && onSetWeeklyBudget && (
+        <section
+          aria-label="Edit weekly allowance"
+          className="sk-card rounded-[24px] border bg-[var(--c-card)] p-5 sm:p-6"
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -521,7 +511,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   </>
                 ) : (
                   <span className="text-[var(--color-danger)] font-semibold">
-                    Already {formatPHP(financialHealth.budgetSpentCentavos - previewAllowanceCentavos)} over this cap
+                    Already{' '}
+                    {formatPHP(financialHealth.budgetSpentCentavos - previewAllowanceCentavos)} over
+                    this cap
                   </span>
                 )}
               </p>
@@ -533,139 +525,23 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               </p>
             )}
           </form>
-        )}
+        </section>
+      )}
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-[var(--color-muted)]">
-                {isOverBudget
-                  ? 'Over weekly allowance'
-                  : hasWeeklyBudget
-                  ? 'Remaining allowance'
-                  : 'Spent this week'}
-              </span>
-
-              {hasWeeklyBudget && (
-                <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-bold ${
-                    isOverBudget
-                      ? 'bg-[var(--c-alert-soft)] text-[var(--color-danger)]'
-                      : isTightBudget
-                      ? 'bg-[var(--c-warning-soft)] text-[var(--color-warning)]'
-                      : 'bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]'
-                  }`}
-                >
-                  {isOverBudget ? (
-                    <>
-                      <AlertOctagon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Over budget</span>
-                    </>
-                  ) : isTightBudget ? (
-                    <>
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Getting tight</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>On pace</span>
-                    </>
-                  )}
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span
-                className={`text-3xl sm:text-4xl font-extrabold tabular-numbers tracking-tight ${
-                  isOverBudget ? 'text-[var(--color-danger)]' : 'text-[var(--color-text)]'
-                }`}
-              >
-                {isOverBudget
-                  ? `+${formatPHP(overAmountCentavos)}`
-                  : hasWeeklyBudget
-                  ? formatPHP(financialHealth.budgetLeftCentavos)
-                  : formatPHP(financialHealth.budgetSpentCentavos)}
-              </span>
-              {hasWeeklyBudget && (
-                <span className="text-sm text-[var(--color-muted)]">
-                  {isOverBudget
-                    ? `over your ${formatPHP(financialHealth.weeklyBudgetCentavos)} allowance`
-                    : `left of ${formatPHP(financialHealth.weeklyBudgetCentavos)}`}
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-muted)] pt-0.5">
-              <span>
-                Spent so far:{' '}
-                <strong
-                  className={`font-semibold tabular-numbers ${
-                    isOverBudget
-                      ? 'text-[var(--color-danger)]'
-                      : isTightBudget
-                      ? 'text-[var(--color-warning)]'
-                      : 'text-[var(--color-text)]'
-                  }`}
-                >
-                  {formatPHP(financialHealth.budgetSpentCentavos)}
-                </strong>
-                {hasWeeklyBudget ? ` (${rawSpentPercent}%)` : ''}
-              </span>
-
-              {hasWeeklyBudget && !isOverBudget && (
-                <span>
-                  Safe daily pace:{' '}
-                  <strong className="font-semibold text-[var(--color-text)] tabular-numbers">
-                    {formatPHP(dailySafeSpendCentavos)}/day
-                  </strong>{' '}
-                  ({daysLeftInWeek} {daysLeftInWeek === 1 ? 'day' : 'days'} left)
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="md:w-80 w-full space-y-2 shrink-0">
-            <div className="flex justify-between text-xs text-[var(--color-muted)]">
-              <span>Weekly usage</span>
-              <span
-                className={`font-semibold tabular-numbers ${
-                  isOverBudget
-                    ? 'text-[var(--color-danger)]'
-                    : isTightBudget
-                    ? 'text-[var(--color-warning)]'
-                    : 'text-[var(--color-text)]'
-                }`}
-              >
-                {hasWeeklyBudget ? `${rawSpentPercent}%` : 'No cap set'}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Weekly budget usage"
-              aria-valuenow={barWidthPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="w-full bg-slate-100 rounded-full h-3 overflow-hidden"
-            >
-              <div
-                className={`h-full rounded-full transition-[width,background-color] duration-500 ${
-                  isOverBudget
-                    ? 'bg-[var(--color-danger)]'
-                    : isTightBudget
-                    ? 'bg-[var(--color-warning)]'
-                    : 'bg-[var(--color-primary)]'
-                }`}
-                style={{ width: `${barWidthPercent}%` }}
-              />
-            </div>
-            <p className="text-[12px] text-[var(--color-muted)] md:text-right text-balance">
-              Resets every Monday · leftover allowance does not carry over.
-            </p>
-          </div>
-        </div>
-      </section>
+      <BudgetHero
+        weekRangeLabel={financialHealth.weekRangeLabel}
+        weeklyBudgetCentavos={financialHealth.weeklyBudgetCentavos}
+        spentCentavos={financialHealth.budgetSpentCentavos}
+        leftCentavos={financialHealth.budgetLeftCentavos}
+        isOver={isOverBudget}
+        isTight={isTightBudget}
+        overCentavos={overAmountCentavos}
+        spentPercent={rawSpentPercent}
+        barPercent={barWidthPercent}
+        safePerDayCentavos={dailySafeSpendCentavos}
+        daysLeft={daysLeftInWeek}
+        expenses={expenses}
+      />
 
       {/* 3. Main Split View: Left (Form + Recent expenses) & Right (Donut chart + 7-bar chart) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
@@ -713,6 +589,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
 
         {/* Right Side (5 Cols on desktop): Donut chart + 7-bar Mon-Sun chart */}
         <div className="lg:col-span-5 space-y-6 min-w-0">
+          <SpendingWeekChart
+            expenses={expenses}
+            categories={categories}
+            weeklyBudgetCentavos={financialHealth.weeklyBudgetCentavos}
+          />
           <section
             aria-labelledby="spending-breakdown-heading"
             className="chest-card p-5 sm:p-6 flex flex-col items-center"
@@ -753,13 +634,6 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   ? 'No expenses in this category yet this week.'
                   : 'No expenses logged this week.'
               }
-            />
-          </section>
-
-          <section aria-label="Daily spending chart" className="chest-card p-5 sm:p-6">
-            <WeeklyBarChart
-              expenses={expenses}
-              weeklyBudgetCentavos={financialHealth.weeklyBudgetCentavos}
             />
           </section>
         </div>
