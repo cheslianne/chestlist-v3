@@ -18,6 +18,7 @@ import type {
 } from '@chestlist/domain/types';
 import { DEFAULT_WATER_GOAL, normalizeWaterGoal } from '@chestlist/domain/firstUse';
 import type { HuaweiMovementDay } from '@chestlist/domain/huaweiMovement';
+import type { Routine } from '@chestlist/domain/types';
 import {
   DEFAULT_ACTIVITY_CATEGORIES,
   isCategoryColor,
@@ -105,11 +106,7 @@ function mapActivityCategoryRow(row: Record<string, unknown>): ActivityCategory 
 export interface LifeStore {
   // Energy & Cycle (RA 10173 SPI)
   getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null>;
-  listDailyEnergyLogs(
-    userId: string,
-    fromDate: string,
-    toDate: string
-  ): Promise<DailyEnergyLog[]>;
+  listDailyEnergyLogs(userId: string, fromDate: string, toDate: string): Promise<DailyEnergyLog[]>;
   upsertDailyEnergyLog(
     userId: string,
     logDate: string,
@@ -126,8 +123,15 @@ export interface LifeStore {
   deleteCalendarFeed(userId: string): Promise<void>;
 
   // Fitness streak (ADR-027) — server-only tables
-  listFitnessActivities(userId: string, fromDate: string, toDate: string): Promise<FitnessActivity[]>;
-  upsertFitnessActivities(userId: string, items: Array<Omit<FitnessActivity, 'id'>>): Promise<number>;
+  listFitnessActivities(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<FitnessActivity[]>;
+  upsertFitnessActivities(
+    userId: string,
+    items: Array<Omit<FitnessActivity, 'id'>>
+  ): Promise<number>;
   getFitnessSettings(userId: string): Promise<FitnessSettings>;
   upsertFitnessSettings(userId: string, settings: FitnessSettings): Promise<FitnessSettings>;
 
@@ -154,6 +158,26 @@ export interface LifeStore {
     id: string,
     patch: Partial<ActivityCategoryInput> & { isArchived?: boolean; sortOrder?: number }
   ): Promise<ActivityCategory | null>;
+
+  // Planner routines (ADR-056). Every method is scoped to userId.
+  listRoutines(userId: string, date: string): Promise<Routine[]>;
+  seedRoutines(userId: string, date: string): Promise<Routine[]>;
+  createRoutine(userId: string, input: { name: string; icon: string }): Promise<Routine>;
+  updateRoutine(
+    userId: string,
+    id: string,
+    patch: { name?: string; icon?: string }
+  ): Promise<boolean>;
+  deleteRoutine(userId: string, id: string): Promise<boolean>;
+  addRoutineItem(userId: string, routineId: string, title: string): Promise<boolean>;
+  updateRoutineItem(userId: string, itemId: string, title: string): Promise<boolean>;
+  deleteRoutineItem(userId: string, itemId: string): Promise<boolean>;
+  setRoutineItemCheck(
+    userId: string,
+    itemId: string,
+    date: string,
+    done: boolean
+  ): Promise<boolean>;
 
   // Huawei daily movement & goals (ADR-047) — server-only table
   listMovementDays(userId: string, fromDate: string, toDate: string): Promise<HuaweiMovementDay[]>;
@@ -247,10 +271,7 @@ export interface LifeStore {
 
   getWeeklyReview(userId: string, weekStart: string): Promise<WeeklyReview | null>;
   listWeeklyReviews(userId: string, limit?: number): Promise<WeeklyReview[]>;
-  upsertWeeklyReview(
-    userId: string,
-    review: Omit<WeeklyReview, 'id'>
-  ): Promise<WeeklyReview>;
+  upsertWeeklyReview(userId: string, review: Omit<WeeklyReview, 'id'>): Promise<WeeklyReview>;
 }
 
 const DEFAULT_CYCLE_SETTINGS: CycleSettings = {
@@ -361,15 +382,20 @@ export class SupabaseLifeStore implements LifeStore {
     const merged = {
       user_id: userId,
       log_date: logDate,
-      sleep_minutes: patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null),
+      sleep_minutes:
+        patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null),
       bedtime: patch.bedtime !== undefined ? patch.bedtime : (existing?.bedtime ?? null),
       wake_time: patch.wakeTime !== undefined ? patch.wakeTime : (existing?.wakeTime ?? null),
-      sleep_score: patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
-      sleep_stages: patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
+      sleep_score:
+        patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
+      sleep_stages:
+        patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
       resting_hr: patch.restingHr !== undefined ? patch.restingHr : (existing?.restingHr ?? null),
-      stress_score: patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
+      stress_score:
+        patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
       steps: patch.steps !== undefined ? patch.steps : (existing?.steps ?? null),
-      energy_level: patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null),
+      energy_level:
+        patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null),
       recommended_capacity_minutes:
         patch.recommendedCapacityMinutes !== undefined
           ? patch.recommendedCapacityMinutes
@@ -377,7 +403,9 @@ export class SupabaseLifeStore implements LifeStore {
       mood: patch.mood !== undefined ? patch.mood : (existing?.mood ?? null),
       weather: patch.weather !== undefined ? patch.weather : (existing?.weather ?? null),
       mood_reflection:
-        patch.moodReflection !== undefined ? patch.moodReflection : (existing?.moodReflection ?? ''),
+        patch.moodReflection !== undefined
+          ? patch.moodReflection
+          : (existing?.moodReflection ?? ''),
       source: patch.source ?? existing?.source ?? 'manual',
       updated_at: new Date().toISOString(),
     };
@@ -502,7 +530,11 @@ export class SupabaseLifeStore implements LifeStore {
     return rows.length;
   }
 
-  async listStepHistory(userId: string, fromDate: string, toDate: string): Promise<StepHistoryDay[]> {
+  async listStepHistory(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<StepHistoryDay[]> {
     const { data, error } = await this.admin
       .from('daily_energy_logs')
       .select('log_date, steps')
@@ -585,7 +617,11 @@ export class SupabaseLifeStore implements LifeStore {
     const { data, error } = await this.admin
       .from('fitness_settings')
       .upsert(
-        { user_id: userId, daily_step_goal: settings.dailyStepGoal, updated_at: new Date().toISOString() },
+        {
+          user_id: userId,
+          daily_step_goal: settings.dailyStepGoal,
+          updated_at: new Date().toISOString(),
+        },
         { onConflict: 'user_id' }
       )
       .select('daily_step_goal')
@@ -687,6 +723,178 @@ export class SupabaseLifeStore implements LifeStore {
       source: data.source === 'huawei_api' ? 'huawei_api' : 'manual',
       createdAt: String(data.created_at),
     };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Planner routines (ADR-056)
+  // ---------------------------------------------------------------------------
+  async listRoutines(userId: string, date: string): Promise<Routine[]> {
+    const [r, i, c] = await Promise.all([
+      this.admin
+        .from('routines')
+        .select('*')
+        .eq('user_id', userId)
+        .order('sort_order')
+        .order('created_at'),
+      this.admin
+        .from('routine_items')
+        .select('*')
+        .eq('user_id', userId)
+        .order('sort_order')
+        .order('created_at'),
+      this.admin
+        .from('routine_item_checks')
+        .select('item_id')
+        .eq('user_id', userId)
+        .eq('check_date', date),
+    ]);
+    if (r.error) throw r.error;
+    if (i.error) throw i.error;
+    if (c.error) throw c.error;
+    const done = new Set((c.data ?? []).map((x) => String((x as { item_id: string }).item_id)));
+    return (r.data ?? []).map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      icon: String(row.icon),
+      sortOrder: Number(row.sort_order),
+      items: (i.data ?? [])
+        .filter((it) => String(it.routine_id) === String(row.id))
+        .map((it) => ({
+          id: String(it.id),
+          title: String(it.title),
+          sortOrder: Number(it.sort_order),
+          done: done.has(String(it.id)),
+        })),
+    }));
+  }
+
+  async seedRoutines(userId: string, date: string): Promise<Routine[]> {
+    const { error } = await this.admin.from('routines').insert([
+      { user_id: userId, name: 'Morning routine', icon: 'sun', sort_order: 0 },
+      { user_id: userId, name: 'Night routine', icon: 'moon', sort_order: 1 },
+    ]);
+    if (error) throw error;
+    return this.listRoutines(userId, date);
+  }
+
+  async createRoutine(userId: string, input: { name: string; icon: string }): Promise<Routine> {
+    const { count } = await this.admin
+      .from('routines')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId);
+    const { data, error } = await this.admin
+      .from('routines')
+      .insert({ user_id: userId, name: input.name, icon: input.icon, sort_order: count ?? 0 })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return {
+      id: String(data.id),
+      name: String(data.name),
+      icon: String(data.icon),
+      sortOrder: Number(data.sort_order),
+      items: [],
+    };
+  }
+
+  async updateRoutine(
+    userId: string,
+    id: string,
+    patch: { name?: string; icon?: string }
+  ): Promise<boolean> {
+    const { data, error } = await this.admin
+      .from('routines')
+      .update(patch)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  async deleteRoutine(userId: string, id: string): Promise<boolean> {
+    const { data, error } = await this.admin
+      .from('routines')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  async addRoutineItem(userId: string, routineId: string, title: string): Promise<boolean> {
+    const { data: owner } = await this.admin
+      .from('routines')
+      .select('id')
+      .eq('id', routineId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!owner) return false;
+    const { count } = await this.admin
+      .from('routine_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('routine_id', routineId);
+    const { error } = await this.admin
+      .from('routine_items')
+      .insert({ user_id: userId, routine_id: routineId, title, sort_order: count ?? 0 });
+    if (error) throw error;
+    return true;
+  }
+
+  async updateRoutineItem(userId: string, itemId: string, title: string): Promise<boolean> {
+    const { data, error } = await this.admin
+      .from('routine_items')
+      .update({ title })
+      .eq('id', itemId)
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  async deleteRoutineItem(userId: string, itemId: string): Promise<boolean> {
+    const { data, error } = await this.admin
+      .from('routine_items')
+      .delete()
+      .eq('id', itemId)
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  async setRoutineItemCheck(
+    userId: string,
+    itemId: string,
+    date: string,
+    done: boolean
+  ): Promise<boolean> {
+    const { data: owner } = await this.admin
+      .from('routine_items')
+      .select('id')
+      .eq('id', itemId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!owner) return false;
+    if (done) {
+      const { error } = await this.admin
+        .from('routine_item_checks')
+        .upsert(
+          { user_id: userId, item_id: itemId, check_date: date },
+          { onConflict: 'item_id,check_date' }
+        );
+      if (error) throw error;
+    } else {
+      const { error } = await this.admin
+        .from('routine_item_checks')
+        .delete()
+        .eq('user_id', userId)
+        .eq('item_id', itemId)
+        .eq('check_date', date);
+      if (error) throw error;
+    }
+    return true;
   }
 
   async listActivityCategories(userId: string): Promise<ActivityCategory[]> {
@@ -1051,13 +1259,16 @@ export class SupabaseLifeStore implements LifeStore {
     if (patch.category !== undefined) updatePayload.category = patch.category;
     if (patch.priority !== undefined) updatePayload.priority = patch.priority;
     if (patch.status !== undefined) updatePayload.status = patch.status;
-    if (patch.wasStartedBefore !== undefined) updatePayload.was_started_before = patch.wasStartedBefore;
+    if (patch.wasStartedBefore !== undefined)
+      updatePayload.was_started_before = patch.wasStartedBefore;
     if (patch.isTopThree !== undefined) updatePayload.is_top_three = patch.isTopThree;
     if (patch.scheduledDate !== undefined) updatePayload.scheduled_date = patch.scheduledDate;
     if (patch.dueDate !== undefined) updatePayload.due_date = patch.dueDate;
-    if (patch.estimatedMinutes !== undefined) updatePayload.estimated_minutes = patch.estimatedMinutes;
+    if (patch.estimatedMinutes !== undefined)
+      updatePayload.estimated_minutes = patch.estimatedMinutes;
     if (patch.completedAt !== undefined) updatePayload.completed_at = patch.completedAt;
-    if (patch.deferredFromWeek !== undefined) updatePayload.deferred_from_week = patch.deferredFromWeek;
+    if (patch.deferredFromWeek !== undefined)
+      updatePayload.deferred_from_week = patch.deferredFromWeek;
     if (patch.sortOrder !== undefined) updatePayload.sort_order = patch.sortOrder;
 
     const { data, error } = await this.admin
@@ -1511,7 +1722,10 @@ export class SupabaseLifeStore implements LifeStore {
     return (data || []).map((row) => this.mapReviewRow(row as Record<string, unknown>));
   }
 
-  async upsertWeeklyReview(userId: string, review: Omit<WeeklyReview, 'id'>): Promise<WeeklyReview> {
+  async upsertWeeklyReview(
+    userId: string,
+    review: Omit<WeeklyReview, 'id'>
+  ): Promise<WeeklyReview> {
     const { data, error } = await this.admin
       .from('weekly_reviews')
       .upsert(
@@ -1550,7 +1764,18 @@ export class InMemoryLifeStore implements LifeStore {
   private readonly energyLogs = new Map<string, DailyEnergyLog>(); // `${userId}:${date}`
   private readonly cycleSettings = new Map<string, CycleSettings>();
   public readonly rawCycleLogCiphertexts = new Map<string, string | null>();
-  private readonly cycleLogs = new Map<string, Array<{ userId: string; id: string; periodStartDate: string; periodEndDate: string | null; notesCiphertext: string | null; source: 'manual' | 'huawei_api'; createdAt: string }>>();
+  private readonly cycleLogs = new Map<
+    string,
+    Array<{
+      userId: string;
+      id: string;
+      periodStartDate: string;
+      periodEndDate: string | null;
+      notesCiphertext: string | null;
+      source: 'manual' | 'huawei_api';
+      createdAt: string;
+    }>
+  >();
   private readonly movementDays = new Map<string, Map<string, HuaweiMovementDay>>();
   private readonly activityCategories = new Map<string, ActivityCategory[]>();
   private readonly aiInsights = new Map<string, StoredAiInsight[]>();
@@ -1595,15 +1820,20 @@ export class InMemoryLifeStore implements LifeStore {
     const updated: DailyEnergyLog = {
       id: existing?.id ?? crypto.randomUUID(),
       logDate,
-      sleepMinutes: patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null),
+      sleepMinutes:
+        patch.sleepMinutes !== undefined ? patch.sleepMinutes : (existing?.sleepMinutes ?? null),
       bedtime: patch.bedtime !== undefined ? patch.bedtime : (existing?.bedtime ?? null),
       wakeTime: patch.wakeTime !== undefined ? patch.wakeTime : (existing?.wakeTime ?? null),
-      sleepScore: patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
-      sleepStages: patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
+      sleepScore:
+        patch.sleepScore !== undefined ? patch.sleepScore : (existing?.sleepScore ?? null),
+      sleepStages:
+        patch.sleepStages !== undefined ? patch.sleepStages : (existing?.sleepStages ?? null),
       restingHr: patch.restingHr !== undefined ? patch.restingHr : (existing?.restingHr ?? null),
-      stressScore: patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
+      stressScore:
+        patch.stressScore !== undefined ? patch.stressScore : (existing?.stressScore ?? null),
       steps: patch.steps !== undefined ? patch.steps : (existing?.steps ?? null),
-      energyLevel: patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null),
+      energyLevel:
+        patch.energyLevel !== undefined ? patch.energyLevel : (existing?.energyLevel ?? null),
       recommendedCapacityMinutes:
         patch.recommendedCapacityMinutes !== undefined
           ? patch.recommendedCapacityMinutes
@@ -1611,7 +1841,9 @@ export class InMemoryLifeStore implements LifeStore {
       mood: patch.mood !== undefined ? patch.mood : (existing?.mood ?? null),
       weather: patch.weather !== undefined ? patch.weather : (existing?.weather ?? null),
       moodReflection:
-        patch.moodReflection !== undefined ? patch.moodReflection : (existing?.moodReflection ?? ''),
+        patch.moodReflection !== undefined
+          ? patch.moodReflection
+          : (existing?.moodReflection ?? ''),
       source: patch.source ?? existing?.source ?? 'manual',
       updatedAt: new Date().toISOString(),
     };
@@ -1648,7 +1880,11 @@ export class InMemoryLifeStore implements LifeStore {
     return entries.length;
   }
 
-  async listStepHistory(userId: string, fromDate: string, toDate: string): Promise<StepHistoryDay[]> {
+  async listStepHistory(
+    userId: string,
+    fromDate: string,
+    toDate: string
+  ): Promise<StepHistoryDay[]> {
     const logs = await this.listDailyEnergyLogs(userId, fromDate, toDate);
     return logs.filter((l) => l.steps != null).map((l) => ({ date: l.logDate, steps: l.steps }));
   }
@@ -1750,8 +1986,118 @@ export class InMemoryLifeStore implements LifeStore {
     };
   }
 
+  // Planner routines (ADR-056)
+  private readonly routines = new Map<string, Array<Omit<Routine, 'items'>>>();
+  private readonly routineItems = new Map<
+    string,
+    Array<{ id: string; routineId: string; title: string; sortOrder: number }>
+  >();
+  private readonly routineChecks = new Map<string, Set<string>>(); // userId → "itemId:date"
+
+  async listRoutines(userId: string, date: string): Promise<Routine[]> {
+    const checks = this.routineChecks.get(userId) ?? new Set<string>();
+    const items = this.routineItems.get(userId) ?? [];
+    return [...(this.routines.get(userId) ?? [])]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((r) => ({
+        ...r,
+        items: items
+          .filter((i) => i.routineId === r.id)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((i) => ({
+            id: i.id,
+            title: i.title,
+            sortOrder: i.sortOrder,
+            done: checks.has(`${i.id}:${date}`),
+          })),
+      }));
+  }
+
+  async seedRoutines(userId: string, date: string): Promise<Routine[]> {
+    this.routines.set(userId, [
+      { id: crypto.randomUUID(), name: 'Morning routine', icon: 'sun', sortOrder: 0 },
+      { id: crypto.randomUUID(), name: 'Night routine', icon: 'moon', sortOrder: 1 },
+    ]);
+    return this.listRoutines(userId, date);
+  }
+
+  async createRoutine(userId: string, input: { name: string; icon: string }): Promise<Routine> {
+    const list = this.routines.get(userId) ?? [];
+    const row = { id: crypto.randomUUID(), ...input, sortOrder: list.length };
+    list.push(row);
+    this.routines.set(userId, list);
+    return { ...row, items: [] };
+  }
+
+  async updateRoutine(
+    userId: string,
+    id: string,
+    patch: { name?: string; icon?: string }
+  ): Promise<boolean> {
+    const r = (this.routines.get(userId) ?? []).find((x) => x.id === id);
+    if (!r) return false;
+    Object.assign(r, patch);
+    return true;
+  }
+
+  async deleteRoutine(userId: string, id: string): Promise<boolean> {
+    const list = this.routines.get(userId) ?? [];
+    const next = list.filter((x) => x.id !== id);
+    if (next.length === list.length) return false;
+    this.routines.set(userId, next);
+    this.routineItems.set(
+      userId,
+      (this.routineItems.get(userId) ?? []).filter((i) => i.routineId !== id)
+    );
+    return true;
+  }
+
+  async addRoutineItem(userId: string, routineId: string, title: string): Promise<boolean> {
+    if (!(this.routines.get(userId) ?? []).some((r) => r.id === routineId)) return false;
+    const items = this.routineItems.get(userId) ?? [];
+    items.push({
+      id: crypto.randomUUID(),
+      routineId,
+      title,
+      sortOrder: items.filter((i) => i.routineId === routineId).length,
+    });
+    this.routineItems.set(userId, items);
+    return true;
+  }
+
+  async updateRoutineItem(userId: string, itemId: string, title: string): Promise<boolean> {
+    const it = (this.routineItems.get(userId) ?? []).find((i) => i.id === itemId);
+    if (!it) return false;
+    it.title = title;
+    return true;
+  }
+
+  async deleteRoutineItem(userId: string, itemId: string): Promise<boolean> {
+    const items = this.routineItems.get(userId) ?? [];
+    const next = items.filter((i) => i.id !== itemId);
+    if (next.length === items.length) return false;
+    this.routineItems.set(userId, next);
+    return true;
+  }
+
+  async setRoutineItemCheck(
+    userId: string,
+    itemId: string,
+    date: string,
+    done: boolean
+  ): Promise<boolean> {
+    if (!(this.routineItems.get(userId) ?? []).some((i) => i.id === itemId)) return false;
+    const set = this.routineChecks.get(userId) ?? new Set<string>();
+    if (done) set.add(`${itemId}:${date}`);
+    else set.delete(`${itemId}:${date}`);
+    this.routineChecks.set(userId, set);
+    return true;
+  }
+
   async listActivityCategories(userId: string): Promise<ActivityCategory[]> {
-    return [...(this.activityCategories.get(userId) ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+    return [...(this.activityCategories.get(userId) ?? [])].sort(
+      (a, b) => a.sortOrder - b.sortOrder
+    );
   }
 
   async seedActivityCategories(userId: string): Promise<ActivityCategory[]> {
@@ -1772,7 +2118,12 @@ export class InMemoryLifeStore implements LifeStore {
     if (list.some((x) => x.name.toLowerCase() === input.name.toLowerCase())) {
       throw Object.assign(new Error('duplicate'), { code: '23505' });
     }
-    const row: ActivityCategory = { id: crypto.randomUUID(), ...input, sortOrder: list.length, isArchived: false };
+    const row: ActivityCategory = {
+      id: crypto.randomUUID(),
+      ...input,
+      sortOrder: list.length,
+      isArchived: false,
+    };
     list.push(row);
     this.activityCategories.set(userId, list);
     return row;
@@ -1789,8 +2140,10 @@ export class InMemoryLifeStore implements LifeStore {
     const oldName = list[idx].name;
     list[idx] = { ...list[idx], ...patch };
     if (patch.name !== undefined && patch.name !== oldName) {
-      for (const t of this.tasks.get(userId) ?? []) if (t.category === oldName) t.category = patch.name;
-      for (const b of this.timeBlocks.get(userId) ?? []) if (b.category === oldName) b.category = patch.name;
+      for (const t of this.tasks.get(userId) ?? [])
+        if (t.category === oldName) t.category = patch.name;
+      for (const b of this.timeBlocks.get(userId) ?? [])
+        if (b.category === oldName) b.category = patch.name;
     }
     return list[idx];
   }
@@ -1935,7 +2288,9 @@ export class InMemoryLifeStore implements LifeStore {
 
   async listDailyPlans(userId: string, fromDate: string, toDate: string): Promise<DailyPlan[]> {
     return [...this.dailyPlans.entries()]
-      .filter(([k, p]) => k.startsWith(`${userId}:`) && p.planDate >= fromDate && p.planDate <= toDate)
+      .filter(
+        ([k, p]) => k.startsWith(`${userId}:`) && p.planDate >= fromDate && p.planDate <= toDate
+      )
       .map(([, p]) => p);
   }
 
@@ -2013,12 +2368,13 @@ export class InMemoryLifeStore implements LifeStore {
 
   async listWeeklyReviews(userId: string, limit = 16): Promise<WeeklyReview[]> {
     const list = this.weeklyReviews.get(userId) ?? [];
-    return [...list]
-      .sort((a, b) => (a.weekStart < b.weekStart ? 1 : -1))
-      .slice(0, limit);
+    return [...list].sort((a, b) => (a.weekStart < b.weekStart ? 1 : -1)).slice(0, limit);
   }
 
-  async upsertWeeklyReview(userId: string, review: Omit<WeeklyReview, 'id'>): Promise<WeeklyReview> {
+  async upsertWeeklyReview(
+    userId: string,
+    review: Omit<WeeklyReview, 'id'>
+  ): Promise<WeeklyReview> {
     const list = this.weeklyReviews.get(userId) ?? [];
     const idx = list.findIndex((r) => r.weekStart === review.weekStart);
     const saved: WeeklyReview = {
@@ -2040,9 +2396,7 @@ export class InMemoryLifeStore implements LifeStore {
   ): Promise<{ imported: number; skippedDuplicates: number; blocks: TimeBlock[] }> {
     const list = this.timeBlocks.get(userId) ?? [];
     const existingKeys = new Set(
-      list
-        .filter((b) => Boolean(b.externalIcsUid))
-        .map((b) => `${b.planDate}::${b.externalIcsUid}`)
+      list.filter((b) => Boolean(b.externalIcsUid)).map((b) => `${b.planDate}::${b.externalIcsUid}`)
     );
 
     const created: TimeBlock[] = [];

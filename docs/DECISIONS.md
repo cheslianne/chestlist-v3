@@ -460,4 +460,9 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Habits › Your habits:** one row per daily habit with its icon, an amber streak line (or its schedule when there's no streak), and the last 5 days as squares (done) or dots (not done); tap a day to tick it.
   4. **Habits › Yearly overview:** "Habit completion by month" as an animated line.
   5. `AnimatedLineChart` now draws at its real width so labels stay 12px on wide cards.
-- **Not built:** morning/night routines. They only existed in the mockup; real routines need their own table (a migration) and are left for her decision.
+- **Routines:** built after her approval as ADR-056.
+
+### ADR-056 — Planner routines
+- **Status:** Accepted (2026-12-18)
+- **Context:** She wanted the mockup's morning and night routines as real lists, shown as tiles with counts like her lists-app reference.
+- **Decision:** Three tables in migration `20261218000400_routines.sql` (applied), each with RLS and an owner-only policy in the same migration: `routines` (name, icon key, order), `routine_items` (title, order; cascade with the routine) and `routine_item_checks` (one row per item per ticked day). On first load she gets two empty routines, "Morning routine" and "Night routine"; no steps are invented. API under `/api/v1/planner/routines` and `/api/v1/planner/routine-items/:id` (list for a date, create/rename/delete routines, add/remove steps, tick per day); every store call is scoped to her user id, and another person's ids return 404. Planner › Today shows tinted tiles with a 3D icon and "done/total"; tapping a tile opens its checklist with raised check buttons, add step, rename and delete (with a confirm). Ticks are optimistic and roll back with a toast if saving fails.

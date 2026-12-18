@@ -101,6 +101,20 @@ const categoryNameSchema = z
   .string()
   .transform((v) => v.replace(/\s+/g, ' ').trim())
   .pipe(z.string().min(1).max(40));
+const ROUTINE_ICONS = ['sun', 'moon', 'star', 'heart', 'book', 'drop', 'leaf', 'cup'] as const;
+const routineSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  icon: z.enum(ROUTINE_ICONS).default('sun'),
+});
+const routinePatchSchema = z
+  .object({ name: z.string().trim().min(1).max(40).optional(), icon: z.enum(ROUTINE_ICONS).optional() })
+  .refine((v) => v.name !== undefined || v.icon !== undefined);
+const routineItemSchema = z.object({ title: z.string().trim().min(1).max(80) });
+const routineCheckSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  done: z.boolean(),
+});
+
 const categorySchema = z.object({
   name: categoryNameSchema,
   color: z.enum(['clay', 'sage', 'sky', 'butter', 'stone']).optional().default('stone'),
@@ -443,6 +457,217 @@ export function createHonoPlannerRouter(options: {
           );
         }
       })
+      // ADR-056: routines (Morning, Night, or her own) with items ticked per day.
+      .get('/planner/routines', auth, async (c) => {
+        const raw = (c.req.query('date') ?? '').trim();
+        const date = DATE_RE.test(raw) ? raw : getManilaDateString();
+        try {
+          const userId = c.get('auth').userId;
+          let routines = await store.listRoutines(userId, date);
+          if (routines.length === 0) routines = await store.seedRoutines(userId, date);
+          return c.json({ data: { routines, date }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINES_ERROR', message: 'Could not load your routines.' },
+            },
+            500
+          );
+        }
+      })
+      .post('/planner/routines', auth, async (c) => {
+        const parsed = routineSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Give the routine a name (up to 40 characters).',
+              },
+            },
+            400
+          );
+        }
+        try {
+          const routine = await store.createRoutine(c.get('auth').userId, parsed.data);
+          return c.json({ data: { routine }, error: null }, 201);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_CREATE_ERROR', message: 'Could not add the routine.' },
+            },
+            500
+          );
+        }
+      })
+      .patch('/planner/routines/:id', auth, async (c) => {
+        const parsed = routinePatchSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Check the routine name.' } },
+            400
+          );
+        }
+        try {
+          const ok = await store.updateRoutine(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data
+          );
+          if (!ok)
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Routine not found.' } },
+              404
+            );
+          return c.json({ data: { ok: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_UPDATE_ERROR', message: 'Could not update the routine.' },
+            },
+            500
+          );
+        }
+      })
+      .delete('/planner/routines/:id', auth, async (c) => {
+        try {
+          const ok = await store.deleteRoutine(c.get('auth').userId, c.req.param('id'));
+          if (!ok)
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Routine not found.' } },
+              404
+            );
+          return c.json({ data: { ok: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_DELETE_ERROR', message: 'Could not delete the routine.' },
+            },
+            500
+          );
+        }
+      })
+      .post('/planner/routines/:id/items', auth, async (c) => {
+        const parsed = routineItemSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'VALIDATION_ERROR', message: 'Write the step (up to 80 characters).' },
+            },
+            400
+          );
+        }
+        try {
+          const ok = await store.addRoutineItem(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data.title
+          );
+          if (!ok)
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Routine not found.' } },
+              404
+            );
+          return c.json({ data: { ok: true }, error: null }, 201);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_ITEM_ERROR', message: 'Could not add the step.' },
+            },
+            500
+          );
+        }
+      })
+      .patch('/planner/routine-items/:id', auth, async (c) => {
+        const parsed = routineItemSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'VALIDATION_ERROR', message: 'Write the step (up to 80 characters).' },
+            },
+            400
+          );
+        }
+        try {
+          const ok = await store.updateRoutineItem(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data.title
+          );
+          if (!ok)
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Step not found.' } },
+              404
+            );
+          return c.json({ data: { ok: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_ITEM_ERROR', message: 'Could not update the step.' },
+            },
+            500
+          );
+        }
+      })
+      .delete('/planner/routine-items/:id', auth, async (c) => {
+        try {
+          const ok = await store.deleteRoutineItem(c.get('auth').userId, c.req.param('id'));
+          if (!ok)
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Step not found.' } },
+              404
+            );
+          return c.json({ data: { ok: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_ITEM_ERROR', message: 'Could not delete the step.' },
+            },
+            500
+          );
+        }
+      })
+      .put('/planner/routine-items/:id/check', auth, async (c) => {
+        const parsed = routineCheckSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Pick a valid day.' } },
+            400
+          );
+        }
+        try {
+          const ok = await store.setRoutineItemCheck(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data.date,
+            parsed.data.done
+          );
+          if (!ok)
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Step not found.' } },
+              404
+            );
+          return c.json({ data: { ok: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'ROUTINE_CHECK_ERROR', message: 'Could not save that tick.' },
+            },
+            500
+          );
+        }
+      })
       // ADR-048: shared activity categories (tasks, habits, time blocks). Seeded on first read.
       .get('/planner/categories', auth, async (c) => {
         try {
@@ -452,7 +677,10 @@ export function createHonoPlannerRouter(options: {
           return c.json({ data: { categories }, error: null }, 200);
         } catch {
           return c.json(
-            { data: null, error: { code: 'CATEGORIES_ERROR', message: 'Could not load categories.' } },
+            {
+              data: null,
+              error: { code: 'CATEGORIES_ERROR', message: 'Could not load categories.' },
+            },
             500
           );
         }
@@ -461,7 +689,13 @@ export function createHonoPlannerRouter(options: {
         const parsed = categorySchema.safeParse(await readJsonBodySafe(c));
         if (!parsed.success) {
           return c.json(
-            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Give the category a name (up to 40 characters).' } },
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Give the category a name (up to 40 characters).',
+              },
+            },
             400
           );
         }
@@ -478,7 +712,10 @@ export function createHonoPlannerRouter(options: {
             {
               data: null,
               error: duplicate
-                ? { code: 'CATEGORY_EXISTS', message: 'You already have a category with that name.' }
+                ? {
+                    code: 'CATEGORY_EXISTS',
+                    message: 'You already have a category with that name.',
+                  }
                 : { code: 'CATEGORY_CREATE_ERROR', message: 'Could not add the category.' },
             },
             duplicate ? 409 : 500
@@ -489,14 +726,24 @@ export function createHonoPlannerRouter(options: {
         const parsed = categoryPatchSchema.safeParse(await readJsonBodySafe(c));
         if (!parsed.success) {
           return c.json(
-            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Check the category name and colour.' } },
+            {
+              data: null,
+              error: { code: 'VALIDATION_ERROR', message: 'Check the category name and colour.' },
+            },
             400
           );
         }
         try {
-          const category = await store.updateActivityCategory(c.get('auth').userId, c.req.param('id'), parsed.data);
+          const category = await store.updateActivityCategory(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data
+          );
           if (!category) {
-            return c.json({ data: null, error: { code: 'NOT_FOUND', message: 'Category not found.' } }, 404);
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'Category not found.' } },
+              404
+            );
           }
           return c.json({ data: { category }, error: null }, 200);
         } catch (err) {
@@ -505,7 +752,10 @@ export function createHonoPlannerRouter(options: {
             {
               data: null,
               error: duplicate
-                ? { code: 'CATEGORY_EXISTS', message: 'You already have a category with that name.' }
+                ? {
+                    code: 'CATEGORY_EXISTS',
+                    message: 'You already have a category with that name.',
+                  }
                 : { code: 'CATEGORY_UPDATE_ERROR', message: 'Could not update the category.' },
             },
             duplicate ? 409 : 500

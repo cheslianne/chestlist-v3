@@ -1189,3 +1189,25 @@ export interface FutureLetterStatus {
   body: string | null;
   wordCount: number | null;
 }
+
+// =============================================================================
+// Planner routines (ADR-056)
+// =============================================================================
+
+export interface RoutineItem {
+  id: string;
+  title: string;
+  sortOrder: number;
+  /** Ticked on the date the list was loaded for. */
+  done: boolean;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  /** Icon key: 'sun' | 'moon' | 'star' | 'heart' | 'book' | 'drop'. */
+  icon: string;
+  sortOrder: number;
+  items: RoutineItem[];
+}
+

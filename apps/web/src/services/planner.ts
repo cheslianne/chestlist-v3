@@ -17,6 +17,7 @@ import {
   sortTimeBlocks,
 } from '@chestlist/domain/planner';
 import type {
+  Routine,
   DailyPlan,
   ExternalCalendarEvent,
   FocusCategory,
@@ -868,7 +869,8 @@ const DEMO_GOOGLE_STATUS: GoogleCalendarStatus = {
   eventCount: 0,
 };
 
-const DEMO_GOOGLE_MESSAGE = 'Google Calendar can be connected after signing in to your real account.';
+const DEMO_GOOGLE_MESSAGE =
+  'Google Calendar can be connected after signing in to your real account.';
 
 export async function connectGoogleCalendar(url: string): Promise<GoogleCalendarStatus> {
   if (await shouldUseDevDemoStore()) throw new Error(DEMO_GOOGLE_MESSAGE);
@@ -972,4 +974,147 @@ export async function updateActivityCategory(
     body: JSON.stringify(patch),
   });
   return res.category;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Planner routines (ADR-056)
+// ---------------------------------------------------------------------------------------------
+
+interface DemoRoutineState {
+  routines: Array<{ id: string; name: string; icon: string; sortOrder: number }>;
+  items: Array<{ id: string; routineId: string; title: string; sortOrder: number }>;
+  checks: string[]; // "itemId:date"
+}
+const DEMO_ROUTINES_KEY = 'chestlist-demo-routines';
+
+function demoRoutines(): DemoRoutineState {
+  try {
+    const raw = localStorage.getItem(DEMO_ROUTINES_KEY);
+    if (raw) return JSON.parse(raw) as DemoRoutineState;
+  } catch {
+    // storage unavailable
+  }
+  return {
+    routines: [
+      { id: 'demo-r-am', name: 'Morning routine', icon: 'sun', sortOrder: 0 },
+      { id: 'demo-r-pm', name: 'Night routine', icon: 'moon', sortOrder: 1 },
+    ],
+    items: [],
+    checks: [],
+  };
+}
+function saveDemoRoutines(s: DemoRoutineState) {
+  try {
+    localStorage.setItem(DEMO_ROUTINES_KEY, JSON.stringify(s));
+  } catch {
+    // ignore
+  }
+}
+function demoList(s: DemoRoutineState, date: string): Routine[] {
+  return [...s.routines]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((r) => ({
+      ...r,
+      items: s.items
+        .filter((i) => i.routineId === r.id)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((i) => ({
+          id: i.id,
+          title: i.title,
+          sortOrder: i.sortOrder,
+          done: s.checks.includes(`${i.id}:${date}`),
+        })),
+    }));
+}
+
+export async function fetchRoutines(date: string): Promise<Routine[]> {
+  if (await shouldUseDevDemoStore()) return demoList(demoRoutines(), date);
+  const res = await apiRequest<{ routines: Routine[] }>(
+    `/planner/routines?date=${encodeURIComponent(date)}`
+  );
+  return res.routines;
+}
+
+export async function createRoutine(name: string, icon: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoRoutines();
+    s.routines.push({ id: `demo-r-${Date.now()}`, name, icon, sortOrder: s.routines.length });
+    saveDemoRoutines(s);
+    return;
+  }
+  await apiRequest('/planner/routines', { method: 'POST', body: JSON.stringify({ name, icon }) });
+}
+
+export async function updateRoutine(
+  id: string,
+  patch: { name?: string; icon?: string }
+): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoRoutines();
+    const r = s.routines.find((x) => x.id === id);
+    if (r) Object.assign(r, patch);
+    saveDemoRoutines(s);
+    return;
+  }
+  await apiRequest(`/planner/routines/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteRoutine(id: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoRoutines();
+    s.routines = s.routines.filter((r) => r.id !== id);
+    s.items = s.items.filter((i) => i.routineId !== id);
+    saveDemoRoutines(s);
+    return;
+  }
+  await apiRequest(`/planner/routines/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function addRoutineItem(routineId: string, title: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoRoutines();
+    s.items.push({
+      id: `demo-ri-${Date.now()}`,
+      routineId,
+      title,
+      sortOrder: s.items.filter((i) => i.routineId === routineId).length,
+    });
+    saveDemoRoutines(s);
+    return;
+  }
+  await apiRequest(`/planner/routines/${encodeURIComponent(routineId)}/items`, {
+    method: 'POST',
+    body: JSON.stringify({ title }),
+  });
+}
+
+export async function deleteRoutineItem(itemId: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoRoutines();
+    s.items = s.items.filter((i) => i.id !== itemId);
+    saveDemoRoutines(s);
+    return;
+  }
+  await apiRequest(`/planner/routine-items/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+}
+
+export async function setRoutineItemDone(
+  itemId: string,
+  date: string,
+  done: boolean
+): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoRoutines();
+    const key = `${itemId}:${date}`;
+    s.checks = done ? [...new Set([...s.checks, key])] : s.checks.filter((c) => c !== key);
+    saveDemoRoutines(s);
+    return;
+  }
+  await apiRequest(`/planner/routine-items/${encodeURIComponent(itemId)}/check`, {
+    method: 'PUT',
+    body: JSON.stringify({ date, done }),
+  });
 }

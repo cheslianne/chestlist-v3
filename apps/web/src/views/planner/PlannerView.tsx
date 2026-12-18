@@ -86,6 +86,7 @@ import { HabitsSubView } from './HabitsSubView';
 import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
 import { TimeGrid } from './TimeGrid';
+import { RoutinesCard } from './RoutinesCard';
 import { cn } from '../../lib/cn';
 import { inkSafeFill } from '@chestlist/domain/colorContrast';
 
@@ -769,6 +770,9 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 </ul>
               );
             })()}
+
+            {/* Morning, night and her own routines (ADR-056) */}
+            <RoutinesCard date={selectedDate} showToast={showToast} />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Left 7 Cols: Pinned Daily Affirmation Sticky Note + Top 3 Priorities + Custom Time Blocks */}
