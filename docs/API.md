@@ -50,7 +50,7 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 ### 3.2 Energy & Cycle: Sleep, Energy, Cycle, Huawei & AI Coach (`ADR-018`)
 | Method & Path | Auth | Purpose |
 |---|---|---|
-| `GET /api/v1/energy-cycle/dashboard?date=YYYY-MM-DD` | JWT | Unified Energy & Cycle dashboard payload: today's sleep/energy/mood/weather, computed cycle day & phase (`Menstrual`/`Follicular`/`Ovulatory`/`Luteal`), predicted next period, capacity minutes, latest AI plan |
+| `GET /api/v1/energy-cycle/dashboard?date=YYYY-MM-DD` | JWT | Unified Energy & Cycle dashboard payload: today's sleep/energy/mood/weather, computed cycle day & phase (`Menstrual`/`Follicular`/`Ovulatory`/`Luteal`), predicted next period, capacity minutes, latest AI plan, `moodsByDate` (check-in mood labels by date, last 30 days; ADR-057) |
 | `PUT /api/v1/energy-cycle/daily/:date` | JWT | Upserts daily sleep, bedtime/wake-up, energy (`rest`/`30`/`50`/`100`), mood, and weather |
 | `GET/PUT /api/v1/energy-cycle/cycle/settings` | JWT | Opt-in toggle, cycle length (`20–45`), period length (`2–10`), explicit RA 10173 consent timestamp |
 | `GET/POST/DELETE /api/v1/energy-cycle/cycle/logs` | JWT | Log period start/end dates & optional AES-256-GCM encrypted notes; returns computed calendar phase map |

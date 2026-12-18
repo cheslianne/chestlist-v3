@@ -70,6 +70,35 @@
   /* Motion presets (CSS side; JS side lives in lib/motion.ts) */
   --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Cycle phases (ADR-057): tints derived from a hue + the theme card */
+  --phase-menstrual: #b85d43;
+  --phase-follicular: #6d8c54;
+  --phase-ovulatory: #c26d1f;
+  --phase-luteal: #2c5e5a;
+  --phase-menstrual-bg: color-mix(in srgb, var(--phase-menstrual) 18%, var(--c-card-pure));
+  --phase-follicular-bg: color-mix(in srgb, var(--phase-follicular) 18%, var(--c-card-pure));
+  --phase-ovulatory-bg: color-mix(in srgb, var(--phase-ovulatory) 18%, var(--c-card-pure));
+  --phase-luteal-bg: color-mix(in srgb, var(--phase-luteal) 18%, var(--c-card-pure));
+  --phase-menstrual-ink: color-mix(in srgb, var(--phase-menstrual) 70%, var(--c-tertiary));
+  --phase-follicular-ink: color-mix(in srgb, var(--phase-follicular) 60%, var(--c-tertiary));
+  --phase-ovulatory-ink: color-mix(in srgb, var(--phase-ovulatory) 65%, var(--c-tertiary));
+  --phase-luteal-ink: color-mix(in srgb, var(--phase-luteal) 60%, var(--c-tertiary));
+}
+
+[data-mode='dark'] {
+  --phase-menstrual: #e08a70;
+  --phase-follicular: #9dbb84;
+  --phase-ovulatory: #e3a25e;
+  --phase-luteal: #7fb3ad;
+  --phase-menstrual-bg: color-mix(in srgb, var(--phase-menstrual) 22%, var(--c-card-pure));
+  --phase-follicular-bg: color-mix(in srgb, var(--phase-follicular) 22%, var(--c-card-pure));
+  --phase-ovulatory-bg: color-mix(in srgb, var(--phase-ovulatory) 22%, var(--c-card-pure));
+  --phase-luteal-bg: color-mix(in srgb, var(--phase-luteal) 22%, var(--c-card-pure));
+  --phase-menstrual-ink: var(--phase-menstrual);
+  --phase-follicular-ink: var(--phase-follicular);
+  --phase-ovulatory-ink: var(--phase-ovulatory);
+  --phase-luteal-ink: var(--phase-luteal);
 }
 
 [data-mode='dark'] {

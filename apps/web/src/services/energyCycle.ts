@@ -59,6 +59,8 @@ export interface EnergyCycleDashboardPayload {
   patternStats: PersonalPatternStats;
   /** Mood labels ticked in this day's night check-in (the only place to log mood). */
   todayCheckinMoods?: string[];
+  /** Check-in mood labels by date for the last 30 days (ADR-057). */
+  moodsByDate?: Record<string, string[]>;
   latestDayPlan: DayPlanProposal | null;
   latestPatternReport: AiPatternReport | null;
   /** Null when the fitness section could not load; the rest of the dashboard still works. */
@@ -230,6 +232,7 @@ export async function fetchEnergyCycleDashboard(
       recentLogs,
       patternStats: computePersonalPatternStats(recentLogs, demoMoods),
       todayCheckinMoods: demoMoods[date] ?? [],
+      moodsByDate: demoMoods,
       latestDayPlan: state.latestDayPlan,
       latestPatternReport: state.latestPatternReport,
       fitness: buildDemoFitness(state),

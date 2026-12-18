@@ -6,12 +6,9 @@ import type { FitnessActivity, FitnessActivityKind, FitnessDashboard } from '@ch
 import { MAX_DAILY_STEP_GOAL, MIN_DAILY_STEP_GOAL } from '@chestlist/domain/fitness';
 import { formatSleepDuration } from '@chestlist/domain/energy';
 import { updateFitnessStepGoal } from '../../services/energyCycle';
-import {
-  StitchButton,
-  StitchCard,
-  StitchMedallion,
-  StitchProgressTrack,
-} from '../../components/ui';
+import { motion } from 'motion/react';
+import { HalfGauge, Icon3D, StitchButton, StitchCard, StitchMedallion } from '../../components/ui';
+import { springPop } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 
 interface FitnessStreakCardProps {
@@ -66,7 +63,6 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
 
   const { streak, settings, recentActivities, nextMilestone } = fitness;
   const goal = settings.dailyStepGoal;
-  const todayPct = streak.todaySteps != null ? (streak.todaySteps / goal) * 100 : 0;
   const hasAnyData = streak.lastActiveDate != null || streak.last7Days.some((d) => d.steps != null);
 
   const startEditingGoal = () => {
@@ -150,58 +146,40 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="rounded-[14px] bg-[var(--c-primary-soft)] border border-[var(--c-primary-btn)]/25 p-3">
-          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
-            Current
-          </span>
-          <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5 flex items-center gap-1">
-            <Flame
-              className={cn(
-                'w-5 h-5 text-[var(--c-primary-ink)]',
-                streak.todayDone && 'fill-current'
-              )}
-            />
-            {streak.currentStreak}
-          </p>
-          <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-            {streak.currentStreak === 1 ? 'day' : 'days'}
-          </p>
-        </div>
-        <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
-            Best
-          </span>
-          <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5">
-            {streak.bestStreak}
-          </p>
-          <p className="text-[12px] font-semibold text-[var(--c-muted)]">days, past year</p>
-        </div>
-        <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
-            Today
-          </span>
-          <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-0.5">
+      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-4 items-center">
+        <HalfGauge
+          value={streak.todaySteps ?? 0}
+          max={goal}
+          tone={streak.todayDone ? 'var(--c-secondary)' : 'var(--c-primary-btn)'}
+          label={`${formatSteps(streak.todaySteps)} steps today of a ${goal.toLocaleString('en-US')} goal`}
+          className="max-w-[260px] mx-auto w-full"
+        >
+          <span className="text-[26px] font-extrabold leading-none tabular text-[var(--c-tertiary)]">
             {formatSteps(streak.todaySteps)}
-          </p>
-          <p className="text-[12px] font-semibold text-[var(--c-muted)]">steps</p>
+          </span>
+          <span className="text-[12px] font-semibold text-[var(--c-muted)]">steps today</span>
+        </HalfGauge>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-[16px] sk-raised p-3 flex flex-col items-center text-center">
+            <Icon3D name="fire" size={32} className={cn(!streak.todayDone && 'opacity-60 grayscale-[40%]')} />
+            <p className="text-2xl font-extrabold tabular text-[var(--c-tertiary)] mt-1">{streak.currentStreak}</p>
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">day streak</p>
+          </div>
+          <div className="rounded-[16px] sk-raised p-3 flex flex-col items-center text-center">
+            <Icon3D name="trophy" size={32} />
+            <p className="text-2xl font-extrabold tabular text-[var(--c-tertiary)] mt-1">{streak.bestStreak}</p>
+            <p className="text-[12px] font-semibold text-[var(--c-muted)]">best this year</p>
+          </div>
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <StitchProgressTrack
-          value={todayPct}
-          tone={streak.todayDone ? 'secondary' : 'primary'}
-          label="Today's steps toward your daily goal"
-        />
-        <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-          {streak.todayDone
-            ? 'Today counts toward your streak.'
-            : streak.streakAtRisk
-              ? `${Math.max(0, goal - (streak.todaySteps ?? 0)).toLocaleString('en-US')} more steps (or one walk) keeps your streak going.`
-              : 'Reach your goal or log a walk today to start a new streak.'}
-        </p>
-      </div>
+      <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+        {streak.todayDone
+          ? 'Today counts toward your streak.'
+          : streak.streakAtRisk
+            ? `${Math.max(0, goal - (streak.todaySteps ?? 0)).toLocaleString('en-US')} more steps (or one walk) keeps your streak going.`
+            : 'Reach your goal or log a walk today to start a new streak.'}
+      </p>
 
       {nextMilestone && (
         <p className="text-[12px] font-bold text-[var(--c-muted)] flex items-center gap-1.5">
@@ -214,33 +192,31 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
         </p>
       )}
 
-      <div className="grid grid-cols-7 gap-1.5" aria-label="Last 7 days">
-        {streak.last7Days.map((day) => (
-          <div
+      <ul className="grid grid-cols-7 gap-1.5" aria-label="Last 7 days">
+        {streak.last7Days.map((day, i) => (
+          <motion.li
             key={day.date}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...springPop, delay: 0.05 * i }}
             className={cn(
-              'rounded-[12px] border py-2 flex flex-col items-center gap-1',
-              day.done
-                ? 'bg-[var(--c-primary-soft)] border-[var(--c-primary-btn)]/30'
-                : 'bg-[var(--c-card-pure)] border-[var(--c-border)]'
+              'rounded-[14px] py-2 flex flex-col items-center gap-1',
+              day.done ? 'sk-raised' : 'sk-well'
             )}
             title={`${day.date}: ${formatSteps(day.steps)} steps${day.activityCount > 0 ? `, ${day.activityCount} workout` : ''}`}
           >
-            <span className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
-              {shortDate(day.date, { weekday: 'narrow' })}
+            <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
+              {shortDate(day.date, { weekday: 'short' }).slice(0, 2)}
             </span>
-            <Flame
-              className={cn(
-                'w-4 h-4',
-                day.done
-                  ? 'text-[var(--c-primary-ink)] fill-current'
-                  : 'text-[var(--c-border-strong)]'
-              )}
-              aria-label={day.done ? 'Counted' : 'Not counted'}
+            <Icon3D
+              name="fire"
+              size={24}
+              className={cn(!day.done && 'opacity-25 grayscale')}
             />
-          </div>
+            <span className="sr-only">{day.done ? 'Counted' : 'Not counted'}</span>
+          </motion.li>
         ))}
-      </div>
+      </ul>
 
       {!hasAnyData && (
         <p className="text-xs font-semibold text-[var(--c-muted)]">

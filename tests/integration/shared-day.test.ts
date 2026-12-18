@@ -105,6 +105,7 @@ describe('Integration: one answer, many places (ADR-034)', () => {
       .set(auth)
       .expect(200);
     expect(res.body.data.todayCheckinMoods).toEqual(['Happy', 'Productive']);
+    expect(res.body.data.moodsByDate[today]).toEqual(['Happy', 'Productive']);
     expect(res.body.data.patternStats.moodCounts).toMatchObject({ Happy: 1, Productive: 1 });
   });
 });

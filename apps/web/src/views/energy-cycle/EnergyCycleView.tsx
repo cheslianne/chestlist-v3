@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Trash2,
   ShieldCheck,
-  Calendar,
   CloudSun,
   Wand2,
   TrendingUp,
@@ -24,16 +23,15 @@ import {
   FileJson,
 } from 'lucide-react';
 import {
+  AnimatedLineChart,
   StitchAnimatedTabs,
   StitchButton,
   StitchCard,
   StitchMedallion,
-  StitchProgressTrack,
   StitchTabPanel,
 } from '../../components/ui';
 import { EMOTIONS } from '@chestlist/domain/checkins';
 import {
-  ENERGY_PRESETS,
   WEATHER_OPTIONS,
   formatSleepDuration,
   sleepMinutesBetween,
@@ -66,6 +64,10 @@ import type {
   WeatherKind,
 } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
+import { CycleCalendar } from './CycleCalendar';
+import { EnergyBattery, SleepDial } from './EnergyPieces';
+import { YourStatsCard } from './YourStatsCard';
+import { MoodMonth } from './MoodPieces';
 import {
   HuaweiExportPasswordError,
   isZipFile,
@@ -92,12 +94,6 @@ interface EnergyCycleViewProps {
 
 const ENERGY_CYCLE_PANEL_ID = 'energy-cycle-subtab-panel';
 
-const PHASE_STYLES: Record<string, { bg: string; ink: string; dot: string }> = {
-  Menstrual: { bg: '#FAE6E3', ink: '#8B261A', dot: '#B85D43' },
-  Follicular: { bg: '#E3EED8', ink: '#2A3B1E', dot: '#6D8C54' },
-  Ovulatory: { bg: '#F6E5D6', ink: '#7A420C', dot: '#C26D1F' },
-  Luteal: { bg: '#DFECEA', ink: '#1E4642', dot: '#2C5E5A' },
-};
 
 export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   activeSubTab,
@@ -563,10 +559,16 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
   };
 
   const activeEnergy = data?.dailyLog?.energyLevel ?? null;
+  const sleepLine = [...(data?.recentLogs ?? [])]
+    .filter((l) => l.sleepMinutes)
+    .sort((a, b) => (a.logDate < b.logDate ? -1 : 1))
+    .map((l) => ({
+      label: new Date(`${l.logDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      value: Math.round(((l.sleepMinutes ?? 0) / 60) * 10) / 10,
+    }));
   const sleepQuality = data?.sleepQuality;
   const cycleSettings = data?.cycleSettings;
   const cycleStatus = data?.cycleStatus;
-  const patternStats = data?.patternStats;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -631,35 +633,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                {ENERGY_PRESETS.map((preset) => {
-                  const selected = activeEnergy === preset.level;
-                  return (
-                    <button
-                      key={preset.level}
-                      type="button"
-                      onClick={() => void handleSelectEnergy(preset.level)}
-                      aria-pressed={selected}
-                      className={cn(
-                        'rounded-[16px] p-3.5 text-left border transition-all cursor-pointer',
-                        selected
-                          ? 'bg-[var(--c-primary-btn)] text-white border-transparent shadow-sm'
-                          : 'bg-[var(--c-card-pure)] text-[var(--c-tertiary)] border-[var(--c-border-strong)] hover:bg-[var(--c-soft)]'
-                      )}
-                    >
-                      <span className="text-sm font-extrabold block">{preset.label}</span>
-                      <span
-                        className={cn(
-                          'text-[12px] font-semibold block mt-1 leading-snug',
-                          selected ? 'text-white' : 'text-[var(--c-muted)]'
-                        )}
-                      >
-                        {preset.description}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <EnergyBattery value={activeEnergy} onChange={(lvl) => void handleSelectEnergy(lvl)} />
             </StitchCard>
 
             {/* Sleep Log + Color-Coded Guide + Huawei Health Screenshot Import */}
@@ -786,6 +760,13 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </form>
               )}
 
+              <div className="grid grid-cols-1 sm:grid-cols-[200px_minmax(0,1fr)] gap-4 items-center">
+                <SleepDial
+                  bedtime={bedtime}
+                  wakeTime={wakeTime}
+                  minutes={sleepHours !== '' ? Number(sleepHours) * 60 + Number(sleepMins || 0) : null}
+                />
+                <div className="space-y-3 min-w-0">
               {/* Color-Coded Sleep Quality Banner */}
               <div
                 className={cn(
@@ -809,6 +790,8 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 <span className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)]">
                   {sleepQuality?.hoursFormatted || '—'}
                 </span>
+              </div>
+                </div>
               </div>
 
               {screenshotError && (
@@ -942,6 +925,14 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               </p>
             </StitchCard>
           </div>
+
+          {data && (
+            <YourStatsCard
+              logs={data.recentLogs ?? []}
+              endDate={selectedDate}
+              stepGoal={data.fitness?.settings.dailyStepGoal ?? 8000}
+            />
+          )}
 
           {/* Row 1a: Walking Streak 🔥 (ADR-027) */}
           {data && (
@@ -1165,6 +1156,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       <label className="space-y-1">
                         <span className="text-[12px] font-bold text-[var(--c-muted)]">Start date</span>
                         <input
+                          id="cycle-period-start"
                           type="date"
                           required
                           value={periodStart}
@@ -1243,51 +1235,18 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
 
                 {/* Right: Monthly Phase Calendar + Recent Logs */}
                 <div className="lg:col-span-6 space-y-4">
-                  <div className="rounded-[18px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-[var(--c-primary-ink)]" />
-                        <span>Phase Map ({selectedDate.slice(0, 7)})</span>
-                      </span>
-                      <div className="flex flex-wrap gap-2 text-[12px] font-extrabold">
-                        {Object.entries(PHASE_STYLES).map(([phaseName, st]) => (
-                          <span key={phaseName} className="inline-flex items-center gap-1 text-[var(--c-muted)]">
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: st.dot }} />
-                            {phaseName}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-7 gap-1.5">
-                      {(data?.cycleCalendar ?? []).map((cell) => {
-                        const style = cell.phase ? PHASE_STYLES[cell.phase] : null;
-                        const isSelected = cell.date === selectedDate;
-                        return (
-                          <div
-                            key={cell.date}
-                            title={
-                              cell.phase
-                                ? `${cell.date}: ${discreteMode ? 'Wellness day' : `${cell.phase} (Day ${cell.cycleDay})`}`
-                                : cell.date
-                            }
-                            className={cn(
-                              'rounded-[10px] py-2 text-center border text-[12px] font-extrabold tabular-numbers',
-                              isSelected ? 'ring-2 ring-[var(--c-primary-btn)]' : ''
-                            )}
-                            style={{
-                              backgroundColor: style ? style.bg : 'var(--c-card)',
-                              color: style ? style.ink : 'var(--c-muted)',
-                              borderColor: cell.isLoggedPeriod
-                                ? 'var(--c-primary-btn)'
-                                : 'var(--c-border)',
-                            }}
-                          >
-                            {Number(cell.date.slice(8, 10))}
-                          </div>
-                        );
-                      })}
-                    </div>
+                  <div className="rounded-[18px] sk-card p-4">
+                    <CycleCalendar
+                      today={selectedDate}
+                      settings={cycleSettings}
+                      logs={data?.cycleLogs ?? []}
+                      discreteMode={discreteMode}
+                      onPeriodStarted={(date) => {
+                        setPeriodStart(date);
+                        setPeriodEnd('');
+                        document.getElementById('cycle-period-start')?.focus();
+                      }}
+                    />
                   </div>
 
                   {/* Logged Periods History */}
@@ -1573,54 +1532,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
             {/* 30-Day Mood & Weather Overview */}
             <StitchCard className="lg:col-span-5 space-y-4">
               <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                Recent Mood &amp; Weather Mix
+                Your moods this month
               </h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-                  <span className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
-                    Top Mood
-                  </span>
-                  <p className="text-base font-extrabold text-[var(--c-primary-ink)] mt-1">
-                    {patternStats?.topMood || '—'}
-                  </p>
-                </div>
-                <div className="rounded-[14px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3">
-                  <span className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
-                    Avg Sleep
-                  </span>
-                  <p className="text-base font-extrabold tabular-numbers text-[var(--c-secondary-ink)] mt-1">
-                    {formatSleepDuration(patternStats?.avgSleepMinutes)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                {Object.entries(patternStats?.moodCounts ?? {}).length === 0 ? (
-                  <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Save your first check-in to see your monthly mood breakdown.
-                  </p>
-                ) : (
-                  Object.entries(patternStats?.moodCounts ?? {})
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 5)
-                    .map(([mood, count]) => {
-                      const pct = Math.round(
-                        (count / Math.max(1, patternStats?.daysTracked || 1)) * 100
-                      );
-                      return (
-                        <div key={mood} className="space-y-1">
-                          <div className="flex justify-between text-xs font-bold">
-                            <span className="text-[var(--c-tertiary)]">{mood}</span>
-                            <span className="text-[var(--c-muted)] tabular-numbers">
-                              {count}d ({pct}%)
-                            </span>
-                          </div>
-                          <StitchProgressTrack value={pct} tone="primary" label={`${mood} mood frequency`} />
-                        </div>
-                      );
-                    })
-                )}
-              </div>
+              <MoodMonth date={selectedDate} moodsByDate={data?.moodsByDate ?? {}} />
             </StitchCard>
           </div>
 
@@ -1768,6 +1682,22 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   </StitchButton>
                 </div>
               </div>
+
+              {sleepLine.length >= 2 && (
+                <div className="space-y-1">
+                  <p className="text-[13px] font-bold text-[var(--c-muted)]">
+                    Sleep, last 30 days · dashed line is 7 hours
+                  </p>
+                  <AnimatedLineChart
+                    points={sleepLine}
+                    pace={sleepLine.map((p) => ({ label: p.label, value: 7 }))}
+                    format={(v) => `${v} h`}
+                    label="Hours of sleep over the last 30 days"
+                    height={160}
+                    color="var(--c-water)"
+                  />
+                </div>
+              )}
 
               {patternReport ? (
                 <div className="space-y-3">

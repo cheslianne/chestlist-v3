@@ -3,7 +3,9 @@ import { Footprints } from 'lucide-react';
 
 import type { MovementRing } from '@chestlist/domain/huaweiMovement';
 import { fetchHuaweiMovement, type HuaweiMovementCard } from '../../services/energyCycle';
+import { motion } from 'motion/react';
 import { StitchCard } from '../../components/ui';
+import { drawIn } from '../../lib/motion';
 
 interface MovementCardProps {
   date: string;
@@ -16,7 +18,6 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 /** One engraved dial: track ring with 12 tick marks, progress arc from the top (ADR-047). */
 const Ring: React.FC<{ ring: MovementRing }> = ({ ring }) => {
   const r = 30;
-  const c = 2 * Math.PI * r;
   const p = ring.progress ?? 0;
   const label = ring.goal
     ? `${ring.label}: ${fmt(ring.value)} of ${fmt(ring.goal)} ${ring.unit}`
@@ -40,7 +41,7 @@ const Ring: React.FC<{ ring: MovementRing }> = ({ ring }) => {
           );
         })}
         {ring.goal && (
-          <circle
+          <motion.circle
             cx="40"
             cy="40"
             r={r}
@@ -48,8 +49,10 @@ const Ring: React.FC<{ ring: MovementRing }> = ({ ring }) => {
             stroke={p >= 1 ? 'var(--c-secondary-ink)' : 'var(--c-primary-btn)'}
             strokeWidth="8"
             strokeLinecap="round"
-            strokeDasharray={`${c * p} ${c}`}
             transform="rotate(-90 40 40)"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: Math.min(1, p) }}
+            transition={drawIn(0.15)}
           />
         )}
         <text

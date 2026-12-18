@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Energy & Cycle redesign (ADR-057):** energy battery, sleep dial, "Your stats" 3D chart, step gauge with week flames, cycle month calendar with ‹ › and "Period started this day", mood faces calendar, 30-day sleep line; phase colors as `--phase-*` tokens; dashboard adds `moodsByDate`. Tests in `tests/unit/components/energyCycleUi.test.tsx`.
+
 - **Planner routines (ADR-056):** migration `20261218000400_routines.sql`; `/api/v1/planner/routines` routes; `views/planner/RoutinesCard.tsx`; tests in `tests/integration/planner-routines.test.ts`.
 
 - **Planner redesign (ADR-055):** day time grid with side-by-side overlaps and a moving now line (`views/planner/TimeGrid.tsx`, pure `layoutTimeGrid`/`gridHourRange` in `dayTimeline.ts`); Today at-a-glance tiles; habit rows with streaks and last-5-days squares; monthly habit completion line. Tests in `tests/unit/domain/dayTimeline.test.ts`.

@@ -478,6 +478,7 @@ export function createHonoEnergyCycleRouter(options: {
             recentLogs,
             patternStats,
             todayCheckinMoods: moodsByDate[date] ?? [],
+            moodsByDate,
             latestDayPlan: latestDayPlan?.payload ?? null,
             latestPatternReport: latestPatternReport?.payload ?? null,
             fitness,

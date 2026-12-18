@@ -107,6 +107,7 @@ Clean Skeuomorphism 80/20: the shell and cards stay warm-matte; real-object real
 | `.sk-press`, `--sk-card-lift` | Tappable tiles: lift on hover, press on tap |
 | `.sk-btn`, `--sk-btn-shadow` / `--sk-btn-pressed` | Filled buttons with a 2px thickness that press down |
 | `.fab-safe` | Bottom room on `<main>` so the last row scrolls clear of the floating + |
+| `--phase-*` (+ `-bg`, `-ink`) | Cycle phase hue, tint and text for Menstrual / Follicular / Ovulatory / Luteal, with Warm Dark values (ADR-057) |
 
 Classes live in `@layer components`, so Tailwind utilities can still override them.
 
