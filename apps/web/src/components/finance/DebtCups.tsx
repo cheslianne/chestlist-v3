@@ -14,11 +14,24 @@ export const DebtCups: React.FC<{
   paidCentavos: number;
   remainingCentavos: number;
   percentagePaid: number;
-}> = ({ paymentsMade, paidCentavos, remainingCentavos, percentagePaid }) => {
+  /** When she set the number of installments, cups are exact instead of estimated. */
+  installmentCount?: number | null;
+}> = ({ paymentsMade, paidCentavos, remainingCentavos, percentagePaid, installmentCount }) => {
+  const total = paidCentavos + remainingCentavos;
+  const exact = Boolean(installmentCount && installmentCount > 0);
+  const each = exact ? Math.round(total / (installmentCount as number)) : 0;
   const avg = paymentsMade > 0 ? Math.round(paidCentavos / paymentsMade) : 0;
+  // Exact: a cup fills for every full installment's worth paid (extra or partial payments count by amount).
+  const exactFilled = exact
+    ? remainingCentavos <= 0
+      ? (installmentCount as number)
+      : Math.min((installmentCount as number) - 1, Math.floor(paidCentavos / Math.max(1, each)))
+    : 0;
   const estLeft = remainingCentavos <= 0 ? 0 : avg > 0 ? Math.ceil(remainingCentavos / avg) : 1;
-  const filled = Math.min(paymentsMade, MAX_CUPS);
-  const empty = Math.min(estLeft, Math.max(0, MAX_CUPS - filled));
+  const filled = Math.min(exact ? exactFilled : paymentsMade, MAX_CUPS);
+  const empty = exact
+    ? Math.min((installmentCount as number) - exactFilled, Math.max(0, MAX_CUPS - filled))
+    : Math.min(estLeft, Math.max(0, MAX_CUPS - filled));
   const cups = [...Array(filled).fill(true), ...Array(empty).fill(false)] as boolean[];
   const pct = Math.max(0, Math.min(100, percentagePaid));
   const r = 22;
@@ -27,7 +40,14 @@ export const DebtCups: React.FC<{
   return (
     <div className="flex items-center gap-4">
       <div className="min-w-0 flex-1">
-        <ol className="flex flex-wrap gap-1.5" aria-label={`${paymentsMade} payments made`}>
+        <ol
+          className="flex flex-wrap gap-1.5"
+          aria-label={
+            exact
+              ? `${exactFilled} of ${installmentCount} installments paid`
+              : `${paymentsMade} payments made`
+          }
+        >
           {cups.map((done, i) => (
             <motion.li
               key={i}
@@ -75,9 +95,11 @@ export const DebtCups: React.FC<{
         <p className="mt-1.5 text-[12px] font-semibold text-[var(--c-muted)]">
           {remainingCentavos <= 0
             ? 'All paid'
-            : paymentsMade === 0
-              ? 'No payments logged yet'
-              : `${paymentsMade} paid · about ${estLeft} more at ${formatPHP(avg)} (estimate)`}
+            : exact
+              ? `${exactFilled} of ${installmentCount} installments · ${formatPHP(each)} each`
+              : paymentsMade === 0
+                ? 'No payments logged yet'
+                : `${paymentsMade} paid · about ${estLeft} more at ${formatPHP(avg)} (estimate)`}
         </p>
       </div>
 

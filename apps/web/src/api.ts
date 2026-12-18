@@ -955,6 +955,7 @@ export interface RawDebtItem {
   isArchived?: boolean;
   wasCompleted?: boolean;
   createdAt?: number;
+  installmentCount?: number | null;
 }
 
 export function hashPin(pin: string): string {
@@ -2647,6 +2648,7 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
         payments: paysByDebt[d.id] || [],
         isArchived: Boolean(d.is_archived),
         wasCompleted: Boolean(d.was_completed),
+        installmentCount: d.installment_count == null ? null : Number(d.installment_count),
         createdAt: parseTimestampMs(d.created_at),
       }));
     } else if (isMissingTableError(debtsRes.error) && Array.isArray(fb.debts)) {
@@ -2835,6 +2837,7 @@ export function computeDebtMetrics(debt: RawDebtItem): DebtItem {
     dueTime: debt.dueTime,
     remindersEnabled: debt.remindersEnabled !== false,
     notes: debt.notes,
+    installmentCount: debt.installmentCount ?? null,
     payments: [...payments].sort((a, b) => b.createdAt - a.createdAt),
     status,
     daysLeft,
@@ -5024,6 +5027,7 @@ export async function createDebt(data: {
   dueTime?: string;
   remindersEnabled?: boolean;
   notes?: string;
+  installmentCount?: number | null;
 }): Promise<DebtItem> {
   const userId = await ensureStateLoaded();
   if (data.totalCentavos <= 0) {
@@ -5051,6 +5055,7 @@ export async function createDebt(data: {
           dueTime: data.dueTime || '09:00',
           remindersEnabled: data.remindersEnabled !== false,
           notes: data.notes?.trim() || undefined,
+          installmentCount: data.installmentCount ?? undefined,
         },
         accessToken
       ),
@@ -5079,6 +5084,7 @@ export async function createDebt(data: {
     isArchived: false,
     wasCompleted: false,
     createdAt: now,
+    installmentCount: data.installmentCount ?? null,
   };
 
   if (!rpc.usedRpc && isSupabaseConfigured) {
@@ -5093,6 +5099,7 @@ export async function createDebt(data: {
       due_time: newRaw.dueTime || null,
       reminders_enabled: newRaw.remindersEnabled,
       notes: newRaw.notes || null,
+      installment_count: newRaw.installmentCount ?? null,
       is_archived: false,
       was_completed: false,
       created_at: now,
@@ -5299,6 +5306,7 @@ export interface DebtEditInput {
   dueTime?: string;
   remindersEnabled?: boolean;
   notes?: string;
+  installmentCount?: number | null;
 }
 
 /** Edits a debt's details; payments stay as they are. The total can't go below what is paid. */
@@ -5329,6 +5337,7 @@ export async function updateDebt(debtId: string, data: DebtEditInput): Promise<D
     dueTime: data.dueTime || '09:00',
     remindersEnabled: data.remindersEnabled !== false,
     notes: data.notes?.trim() || undefined,
+    installmentCount: data.installmentCount ?? null,
     wasCompleted: paidCentavos >= data.totalCentavos,
   };
 
@@ -5344,6 +5353,7 @@ export async function updateDebt(debtId: string, data: DebtEditInput): Promise<D
         due_time: next.dueTime,
         reminders_enabled: next.remindersEnabled,
         notes: next.notes || null,
+        installment_count: next.installmentCount,
         was_completed: next.wasCompleted,
       })
       .eq('id', debtId)

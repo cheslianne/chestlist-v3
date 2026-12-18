@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **3D spending bars, Savings growth line, exact debt installments (ADR-053):** `AnimatedBarChart` `depth3d`; `AnimatedLineChart` and pure `savingsGrowth` (`tests/unit/domain/savingsGrowth.test.ts`); optional "Number of installments" on debts (migration `20261218000300_debt_installments.sql`) with exact cups; Wallet two-column laptop layout; Debts/Wallet labels in sentence case.
+
 - **Vision board on Overview (ADR-051):** private corkboard photo upload and "Change vision"; migration `20261218000200_vision_board_photo.sql`; `POST /api/v1/vision/:year/photo/upload-url`, `PUT /api/v1/vision/:year/photo`; tests in `tests/integration/vision-board-photo.test.ts`.
 - **Finances redesign (ADR-052):** receipt hero and animated daily spending chart (`components/finance/BudgetHero.tsx`, `SpendingWeekChart.tsx`); alkansya jars with coin drops (`AlkansyaJar.tsx`) and a new bamboo style; debt installment cups, paid ring and PAID stamp (`DebtCups.tsx`); wallet cards with chip and slide-to-front stack.
 

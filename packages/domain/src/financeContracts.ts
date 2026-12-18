@@ -109,6 +109,7 @@ export const createDebtInputSchema = z.object({
   dueTime: z.string().trim().max(16).optional(),
   remindersEnabled: z.boolean().default(true),
   notes: z.string().trim().max(400).optional(),
+  installmentCount: z.number().int().min(1).max(120).optional(),
 });
 
 export const recordDebtPaymentInputSchema = z.object({

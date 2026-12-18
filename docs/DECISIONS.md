@@ -434,3 +434,12 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Debts:** installment cups (one filled per payment logged, empty ones for an estimate of payments left at her average, labelled as an estimate) and a paid ring; settled debts get a PAID stamp.
   4. **Wallet:** cards have a sheen and a gold chip; in stack view the card she taps slides to the front.
   5. Hard-coded whites, greys and hex colours in these views are replaced with theme tokens; coin and bamboo colours live in `styles/tactile.css`.
+
+### ADR-053 — 3D bars, savings growth line, exact debt installments, wallet layout
+- **Status:** Accepted (2026-12-18)
+- **Decision:**
+  1. **3D bars:** `AnimatedBarChart` takes `depth3d`; each bar is a block with a lit top face and a shaded right side (same single top light). Used by Budget › Daily spending.
+  2. **Line chart:** `AnimatedLineChart` (line draws in, area fades up, points pop in, dashed pace line, hover/tap read-out, screen-reader list). Placed in Savings as "Savings growth": the weekly running total of deposits over 12 weeks (`savingsGrowth`, pure, integer centavos) against an even pace from each goal's start to its deadline, with "Added in the last 7 days" and "Ahead of / Behind pace". A line fits here because it shows growth over time; daily spending stays as bars because days are separate amounts.
+  3. **Debt installments:** optional `debts.installment_count` (1–120, migration `20261218000300`, applied). When set, cups are exact: one cup per installment, filled for each full installment's worth paid; otherwise they estimate at her average payment and say "(estimate)".
+  4. **Wallet on laptop:** card stack on the left, totals and the weekly prompt on the right.
+  5. **Debts and Wallet copy:** uppercase labels removed; "Obligations" reads "Your debts"; the Wallet subtitle states the manual-accounts promise.

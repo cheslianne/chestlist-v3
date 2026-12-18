@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
 import { DebtItem, DebtType } from '@chestlist/domain/types';
-import {
-  pesosToCentavos,
-  getManilaDateString,
-  getUserSafeErrorMessage,
-  formatPHP,
-} from '../api';
+import { pesosToCentavos, getManilaDateString, getUserSafeErrorMessage, formatPHP } from '../api';
 import { CreditCard, X, AlertCircle, Bell, Pencil } from 'lucide-react';
 
 interface AddDebtModalProps {
@@ -20,6 +15,7 @@ interface AddDebtModalProps {
     dueTime?: string;
     remindersEnabled?: boolean;
     notes?: string;
+    installmentCount?: number | null;
   }) => Promise<void>;
   /** When set, the form edits this debt instead of adding one. */
   debt?: DebtItem | null;
@@ -33,6 +29,7 @@ interface AddDebtModalProps {
       dueTime?: string;
       remindersEnabled?: boolean;
       notes?: string;
+      installmentCount?: number | null;
     }
   ) => Promise<void>;
 }
@@ -61,11 +58,15 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
   const [dueTime, setDueTime] = useState(debt?.dueTime ?? '09:00');
   const [remindersEnabled, setRemindersEnabled] = useState(debt?.remindersEnabled ?? true);
   const [notes, setNotes] = useState(debt?.notes ?? '');
+  const [installmentsStr, setInstallmentsStr] = useState(
+    debt?.installmentCount ? String(debt.installmentCount) : ''
+  );
 
   const [errors, setErrors] = useState<{
     title?: string;
     totalAmount?: string;
     dueDate?: string;
+    installments?: string;
   }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -90,6 +91,13 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
       errs.dueDate = 'Please select a due date.';
     }
 
+    if (installmentsStr.trim()) {
+      const n = Number(installmentsStr);
+      if (!Number.isInteger(n) || n < 1 || n > 120) {
+        errs.installments = 'Use a number from 1 to 120, or leave it empty.';
+      }
+    }
+
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -106,6 +114,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
         dueTime,
         remindersEnabled,
         notes: notes.trim() || undefined,
+        installmentCount: installmentsStr.trim() ? Number(installmentsStr) : null,
       };
       if (debt && onUpdateDebt) {
         await onUpdateDebt(debt.id, data);
@@ -192,7 +201,10 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
               }`}
             />
             {errors.title && (
-              <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+              <p
+                className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in"
+                role="alert"
+              >
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>{errors.title}</span>
               </p>
@@ -234,7 +246,10 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
                 />
               </div>
               {errors.totalAmount && (
-                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p
+                  className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in"
+                  role="alert"
+                >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.totalAmount}</span>
                 </p>
@@ -289,7 +304,10 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
                 />
               </div>
               {errors.dueDate && (
-                <p className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in" role="alert">
+                <p
+                  className="text-xs text-[var(--c-alert)] mt-1.5 flex items-center gap-1 font-medium animate-in fade-in"
+                  role="alert"
+                >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errors.dueDate}</span>
                 </p>
@@ -340,6 +358,40 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
             </label>
           </div>
 
+          {/* Number of installments (optional, ADR-053): exact cups on the Debts page */}
+          <div>
+            <label
+              htmlFor="debt-installments-input"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
+            >
+              Number of installments (optional)
+            </label>
+            <input
+              id="debt-installments-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={120}
+              step={1}
+              placeholder="e.g. 6 for a 6-month PayLater"
+              value={installmentsStr}
+              onChange={(e) =>
+                setInstallmentsStr(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))
+              }
+              className="chest-input w-full px-3.5 py-2.5 text-sm"
+              aria-describedby="debt-installments-hint"
+              aria-invalid={Boolean(errors.installments)}
+            />
+            {errors.installments && (
+              <p role="alert" className="mt-1 text-[12px] font-semibold text-[var(--c-alert)]">
+                {errors.installments}
+              </p>
+            )}
+            <p id="debt-installments-hint" className="mt-1 text-[12px] text-[var(--color-muted)]">
+              Leave empty if you pay whenever you can.
+            </p>
+          </div>
+
           {/* Notes (Optional) */}
           <div>
             <label
@@ -361,7 +413,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
           {submitError && (
             <div
               role="alert"
-              className="p-3 rounded-[12px] bg-rose-50 border border-rose-200 text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
+              className="p-3 rounded-[12px] bg-[var(--c-alert-soft)] text-[var(--c-alert)] text-xs flex items-center justify-between gap-2"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />

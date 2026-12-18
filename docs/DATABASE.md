@@ -131,3 +131,4 @@ Server-only tables (RLS on, `anon`/`authenticated` revoked): `reminder_settings`
 `habits.days_of_week smallint[]`: due weekdays for daily habits (0 = Sunday); null = every day. Migration `20261214001000_habit_days.sql`.
 
 - **`vision_board_years.board_photo_key`** *(ADR-051)*: `text`, nullable, must match `<user_id>/vision/<year>-<uuid>.webp`; the photo lives in the private `memories` bucket. `savings_goals.container_skin` also accepts `bamboo` (ADR-052).
+- **`debts.installment_count`** *(ADR-053)*: `smallint`, nullable, 1–120; drives exact installment cups.

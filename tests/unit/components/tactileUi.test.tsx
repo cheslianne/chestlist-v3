@@ -93,3 +93,33 @@ describe('Overview pieces (ADR-050)', () => {
     expect(iconForActivity('Something else')).toBe('calendar');
   });
 });
+
+describe('Finances pieces (ADR-052, ADR-053)', () => {
+  it('debt cups are exact when the number of installments is set', async () => {
+    const { DebtCups } = await import('@/components/finance/DebtCups');
+    const html = renderToStaticMarkup(
+      <DebtCups paymentsMade={2} paidCentavos={300_000} remainingCentavos={300_000} percentagePaid={50} installmentCount={6} />
+    );
+    expect(html).toContain('3 of 6 installments paid');
+    expect(html).toContain('₱1,000 each');
+    expect(html.match(/<svg viewBox="0 0 24 30"/g)).toHaveLength(6);
+  });
+
+  it('without a count, cups estimate the rest at her average payment and say so', async () => {
+    const { DebtCups } = await import('@/components/finance/DebtCups');
+    const html = renderToStaticMarkup(
+      <DebtCups paymentsMade={1} paidCentavos={150_000} remainingCentavos={150_000} percentagePaid={50} />
+    );
+    expect(html).toContain('(estimate)');
+    expect(html.match(/<svg viewBox="0 0 24 30"/g)).toHaveLength(2);
+  });
+
+  it('the debt contract accepts 1 to 120 installments only', async () => {
+    const { createDebtInputSchema } = await import('@chestlist/domain/financeContracts');
+    const base = { title: 'GCash PayLater', totalCentavos: 600_000, dueDate: '2027-01-15' };
+    expect(createDebtInputSchema.safeParse({ ...base, installmentCount: 6 }).success).toBe(true);
+    expect(createDebtInputSchema.safeParse({ ...base, installmentCount: 0 }).success).toBe(false);
+    expect(createDebtInputSchema.safeParse({ ...base, installmentCount: 121 }).success).toBe(false);
+    expect(createDebtInputSchema.safeParse({ ...base, installmentCount: 2.5 }).success).toBe(false);
+  });
+});

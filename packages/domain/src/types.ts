@@ -166,6 +166,8 @@ export interface DebtItem {
   isDueToday: boolean;
   isOverdue: boolean;
   isArchived?: boolean;
+  /** Optional number of installments (ADR-053); null when she didn't set one. */
+  installmentCount?: number | null;
 }
 
 export type AccountType =

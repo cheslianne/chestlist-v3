@@ -126,6 +126,7 @@ export interface FinanceDebtDto {
   notes: string | null;
   isArchived: boolean;
   wasCompleted: boolean;
+  installmentCount: number | null;
   payments: FinanceDebtPaymentDto[];
 }
 
@@ -564,6 +565,7 @@ export class InMemoryFinanceStore implements FinanceStore {
       notes: input.notes ?? null,
       isArchived: false,
       wasCompleted: false,
+      installmentCount: input.installmentCount ?? null,
     };
     bucket.debts.push(debt);
     return {
@@ -892,6 +894,7 @@ export class SupabaseFinanceStore implements FinanceStore {
         notes: row.notes ? String(row.notes) : null,
         isArchived: Boolean(row.is_archived),
         wasCompleted: Boolean(row.was_completed) || remainingCentavos === 0,
+        installmentCount: row.installment_count == null ? null : Number(row.installment_count),
         payments,
       };
     });
@@ -1159,6 +1162,7 @@ export class SupabaseFinanceStore implements FinanceStore {
         due_time: input.dueTime ?? null,
         reminders_enabled: input.remindersEnabled,
         notes: input.notes ?? null,
+        installment_count: input.installmentCount ?? null,
         created_at: Date.now(),
       })
       .select('*')
@@ -1180,6 +1184,7 @@ export class SupabaseFinanceStore implements FinanceStore {
       notes: data.notes ? String(data.notes) : null,
       isArchived: false,
       wasCompleted: false,
+      installmentCount: data.installment_count == null ? null : Number(data.installment_count),
       payments: [],
     };
   }

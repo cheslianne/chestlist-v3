@@ -858,6 +858,7 @@ function ChestlistApp() {
     dueTime?: string;
     remindersEnabled?: boolean;
     notes?: string;
+    installmentCount?: number | null;
   }) => {
     await api.createDebt(data);
     await reloadData();
