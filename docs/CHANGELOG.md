@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Mood stickers (ADR-060):** her 11 bunny stickers replace the color blocks and placeholder faces in the night check-in, the Overview mood summary, Energy & Cycle mood chips and the mood calendar (`components/ui/MoodSticker.tsx`, `public/moods/`).
+
 - **Per-account daily AI limit (ADR-059):** 100 AI helps a day per signed-in account, counted on the server in `usage_counters` (migration `20261218000500_usage_counters.sql`); song search and previews do not count. Tests in `tests/integration/ai-daily-quota.test.ts`.
 
 - **Keepsakes redesign (ADR-058):** paper diary page with ruled lines and handwriting, cloth month spines on a shelf, vinyl record player, Bookshelf spines with a 3D page-turning Flip Book, Polaroid and perforated stamp frames, Achievements trophy shelf. Tests in `tests/unit/components/keepsakesUi.test.tsx`.

@@ -84,7 +84,6 @@
   --phase-follicular-ink: color-mix(in srgb, var(--phase-follicular) 60%, var(--c-tertiary));
   --phase-ovulatory-ink: color-mix(in srgb, var(--phase-ovulatory) 65%, var(--c-tertiary));
   --phase-luteal-ink: color-mix(in srgb, var(--phase-luteal) 60%, var(--c-tertiary));
-  --sk-face-ink: #3b2a25; /* mood face features stay dark on the pastel faces in every mode */
 }
 
 [data-mode='dark'] {

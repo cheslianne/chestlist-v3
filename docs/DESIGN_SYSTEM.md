@@ -107,6 +107,7 @@ Clean Skeuomorphism 80/20: the shell and cards stay warm-matte; real-object real
 | `.sk-press`, `--sk-card-lift` | Tappable tiles: lift on hover, press on tap |
 | `.sk-btn`, `--sk-btn-shadow` / `--sk-btn-pressed` | Filled buttons with a 2px thickness that press down |
 | `.fab-safe` | Bottom room on `<main>` so the last row scrolls clear of the floating + |
+| `MoodSticker` + `public/moods/*.webp` | Her bunny sticker per check-in mood; decorative unless `label` is passed (ADR-060) |
 | `.sk-spine` (+ `--empty`, `.sk-spine-plate`, `.sk-spine-label`) | Cloth book spine; set `--spine` to tint it; paper label for the name (ADR-058) |
 | `.sk-lined`, `.sk-washi` | Ruled lines on a textarea that scroll with the text; washi tape strip |
 | `.sk-vinyl`, `.sk-vinyl-sheen`, `.sk-sleeve`, `--sk-vinyl*`, `--sk-metal*` | Record, fixed sheen, cardboard sleeve, tonearm metal (`components/ui/Vinyl.tsx`) |

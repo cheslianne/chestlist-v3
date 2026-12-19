@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   AnimatedLineChart,
+  MoodSticker,
   StitchAnimatedTabs,
   StitchButton,
   StitchCard,
@@ -1449,7 +1450,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               </div>
 
               <div className="space-y-2">
-                <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                   Moods from your night check-in
                 </span>
                 {(data?.todayCheckinMoods ?? []).length > 0 ? (
@@ -1459,13 +1460,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                       return (
                         <li
                           key={label}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border border-[var(--c-border)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)]"
+                          className="inline-flex items-center gap-1.5 pl-1 pr-3 py-1 rounded-full text-xs font-extrabold sk-raised text-[var(--c-tertiary)]"
                         >
-                          <span
-                            aria-hidden="true"
-                            className="w-2.5 h-2.5 rounded-full"
-                            style={{ backgroundColor: emotion?.color ?? 'var(--c-muted)' }}
-                          />
+                          <MoodSticker moodKey={emotion?.key ?? ''} size={28} />
                           {label}
                         </li>
                       );

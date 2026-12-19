@@ -36,6 +36,7 @@ export {
 } from './BarChart';
 export { HalfGauge, type HalfGaugeProps } from './Gauge';
 export { VinylRecord } from './Vinyl';
+export { MoodSticker } from './MoodSticker';
 export { SegmentRing, type SegmentRingProps, type RingSegment } from './SegmentRing';
 export {
   ClayIcon,

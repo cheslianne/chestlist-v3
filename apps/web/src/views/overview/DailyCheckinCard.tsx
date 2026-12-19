@@ -11,7 +11,8 @@ import {
   Sun,
 } from 'lucide-react';
 
-import { StitchButton, StitchCard } from '../../components/ui';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { MoodSticker, StitchButton, StitchCard } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { getManilaDateString, getManilaHour } from '@chestlist/domain/dates';
 import {
@@ -174,40 +175,56 @@ const ToggleChip: React.FC<{
 
 /** A colour tile you tick for a mood. */
 const MoodTile: React.FC<{
+  moodKey: string;
   label: string;
   color: string;
   ticked: boolean;
   disabled: boolean;
   onToggle: () => void;
-}> = ({ label, color, ticked, disabled, onToggle }) => (
-  <button
-    type="button"
-    aria-pressed={ticked}
-    disabled={disabled}
-    onClick={onToggle}
-    className={cn(
-      'relative flex flex-col items-center gap-1 rounded-[12px] border p-1.5 cursor-pointer transition-colors disabled:opacity-35 disabled:cursor-not-allowed',
-      ticked
-        ? 'border-[var(--c-tertiary)] bg-[var(--c-soft)]'
-        : 'border-[var(--c-border)] bg-[var(--c-card-pure)] hover:bg-[var(--c-soft)]'
-    )}
-  >
-    <span
-      aria-hidden="true"
-      className="flex h-8 w-full items-center justify-center rounded-[8px] border border-black/10"
-      style={{ backgroundColor: color }}
-    >
-      {ticked && (
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/90">
-          <Check className="h-3.5 w-3.5 text-[var(--c-tertiary)]" />
-        </span>
+}> = ({ moodKey, label, color, ticked, disabled, onToggle }) => {
+  const reduce = useReducedMotion();
+  return (
+    <motion.button
+      type="button"
+      aria-pressed={ticked}
+      disabled={disabled}
+      onClick={onToggle}
+      whileTap={disabled ? undefined : { scale: 0.94 }}
+      className={cn(
+        'relative flex flex-col items-center gap-0.5 rounded-[14px] px-1 pt-1.5 pb-1.5 cursor-pointer transition-colors',
+        'outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
+        'disabled:opacity-40 disabled:cursor-not-allowed',
+        ticked ? 'sk-well' : 'sk-raised hover:-translate-y-0.5 transition-transform'
       )}
-    </span>
-    <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">
-      {label}
-    </span>
-  </button>
-);
+      style={ticked ? { backgroundColor: `color-mix(in srgb, ${color} 28%, var(--c-card-pure))` } : undefined}
+    >
+      <motion.span
+        aria-hidden="true"
+        className="block"
+        animate={ticked && !reduce ? { y: [0, -7, 0], rotate: [0, -6, 4, 0], scale: [1, 1.08, 1] } : { y: 0, rotate: 0, scale: 1 }}
+        transition={{ duration: 0.45, ease: 'easeOut' }}
+      >
+        <MoodSticker moodKey={moodKey} size={52} />
+      </motion.span>
+      <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">{label}</span>
+      <AnimatePresence>
+        {ticked && (
+          <motion.span
+            aria-hidden="true"
+            initial={{ scale: 0, rotate: -30 }}
+            animate={{ scale: 1, rotate: 0 }}
+            exit={{ scale: 0 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+            className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full sk-btn"
+            style={{ backgroundColor: 'var(--c-primary-btn)' }}
+          >
+            <Check className="h-3 w-3 text-white" strokeWidth={3} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </motion.button>
+  );
+};
 
 /**
  * Planner daily habits (same list as the Habit Tree), part of the night form: ticks are saved
@@ -727,13 +744,9 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                     {checkin.emotions.map((k) => (
                       <span
                         key={k}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--c-border)] px-2.5 py-1 text-xs font-extrabold text-[var(--c-tertiary)]"
+                        className="inline-flex items-center gap-1.5 rounded-full sk-raised pl-1 pr-3 py-1 text-xs font-extrabold text-[var(--c-tertiary)]"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: emotionInfo(k).color }}
-                        />
+                        <MoodSticker moodKey={k} size={26} />
                         {emotionInfo(k).label}
                       </span>
                     ))}
@@ -848,6 +861,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                   {EMOTIONS.map((e) => (
                     <MoodTile
                       key={e.key}
+                      moodKey={e.key}
                       label={e.label}
                       color={e.color}
                       ticked={night.emotions.includes(e.key)}

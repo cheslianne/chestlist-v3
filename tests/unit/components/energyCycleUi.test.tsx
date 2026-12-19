@@ -4,6 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CycleCalendar } from '@/views/energy-cycle/CycleCalendar';
 import { EnergyBattery, SleepDial } from '@/views/energy-cycle/EnergyPieces';
 import { MoodMonth } from '@/views/energy-cycle/MoodPieces';
+import { MoodSticker } from '@/components/ui/MoodSticker';
+import { EMOTIONS } from '@chestlist/domain/checkins';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const settings = { trackingEnabled: true, avgCycleLength: 28, avgPeriodLength: 5 };
 const logs = [{ id: 'a', periodStartDate: '2026-12-03', periodEndDate: null }];
@@ -52,5 +56,16 @@ describe('Energy & Cycle tactile pieces (ADR-057)', () => {
   it('mood month invites the check-in when empty', () => {
     const html = renderToStaticMarkup(<MoodMonth date="2026-12-18" moodsByDate={{}} />);
     expect(html).toContain('Moods from your night check-in will fill this calendar.');
+  });
+
+  it('every check-in mood has its bunny sticker file', () => {
+    for (const e of EMOTIONS) {
+      const file = path.resolve(__dirname, '../../../apps/web/public/moods', `${e.key}.webp`);
+      expect(fs.existsSync(file), e.key).toBe(true);
+    }
+    const html = renderToStaticMarkup(<MoodSticker moodKey="happy" size={40} label="Happy" />);
+    expect(html).toContain('src="/moods/happy.webp"');
+    expect(html).toContain('alt="Happy"');
+    expect(renderToStaticMarkup(<MoodSticker moodKey="nope" />)).not.toContain('<img');
   });
 });
