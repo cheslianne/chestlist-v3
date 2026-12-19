@@ -573,26 +573,27 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
         </div>
 
         {/* Year Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <dl className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
           {[
-            { label: 'Books started', value: `${yearStats.activeBooksCount} of 12` },
-            { label: 'Days captured', value: String(yearStats.totalDaysCount) },
-            { label: 'Photos', value: String(yearStats.totalPhotosCount) },
-            { label: 'Starred days', value: String(yearStats.favoriteDaysCount) },
+            { label: 'Books', long: 'Books started', value: `${yearStats.activeBooksCount}/12` },
+            { label: 'Days', long: 'Days captured', value: String(yearStats.totalDaysCount) },
+            { label: 'Photos', long: 'Photos', value: String(yearStats.totalPhotosCount) },
+            { label: 'Starred', long: 'Starred days', value: String(yearStats.favoriteDaysCount) },
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-[14px] sk-well px-3.5 py-2.5"
+              className="rounded-[12px] sm:rounded-[14px] sk-well px-2 py-1.5 sm:px-3.5 sm:py-2.5 text-center sm:text-left"
             >
-              <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                {stat.label}
-              </p>
-              <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)]">
+              <dt className="text-[12px] font-semibold text-[var(--c-muted)]">
+                <span className="sm:hidden">{stat.label}</span>
+                <span className="hidden sm:inline">{stat.long}</span>
+              </dt>
+              <dd className="text-base sm:text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)]">
                 {stat.value}
-              </p>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
 
         {/* Wooden shelf with cloth month spines (ADR-058) */}
         <div className="pt-2">

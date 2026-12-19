@@ -288,7 +288,8 @@
 /* Bottom room so the last item can scroll clear of the floating + button.
    Phone: + sits 88px up and is 56px tall, so 88 + 56 + 24 of air. Tablet/laptop: 24 + 56 + 24. */
 .fab-safe {
-  padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  /* Phone: room for the bottom bar (the "+" now lives inside it, ADR-061). */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
   .fab-safe {

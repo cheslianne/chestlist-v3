@@ -54,13 +54,13 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* Stitch Space Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--c-border-strong)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 pb-2 sm:pb-3 border-b border-[var(--c-border-strong)]">
         <div className="flex items-center gap-3.5">
-          <StitchMedallion tone="primary" size="md">
+          <StitchMedallion className="hidden sm:inline-flex" tone="primary" size="md">
             <BookHeart className="w-5 h-5" strokeWidth={2.2} />
           </StitchMedallion>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h1 className="text-[22px] leading-tight sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
               Keepsakes
             </h1>
           </div>

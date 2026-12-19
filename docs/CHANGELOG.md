@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Phone pass (ADR-061):** + moved into the bottom bar on phones, top and bottom bars hide while scrolling down, compact space headers, fading scrollable tabs, vision strip, short Energy disclaimer, full Diary keypad on one screen, one-row Bookshelf stats; pastel colours for every Year in pixels tracker. Tests in `tests/unit/components/phoneShell.test.tsx`.
+
 - **Mood stickers (ADR-060):** her 11 bunny stickers replace the color blocks and placeholder faces in the night check-in, the Overview mood summary, Energy & Cycle mood chips and the mood calendar (`components/ui/MoodSticker.tsx`, `public/moods/`).
 
 - **Per-account daily AI limit (ADR-059):** 100 AI helps a day per signed-in account, counted on the server in `usage_counters` (migration `20261218000500_usage_counters.sql`); song search and previews do not count. Tests in `tests/integration/ai-daily-quota.test.ts`.

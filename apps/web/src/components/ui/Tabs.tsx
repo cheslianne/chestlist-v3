@@ -41,11 +41,45 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
 }) => {
   const fallbackId = React.useId();
   const idBase = panelId ?? fallbackId;
+  // Fade the edge that has more tabs past it, so a cut-off tab reads as "scroll for more" (ADR-061).
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = React.useState({ left: false, right: false });
+  React.useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const update = () =>
+      setEdges({
+        left: el.scrollLeft > 2,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2,
+      });
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      ro?.disconnect();
+    };
+  }, [items.length]);
+  React.useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>('[data-state="active"]');
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [value]);
+  const fade =
+    edges.left && edges.right
+      ? 'linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 36px), transparent)'
+      : edges.right
+        ? 'linear-gradient(to right, #000 calc(100% - 36px), transparent)'
+        : edges.left
+          ? 'linear-gradient(to right, transparent, #000 28px)'
+          : undefined;
   return (
     <TabsPrimitive.Root value={value} onValueChange={onValueChange} className={className}>
       <TabsPrimitive.List
+        ref={listRef}
         aria-label={ariaLabel}
-        className="sk-well inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-[16px] p-1.5"
+        className="sk-well flex w-full sm:inline-flex sm:w-auto max-w-full items-center gap-1 overflow-x-auto rounded-[16px] p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={fade ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
       >
         {items.map((item) => {
           const isSelected = value === item.value;
@@ -56,7 +90,7 @@ export const StitchAnimatedTabs: React.FC<StitchAnimatedTabsProps> = ({
               id={stitchTabId(idBase, item.value)}
               aria-controls={isSelected && panelId ? panelId : undefined}
               className={cn(
-                'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--c-primary-btn)]',
+                'relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-[10px] px-3 sm:px-3.5 py-2 text-[13px] sm:text-xs font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--c-primary-btn)]',
                 isSelected
                   ? 'text-[var(--c-tertiary)] font-extrabold'
                   : 'text-[var(--c-muted)] hover:text-[var(--c-tertiary)]'

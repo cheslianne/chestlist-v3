@@ -15,17 +15,17 @@ export interface EmotionInfo {
 
 /** The 11 moods, in picker order, each with its own colour. */
 export const EMOTIONS: readonly EmotionInfo[] = [
-  { key: 'excited', label: 'Excited', color: '#F28C28' },
-  { key: 'happy', label: 'Happy', color: '#F5C542' },
-  { key: 'productive', label: 'Productive', color: '#5DAE5B' },
-  { key: 'normal', label: 'Normal', color: '#D4C7B8' },
-  { key: 'sad', label: 'Yearning / sad', color: '#4A7FD4' },
-  { key: 'stressed', label: 'Stressed', color: '#D9443A' },
-  { key: 'nervous', label: 'Nervous', color: '#8E6CC9' },
-  { key: 'annoyed', label: 'Annoyed', color: '#E0607E' },
-  { key: 'bored', label: 'Bored', color: '#8F969E' },
-  { key: 'tired', label: 'Tired', color: '#4B4F8C' },
-  { key: 'unwell', label: 'Unwell', color: '#9C8F3A' },
+  { key: 'excited', label: 'Excited', color: '#F8C29A' },
+  { key: 'happy', label: 'Happy', color: '#F7E08F' },
+  { key: 'productive', label: 'Productive', color: '#A9D8A6' },
+  { key: 'normal', label: 'Normal', color: '#E6DCCF' },
+  { key: 'sad', label: 'Yearning / sad', color: '#A9C8EE' },
+  { key: 'stressed', label: 'Stressed', color: '#F0A6A0' },
+  { key: 'nervous', label: 'Nervous', color: '#C8B4E8' },
+  { key: 'annoyed', label: 'Annoyed', color: '#F4B3C6' },
+  { key: 'bored', label: 'Bored', color: '#CFD3D8' },
+  { key: 'tired', label: 'Tired', color: '#A7AEDB' },
+  { key: 'unwell', label: 'Unwell', color: '#C9D3A3' },
 ];
 
 export const EMOTION_KEYS = EMOTIONS.map((e) => e.key) as readonly EmotionKey[];
@@ -169,7 +169,7 @@ export interface GridTracker {
 }
 
 const NONE = '#E4DCD7';
-const SCALE_5 = ['#F2D6CB', '#E8B19C', '#D9876B', '#C35F43', '#9C3F27'];
+const SCALE_5 = ['#FBE6DE', '#F6CDBD', '#EFB29C', '#E59680', '#D97D66'];
 
 function scale5(v: number | null): string[] {
   return v == null ? [] : [SCALE_5[Math.min(5, Math.max(1, v)) - 1]];
@@ -230,10 +230,10 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Feelings',
     legend: [
       { label: "Didn't cry", color: NONE },
-      { label: 'Once', color: '#9DBCE8' },
-      { label: '2+ times', color: '#4A7FD4' },
+      { label: 'Once', color: '#CFE0F6' },
+      { label: '2+ times', color: '#A9C8EE' },
     ],
-    colorsFor: (d) => bucket(d.criedCount, [1, 2], [NONE, '#9DBCE8', '#4A7FD4']),
+    colorsFor: (d) => bucket(d.criedCount, [1, 2], [NONE, '#CFE0F6', '#A9C8EE']),
     describe: (d) =>
       d.criedCount == null
         ? null
@@ -255,11 +255,11 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Body',
     auto: true,
     legend: [
-      { label: '< 5h', color: '#F2D6CB' },
-      { label: '5–6h', color: '#E8B19C' },
-      { label: '6–7h', color: '#D9876B' },
-      { label: '7–8h', color: '#C35F43' },
-      { label: '8h+', color: '#9C3F27' },
+      { label: '< 5h', color: '#FBE6DE' },
+      { label: '5–6h', color: '#F6CDBD' },
+      { label: '6–7h', color: '#EFB29C' },
+      { label: '7–8h', color: '#E59680' },
+      { label: '8h+', color: '#D97D66' },
     ],
     colorsFor: (d) => bucket(d.sleepMinutes, [300, 360, 420, 480], SCALE_5),
     describe: (d) => (d.sleepMinutes == null ? null : `Slept ${hoursLabel(d.sleepMinutes)}`),
@@ -278,17 +278,17 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Body',
     auto: true,
     legend: [
-      { label: '< 2k', color: '#DCEBD3' },
-      { label: '2–5k', color: '#B4D49E' },
-      { label: '5–8k', color: '#86B86A' },
-      { label: '8–12k', color: '#5E9643' },
-      { label: '12k+', color: '#3C6E28' },
+      { label: '< 2k', color: '#E6F3DE' },
+      { label: '2–5k', color: '#CDE7BF' },
+      { label: '5–8k', color: '#B2D9A0' },
+      { label: '8–12k', color: '#97CA83' },
+      { label: '12k+', color: '#7DBA6A' },
     ],
     colorsFor: (d) =>
       bucket(
         d.steps,
         [2000, 5000, 8000, 12000],
-        ['#DCEBD3', '#B4D49E', '#86B86A', '#5E9643', '#3C6E28']
+        ['#E6F3DE', '#CDE7BF', '#B2D9A0', '#97CA83', '#7DBA6A']
       ),
     describe: (d) => (d.steps == null ? null : `${d.steps.toLocaleString('en-US')} steps`),
   },
@@ -297,13 +297,13 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     label: 'Water',
     group: 'Body',
     legend: [
-      { label: '0–3', color: '#D6E9F5' },
-      { label: '4–5', color: '#9FCBE8' },
-      { label: '6–7', color: '#5EA6D6' },
-      { label: '8+', color: '#2C78B0' },
+      { label: '0–3', color: '#E3F0FA' },
+      { label: '4–5', color: '#C6E1F4' },
+      { label: '6–7', color: '#A7D0EE' },
+      { label: '8+', color: '#86BDE6' },
     ],
     colorsFor: (d) =>
-      bucket(d.waterGlasses, [4, 6, 8], ['#D6E9F5', '#9FCBE8', '#5EA6D6', '#2C78B0']),
+      bucket(d.waterGlasses, [4, 6, 8], ['#E3F0FA', '#C6E1F4', '#A7D0EE', '#86BDE6']),
     describe: (d) => (d.waterGlasses == null ? null : `${d.waterGlasses} glasses of water`),
   },
   {
@@ -312,14 +312,14 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Growth',
     auto: true,
     legend: [
-      { label: '< 30m', color: '#E6DDF3' },
-      { label: '30m–1h', color: '#C4B1E6' },
-      { label: '1–3h', color: '#9F83D6' },
-      { label: '3h+', color: '#7656BE' },
+      { label: '< 30m', color: '#EFE8F8' },
+      { label: '30m–1h', color: '#DDD0F1' },
+      { label: '1–3h', color: '#C9B6E8' },
+      { label: '3h+', color: '#B49CDE' },
     ],
     colorsFor: (d) =>
       d.focus.studies > 0
-        ? bucket(d.focus.studies, [30, 60, 180], ['#E6DDF3', '#C4B1E6', '#9F83D6', '#7656BE'])
+        ? bucket(d.focus.studies, [30, 60, 180], ['#EFE8F8', '#DDD0F1', '#C9B6E8', '#B49CDE'])
         : [],
     describe: (d) => (d.focus.studies > 0 ? `Studies: ${hoursLabel(d.focus.studies)}` : null),
   },
@@ -329,14 +329,14 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Growth',
     auto: true,
     legend: [
-      { label: '< 30m', color: '#D6E6F3' },
-      { label: '30m–1h', color: '#A3C6E4' },
-      { label: '1–3h', color: '#5E9BCB' },
-      { label: '3h+', color: '#2C6E9E' },
+      { label: '< 30m', color: '#E2EDF7' },
+      { label: '30m–1h', color: '#C5DBEF' },
+      { label: '1–3h', color: '#A6C6E6' },
+      { label: '3h+', color: '#88B2DC' },
     ],
     colorsFor: (d) =>
       d.focus.work > 0
-        ? bucket(d.focus.work, [30, 60, 180], ['#D6E6F3', '#A3C6E4', '#5E9BCB', '#2C6E9E'])
+        ? bucket(d.focus.work, [30, 60, 180], ['#E2EDF7', '#C5DBEF', '#A6C6E6', '#88B2DC'])
         : [],
     describe: (d) => (d.focus.work > 0 ? `Work: ${hoursLabel(d.focus.work)}` : null),
   },
@@ -346,14 +346,14 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Growth',
     auto: true,
     legend: [
-      { label: '< 30m', color: '#D3EFEC' },
-      { label: '30m–1h', color: '#9BDAD4' },
-      { label: '1–3h', color: '#5DC1B8' },
-      { label: '3h+', color: '#2F938A' },
+      { label: '< 30m', color: '#DDF2EF' },
+      { label: '30m–1h', color: '#BCE5DF' },
+      { label: '1–3h', color: '#9AD7CE' },
+      { label: '3h+', color: '#7AC8BD' },
     ],
     colorsFor: (d) =>
       d.focus.learning > 0
-        ? bucket(d.focus.learning, [30, 60, 180], ['#D3EFEC', '#9BDAD4', '#5DC1B8', '#2F938A'])
+        ? bucket(d.focus.learning, [30, 60, 180], ['#DDF2EF', '#BCE5DF', '#9AD7CE', '#7AC8BD'])
         : [],
     describe: (d) => (d.focus.learning > 0 ? `Learning: ${hoursLabel(d.focus.learning)}` : null),
   },
@@ -362,13 +362,13 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     label: 'Screen time',
     group: 'Growth',
     legend: [
-      { label: '< 2h', color: '#DCEBD3' },
-      { label: '2–4h', color: '#F3E3A6' },
-      { label: '4–6h', color: '#EFB97A' },
-      { label: '6h+', color: '#D9654B' },
+      { label: '< 2h', color: '#E6F3DE' },
+      { label: '2–4h', color: '#F8EBB8' },
+      { label: '4–6h', color: '#F5D1A8' },
+      { label: '6h+', color: '#EFAF9A' },
     ],
     colorsFor: (d) =>
-      bucket(d.screenTimeMinutes, [120, 240, 360], ['#DCEBD3', '#F3E3A6', '#EFB97A', '#D9654B']),
+      bucket(d.screenTimeMinutes, [120, 240, 360], ['#E6F3DE', '#F8EBB8', '#F5D1A8', '#EFAF9A']),
     describe: (d) =>
       d.screenTimeMinutes == null ? null : `Screen time ${hoursLabel(d.screenTimeMinutes)}`,
   },
@@ -378,8 +378,8 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     group: 'Growth',
     legend: [
       { label: 'None', color: NONE },
-      { label: 'Some', color: '#E8B19C' },
-      { label: 'All', color: '#9C3F27' },
+      { label: 'Some', color: '#F6CDBD' },
+      { label: 'All', color: '#D97D66' },
     ],
     colorsFor: (d) =>
       d.prioritiesTotal === 0
@@ -388,8 +388,8 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
             d.prioritiesDone === 0
               ? NONE
               : d.prioritiesDone < d.prioritiesTotal
-                ? '#E8B19C'
-                : '#9C3F27',
+                ? '#F6CDBD'
+                : '#D97D66',
           ],
     describe: (d) =>
       d.prioritiesTotal === 0 ? null : `${d.prioritiesDone}/${d.prioritiesTotal} priorities done`,
@@ -398,24 +398,24 @@ export const GRID_TRACKERS: readonly GridTracker[] = [
     key: 'friends',
     label: 'Out with friends',
     group: 'Life & fun',
-    legend: YES_NO_LEGEND('Yes', '#E77FA8'),
-    colorsFor: (d) => yesNo(d.moments.friends, '#E77FA8'),
+    legend: YES_NO_LEGEND('Yes', '#F4B3C6'),
+    colorsFor: (d) => yesNo(d.moments.friends, '#F4B3C6'),
     describe: (d) => (d.moments.friends ? 'Out with friends' : null),
   },
   {
     key: 'newPlace',
     label: 'New place',
     group: 'Life & fun',
-    legend: YES_NO_LEGEND('Yes', '#3FB8AF'),
-    colorsFor: (d) => yesNo(d.moments.newPlace, '#3FB8AF'),
+    legend: YES_NO_LEGEND('Yes', '#9AD7CE'),
+    colorsFor: (d) => yesNo(d.moments.newPlace, '#9AD7CE'),
     describe: (d) => (d.moments.newPlace ? 'Visited a new place' : null),
   },
   {
     key: 'fastFood',
     label: 'Fast food / milk tea',
     group: 'Life & fun',
-    legend: YES_NO_LEGEND('Yes', '#EE8A3C'),
-    colorsFor: (d) => yesNo(d.moments.fastFood, '#EE8A3C'),
+    legend: YES_NO_LEGEND('Yes', '#F8C29A'),
+    colorsFor: (d) => yesNo(d.moments.fastFood, '#F8C29A'),
     describe: (d) => (d.moments.fastFood ? 'Fast food / milk tea' : null),
   },
 ];

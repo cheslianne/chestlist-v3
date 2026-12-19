@@ -4,6 +4,8 @@ import { MobileCapsuleDock, MobileHeaderBar } from './MobileCapsuleDock';
 
 interface AppShellProps extends ShellControlsProps {
   children: React.ReactNode;
+  /** Phone quick-add "+" shown inside the bottom bar (ADR-061). */
+  dockAction?: React.ReactNode;
 }
 
 /**
@@ -11,7 +13,7 @@ interface AppShellProps extends ShellControlsProps {
  * - Desktop: Collapsible Left Vertical Sidebar (5 spaces + Discrete Mode + Theme + Alerts + Settings)
  * - Mobile: Slim Header + Floating 5-Icon Capsule Dock (zero More drawer, zero Quick Capture)
  */
-export const AppShell: React.FC<AppShellProps> = ({ children, ...controls }) => {
+export const AppShell: React.FC<AppShellProps> = ({ children, dockAction, ...controls }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   return (
@@ -25,7 +27,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ...controls }) => 
       <div className="flex-1 flex flex-col min-w-0">
         <MobileHeaderBar {...controls} />
 
-        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 fab-safe">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 fab-safe">
           {children}
         </main>
       </div>
@@ -33,6 +35,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, ...controls }) => 
       <MobileCapsuleDock
         activeSpace={controls.activeSpace}
         onSelectSpace={controls.onSelectSpace}
+        action={dockAction}
       />
     </div>
   );

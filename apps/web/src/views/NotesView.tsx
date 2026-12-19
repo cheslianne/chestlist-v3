@@ -1,3 +1,4 @@
+import { cn } from '../lib/cn';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Lock,
@@ -753,21 +754,27 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
   return (
     <div
-      className="space-y-6 pb-20 md:pb-12 animate-in fade-in duration-300"
+      className="space-y-4 sm:space-y-6 pb-4 md:pb-12 animate-in fade-in duration-300"
       onMouseMove={handlePaperMouseMove}
       onMouseUp={handlePaperMouseUp}
     >
       {/* PRIVATE DIARY HEADER (Separated from unlocked Checklist per ADR-013 / ADR-025) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[var(--c-border-strong)]">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-full bg-[var(--c-tertiary)] flex items-center justify-center text-[var(--c-on-tertiary)] shadow-xs shrink-0">
+      <div
+        className={cn(
+          'flex-row items-center justify-between gap-3 sm:gap-4 pb-2 sm:pb-3 border-b border-[var(--c-border-strong)]',
+          // Phones: hidden while locked so the whole keypad fits on one screen (ADR-061).
+          isDiaryUnlocked ? 'flex' : 'hidden sm:flex'
+        )}
+      >
+        <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[var(--c-tertiary)] flex items-center justify-center text-[var(--c-on-tertiary)] shadow-xs shrink-0">
             <Lock className="w-4 h-4" strokeWidth={2.2} />
           </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
               Private Diary
-            </h1>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
+            </h2>
+            <p className="hidden sm:block text-xs sm:text-sm font-semibold text-[var(--c-muted)]">
               PIN-locked encrypted reflections — completely separate from your unlocked Checklist
             </p>
           </div>

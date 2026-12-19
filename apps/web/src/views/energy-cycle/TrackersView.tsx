@@ -42,9 +42,9 @@ function iso(year: number, month0: number, day: number) {
 const Cell: React.FC<{ colors: string[] }> = ({ colors }) => {
   if (colors.length === 0) return null;
   if (colors.length === 1)
-    return <span className="absolute inset-0" style={{ backgroundColor: colors[0] }} />;
+    return <span className="absolute inset-0 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--c-tertiary)_10%,transparent)]" style={{ backgroundColor: colors[0] }} />;
   return (
-    <span className="absolute inset-0 flex">
+    <span className="absolute inset-0 flex overflow-hidden shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--c-tertiary)_10%,transparent)]">
       {colors.map((c, i) => (
         <span key={i} className="flex-1" style={{ backgroundColor: c }} />
       ))}
@@ -145,7 +145,7 @@ export const TrackersView: React.FC = () => {
         <div className="space-y-2">
           {GROUPS.map((g) => (
             <div key={g} className="flex flex-wrap items-center gap-1.5">
-              <span className="w-20 shrink-0 text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+              <span className="w-20 shrink-0 text-[12px] font-extrabold text-[var(--c-muted)]">
                 {g}
               </span>
               {g === 'Habits' && !data?.habits.length && (
@@ -295,7 +295,7 @@ export const TrackersView: React.FC = () => {
                 >
                   <span
                     aria-hidden="true"
-                    className="w-3 h-3 rounded-[3px] border border-black/10"
+                    className="w-3 h-3 rounded-[3px] border border-[var(--c-border-strong)]"
                     style={{ backgroundColor: l.color }}
                   />
                   {l.label}

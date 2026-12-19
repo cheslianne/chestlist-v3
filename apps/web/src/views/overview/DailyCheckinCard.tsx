@@ -196,7 +196,7 @@ const MoodTile: React.FC<{
         'disabled:opacity-40 disabled:cursor-not-allowed',
         ticked ? 'sk-well' : 'sk-raised hover:-translate-y-0.5 transition-transform'
       )}
-      style={ticked ? { backgroundColor: `color-mix(in srgb, ${color} 28%, var(--c-card-pure))` } : undefined}
+      style={ticked ? { backgroundColor: `color-mix(in srgb, ${color} 55%, var(--c-card-pure))` } : undefined}
     >
       <motion.span
         aria-hidden="true"
@@ -632,7 +632,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {data && data.streak.current > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--c-primary-soft)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--c-tertiary)] whitespace-nowrap">
               <CalendarCheck className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />

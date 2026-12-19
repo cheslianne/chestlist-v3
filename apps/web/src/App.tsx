@@ -1124,6 +1124,11 @@ function ChestlistApp() {
         onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
         onOpenReminders={() => setIsRemindersOpen(true)}
         onOpenSetup={() => setIsSetupOpen(true)}
+        dockAction={
+          currentUser && financialHealth ? (
+            <QuickActionsButton placement="dock" onSelect={runQuickAction} />
+          ) : undefined
+        }
       >
         <InstallAppBanner showToast={showToast} />
         {currentUser && financialHealth && <QuickActionsButton onSelect={runQuickAction} />}

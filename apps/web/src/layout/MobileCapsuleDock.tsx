@@ -21,6 +21,7 @@ import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { CATEGORY_WARNING_THRESHOLD_PERCENT } from '@chestlist/domain/budget';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
 import { cn } from '../lib/cn';
+import { useHideOnScroll } from '../hooks/useHideOnScroll';
 
 export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
   onSelectSpace,
@@ -64,30 +65,41 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
   ).length;
   const totalAlerts = activeReminders.length + warningCount;
   const userInitial = (user?.name || user?.email || 'C').trim().charAt(0).toUpperCase();
+  // Slides up out of the way while scrolling down (ADR-061); stays while the menu is open.
+  const scrollHidden = useHideOnScroll();
+  const hidden = scrollHidden && !menuOpen;
 
   return (
-    <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-[var(--c-card)]/95 backdrop-blur-md border-b border-[var(--c-border-strong)]">
+    <header
+      className={cn(
+        'md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] bg-[var(--c-card)]/95 backdrop-blur-md border-b border-[var(--c-border-strong)]',
+        'transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+        hidden && '-translate-y-full has-[:focus-visible]:translate-y-0'
+      )}
+    >
       <button
         type="button"
         onClick={() => onSelectSpace('overview')}
-        className="flex items-center gap-2 cursor-pointer"
+        className="flex items-center gap-2 cursor-pointer min-w-0"
+        aria-label="Chestlist home"
       >
-        <span className="w-8 h-8 rounded-[11px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-ink)] flex items-center justify-center">
+        <span className="w-8 h-8 shrink-0 rounded-[11px] bg-[var(--c-primary-soft)] border border-[var(--c-border-strong)] text-[var(--c-primary-ink)] flex items-center justify-center">
           <ChestIcon className="w-4 h-4" />
         </span>
-        <span className="text-base font-extrabold tracking-tight text-[var(--c-tertiary)]">
+        {/* Very narrow screens (large Android text): logo only, so the buttons always fit (ADR-061). */}
+        <span className="text-base font-extrabold tracking-tight text-[var(--c-tertiary)] max-[340px]:sr-only">
           Chestlist
         </span>
       </button>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={onToggleDiscreteMode}
           aria-pressed={discreteMode}
           aria-label={discreteMode ? 'Turn off Discrete Mode' : 'Turn on Discrete Mode'}
           className={cn(
-            'w-10 h-10 rounded-[12px] border flex items-center justify-center cursor-pointer transition-colors',
+            'w-9 h-9 rounded-[11px] border flex items-center justify-center cursor-pointer transition-colors',
             discreteMode
               ? 'bg-[var(--c-secondary-soft)] border-[var(--c-secondary)] text-[var(--c-secondary-ink)]'
               : 'bg-[var(--c-card-pure)] border-[var(--c-border)] text-[var(--c-muted)]'
@@ -101,7 +113,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
           onClick={onToggleColorMode}
           aria-pressed={colorMode === 'dark'}
           aria-label={colorMode === 'dark' ? 'Switch to Warm Light Mode' : 'Switch to Warm Dark Mode'}
-          className="w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-primary-ink)] cursor-pointer transition-colors"
+          className="w-9 h-9 rounded-[11px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-primary-ink)] cursor-pointer transition-colors"
         >
           {colorMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
@@ -113,7 +125,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
             type="button"
             onClick={onNavigateDebtReminder}
             aria-label={`${totalAlerts} alerts`}
-            className="relative w-10 h-10 rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] cursor-pointer"
+            className="relative w-9 h-9 rounded-[11px] bg-[var(--c-card-pure)] border border-[var(--c-border)] flex items-center justify-center text-[var(--c-tertiary)] cursor-pointer"
           >
             <Bell className="w-4 h-4" />
             <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--c-alert)] text-white text-[12px] font-extrabold flex items-center justify-center">
@@ -127,7 +139,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Open settings menu"
-            className="w-10 h-10 rounded-full bg-[var(--c-primary-btn)] text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--c-primary-btn)] text-white text-xs font-extrabold flex items-center justify-center cursor-pointer"
           >
             {userInitial}
           </button>
@@ -279,13 +291,21 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
 export const MobileCapsuleDock: React.FC<{
   activeSpace: ShellControlsProps['activeSpace'];
   onSelectSpace: ShellControlsProps['onSelectSpace'];
-}> = ({ activeSpace, onSelectSpace }) => {
+  /** The quick-add "+" (ADR-061): lives in the bar so it never covers content. */
+  action?: React.ReactNode;
+}> = ({ activeSpace, onSelectSpace, action }) => {
+  // Slides down out of the way while scrolling down; back on scroll up, at the top and bottom.
+  const hidden = useHideOnScroll();
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[min(94vw,420px)] rounded-[26px] border border-[var(--c-border)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1.5 shadow-[var(--sk-card-lift)]"
+      className={cn(
+        'md:hidden fixed bottom-2 left-1/2 z-40 w-[min(96vw,440px)] rounded-[24px] border border-[var(--c-border)] bg-[var(--c-card-pure)]/95 backdrop-blur-md p-1 shadow-[var(--sk-card-lift)]',
+        'mb-[env(safe-area-inset-bottom,0px)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+        hidden ? 'translate-x-[-50%] translate-y-[calc(100%+24px)] has-[:focus-visible]:translate-y-0' : '-translate-x-1/2'
+      )}
     >
-      <div className="grid grid-cols-5 gap-0.5">
+      <div className={cn('grid gap-0.5 items-center', action ? 'grid-cols-[repeat(5,minmax(0,1fr))_52px]' : 'grid-cols-5')}>
         {PRIMARY_SPACES.map((space) => {
           const isActive = activeSpace === space.id;
           return (
@@ -294,8 +314,9 @@ export const MobileCapsuleDock: React.FC<{
               type="button"
               onClick={() => onSelectSpace(space.id)}
               aria-current={isActive ? 'page' : undefined}
+              aria-label={space.shortLabel}
               className={cn(
-                'relative flex flex-col items-center justify-center rounded-[20px] py-1.5 min-h-[52px] transition-colors cursor-pointer',
+                'relative flex flex-col items-center justify-center rounded-[18px] py-1 min-h-[50px] transition-colors cursor-pointer',
                 isActive ? 'text-[var(--c-tertiary)]' : 'text-[var(--c-muted)]'
               )}
             >
@@ -303,17 +324,25 @@ export const MobileCapsuleDock: React.FC<{
                 <motion.span
                   layoutId="stitch-mobile-capsule-pill"
                   transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-[20px] sk-well"
+                  className="absolute inset-0 -z-10 rounded-[18px] sk-well"
                 />
               )}
-              <SpaceNavIcon space={space.id} active={isActive} size={24} />
-              {/* 11px is the one exception to the 12px minimum: "Keepsakes" must fit a 360px phone. */}
-              <span className="text-[11px] font-extrabold tracking-tight mt-0.5 leading-none whitespace-nowrap">
+              <SpaceNavIcon space={space.id} active={isActive} size={isActive ? 22 : 26} />
+              {/* Narrow phones (under 400px) name only the current space so labels never touch (ADR-061).
+                  11px is the one exception to the 12px minimum. */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'text-[11px] font-bold tracking-tight mt-0.5 leading-none whitespace-nowrap',
+                  !isActive && 'hidden min-[400px]:block'
+                )}
+              >
                 {space.shortLabel}
               </span>
             </button>
           );
         })}
+        {action}
       </div>
     </nav>
   );

@@ -228,7 +228,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             })}
             {isSunday ? ' · Reset day' : ''}
           </p>
-          <h1 className="mt-0.5 text-[26px] sm:text-3xl font-extrabold tracking-tight text-[var(--c-tertiary)]">
+          <h1 className="mt-0.5 text-[22px] leading-tight sm:text-3xl font-extrabold tracking-tight text-[var(--c-tertiary)]">
             Good day{userName ? `, ${userName.split(' ')[0]}` : ''}
           </h1>
         </div>
