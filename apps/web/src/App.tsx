@@ -94,7 +94,8 @@ import { ManageCategoriesModal } from './components/ManageCategoriesModal';
 import { AiTasteModal } from './components/AiTasteModal';
 import { SpotifyCallbackView } from './components/SpotifyCallbackView';
 import { SPOTIFY_CALLBACK_PATH } from '@chestlist/domain/spotify';
-import { RefreshCw, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { RefreshCw, AlertCircle, X } from 'lucide-react';
+import { SavedToast } from './components/ui/SavedToast';
 
 interface CategoryWithUsage extends CategoryConfig {
   spentCentavos: number;
@@ -797,6 +798,12 @@ function ChestlistApp() {
     return res;
   };
 
+  const handleWithdraw = async (goalId: string, amountCentavos: number, toAccount: string) => {
+    await api.withdrawSavings(goalId, amountCentavos, toAccount);
+    await reloadData();
+    showToast(`Took ${api.formatPHP(amountCentavos)} out and sent it to ${toAccount}.`);
+  };
+
   const handleCreateGoal = async (data: {
     title: string;
     targetCentavos: number;
@@ -1075,12 +1082,7 @@ function ChestlistApp() {
           />
         )}
 
-        {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-[var(--c-tertiary)] text-white shadow-xl text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="font-bold">{toastMessage}</span>
-          </div>
-        )}
+        <SavedToast message={toastMessage} className="bottom-6" />
       </div>
     );
   }
@@ -1284,6 +1286,7 @@ function ChestlistApp() {
                 onSubcategoryCreated={reloadData}
                 onOpenManageCategories={() => setIsManageCategoriesOpen(true)}
                 onAddDeposit={handleAddDeposit}
+                onWithdraw={handleWithdraw}
                 onCreateGoal={handleCreateGoal}
                 onUpdateSkin={handleUpdateSkin}
                 onUpdateGoal={handleUpdateGoal}
@@ -1337,12 +1340,7 @@ function ChestlistApp() {
       </AppShell>
 
       {/* Global Floating Toast */}
-      {toastMessage && (
-        <div className="fixed bottom-24 md:bottom-6 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-[var(--c-tertiary)] text-white shadow-xl text-xs flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="font-bold">{toastMessage}</span>
-        </div>
-      )}
+      <SavedToast message={toastMessage} className="bottom-24 md:bottom-6" />
 
       {/* Global Safe Error Banner with Retry */}
       {actionError && (

@@ -616,7 +616,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
           {/* Row 1: Energy Scrubber + Sleep & Huawei Import */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Energy Scrubber & Gentle Capacity */}
-            <StitchCard className="lg:col-span-5 space-y-4">
+            <StitchCard className="lg:col-span-5 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-[12px] font-extrabold text-[var(--c-primary-ink)]">
@@ -636,7 +636,10 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </div>
               </div>
 
-              <EnergyBattery value={activeEnergy} onChange={(lvl) => void handleSelectEnergy(lvl)} />
+              {/* Centres the battery in the height the Sleep card sets, so no empty gap sits under it. */}
+              <div className="flex flex-1 flex-col justify-center">
+                <EnergyBattery value={activeEnergy} onChange={(lvl) => void handleSelectEnergy(lvl)} />
+              </div>
             </StitchCard>
 
             {/* Sleep Log + Color-Coded Guide + Huawei Health Screenshot Import */}

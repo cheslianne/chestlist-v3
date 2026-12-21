@@ -354,7 +354,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Segmented Category Selector */}
                 <div>
-                  <span className="block text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)] mb-1.5">
+                  <span className="block text-[12px] font-bold text-[var(--color-muted)] mb-1.5">
                     Category
                   </span>
                   <div
@@ -395,7 +395,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
                 <div>
                   <label
                     htmlFor="checklist-due-input"
-                    className="block text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)] mb-1.5"
+                    className="block text-[12px] font-bold text-[var(--color-muted)] mb-1.5"
                   >
                     Due Date (Optional)
                   </label>
@@ -624,7 +624,7 @@ export const ChecklistTab: React.FC<ChecklistTabProps> = ({ items, onRefresh, sh
             <div className="w-full flex items-center justify-between pb-3 border-b border-[var(--color-border)] mb-2">
               <div className="flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                <span className="text-xs font-bold text-[var(--color-muted)]">
                   Progress Mascot
                 </span>
               </div>

@@ -409,7 +409,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <section className="chest-card p-6 sm:p-8 border border-[var(--color-border)] bg-white/70 shadow-xs">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 text-center md:text-left max-w-md">
-              <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--c-primary-ink)]">
+              <span className="text-[12px] font-bold text-[var(--c-primary-ink)]">
                 How it feels
               </span>
               <h3 className="text-xl font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">
@@ -472,7 +472,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-[12px] font-bold text-[var(--color-muted)] uppercase tracking-wider">
+                  <span className="text-[12px] font-bold text-[var(--color-muted)]">
                     Spent
                   </span>
                   <span className="text-sm font-bold text-[var(--color-text)] font-['Plus_Jakarta_Sans']">

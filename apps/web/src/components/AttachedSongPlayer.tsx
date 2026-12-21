@@ -494,7 +494,7 @@ const AttachedSongPlayerInner: React.FC<AttachedSongPlayerProps> = ({
               </div>
               <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--c-muted)] tabular-numbers min-w-0">
                 <span className="shrink-0">{formatSeconds(previewSeconds)}</span>
-                <span className="font-bold text-[12px] uppercase tracking-wider text-[var(--c-primary-ink)] truncate">
+                <span className="font-bold text-[12px] text-[var(--c-primary-ink)] truncate">
                   {isSpotifyClip
                     ? hasCustomClip
                       ? isPlaying

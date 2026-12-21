@@ -7,6 +7,7 @@ import type {
   FinanceSnapshotDto,
   FinanceTransactionDto,
   GoalDepositResultDto,
+  GoalWithdrawalResultDto,
 } from '@chestlist/api/rpc';
 import type {
   AdjustAccountBalanceInput,
@@ -16,6 +17,7 @@ import type {
   CreateTransactionInput,
   RecordDebtPaymentInput,
   RecordGoalDepositInput,
+  RecordGoalWithdrawalInput,
 } from '@chestlist/domain/financeContracts';
 import { getAuthHeaders, rpcClient } from '../lib/rpc';
 
@@ -156,6 +158,22 @@ export async function recordFinanceGoalDeposit(
     { headers }
   );
   return unwrapResponse<GoalDepositResultDto>(res);
+}
+
+export async function recordFinanceGoalWithdrawal(
+  goalId: string,
+  input: RecordGoalWithdrawalInput,
+  idempotencyKey?: string,
+  accessToken?: string
+): Promise<GoalWithdrawalResultDto> {
+  const headers = await resolveAuthHeaders(accessToken, {
+    'Idempotency-Key': makeIdempotencyKey(idempotencyKey ?? input.externalRef),
+  });
+  const res = await rpcClient.api.v1.finances.goals[':id'].withdrawals.$post(
+    { param: { id: goalId }, json: input },
+    { headers }
+  );
+  return unwrapResponse<GoalWithdrawalResultDto>(res);
 }
 
 export async function createFinanceDebt(

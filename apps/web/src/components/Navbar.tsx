@@ -276,7 +276,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {isNotifOpen && (
                 <div className="absolute right-0 mt-2 w-72 sm:w-80 p-3 bg-white rounded-[20px] shadow-xl border border-[var(--color-border)] z-50 animate-in fade-in zoom-in-95 duration-150">
                   <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)] px-1">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                    <span className="text-xs font-bold text-[var(--color-muted)]">
                       Notifications
                     </span>
                     {unreadCount > 0 && (
@@ -504,7 +504,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                     {isDevDemoModeEnabled() && (
                       <div className="mt-2 pt-2 border-t border-[var(--c-border-strong)]">
-                        <p className="px-3 pb-1 text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        <p className="px-3 pb-1 text-[12px] font-extrabold text-[var(--c-muted)]">
                           Developer tools
                         </p>
                         <button

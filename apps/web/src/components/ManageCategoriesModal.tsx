@@ -41,6 +41,7 @@ import {
   ChevronUp,
   ChevronDown,
 } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface ManageCategoriesModalProps {
   isOpen: boolean;
@@ -60,6 +61,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   onCategoriesChanged,
   showToast,
 }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [useSubcategories, setUseSubcategories] = useState(true);
   const [learnedRules, setLearnedRules] = useState<LearnedCategoryRule[]>([]);
@@ -396,8 +398,8 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-in fade-in duration-150">
-      <div
-        className="bg-white rounded-[24px] max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 overflow-hidden"
+      <div ref={dialogRef}
+        className="bg-[var(--c-card-pure)] rounded-[24px] max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="manage-categories-title"
@@ -432,7 +434,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
               aria-label="Close categories settings"
             >
               <X className="w-5 h-5" />
@@ -468,7 +470,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+              className={`inline-block h-4 w-4 transform rounded-full bg-[var(--c-card-pure)] shadow-xs transition-transform ${
                 useSubcategories ? 'translate-x-6' : 'translate-x-1'
               }`}
             />
@@ -508,7 +510,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 <div className="sm:col-span-3">
-                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold text-[var(--color-muted)] mb-1">
                     Emoji
                   </label>
                   <input
@@ -520,7 +522,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                   />
                 </div>
                 <div className="sm:col-span-9">
-                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold text-[var(--color-muted)] mb-1">
                     Name
                   </label>
                   <input
@@ -543,7 +545,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                     className={`w-7 h-7 rounded-[8px] text-sm flex items-center justify-center cursor-pointer transition-transform ${
                       newCatEmoji === em
                         ? 'bg-[var(--color-container)] ring-2 ring-[var(--color-primary)] scale-105'
-                        : 'bg-white border border-[var(--color-border)] hover:scale-105'
+                        : 'bg-[var(--c-card-pure)] border border-[var(--color-border)] hover:scale-105'
                     }`}
                   >
                     {em}
@@ -552,7 +554,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               </div>
 
               <div>
-                <span className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1.5">
+                <span className="block text-[12px] font-semibold text-[var(--color-muted)] mb-1.5">
                   Pastel Color
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -609,7 +611,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-2">
-                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold text-[var(--color-muted)] mb-1">
                     Emoji
                   </label>
                   <input
@@ -621,7 +623,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                   />
                 </div>
                 <div className="sm:col-span-7">
-                  <label className="block text-[12px] font-semibold uppercase text-[var(--color-muted)] mb-1">
+                  <label className="block text-[12px] font-semibold text-[var(--color-muted)] mb-1">
                     Category name
                   </label>
                   <input
@@ -662,7 +664,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
               {/* Subcategories editor inside edit panel */}
               <div className="pt-2 border-t border-[var(--color-border)] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                  <span className="text-[12px] font-bold text-[var(--color-muted)]">
                     Subcategories ({editingCategory.subcategories.filter((s) => !s.isArchived).length})
                   </span>
                 </div>
@@ -696,7 +698,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                         onDragStart={() => setDraggedSubId(sub.id)}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={() => void handleDropSubcategory(editingCategory, sub.id)}
-                        className="flex items-center justify-between gap-2 p-2 rounded-[10px] bg-white border border-[var(--color-border)] text-xs"
+                        className="flex items-center justify-between gap-2 p-2 rounded-[10px] bg-[var(--c-card-pure)] border border-[var(--color-border)] text-xs"
                       >
                         <div className="flex items-center gap-1.5 flex-1 min-w-0">
                           <GripVertical className="w-3.5 h-3.5 text-[var(--color-muted)] cursor-grab shrink-0" />
@@ -756,7 +758,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                               setEditingSubId(sub.id);
                               setEditingSubLabel(sub.label);
                             }}
-                            className="p-1 rounded hover:bg-slate-100 text-[var(--color-muted)] cursor-pointer"
+                            className="p-1 rounded hover:bg-[var(--c-soft)] text-[var(--color-muted)] cursor-pointer"
                             aria-label={`Rename ${sub.label}`}
                             title="Rename subcategory"
                           >
@@ -774,7 +776,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                             }
                             className={
                               sub.userId === null
-                                ? 'inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-100 text-[var(--color-muted)] hover:text-[var(--color-text)] text-[12px] font-semibold cursor-pointer'
+                                ? 'inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[var(--c-soft)] text-[var(--color-muted)] hover:text-[var(--color-text)] text-[12px] font-semibold cursor-pointer'
                                 : 'p-1 rounded hover:bg-rose-50 text-[var(--c-alert)] cursor-pointer'
                             }
                             aria-label={sub.userId === null ? `Hide ${sub.label}` : `Delete ${sub.label}`}
@@ -815,7 +817,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                     onDragStart={() => setDraggedCatId(cat.id)}
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => void handleDropCategory(cat.id)}
-                    className="p-3 rounded-[16px] border border-[var(--color-border)] bg-white hover:border-[var(--color-primary)]/40 transition-colors flex items-start justify-between gap-3"
+                    className="p-3 rounded-[16px] border border-[var(--color-border)] bg-[var(--c-card-pure)] hover:border-[var(--color-primary)]/40 transition-colors flex items-start justify-between gap-3"
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       <div className="flex flex-col items-center gap-0.5 pt-0.5 shrink-0">
@@ -887,7 +889,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                           onClick={() => void handleInitiateRemoveCategory(cat)}
                           className={
                             cat.userId === null
-                              ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-[var(--color-muted)] hover:text-[var(--color-text)] text-xs font-semibold transition-colors cursor-pointer'
+                              ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-[var(--c-soft)] hover:bg-[var(--c-soft)] text-[var(--color-muted)] hover:text-[var(--color-text)] text-xs font-semibold transition-colors cursor-pointer'
                               : 'p-1.5 rounded-[10px] bg-rose-50/70 hover:bg-rose-100 text-[var(--c-alert)] transition-colors cursor-pointer'
                           }
                           aria-label={cat.userId === null ? `Hide ${cat.label}` : `Delete ${cat.label}`}
@@ -913,7 +915,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           {/* Hidden Categories & Subcategories */}
           {(archivedDefaults.length > 0 || archivedDefaultSubcategories.length > 0) && (
             <div className="pt-3 border-t border-[var(--color-border)] space-y-2.5">
-              <h3 className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+              <h3 className="text-[12px] font-bold text-[var(--color-muted)]">
                 Hidden categories ({archivedDefaults.length + archivedDefaultSubcategories.length})
               </h3>
               <div className="space-y-1.5">
@@ -940,7 +942,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                         await onCategoriesChanged();
                         showToast?.(`${cat.label} restored.`);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-[var(--color-border)] bg-white hover:bg-slate-100 text-xs font-semibold text-[var(--color-text)] cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-[var(--color-border)] bg-[var(--c-card-pure)] hover:bg-[var(--c-soft)] text-xs font-semibold text-[var(--color-text)] cursor-pointer shrink-0"
                     >
                       <RotateCcw className="w-3 h-3 text-[var(--c-primary-ink)]" />
                       <span>Restore</span>
@@ -969,7 +971,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                         await onCategoriesChanged();
                         showToast?.(`${sub.label} restored.`);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-[var(--color-border)] bg-white hover:bg-slate-100 text-xs font-semibold text-[var(--color-text)] cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[10px] border border-[var(--color-border)] bg-[var(--c-card-pure)] hover:bg-[var(--c-soft)] text-xs font-semibold text-[var(--color-text)] cursor-pointer shrink-0"
                     >
                       <RotateCcw className="w-3 h-3 text-[var(--c-primary-ink)]" />
                       <span>Restore</span>
@@ -983,7 +985,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           {/* Learned Rules Section */}
           <div className="pt-4 border-t border-[var(--color-border)] space-y-2.5">
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text)]">
+              <h3 className="text-xs font-bold text-[var(--color-text)]">
                 Learned rules ({learnedRules.length})
               </h3>
               <p className="text-[12px] text-[var(--color-muted)]">
@@ -1009,7 +1011,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
                       className="flex items-center justify-between gap-2 p-2.5 rounded-[12px] bg-[var(--color-surface)] border border-[var(--color-border)] text-xs"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        <span className="font-mono font-semibold text-[var(--color-text)] bg-white px-2 py-0.5 rounded-[6px] border border-[var(--color-border)]">
+                        <span className="font-mono font-semibold text-[var(--color-text)] bg-[var(--c-card-pure)] px-2 py-0.5 rounded-[6px] border border-[var(--color-border)]">
                           {rule.keyword}
                         </span>
                         <span className="text-[var(--color-muted)]">→</span>

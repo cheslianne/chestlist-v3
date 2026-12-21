@@ -6,7 +6,6 @@ import {
   Plus,
   CheckCircle2,
   Circle,
-  Trash2,
   Sparkles,
   LayoutGrid,
   Table as TableIcon,
@@ -39,6 +38,7 @@ import {
 import type { CompassDimension, GoalStatus, LifeArea } from '@chestlist/domain/types';
 import { cn } from '../../lib/cn';
 import { inkSafeFill } from '@chestlist/domain/colorContrast';
+import { ConfirmDeleteButton } from '../../components/ui/ConfirmDeleteButton';
 
 interface GoalsSubViewProps {
   year: number;
@@ -205,6 +205,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
           <button
             type="button"
             onClick={() => onChangeYear(year - 1)}
+            aria-label={`Previous year, ${year - 1}`}
             className="px-2.5 py-1.5 rounded-[10px] bg-[var(--c-card)] border border-[var(--c-border)] text-xs font-extrabold cursor-pointer hover:bg-[var(--c-soft)]"
           >
             ←
@@ -215,6 +216,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
           <button
             type="button"
             onClick={() => onChangeYear(year + 1)}
+            aria-label={`Next year, ${year + 1}`}
             className="px-2.5 py-1.5 rounded-[10px] bg-[var(--c-card)] border border-[var(--c-border)] text-xs font-extrabold cursor-pointer hover:bg-[var(--c-soft)]"
           >
             →
@@ -311,7 +313,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                 <span className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)]">
                   {donut.achievedPct}%
                 </span>
-                <span className="text-[12px] font-bold uppercase text-[var(--c-muted)]">
+                <span className="text-[12px] font-bold text-[var(--c-muted)]">
                   Achieved
                 </span>
               </div>
@@ -482,7 +484,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
+                          className="text-[12px] font-extrabold px-2 py-0.5 rounded-full text-white"
                           style={{ backgroundColor: inkSafeFill(areaMeta.color) }}
                         >
                           {areaMeta.label}
@@ -511,14 +513,10 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                         <option value="in_progress">In Progress</option>
                         <option value="achieved">Achieved</option>
                       </select>
-                      <button
-                        type="button"
-                        onClick={() => void deleteLifeGoal(goal.id).then(onRefresh)}
-                        aria-label={`Delete ${goal.title}`}
-                        className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <ConfirmDeleteButton
+                        itemLabel={`goal: ${goal.title}`}
+                        onConfirm={() => void deleteLifeGoal(goal.id).then(onRefresh)}
+                      />
                     </div>
                   </div>
 
@@ -750,7 +748,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                             className="rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] p-2.5 space-y-1"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-primary-ink)]">
+                              <span className="text-[12px] font-extrabold text-[var(--c-primary-ink)]">
                                 {dimLabel}
                               </span>
                               <button
@@ -815,14 +813,10 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void deleteCompassItem(item.id).then(onRefresh)}
-                          aria-label={`Delete ${item.title}`}
-                          className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <ConfirmDeleteButton
+                          itemLabel={item.title}
+                          onConfirm={() => void deleteCompassItem(item.id).then(onRefresh)}
+                        />
                       </td>
                     </tr>
                   ))

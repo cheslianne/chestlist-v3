@@ -155,7 +155,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
           <div>
             <div className="flex items-center gap-1.5 text-[var(--c-primary-ink)]">
               <Brain className="w-4 h-4" />
-              <span className="text-[12px] font-extrabold uppercase tracking-wider">
+              <span className="text-[12px] font-extrabold">
                 Personal AI Memory
               </span>
             </div>
@@ -184,7 +184,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
           {/* 1. Favorite Artists */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-tertiary)] flex items-center gap-1.5">
+              <label className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5">
                 <Music className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
                 <span>Favorite Artists ({profile.favoriteArtists.length})</span>
               </label>
@@ -265,7 +265,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
 
           {/* 2. Favorite Genres & Vibes */}
           <section className="space-y-2.5">
-            <label className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-tertiary)] block">
+            <label className="text-xs font-extrabold text-[var(--c-tertiary)] block">
               Favorite Genres &amp; Vibes ({profile.favoriteGenres.length})
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -340,7 +340,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
           <section className="space-y-1.5">
             <label
               htmlFor="ai-taste-songs"
-              className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-tertiary)] block"
+              className="text-xs font-extrabold text-[var(--c-tertiary)] block"
             >
               Paste Songs You Love (Spotify / Instagram Notes / On Repeat)
             </label>
@@ -359,7 +359,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
 
           {/* 4. Vibes or Artists to Avoid */}
           <section className="space-y-2">
-            <label className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-tertiary)] block">
+            <label className="text-xs font-extrabold text-[var(--c-tertiary)] block">
               Vibes or Artists to Avoid (Optional)
             </label>
             {profile.avoidVibes.length > 0 && (
@@ -408,7 +408,7 @@ const AiTasteModalContent: React.FC<AiTasteModalProps> = ({ onClose, onSaved }) 
           <section className="space-y-1.5">
             <label
               htmlFor="ai-personal-context"
-              className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-tertiary)] flex items-center gap-1.5"
+              className="text-xs font-extrabold text-[var(--c-tertiary)] flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
               <span>About You (Helps Diary Reader &amp; Day Coach Adapt)</span>

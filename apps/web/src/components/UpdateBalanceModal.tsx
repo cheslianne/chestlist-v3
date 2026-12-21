@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AccountWallet } from '@chestlist/domain/types';
 import { formatPHP, pesosToCentavos, getUserSafeErrorMessage, GENERIC_USER_ERROR } from '../api';
 import { X, RefreshCw, AlertCircle, ArrowUpRight, ArrowDownLeft, CheckCircle2 } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface UpdateBalanceModalProps {
   account: AccountWallet | null;
@@ -16,6 +17,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
   onClose,
   onUpdateBalance,
 }) => {
+  const dialogRef = useDialogA11y(isOpen && !!account, onClose);
   const [balanceStr, setBalanceStr] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,8 +63,8 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div
-        className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150"
+      <div ref={dialogRef}
+        className="bg-[var(--c-card-pure)] rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150"
         role="dialog"
         aria-labelledby="update-balance-title"
       >
@@ -80,7 +82,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -95,7 +97,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Actual Current Balance (PHP)
             </label>
             <div className="relative">
@@ -140,16 +142,16 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
 
           {/* Real-time difference explanation */}
           {isValidNum && (
-            <div className="p-3 rounded-[14px] bg-slate-50 border border-slate-200 text-xs space-y-1">
+            <div className="p-3 rounded-[14px] bg-[var(--c-soft)] border border-slate-200 text-xs space-y-1">
               <div className="flex items-center justify-between font-semibold">
-                <span className="text-slate-600">Adjustment entry:</span>
+                <span className="text-[var(--c-muted)]">Adjustment entry:</span>
                 <span
                   className={`tabular-numbers flex items-center gap-1 ${
                     differenceCentavos > 0
                       ? 'text-[var(--c-secondary-ink)]'
                       : differenceCentavos < 0
                       ? 'text-[var(--c-alert)]'
-                      : 'text-slate-700'
+                      : 'text-[var(--c-muted)]'
                   }`}
                 >
                   {differenceCentavos > 0 ? (
@@ -170,7 +172,7 @@ export const UpdateBalanceModal: React.FC<UpdateBalanceModalProps> = ({
                   )}
                 </span>
               </div>
-              <p className="text-[12px] text-slate-500">
+              <p className="text-[12px] text-[var(--c-muted)]">
                 {differenceCentavos !== 0
                   ? 'An adjustment transaction will be saved for this difference without overwriting past history.'
                   : 'Your account balance will be marked confirmed as of today.'}

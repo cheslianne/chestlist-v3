@@ -21,6 +21,7 @@ import {
 } from './services/notes';
 import { getSpotifyListeningTaste } from './services/spotify';
 import { tryFinanceRpc } from './services/financeRpcBridge';
+import { signedGoalMovementCentavos, validateGoalWithdrawal } from '@chestlist/domain/savings';
 import {
   adjustFinanceAccountBalance,
   createFinanceAccount,
@@ -29,6 +30,7 @@ import {
   deleteFinanceTransaction,
   recordFinanceDebtPayment,
   recordFinanceGoalDeposit,
+  recordFinanceGoalWithdrawal,
   updateFinanceWeeklyBudget,
 } from './services/finances';
 import { classifyExpenseLocally } from '@chestlist/domain/categorizer';
@@ -2566,10 +2568,12 @@ async function loadUserData(userId: string, dbProfile?: any): Promise<void> {
       const depsByGoal: Record<string, GoalDeposit[]> = {};
       if (!depositsRes.error && Array.isArray(depositsRes.data)) {
         for (const d of depositsRes.data) {
+          const kind = d.kind === 'withdrawal' ? 'withdrawal' : 'deposit';
           const dep: GoalDeposit = {
             id: d.id,
             goalId: d.goal_id,
-            amountCentavos: Number(d.amount_centavos),
+            amountCentavos: signedGoalMovementCentavos(Number(d.amount_centavos), kind),
+            kind,
             date: d.date,
             fromAccount: d.from_account || undefined,
             createdAt: parseTimestampMs(d.created_at),
@@ -4825,6 +4829,127 @@ export async function addSavingsDeposit(
 
   writeFallbackData(userId);
   return { goal: afterMetrics, isNewlyCompleted };
+}
+
+/**
+ * Takes money out of a savings goal (ADR-062). Runs only through the atomic
+ * server RPC on a real account, so the goal can never go below zero; demo mode
+ * keeps it in memory. `toAccount` is the account the money goes to.
+ */
+export async function withdrawSavings(
+  goalId: string,
+  amountCentavos: number,
+  toAccount?: string
+): Promise<SavingsGoal> {
+  const userId = await ensureStateLoaded();
+  const rawGoal = state.savingsGoals.find((g) => g.id === goalId);
+  if (!rawGoal) throw new UserSafeError(GENERIC_USER_ERROR);
+
+  const problem = validateGoalWithdrawal({
+    savedCentavos: computeGoalMetrics(rawGoal).savedCentavos,
+    amountCentavos,
+  });
+  if (problem === 'INSUFFICIENT_SAVINGS') {
+    throw new UserSafeError("That's more than this goal has saved.");
+  }
+  if (problem) throw new UserSafeError('Enter an amount greater than ₱0.');
+
+  const date = getManilaDateString();
+  const findAcc = (ref?: string) => {
+    if (!ref) return undefined;
+    const key = ref.trim().toLowerCase();
+    return state.accounts.find((a) => a.id === ref || a.name.trim().toLowerCase() === key);
+  };
+  const destAcc = findAcc(toAccount);
+  const backingAcc = findAcc(rawGoal.backingAccount);
+  const externalRef = crypto.randomUUID();
+
+  const rpc = UUID_RE.test(goalId)
+    ? await tryFinanceRpc(
+        (accessToken) =>
+          recordFinanceGoalWithdrawal(
+            goalId,
+            {
+              amountCentavos: Math.round(amountCentavos),
+              date,
+              toAccountName: destAcc?.name ?? toAccount ?? rawGoal.backingAccount,
+              toAccountId: destAcc && UUID_RE.test(destAcc.id) ? destAcc.id : undefined,
+              backingAccountId: backingAcc && UUID_RE.test(backingAcc.id) ? backingAcc.id : undefined,
+              externalRef,
+            },
+            externalRef,
+            accessToken
+          ),
+        (err) => new UserSafeError(err.message),
+        {
+          expectedUserId: userId,
+          isSessionCurrent: () => activeUserId === userId,
+          retryOnNetworkError: true,
+          fallbackOnNetworkError: false,
+        }
+      )
+    : { usedRpc: false as const };
+
+  if (!rpc.usedRpc && isSupabaseConfigured && UUID_RE.test(goalId)) {
+    // No direct-table fallback: only the RPC checks the balance inside one transaction.
+    throw new UserSafeError(
+      "Withdrawing isn't switched on yet. It starts working once the database update is applied."
+    );
+  }
+  assertSessionCurrent(userId);
+
+  const now = Date.now();
+  rawGoal.deposits = [
+    {
+      id: rpc.usedRpc ? rpc.value.withdrawalId : crypto.randomUUID(),
+      goalId,
+      amountCentavos: signedGoalMovementCentavos(amountCentavos, 'withdrawal'),
+      kind: 'withdrawal',
+      date,
+      fromAccount: destAcc?.name ?? toAccount ?? rawGoal.backingAccount,
+      createdAt: now,
+    },
+    ...(rawGoal.deposits || []),
+  ];
+
+  if (destAcc && backingAcc && destAcc.id !== backingAcc.id) {
+    const txId = (rpc.usedRpc && rpc.value.transactionId) || crypto.randomUUID();
+    backingAcc.transactions = [
+      {
+        id: txId,
+        accountId: backingAcc.id,
+        toAccountId: destAcc.id,
+        type: 'transfer_out',
+        direction: 'outflow',
+        amountCentavos,
+        description: `Withdrawal from ${rawGoal.title} to ${destAcc.name}`,
+        source: 'Manual',
+        date,
+        createdAt: now,
+      },
+      ...(backingAcc.transactions || []),
+    ];
+    destAcc.transactions = [
+      {
+        id: `${txId}-in`,
+        accountId: destAcc.id,
+        toAccountId: destAcc.id,
+        type: 'transfer_in',
+        direction: 'inflow',
+        amountCentavos,
+        description: `Withdrawal from ${rawGoal.title}`,
+        source: 'Manual',
+        date,
+        createdAt: now,
+      },
+      ...(destAcc.transactions || []),
+    ];
+  }
+
+  const after = computeGoalMetrics(rawGoal);
+  rawGoal.isCompleted = after.isCompleted;
+  writeFallbackData(userId);
+  return after;
 }
 
 export async function createSavingsGoal(data: {
@@ -8153,7 +8278,9 @@ export async function resetToSampleData(): Promise<void> {
             id: d.id,
             user_id: userId,
             goal_id: g.id,
-            amount_centavos: d.amountCentavos,
+            // Stored amounts stay positive; a withdrawal is marked by its kind.
+            amount_centavos: Math.abs(d.amountCentavos),
+            ...(d.kind === 'withdrawal' || d.amountCentavos < 0 ? { kind: 'withdrawal' } : {}),
             date: d.date,
             from_account: d.fromAccount || null,
             created_at: d.createdAt,

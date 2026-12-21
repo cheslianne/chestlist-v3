@@ -456,7 +456,7 @@ const SongSuggestionsPanelContent: React.FC<SongSuggestionsPanelProps> = ({
             <div>
               <div className="flex items-center gap-1.5 text-[var(--c-primary-ink)]">
                 <Sparkles className="w-4 h-4" />
-                <span className="text-xs font-extrabold uppercase tracking-wider">
+                <span className="text-xs font-extrabold">
                   {activeTab === 'trending'
                     ? 'Popular In The Philippines'
                     : isPersonalized

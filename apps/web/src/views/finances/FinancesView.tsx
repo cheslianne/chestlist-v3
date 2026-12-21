@@ -56,6 +56,7 @@ interface FinancesViewProps {
   onSubcategoryCreated: () => Promise<void>;
   onOpenManageCategories: () => void;
   onAddDeposit: React.ComponentProps<typeof SavingsView>['onAddDeposit'];
+  onWithdraw: React.ComponentProps<typeof SavingsView>['onWithdraw'];
   onCreateGoal: (data: {
     title: string;
     targetCentavos: number;
@@ -122,6 +123,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   onSubcategoryCreated,
   onOpenManageCategories,
   onAddDeposit,
+  onWithdraw,
   onCreateGoal,
   onUpdateSkin,
   onUpdateGoal,
@@ -240,6 +242,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             accounts={accounts}
             totalSavedCentavos={financialHealth.totalSavedCentavos}
             onAddDeposit={onAddDeposit}
+            onWithdraw={onWithdraw}
             onCreateGoal={onCreateGoal}
             onUpdateSkin={onUpdateSkin}
             onUpdateGoal={onUpdateGoal}

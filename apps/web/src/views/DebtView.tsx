@@ -37,6 +37,7 @@ import {
   RotateCcw,
   Pencil,
 } from 'lucide-react';
+import { SavedToast } from '../components/ui/SavedToast';
 
 interface DebtViewProps {
   debts: DebtItem[];
@@ -540,15 +541,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
       </div>
 
       {/* Success Toast Notification */}
-      {showSuccessToast && (
-        <div
-          className="fixed bottom-20 sm:bottom-8 right-6 z-50 p-3.5 px-4 rounded-[14px] bg-emerald-800 text-white shadow-xl flex items-center gap-2 text-xs font-semibold animate-in slide-in-from-bottom duration-200"
-          role="status"
-        >
-          <Check className="w-4 h-4 text-emerald-300" strokeWidth={2.5} />
-          <span>Payment saved.</span>
-        </div>
-      )}
+      <SavedToast message={showSuccessToast ? 'Payment saved.' : null} className="bottom-20 sm:bottom-8" />
 
       {/* Empty State if no active debts */}
       {activeDebts.length === 0 ? (

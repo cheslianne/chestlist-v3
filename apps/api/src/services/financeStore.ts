@@ -13,7 +13,9 @@ import type {
   CreateTransactionInput,
   RecordDebtPaymentInput,
   RecordGoalDepositInput,
+  RecordGoalWithdrawalInput,
 } from '@chestlist/domain/financeContracts';
+import { signedGoalMovementCentavos, validateGoalWithdrawal } from '@chestlist/domain/savings';
 import type { ServerConfig } from '../config.ts';
 
 export class FinanceDomainError extends Error {
@@ -23,6 +25,7 @@ export class FinanceDomainError extends Error {
     | 'DEBT_NOT_FOUND'
     | 'TRANSACTION_NOT_FOUND'
     | 'OVERPAYMENT_NOT_ALLOWED'
+    | 'INSUFFICIENT_SAVINGS'
     | 'INVALID_AMOUNT'
     | 'CONFLICT'
     | 'RPC_NOT_DEPLOYED'
@@ -76,7 +79,9 @@ export interface FinanceTransactionDto {
 export interface FinanceGoalDepositDto {
   id: string;
   goalId: string;
+  /** Signed: withdrawals are negative, so a sum is what is saved now. */
   amountCentavos: number;
+  kind: 'deposit' | 'withdrawal';
   date: string;
   fromAccount: string | null;
   transactionId: string | null;
@@ -155,6 +160,13 @@ export interface GoalDepositResultDto {
   goalCompleted: boolean;
 }
 
+export interface GoalWithdrawalResultDto {
+  withdrawalId: string;
+  transactionId: string | null;
+  totalSavedCentavos: number;
+  goalCompleted: boolean;
+}
+
 export interface DebtPaymentResultDto {
   paymentId: string;
   transactionId: string | null;
@@ -187,6 +199,11 @@ export interface FinanceStore {
     goalId: string,
     input: RecordGoalDepositInput
   ): Promise<GoalDepositResultDto>;
+  recordGoalWithdrawal(
+    ctx: FinanceAuthContext,
+    goalId: string,
+    input: RecordGoalWithdrawalInput
+  ): Promise<GoalWithdrawalResultDto>;
   createDebt(ctx: FinanceAuthContext, input: CreateDebtInput): Promise<FinanceDebtDto>;
   recordDebtPayment(
     ctx: FinanceAuthContext,
@@ -528,6 +545,7 @@ export class InMemoryFinanceStore implements FinanceStore {
       goalId,
       amountCentavos: input.amountCentavos,
       date: depositDate,
+      kind: 'deposit',
       fromAccount: input.fromAccountName ?? goal.backingAccount,
       transactionId: txId,
       externalRef: input.externalRef ?? null,
@@ -545,6 +563,111 @@ export class InMemoryFinanceStore implements FinanceStore {
 
     return {
       depositId: deposit.id,
+      transactionId: txId,
+      totalSavedCentavos: totalSaved,
+      goalCompleted,
+    };
+  }
+
+  async recordGoalWithdrawal(
+    ctx: FinanceAuthContext,
+    goalId: string,
+    input: RecordGoalWithdrawalInput
+  ): Promise<GoalWithdrawalResultDto> {
+    const bucket = this.getBucket(ctx.userId);
+    const goal = bucket.goals.find((g) => g.id === goalId);
+    if (!goal) {
+      throw new FinanceDomainError('GOAL_NOT_FOUND', 'Savings goal does not exist.', 404);
+    }
+    const savedFor = (id: string) =>
+      bucket.goalDeposits
+        .filter((d) => d.goalId === id)
+        .reduce((sum, d) => sum + d.amountCentavos, 0);
+
+    if (input.externalRef) {
+      const existing = bucket.goalDeposits.find(
+        (d) => d.externalRef === input.externalRef && d.kind === 'withdrawal'
+      );
+      if (existing) {
+        const totalSaved = savedFor(existing.goalId);
+        return {
+          withdrawalId: existing.id,
+          transactionId: existing.transactionId,
+          totalSavedCentavos: totalSaved,
+          goalCompleted: totalSaved >= goal.targetCentavos,
+        };
+      }
+    }
+
+    const problem = validateGoalWithdrawal({
+      savedCentavos: savedFor(goalId),
+      amountCentavos: input.amountCentavos,
+    });
+    if (problem === 'INSUFFICIENT_SAVINGS') {
+      throw new FinanceDomainError(
+        'INSUFFICIENT_SAVINGS',
+        "That's more than this goal has saved.",
+        422
+      );
+    }
+    if (problem) {
+      throw new FinanceDomainError(
+        'INVALID_AMOUNT',
+        'Amount must be greater than zero centavos.',
+        422
+      );
+    }
+
+    const date = input.date ?? getManilaDateString();
+    let txId: string | null = null;
+    if (
+      input.toAccountId &&
+      input.backingAccountId &&
+      input.toAccountId !== input.backingAccountId
+    ) {
+      if (
+        !bucket.accounts.some((a) => a.id === input.toAccountId) ||
+        !bucket.accounts.some((a) => a.id === input.backingAccountId)
+      ) {
+        throw new FinanceDomainError('ACCOUNT_NOT_FOUND', 'Account does not exist.', 404);
+      }
+      txId = crypto.randomUUID();
+      bucket.transactions.unshift({
+        id: txId,
+        accountId: input.backingAccountId,
+        toAccountId: input.toAccountId,
+        type: 'transfer',
+        direction: 'outflow',
+        amountCentavos: input.amountCentavos,
+        description: `Savings withdrawal: ${goal.title}`,
+        merchant: null,
+        category: 'others',
+        source: 'system',
+        externalRef: input.externalRef ?? null,
+        note: null,
+        occurredAt: toManilaIso(date),
+        deletedAt: null,
+      });
+    }
+
+    const row: FinanceGoalDepositDto = {
+      id: crypto.randomUUID(),
+      goalId,
+      amountCentavos: signedGoalMovementCentavos(input.amountCentavos, 'withdrawal'),
+      kind: 'withdrawal',
+      date,
+      fromAccount: input.toAccountName ?? goal.backingAccount,
+      transactionId: txId,
+      externalRef: input.externalRef ?? null,
+      createdAt: Date.now(),
+    };
+    bucket.goalDeposits.unshift(row);
+
+    const totalSaved = savedFor(goalId);
+    const goalCompleted = totalSaved >= goal.targetCentavos;
+    goal.isCompleted = goalCompleted;
+    return {
+      withdrawalId: row.id,
       transactionId: txId,
       totalSavedCentavos: totalSaved,
       goalCompleted,
@@ -685,6 +808,13 @@ function mapPgError(error: { message?: string; code?: string }): FinanceDomainEr
       422
     );
   }
+  if (msg.includes('INSUFFICIENT_SAVINGS')) {
+    return new FinanceDomainError(
+      'INSUFFICIENT_SAVINGS',
+      "That's more than this goal has saved.",
+      422
+    );
+  }
   if (msg.includes('ACCOUNT_NOT_FOUND')) {
     return new FinanceDomainError('ACCOUNT_NOT_FOUND', 'Account does not exist.', 404);
   }
@@ -821,10 +951,12 @@ export class SupabaseFinanceStore implements FinanceStore {
     for (const row of depRes.data ?? []) {
       const goalId = String(row.goal_id);
       const list = depositsByGoal.get(goalId) ?? [];
+      const kind = row.kind === 'withdrawal' ? 'withdrawal' : 'deposit';
       list.push({
         id: String(row.id),
         goalId,
-        amountCentavos: Number(row.amount_centavos),
+        amountCentavos: signedGoalMovementCentavos(Number(row.amount_centavos), kind),
+        kind,
         date: String(row.date),
         fromAccount: row.from_account ? String(row.from_account) : null,
         transactionId: row.transaction_id ? String(row.transaction_id) : null,
@@ -1142,6 +1274,32 @@ export class SupabaseFinanceStore implements FinanceStore {
     const row = Array.isArray(data) ? data[0] : data;
     return {
       depositId: String(row?.deposit_id),
+      transactionId: row?.transaction_id ? String(row.transaction_id) : null,
+      totalSavedCentavos: Number(row?.total_saved_centavos ?? 0),
+      goalCompleted: Boolean(row?.goal_completed),
+    };
+  }
+
+  async recordGoalWithdrawal(
+    ctx: FinanceAuthContext,
+    goalId: string,
+    input: RecordGoalWithdrawalInput
+  ): Promise<GoalWithdrawalResultDto> {
+    const db = this.userClient(ctx.accessToken);
+    const { data, error } = await db.rpc('record_goal_withdrawal_atomic', {
+      p_goal_id: goalId,
+      p_amount_centavos: input.amountCentavos,
+      p_withdrawal_date: input.date ?? getManilaDateString(),
+      p_to_account_name: input.toAccountName ?? null,
+      p_to_account_id: input.toAccountId ?? null,
+      p_backing_account_id: input.backingAccountId ?? null,
+      p_external_ref: input.externalRef ?? null,
+    });
+
+    if (error) throw mapPgError(error);
+    const row = Array.isArray(data) ? data[0] : data;
+    return {
+      withdrawalId: String(row?.withdrawal_id),
       transactionId: row?.transaction_id ? String(row.transaction_id) : null,
       totalSavedCentavos: Number(row?.total_saved_centavos ?? 0),
       goalCompleted: Boolean(row?.goal_completed),

@@ -429,7 +429,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
 
                     {rev.unaccomplishedItems.length > 0 && (
                       <div className="space-y-1.5 pt-2 border-t border-[var(--c-border)]">
-                        <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                        <p className="text-[12px] font-extrabold text-[var(--c-muted)] flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           <span>Unaccomplished items snapshot</span>
                         </p>
@@ -442,7 +442,7 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
                               <span className="font-bold text-[var(--c-tertiary)] truncate">
                                 {item.title}
                               </span>
-                              <span className="text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)] shrink-0">
+                              <span className="text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-soft)] text-[var(--c-muted)] shrink-0">
                                 {item.disposition === 'moved_next_week'
                                   ? 'Carried next week'
                                   : item.disposition === 'inbox'

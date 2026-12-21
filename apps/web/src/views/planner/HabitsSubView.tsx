@@ -864,6 +864,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               onChangeYearMonth(year - 1, month);
               if (innerView === 'yearly') void onLoadYearly(year - 1);
             }}
+            aria-label={`Previous year, ${year - 1}`}
             className="px-2.5 py-1.5 rounded-[10px] bg-[var(--c-card)] border border-[var(--c-border)] text-xs font-extrabold cursor-pointer hover:bg-[var(--c-soft)]"
           >
             ←
@@ -877,6 +878,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               onChangeYearMonth(year + 1, month);
               if (innerView === 'yearly') void onLoadYearly(year + 1);
             }}
+            aria-label={`Next year, ${year + 1}`}
             className="px-2.5 py-1.5 rounded-[10px] bg-[var(--c-card)] border border-[var(--c-border)] text-xs font-extrabold cursor-pointer hover:bg-[var(--c-soft)]"
           >
             →
@@ -922,7 +924,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                 pack={treeIconPack}
               />
               <div className="min-w-0 space-y-1">
-                <span className="inline-block whitespace-nowrap text-[12px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary-ink)]">
+                <span className="inline-block whitespace-nowrap text-[12px] font-extrabold px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary-ink)]">
                   Today’s Bloom · Stage {analytics?.todayTree.stage ?? 1}/5
                 </span>
                 <h2 className="text-xl font-extrabold text-[var(--c-tertiary)]">
@@ -1392,7 +1394,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                           {bar.label} (Days {bar.startDay}–{bar.endDay})
                         </span>
                         {bar.isBestWeek && (
-                          <span className="text-[12px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]">
+                          <span className="text-[12px] font-extrabold px-1.5 py-0.5 rounded-full bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]">
                             Best
                           </span>
                         )}
@@ -1597,7 +1599,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                   { label: 'Days Tracked', value: String(yearlyData.yearInNumbers.daysTracked) },
                 ].map((stat) => (
                   <StitchCard key={stat.label} className="p-3.5 text-center">
-                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] block">
+                    <span className="text-[12px] font-extrabold text-[var(--c-muted)] block">
                       {stat.label}
                     </span>
                     <span className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] block mt-1">

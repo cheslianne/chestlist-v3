@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { AccountType, DebtItem, DebtPayment, LifeNote, SavingsGoal } from '@chestlist/domain/types';
 import { X, Check, PiggyBank, CreditCard, StickyNote, AlertCircle, AlertTriangle } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 // Modal for adding savings deposit
 export const AddSavingsModal: React.FC<{
@@ -21,6 +22,7 @@ export const AddSavingsModal: React.FC<{
   targetGoalId?: string;
   onAddDeposit: (goalId: string, amountCentavos: number) => Promise<void>;
 }> = ({ isOpen, onClose, goals, targetGoalId, onAddDeposit }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [selectedGoalId, setSelectedGoalId] = useState(targetGoalId || goals[0]?.id || '');
   const [amountStr, setAmountStr] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export const AddSavingsModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
@@ -75,7 +77,7 @@ export const AddSavingsModal: React.FC<{
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -83,7 +85,7 @@ export const AddSavingsModal: React.FC<{
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Select Goal
             </label>
             <select
@@ -100,7 +102,7 @@ export const AddSavingsModal: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Deposit Amount (PHP)
             </label>
             <div className="relative">
@@ -186,6 +188,7 @@ export const LogPaymentModal: React.FC<{
     }
   ) => Promise<any>;
 }> = ({ isOpen, onClose, debts, accounts = [], onLogPayment }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const activeDebts = debts.filter((d) => !d.isArchived && d.remainingCentavos > 0);
   const [selectedDebtId, setSelectedDebtId] = useState(activeDebts[0]?.id || debts[0]?.id || '');
   const [amountStr, setAmountStr] = useState(
@@ -289,7 +292,7 @@ export const LogPaymentModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-sm w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
@@ -299,7 +302,7 @@ export const LogPaymentModal: React.FC<{
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -307,7 +310,7 @@ export const LogPaymentModal: React.FC<{
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Select Due Item
             </label>
             <select
@@ -332,7 +335,7 @@ export const LogPaymentModal: React.FC<{
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase">
+              <label className="block text-xs font-semibold text-[var(--color-text)]">
                 Payment Amount (PHP)
               </label>
               {currentDebt && (
@@ -398,7 +401,7 @@ export const LogPaymentModal: React.FC<{
           <div>
             <label
               htmlFor="modal-debt-pay-channel"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
             >
               Payment Channel
             </label>
@@ -448,7 +451,7 @@ export const LogPaymentModal: React.FC<{
             <div>
               <label
                 htmlFor="modal-debt-pay-account"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Deduct from Account (Optional)
               </label>
@@ -533,14 +536,14 @@ export const LogPaymentModal: React.FC<{
           }}
         >
           <div
-            className="relative w-full max-w-sm rounded-[24px] bg-white border border-[var(--color-border)] p-6 shadow-2xl animate-in zoom-in-95 duration-150"
+            className="relative w-full max-w-sm rounded-[24px] bg-[var(--c-card-pure)] border border-[var(--color-border)] p-6 shadow-2xl animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               disabled={isSubmitting}
               onClick={() => setIsNoAccountConfirmOpen(false)}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer disabled:opacity-50"
               aria-label="Close confirmation modal"
             >
               <X className="w-4 h-4" />
@@ -594,6 +597,7 @@ export const AddNoteModal: React.FC<{
     date?: string;
   }) => Promise<any>;
 }> = ({ isOpen, onClose, onAddNote }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [category, setCategory] = useState<LifeNote['category']>('Reflection');
@@ -630,7 +634,7 @@ export const AddNoteModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
@@ -640,7 +644,7 @@ export const AddNoteModal: React.FC<{
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -648,7 +652,7 @@ export const AddNoteModal: React.FC<{
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Title
             </label>
             <input
@@ -662,7 +666,7 @@ export const AddNoteModal: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Category
             </label>
             <select
@@ -678,7 +682,7 @@ export const AddNoteModal: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Notes & Thoughts
             </label>
             <textarea

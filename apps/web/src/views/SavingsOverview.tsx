@@ -236,6 +236,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                       variant="secondary"
                       size="sm"
                       onClick={() => onOpenDepositModal(goal.id)}
+                      aria-label={`Deposit to ${goal.title}`}
                       className="flex-1"
                     >
                       <Plus className="w-4 h-4" aria-hidden="true" />
@@ -245,6 +246,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
                       variant="outlined"
                       size="sm"
                       onClick={() => onSelectGoal(goal.id)}
+                      aria-label={`Details for ${goal.title}`}
                     >
                       <span>Details</span>
                       <ChevronRight className="w-4 h-4" aria-hidden="true" />

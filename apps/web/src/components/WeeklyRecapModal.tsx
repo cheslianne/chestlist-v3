@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatPHP } from '../api';
 import { X, Sparkles, Calendar, ArrowRight } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface WeeklyRecapModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
   weeklyBudgetCentavos,
   weekRangeLabel,
 }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   if (!isOpen) return null;
 
   const budgetLeftCentavos = Math.max(0, weeklyBudgetCentavos - totalSpentCentavos);
@@ -29,7 +31,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200 relative overflow-hidden">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200 relative overflow-hidden">
         {/* Soft pastel decorative header banner */}
         <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
@@ -47,7 +49,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
@@ -58,7 +60,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
           {/* Exact required prompt statements */}
           <div className="p-4 rounded-[18px] bg-[var(--color-surface)] border border-[var(--color-border)] space-y-3">
             <div className="flex items-baseline justify-between">
-              <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[var(--color-muted)]">
                 Weekly Spending
               </span>
               <span className="text-xs font-medium text-[var(--color-muted)]">
@@ -72,7 +74,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
           </div>
 
           <div className="p-4 rounded-[18px] bg-[var(--color-container)]/30 border border-[var(--color-border)] space-y-2">
-            <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[var(--color-muted)]">
               Total Liquid Funds
             </span>
             <p className="text-xl font-bold text-[var(--color-text)]">
@@ -92,18 +94,18 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
 
           {/* Past weeks archive records */}
           <div className="pt-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] mb-2.5">
+            <h4 className="text-xs font-bold text-[var(--color-muted)] mb-2.5">
               Archive & Historical Weeks
             </h4>
             <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-white">
+              <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-[var(--c-card-pure)]">
                 <div>
                   <span className="font-semibold text-[var(--color-text)]">Mon Nov 2 – Sun Nov 8, 2026</span>
                   <p className="text-[12px] text-[var(--color-muted)]">Spent ₱4,120 · Leftover ₱880</p>
                 </div>
                 <span className="font-semibold text-emerald-700">Under budget</span>
               </div>
-              <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-white">
+              <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-[var(--c-card-pure)]">
                 <div>
                   <span className="font-semibold text-[var(--color-text)]">Mon Oct 26 – Sun Nov 1, 2026</span>
                   <p className="text-[12px] text-[var(--color-muted)]">Spent ₱4,940 · Leftover ₱60</p>

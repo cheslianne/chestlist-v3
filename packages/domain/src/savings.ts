@@ -115,3 +115,26 @@ export function savingsGrowth(
   }
   return out;
 }
+
+/** A row in a goal's history is a deposit (money in) or a withdrawal (money out). */
+export type GoalMovementKind = 'deposit' | 'withdrawal';
+
+/**
+ * Signed amount of one goal history row: withdrawals count as negative, so a plain
+ * sum of a goal's rows is what is saved now. Stored amounts are always positive.
+ */
+export function signedGoalMovementCentavos(amountCentavos: number, kind?: string | null): number {
+  const amount = Math.abs(Math.trunc(amountCentavos));
+  return kind === 'withdrawal' ? -amount : amount;
+}
+
+/** Why a withdrawal can't go ahead, or null when it can. */
+export function validateGoalWithdrawal(params: {
+  savedCentavos: number;
+  amountCentavos: number;
+}): 'INVALID_AMOUNT' | 'INSUFFICIENT_SAVINGS' | null {
+  const amount = Math.trunc(params.amountCentavos);
+  if (!Number.isFinite(amount) || amount <= 0) return 'INVALID_AMOUNT';
+  if (amount > Math.max(0, Math.trunc(params.savedCentavos))) return 'INSUFFICIENT_SAVINGS';
+  return null;
+}

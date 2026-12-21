@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  Trash2,
   Droplets,
   Sparkles,
   FolderKanban,
@@ -89,6 +88,7 @@ import { TimeGrid } from './TimeGrid';
 import { RoutinesCard } from './RoutinesCard';
 import { cn } from '../../lib/cn';
 import { inkSafeFill } from '@chestlist/domain/colorContrast';
+import { ConfirmDeleteButton } from '../../components/ui/ConfirmDeleteButton';
 
 /** Same day in the month `delta` months away, clamped to that month's length (Jan 31 → Feb 28). */
 function shiftMonth(date: string, delta: number): string {
@@ -1026,7 +1026,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                     />
                     <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
                       <label className="sm:col-span-4 space-y-1 min-w-0">
-                        <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                           Start
                         </span>
                         <input
@@ -1038,7 +1038,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         />
                       </label>
                       <label className="sm:col-span-4 space-y-1 min-w-0">
-                        <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                           End
                         </span>
                         <input
@@ -1050,7 +1050,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         />
                       </label>
                       <label className="sm:col-span-2 space-y-1 min-w-0">
-                        <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+                        <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                           Priority
                         </span>
                         <select
@@ -1079,7 +1079,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
                   {blockView === 'list' && googleEvents.some((e) => e.date === selectedDate) && (
                     <div className="space-y-1.5">
-                      <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] flex items-center gap-1">
+                      <p className="text-[12px] font-extrabold text-[var(--c-muted)] flex items-center gap-1">
                         <CalendarDays className="w-3 h-3 text-[var(--c-secondary-ink)]" />
                         From Google Calendar
                       </p>
@@ -1271,18 +1271,13 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                               >
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => {
+                              <ConfirmDeleteButton
+                                itemLabel={`time block: ${block.title}`}
+                                onConfirm={() => {
                                   if (editingBlockId === block.id) setEditingBlockId(null);
                                   void deleteTimeBlock(block.id).then(onRefreshPlanner);
                                 }}
-                                aria-label="Delete time block"
-                                title="Delete time block"
-                                className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              />
                             </div>
                           </div>
                         );
@@ -1519,7 +1514,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               <StitchCard tone="secondarySoft" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--c-secondary-ink)]">
+                    <p className="text-xs font-extrabold text-[var(--c-secondary-ink)]">
                       Confirm .ics Import ({icsSelectedUids.size} of {icsPreviewEvents.length}{' '}
                       selected)
                     </p>
@@ -1663,7 +1658,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       onClick={() => onSelectDate(d)}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[12px] font-extrabold uppercase text-[var(--c-muted)]">
+                        <span className="text-[12px] font-extrabold text-[var(--c-muted)]">
                           {WEEKDAY_NAMES[idx]}
                         </span>
                         <span className="text-sm font-extrabold tabular-numbers text-[var(--c-tertiary)]">
@@ -1671,7 +1666,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         </span>
                       </div>
                       {isSunday && (
-                        <span className="inline-block text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--c-primary-btn)] text-white">
+                        <span className="inline-block text-[12px] font-extrabold px-2 py-0.5 rounded-full bg-[var(--c-primary-btn)] text-white">
                           Reset Day
                         </span>
                       )}
@@ -1815,7 +1810,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                             {cell.dayNum}
                           </span>
                           {cell.isSunday && (
-                            <span className="text-[8px] font-extrabold uppercase text-[var(--c-primary-ink)]">
+                            <span className="text-[8px] font-extrabold text-[var(--c-primary-ink)]">
                               Reset
                             </span>
                           )}
@@ -2051,7 +2046,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <span
-                            className="inline-block text-[12px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white"
+                            className="inline-block text-[12px] font-extrabold px-2 py-0.5 rounded-full text-white"
                             style={{ backgroundColor: inkSafeFill(proj.color) }}
                           >
                             {LIFE_AREA_META[proj.lifeArea]?.label || proj.lifeArea}
@@ -2060,14 +2055,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                             {proj.title}
                           </h3>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => void deletePlannerProject(proj.id).then(onRefreshPlanner)}
-                          aria-label={`Delete project ${proj.title}`}
-                          className="p-1 text-[var(--c-muted)] hover:text-[var(--c-alert)] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <ConfirmDeleteButton
+                          itemLabel={`project: ${proj.title}`}
+                          onConfirm={() => void deletePlannerProject(proj.id).then(onRefreshPlanner)}
+                        />
                       </div>
 
                       <StitchProgressTrack

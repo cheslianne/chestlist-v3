@@ -8,6 +8,7 @@ import {
 } from '../api';
 import { AlkansyaJar } from './finance/AlkansyaJar';
 import { X, Target, AlertCircle } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface CreateGoalModalProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
   accounts,
   onCreateGoal,
 }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const activeAccounts = accounts.filter((a) => !a.isArchived);
   const [title, setTitle] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
@@ -124,7 +126,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
@@ -139,7 +141,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
@@ -151,7 +153,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           <div>
             <label
               htmlFor="goal-title-input"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
             >
               Goal Name
             </label>
@@ -186,7 +188,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
             <div>
               <label
                 htmlFor="goal-target-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Target Amount (PHP)
               </label>
@@ -229,7 +231,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
             <div>
               <label
                 htmlFor="goal-deadline-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Deadline
               </label>
@@ -266,7 +268,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           <div>
             <label
               htmlFor="goal-backing-account"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
             >
               Backing Account
             </label>
@@ -290,7 +292,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
 
           {/* Choose your alkansya (3 styles, ADR-052) */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-2">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-2">
               Choose your alkansya
             </label>
             <div className="grid grid-cols-3 gap-2.5">
@@ -326,7 +328,7 @@ export const CreateGoalModal: React.FC<CreateGoalModalProps> = ({
           <div>
             <label
               htmlFor="goal-note-input"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
             >
               Inspiration Note (optional)
             </label>

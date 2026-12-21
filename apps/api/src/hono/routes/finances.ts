@@ -9,6 +9,7 @@ import {
   createTransactionInputSchema,
   recordDebtPaymentInputSchema,
   recordGoalDepositInputSchema,
+  recordGoalWithdrawalInputSchema,
   updateWeeklyBudgetInputSchema,
 } from '@chestlist/domain/financeContracts';
 import type { TokenVerifier } from '../../middleware/authJwt.ts';
@@ -130,6 +131,21 @@ export function createHonoFinancesRouter(options: {
         const body = c.req.valid('json');
         const idempotencyKey = c.req.header('idempotency-key')?.trim();
         const result = await store.recordGoalDeposit(c.get('auth'), param.id, {
+          ...body,
+          externalRef: body.externalRef ?? idempotencyKey ?? undefined,
+        });
+        return c.json({ data: result, error: null }, 201);
+      }
+    )
+    .post(
+      '/goals/:id/withdrawals',
+      zValidator('json', recordGoalWithdrawalInputSchema, zodErrorHook),
+      async (c) => {
+        const param = parseUuidParam(c);
+        if (param.response) return param.response;
+        const body = c.req.valid('json');
+        const idempotencyKey = c.req.header('idempotency-key')?.trim();
+        const result = await store.recordGoalWithdrawal(c.get('auth'), param.id, {
           ...body,
           externalRef: body.externalRef ?? idempotencyKey ?? undefined,
         });

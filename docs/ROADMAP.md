@@ -1,7 +1,7 @@
 # Roadmap
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-16
+**Last Updated:** 2026-12-22
 
 Work executes sequentially from **Phase A (NOW)** through **Phase F**. Items in **DEFERRED** and **NOT PLANNED** MUST NOT be built unless explicitly promoted by the user.
 
@@ -97,6 +97,7 @@ Ches starts using Chestlist daily on **January 1, 2027**; everything below "Need
 | Dec 16–18 | Pick the redesign direction | **Not decided yet** — the brief (`claude/REDESIGN_BRIEF.md`) is not in the repo; the latest canvas tries a glow look that the brief avoids (glass/blur, glowing orbs); decide before Dec 19 |
 | Dec 19–23 | Apply the chosen design space by space (phone first, laptop wider) | Waiting on the direction |
 | Dec 21 | Ches's original mood icons (11 colours) in Energy & Cycle and Diary | To do — the check-in has 11 colour moods; the Diary still uses a separate 10-emoji set |
+| Dec 22 | Web completion fixes (pop-ups as real dialogs, saved messages read aloud, confirm before deleting tasks and goals, button names, all-caps labels, battery gap) and savings withdraw (ADR-062) | In a pull request; the withdraw migration needs applying to the live database with Ches's go-ahead |
 | Dec 24 | Full check (desktop + phone, 5 themes light + Warm Dark, accessibility) with `npm run test:e2e:all-tabs` | To do |
 | Dec 26–30 | Real-account test week (include a money test: budget, savings deposit, debt payment, account balance) | To do |
 | Dec 31 | Backup and launch check | To do |

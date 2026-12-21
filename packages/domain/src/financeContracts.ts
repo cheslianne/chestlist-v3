@@ -100,6 +100,15 @@ export const recordGoalDepositInputSchema = z.object({
   externalRef: z.string().trim().max(120).optional(),
 });
 
+export const recordGoalWithdrawalInputSchema = z.object({
+  amountCentavos: positiveCentavosSchema,
+  date: isoDateSchema.optional(),
+  toAccountName: z.string().trim().max(80).optional(),
+  toAccountId: z.string().uuid().optional(),
+  backingAccountId: z.string().uuid().optional(),
+  externalRef: z.string().trim().max(120).optional(),
+});
+
 export const createDebtInputSchema = z.object({
   title: z.string().trim().min(1).max(120),
   creditor: z.string().trim().max(100).optional(),
@@ -131,5 +140,6 @@ export type CreateTransactionInput = z.infer<typeof createTransactionInputSchema
 export type UpdateWeeklyBudgetInput = z.infer<typeof updateWeeklyBudgetInputSchema>;
 export type CreateSavingsGoalInput = z.infer<typeof createSavingsGoalInputSchema>;
 export type RecordGoalDepositInput = z.infer<typeof recordGoalDepositInputSchema>;
+export type RecordGoalWithdrawalInput = z.infer<typeof recordGoalWithdrawalInputSchema>;
 export type CreateDebtInput = z.infer<typeof createDebtInputSchema>;
 export type RecordDebtPaymentInput = z.infer<typeof recordDebtPaymentInputSchema>;

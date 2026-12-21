@@ -240,7 +240,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Stat 1: Budget left ₱2,350 with a progress bar, "of ₱5,000" */}
           <div className="p-4 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border)] flex flex-col justify-between">
             <div>
-              <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-[var(--color-muted)] block">
                 Budget left
               </span>
               <div className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] mt-1 tracking-tight">
@@ -268,7 +268,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Stat 2: Total saved */}
           <div className="p-4 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border)] flex flex-col justify-between">
             <div>
-              <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-[var(--color-muted)] block">
                 Total saved
               </span>
               <div className="text-2xl sm:text-3xl font-extrabold text-[var(--c-secondary-ink)] mt-1 tracking-tight">
@@ -290,7 +290,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Stat 3: Total debt remaining ₱3,200, "2 active debts" */}
           <div className="p-4 rounded-[16px] bg-[var(--color-surface)] border border-[var(--color-border)] flex flex-col justify-between">
             <div>
-              <span className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider block">
+              <span className="text-xs font-semibold text-[var(--color-muted)] block">
                 Total debt remaining
               </span>
               <div className="text-2xl sm:text-3xl font-extrabold text-[var(--c-alert)] mt-1 tracking-tight">
@@ -338,7 +338,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* 4. Quick Actions (2x2 Grid) */}
       <div className="space-y-2.5 animate-in fade-up duration-300" style={staggerStyle(3)}>
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+        <h3 className="text-xs font-bold text-[var(--color-muted)]">
           Quick Actions
         </h3>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -408,7 +408,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Widget 1: Spending Donut mini preview */}
         <div className="chest-card p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+            <span className="text-xs font-bold text-[var(--color-muted)]">
               Spending Breakdown
             </span>
             <button
@@ -440,7 +440,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Widget 2: Nearest Savings Goal */}
         <div className="chest-card p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+            <span className="text-xs font-bold text-[var(--color-muted)]">
               Nearest Savings Goal
             </span>
             <button
@@ -537,7 +537,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
               <div className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                <span className="text-xs font-bold text-[var(--color-muted)]">
                   Today's Checklist
                 </span>
               </div>
