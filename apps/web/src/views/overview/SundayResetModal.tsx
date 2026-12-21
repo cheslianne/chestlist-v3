@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   CalendarCheck2,
-  CheckCircle2,
   Clock,
   ArrowRight,
   Inbox,
   Archive,
-  Sparkles,
-  Wallet,
   History,
   Loader2,
   ShieldCheck,
@@ -20,6 +17,7 @@ import {
   StitchButton,
   StitchAnimatedTabs,
   StitchTabPanel,
+  MoodSticker,
 } from '../../components/ui';
 import {
   completeSundayReset,
@@ -214,48 +212,13 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
             </div>
           ) : modalTab === 'reset' && preview ? (
             <div className="space-y-5">
-              {/* Week Summary Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
-                  <span>Completed</span>
-                </div>
-                <p className="text-2xl font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
-                  {preview.completedTasks.length}
-                </p>
-                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                  {preview.weekStart} → {preview.resetDate}
-                </p>
-              </div>
-
-              <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" />
-                  <span>Sleep &amp; Mood</span>
-                </div>
-                <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
-                  {formatSleepDuration(preview.energySummary.avgSleepMinutes)}
-                </p>
-                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                  Top mood: {preview.energySummary.topMood || 'Check in anytime'}
-                </p>
-              </div>
-
-              <div className="rounded-[16px] bg-[var(--c-card)] border border-[var(--c-border)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
-                  <Wallet className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" />
-                  <span>Money Recap</span>
-                </div>
-                <p className="text-lg font-extrabold tabular-numbers text-[var(--c-tertiary)] mt-1">
-                  {formatPHP(financialHealth.budgetSpentCentavos, { discrete: discreteMode })}
-                </p>
-                <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                  Spent of{' '}
-                  {formatPHP(financialHealth.weeklyBudgetCentavos, { discrete: discreteMode })}
-                </p>
-              </div>
-            </div>
+              {/* Your week, wrapped (Dec 22 redesign) */}
+              <WeekWrappedCard
+                preview={preview}
+                financialHealth={financialHealth}
+                discreteMode={discreteMode}
+                habitCompletionPct={habitCompletionPct}
+              />
 
             {/* Sunday 23:59:59 Timing Safety Callout (ADR-014) */}
             <div className="rounded-[14px] bg-[var(--c-secondary-soft)] border border-[var(--c-border-strong)] px-3.5 py-2.5 flex items-start gap-2.5">
@@ -483,5 +446,70 @@ export const SundayResetModal: React.FC<SundayResetModalProps> = ({
         )}
       </StitchDialogContent>
     </StitchDialog>
+  );
+};
+
+/** The dark "Your week, wrapped" card at the top of Sunday Reset. Counts come from the reset preview. */
+const WeekWrappedCard: React.FC<{
+  preview: SundayResetPayload;
+  financialHealth: FinancialHealthOverview;
+  discreteMode: boolean;
+  habitCompletionPct: number;
+}> = ({ preview, financialHealth, discreteMode, habitCompletionPct }) => {
+  const done = preview.completedTasks.length;
+  const total = done + preview.unaccomplishedTasks.length;
+  const counts = new Map<string, number>();
+  for (const t of preview.completedTasks) {
+    const key = t.category?.trim();
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const left = financialHealth.weeklyBudgetCentavos - financialHealth.budgetSpentCentavos;
+  const tiles: Array<{ value: string; note: string }> = [
+    { value: `${done}`, note: total ? `tasks done, out of ${total}` : 'tasks done' },
+    {
+      value: top ? top[0] : 'Nothing yet',
+      note: top ? `your top category, ${top[1]} time${top[1] === 1 ? '' : 's'}` : 'tick tasks to see one',
+    },
+    {
+      value: formatPHP(financialHealth.budgetSpentCentavos, { discrete: discreteMode }),
+      note:
+        left >= 0
+          ? `spent, ${formatPHP(left, { discrete: discreteMode })} under budget`
+          : `spent, ${formatPHP(-left, { discrete: discreteMode })} over budget`,
+    },
+    {
+      value: formatSleepDuration(preview.energySummary.avgSleepMinutes),
+      note: `average sleep · habits ${Math.round(habitCompletionPct)}% done`,
+    },
+  ];
+  return (
+    <section
+      aria-labelledby="week-wrapped-heading"
+      className="rounded-[22px] bg-[var(--c-tertiary)] p-5 text-[var(--c-on-tertiary)]"
+    >
+      <p className="text-[12px] font-bold opacity-80">
+        {preview.weekStart} to {preview.resetDate}
+      </p>
+      <h3 id="week-wrapped-heading" className="font-display mt-1 text-[24px]">
+        Your week, wrapped
+      </h3>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {tiles.map((t) => (
+          <div key={t.note} className="rounded-[16px] bg-white/10 p-3.5">
+            <p className="text-[24px] font-extrabold leading-tight tabular-numbers [overflow-wrap:anywhere]">
+              {t.value}
+            </p>
+            <p className="mt-0.5 text-[12px] font-semibold opacity-85">{t.note}</p>
+          </div>
+        ))}
+      </div>
+      {preview.energySummary.topMood && (
+        <p className="mt-4 flex items-center gap-2 text-[13px] font-semibold opacity-90">
+          <MoodSticker moodKey={preview.energySummary.topMood} size={36} />
+          <span>Your top mood this week: {preview.energySummary.topMood}</span>
+        </p>
+      )}
+    </section>
   );
 };
