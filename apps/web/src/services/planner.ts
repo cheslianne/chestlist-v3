@@ -18,6 +18,10 @@ import {
 } from '@chestlist/domain/planner';
 import type {
   Routine,
+  GroceryItem,
+  MealSlot,
+  MealWeekPayload,
+  PlannedMeal,
   DailyPlan,
   ExternalCalendarEvent,
   FocusCategory,
@@ -1117,4 +1121,112 @@ export async function setRoutineItemDone(
     method: 'PUT',
     body: JSON.stringify({ date, done }),
   });
+}
+
+// ---------------------------------------------------------------------------
+// Meals and groceries (ADR-063)
+// ---------------------------------------------------------------------------
+const DEMO_MEALS_KEY = 'chestlist_dev_demo_meals_v1';
+
+interface DemoMealsState {
+  meals: PlannedMeal[];
+  groceries: GroceryItem[];
+}
+
+function demoMeals(): DemoMealsState {
+  try {
+    const raw = localStorage.getItem(DEMO_MEALS_KEY);
+    if (raw) return JSON.parse(raw) as DemoMealsState;
+  } catch {
+    /* fall through to empty */
+  }
+  return { meals: [], groceries: [] };
+}
+
+function saveDemoMeals(s: DemoMealsState): void {
+  localStorage.setItem(DEMO_MEALS_KEY, JSON.stringify(s));
+}
+
+export async function fetchMealWeek(date: string): Promise<MealWeekPayload> {
+  if (await shouldUseDevDemoStore()) {
+    const { weekStart, weekEnd } = getManilaWeekBounds(date);
+    const s = demoMeals();
+    return {
+      weekStart,
+      meals: s.meals.filter((m) => m.date >= weekStart && m.date <= weekEnd),
+      groceries: s.groceries,
+    };
+  }
+  return apiRequest<MealWeekPayload>(`/planner/meals?date=${encodeURIComponent(date)}`);
+}
+
+export async function saveMealPlan(date: string, slot: MealSlot, title: string): Promise<void> {
+  const clean = title.trim();
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.meals = s.meals.filter((m) => !(m.date === date && m.slot === slot));
+    if (clean) s.meals.push({ id: `demo-meal-${Date.now()}`, date, slot, title: clean });
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest('/planner/meals', {
+    method: 'PUT',
+    body: JSON.stringify({ date, slot, title: clean }),
+  });
+}
+
+export async function addGroceryItem(name: string, priceCentavos: number): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.groceries.push({
+      id: `demo-g-${Date.now()}`,
+      name,
+      priceCentavos,
+      bought: false,
+      sortOrder: s.groceries.length,
+    });
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest('/planner/groceries', {
+    method: 'POST',
+    body: JSON.stringify({ name, priceCentavos }),
+  });
+}
+
+export async function updateGroceryItem(
+  id: string,
+  patch: { name?: string; priceCentavos?: number; bought?: boolean }
+): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    const g = s.groceries.find((x) => x.id === id);
+    if (g) Object.assign(g, patch);
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest(`/planner/groceries/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteGroceryItem(id: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.groceries = s.groceries.filter((x) => x.id !== id);
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest(`/planner/groceries/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function clearBoughtGroceries(): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.groceries = s.groceries.filter((x) => !x.bought);
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest('/planner/groceries/clear-bought', { method: 'POST' });
 }

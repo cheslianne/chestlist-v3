@@ -1242,6 +1242,18 @@ function ChestlistApp() {
                 onRefreshChecklist={reloadData}
                 onJumpToFinances={(sub) => handleOpenSpace('finances', sub)}
                 showToast={showToast}
+                expenses={expenses}
+                onLogGroceries={async ({ title, amountCentavos }) => {
+                  await api.addExpense({
+                    title,
+                    amountCentavos,
+                    category: 'Food',
+                    subcategoryLabel: 'Groceries',
+                    date: getManilaDateString(),
+                  });
+                  await reloadData();
+                  showToast(`Logged ${api.formatPHP(amountCentavos)} as Groceries.`);
+                }}
               />
             )}
 

@@ -489,7 +489,7 @@ export interface SignUpResult {
 // =============================================================================
 
 export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
-export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals';
+export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals' | 'meals';
 export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns' | 'trackers';
 export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet' | 'cravings';
 export type KeepsakesSubTab = 'diary' | 'bookshelf' | 'achievements';

@@ -42,7 +42,7 @@ import {
   splitTaskList,
   taskDay,
 } from '@chestlist/domain/taskList';
-import type { PlannerTask } from '@chestlist/domain/types';
+import type { Expense, PlannerTask } from '@chestlist/domain/types';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@chestlist/domain/dates';
 import { formatPHP } from '@chestlist/domain/money';
@@ -85,6 +85,7 @@ import { HabitsSubView } from './HabitsSubView';
 import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
 import { TimeGrid } from './TimeGrid';
+import { MealsView } from './MealsView';
 import { RoutinesCard } from './RoutinesCard';
 import { cn } from '../../lib/cn';
 import { inkSafeFill } from '@chestlist/domain/colorContrast';
@@ -158,6 +159,9 @@ interface PlannerViewProps {
   onRefreshChecklist: () => Promise<void>;
   onJumpToFinances: (subTab: 'savings' | 'debt-wallet') => void;
   showToast?: (message: string) => void;
+  /** Meals tab (ADR-063): Food expenses fill the meal slots; bought groceries log as one expense. */
+  expenses?: Expense[];
+  onLogGroceries?: (input: { title: string; amountCentavos: number }) => Promise<void>;
 }
 
 const PLANNER_PANEL_ID = 'planner-subtab-panel';
@@ -203,6 +207,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   onRefreshPlanner,
   onJumpToFinances,
   showToast,
+  expenses,
+  onLogGroceries,
 }) => {
   // Add Task form state
   const [taskTitle, setTaskTitle] = useState('');
@@ -671,6 +677,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             { value: 'calendar', label: 'Calendar' },
             { value: 'habits', label: 'Habits' },
             { value: 'goals', label: 'Goals' },
+            { value: 'meals', label: 'Meals' },
           ]}
         />
       </div>
@@ -2117,6 +2124,21 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         )}
 
         {/* SUB-TAB 4: GOALS (6 Areas of Life Compass, Goals & Sub-Goals, Word of the Year) */}
+        {activeSubTab === 'meals' && (
+          <MealsView
+            selectedDate={selectedDate}
+            expenses={expenses ?? []}
+            discreteMode={discreteMode}
+            onLogGroceries={
+              onLogGroceries ??
+              (async () => {
+                showToast?.('Logging groceries is not available here.');
+              })
+            }
+            showToast={showToast}
+          />
+        )}
+
         {activeSubTab === 'goals' && (
           <GoalsSubView
             year={goalsYear}

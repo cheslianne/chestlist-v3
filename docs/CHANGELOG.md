@@ -7,7 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Added
+- **Meals (ADR-063):** Planner › Meals shows breakfast, lunch and dinner for each day of the week; a meal logged as a Food › Breakfast / Lunch / Dinner expense fills its slot with the price; a grocery list logs ticked items as one Groceries expense. Migration `20261222000200_meals.sql` (`meal_plans`, `grocery_items`); `/api/v1/planner/meals` and `/api/v1/planner/groceries` routes. Tests in `tests/integration/planner-meals.test.ts` and `tests/unit/domain/meals.test.ts`.
+- **Your year by month (ADR-063):** 12 month boxes shaded by monthly goals done. Tests in `tests/unit/domain/monthGoalBoxes.test.ts`.
+- **Planner block moves (ADR-063):** drag a block, or press ↑ ↓ on it, to move it in 15-minute steps. Tests in `tests/unit/components/plannerMove.test.tsx`.
+- **Sunday Reset "Your week, wrapped" (ADR-063).**
+
 ### Changed
+- **Serif titles (ADR-063):** page and card titles in every space use Fraunces.
 - **Overview, first redesign pass (Dec 22):** the daily check-in now sits right under the greeting, above the week strip and the day; the greeting follows the time of day (morning, afternoon, evening); ticked "Anytime today" tasks fold into "Done (n)" so the next open one moves up; the Top 3 boxes no longer show the browser's old suggestions; the water glass no longer waves all the time and only ripples once when a cup is added. Overview titles (greeting, vision board, daily check-in, Your day) use the Fraunces serif (`@fontsource/fraunces`, `.font-display`).
 
 ### Added
