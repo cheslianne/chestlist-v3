@@ -716,21 +716,9 @@ textarea:focus-visible {
 .hydration-water {
   transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.hydration-wave {
-  animation: hydration-wave 5s linear infinite;
-}
-.hydration-wave--back {
-  animation-duration: 7.5s;
-  animation-direction: reverse;
-}
+/* The surface stays still; it only ripples once when a cup is added (Dec 22 redesign). */
 .hydration-ripple {
-  animation:
-    hydration-wave 5s linear infinite,
-    hydration-ripple 0.9s ease-out 1;
-}
-@keyframes hydration-wave {
-  from { transform: translateX(0); }
-  to { transform: translateX(120px); }
+  animation: hydration-ripple 0.9s ease-out 1;
 }
 @keyframes hydration-ripple {
   0% { translate: 0 -5px; }
@@ -740,6 +728,5 @@ textarea:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .hydration-water { transition: none; }
-  .hydration-wave,
   .hydration-ripple { animation: none; }
 }

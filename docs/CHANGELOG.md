@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Changed
+- **Overview, first redesign pass (Dec 22):** the daily check-in now sits right under the greeting, above the week strip and the day; the greeting follows the time of day (morning, afternoon, evening); ticked "Anytime today" tasks fold into "Done (n)" so the next open one moves up; the Top 3 boxes no longer show the browser's old suggestions; the water glass no longer waves all the time and only ripples once when a cup is added.
+
 ### Added
 - **Savings withdraw (ADR-062):** "Take money out" on each goal's page, with the amount, the account it goes to, and one confirm step. Migration `20261222000100_goal_withdrawals.sql` (`goal_deposits.kind`, `record_goal_withdrawal_atomic`); `POST /api/v1/finances/goals/:id/withdrawals`; history shows withdrawals with a minus. Tests in `tests/integration/savings-withdrawals.test.ts` and `tests/unit/domain/goalWithdrawals.test.ts`.
 - **Web completion fixes (ADR-062):** 14 pop-ups act as real dialogs (`hooks/useDialogA11y.ts`: named, focus kept inside, Esc closes, labels read out, focus returns; theme card colour instead of white); saved messages are read aloud (`components/ui/SavedToast.tsx`); deleting a task, time block, project, life goal or compass item asks first (`components/ui/ConfirmDeleteButton.tsx`); year arrows, Deposit, Details, Resisted and Bought name their item; all-caps labels removed app-wide; no gap under the Energy battery. Tests in `tests/unit/components/dialogsAndConfirms.test.tsx`.

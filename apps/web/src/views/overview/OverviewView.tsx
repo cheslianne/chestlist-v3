@@ -181,6 +181,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   }, [cycleStatus, discreteMode]);
 
   const todayStr = getManilaDateString();
+  const manilaHour = getManilaHour();
+  const greeting =
+    manilaHour < 12 ? 'Good morning' : manilaHour < 18 ? 'Good afternoon' : 'Good evening';
   const dailyHabits = (habitsData?.habits ?? []).filter(
     (h) =>
       h.cadence === 'daily' &&
@@ -229,7 +232,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             {isSunday ? ' · Reset day' : ''}
           </p>
           <h1 className="mt-0.5 text-[22px] leading-tight sm:text-3xl font-extrabold tracking-tight text-[var(--c-tertiary)]">
-            Good day{userName ? `, ${userName.split(' ')[0]}` : ''}
+            {greeting}
+            {userName ? `, ${userName.split(' ')[0]}` : ''}
           </h1>
         </div>
         <StitchButton
@@ -329,6 +333,40 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </section>
           )}
 
+          {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030). Sits above the day (Dec 22 redesign). */}
+          <div
+            ref={checkinRef}
+            id="daily-checkin"
+            tabIndex={-1}
+            onFocus={(e) => {
+              if (e.target === e.currentTarget) setCheckinExpandSignal((n) => n + 1);
+            }}
+            className="scroll-mt-4 outline-none"
+          >
+            <DailyCheckinCard
+              date={selectedDate}
+              openNightSignal={nightSignal}
+              expandSignal={checkinExpandSignal}
+              habits={dailyHabits.map((h) => ({
+                id: h.id,
+                title: h.title,
+                color: h.color,
+                done: habitDone(h.id),
+              }))}
+              onToggleHabit={onQuickTickHabit}
+              onAddHabit={onQuickAddHabit}
+              showToast={showToast}
+              onStarsAwarded={() => {
+                void refreshCompanion();
+              }}
+              onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
+              syncKey={checkinSyncKey}
+              onSaved={() => {
+                void onRefreshAll();
+              }}
+            />
+          </div>
+
           {/* Week strip: raised day pills, dots for open tasks */}
           <nav
             aria-label="Pick a day this week"
@@ -418,39 +456,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 />
               </div>
 
-              {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
-              <div
-                ref={checkinRef}
-                id="daily-checkin"
-                tabIndex={-1}
-                onFocus={(e) => {
-                  if (e.target === e.currentTarget) setCheckinExpandSignal((n) => n + 1);
-                }}
-                className="max-lg:order-3 scroll-mt-4 outline-none"
-              >
-                <DailyCheckinCard
-                  date={selectedDate}
-                  openNightSignal={nightSignal}
-                  expandSignal={checkinExpandSignal}
-                  habits={dailyHabits.map((h) => ({
-                    id: h.id,
-                    title: h.title,
-                    color: h.color,
-                    done: habitDone(h.id),
-                  }))}
-                  onToggleHabit={onQuickTickHabit}
-                  onAddHabit={onQuickAddHabit}
-                  showToast={showToast}
-                  onStarsAwarded={() => {
-                    void refreshCompanion();
-                  }}
-                  onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
-                  syncKey={checkinSyncKey}
-                  onSaved={() => {
-                    void onRefreshAll();
-                  }}
-                />
-              </div>
               {/* Everything else for today, folded so the phone page stays short */}
               <details className="group max-lg:order-5 sk-card rounded-[24px] border bg-[var(--c-card)]">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">

@@ -196,17 +196,27 @@ const MoodTile: React.FC<{
         'disabled:opacity-40 disabled:cursor-not-allowed',
         ticked ? 'sk-well' : 'sk-raised hover:-translate-y-0.5 transition-transform'
       )}
-      style={ticked ? { backgroundColor: `color-mix(in srgb, ${color} 55%, var(--c-card-pure))` } : undefined}
+      style={
+        ticked
+          ? { backgroundColor: `color-mix(in srgb, ${color} 55%, var(--c-card-pure))` }
+          : undefined
+      }
     >
       <motion.span
         aria-hidden="true"
         className="block"
-        animate={ticked && !reduce ? { y: [0, -7, 0], rotate: [0, -6, 4, 0], scale: [1, 1.08, 1] } : { y: 0, rotate: 0, scale: 1 }}
+        animate={
+          ticked && !reduce
+            ? { y: [0, -7, 0], rotate: [0, -6, 4, 0], scale: [1, 1.08, 1] }
+            : { y: 0, rotate: 0, scale: 1 }
+        }
         transition={{ duration: 0.45, ease: 'easeOut' }}
       >
         <MoodSticker moodKey={moodKey} size={52} />
       </motion.span>
-      <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">{label}</span>
+      <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">
+        {label}
+      </span>
       <AnimatePresence>
         {ticked && (
           <motion.span
@@ -635,7 +645,10 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {data && data.streak.current > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--c-primary-soft)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--c-tertiary)] whitespace-nowrap">
-              <CalendarCheck className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />
+              <CalendarCheck
+                className="w-3.5 h-3.5 text-[var(--c-primary-ink)]"
+                aria-hidden="true"
+              />
               {data.streak.current}-day streak
               <span className="sr-only"> of check-ins</span>
             </span>
@@ -700,7 +713,10 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                   )}
                   {p === 'morning' ? 'Morning' : 'Night'}
                   {done && (
-                    <Check className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" aria-label="done" />
+                    <Check
+                      className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]"
+                      aria-label="done"
+                    />
                   )}
                 </button>
               );
@@ -821,6 +837,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                     </label>
                     <input
                       id={`priority-${i}`}
+                      autoComplete="off"
                       className={inputClass}
                       maxLength={MAX_PRIORITY_LENGTH}
                       placeholder={
