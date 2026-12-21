@@ -23,7 +23,7 @@ export const ChecklistView: React.FC<ChecklistViewProps> = ({ items, onRefresh, 
             <CheckSquare className="w-5 h-5" strokeWidth={2.1} />
           </StitchMedallion>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h1 className="font-display text-[28px] sm:text-[34px] text-[var(--c-tertiary)]">
               Checklist
             </h1>
             <p className="text-xs sm:text-sm font-semibold text-[var(--c-muted)]">

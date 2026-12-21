@@ -65,7 +65,7 @@ export const YourStatsCard: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <Icon3D name={m.icon} size={34} />
-          <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Your stats</h2>
+          <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">Your stats</h2>
         </div>
         <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="What to show" className="sk-well inline-flex rounded-[12px] p-1">

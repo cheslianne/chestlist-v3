@@ -654,7 +654,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <CalendarDays className="w-5 h-5" strokeWidth={2.2} />
           </StitchMedallion>
           <div>
-            <h1 className="text-[22px] leading-tight sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">
               Planner
             </h1>
           </div>
@@ -788,7 +788,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 {/* Top 3 Priorities & Daily Tasks */}
                 <StitchCard className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Today&rsquo;s tasks
                     </h2>
                     <span
@@ -978,7 +978,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-[var(--c-primary-ink)]" />
-                      <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                      <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                         Time Blocks
                       </h2>
                     </div>
@@ -1325,7 +1325,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 <StitchCard className="space-y-3">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Daily Notes &amp; End of Day
                     </h2>
                   </div>
@@ -1393,7 +1393,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <StitchCard className="space-y-3">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--c-border)] pb-2.5">
                 <div>
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                  <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                     Daily Companion
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -1619,7 +1619,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <ChevronRight className="w-4 h-4" />
                     </button>
                     <h2
-                      className="ml-1.5 text-lg font-extrabold text-[var(--c-tertiary)]"
+                      className="ml-1.5 font-display text-[21px] text-[var(--c-tertiary)]"
                       aria-live="polite"
                     >
                       {label}
@@ -1737,7 +1737,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             ) : (
               <StitchCard className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Month View</h2>
+                  <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">Month View</h2>
                   <span className="text-xs font-bold text-[var(--c-muted)]">
                     Click any day to open it in Today
                   </span>
@@ -1863,7 +1863,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Smart Queues */}
               <StitchCard className="lg:col-span-5 space-y-4">
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                   Smart Task Queues
                 </h2>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -1933,7 +1933,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
               {/* 4 Color-Coded Priority Levels */}
               <StitchCard className="lg:col-span-7 space-y-4">
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                   4 Priority Levels
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1984,7 +1984,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <FolderKanban className="w-4 h-4" />
                 </StitchMedallion>
                 <div>
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                  <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                     Project Manager
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">

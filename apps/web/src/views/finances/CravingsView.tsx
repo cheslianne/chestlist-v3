@@ -174,7 +174,7 @@ export const CravingsView: React.FC<{
     <div className="space-y-5">
       <StitchCard className="space-y-4">
         <div className="min-w-0">
-          <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2.5">
+          <h2 className="font-display text-[21px] text-[var(--c-tertiary)] flex items-center gap-2.5">
             <Icon3D name="shopping-cart" size={36} />
             Cravings
           </h2>

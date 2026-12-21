@@ -297,7 +297,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
       <StitchCard className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
+            <h2 className="font-display text-[21px] text-[var(--c-tertiary)] flex items-center gap-2">
               <Icon3D name="trophy" size={30} />
               Achievements
             </h2>

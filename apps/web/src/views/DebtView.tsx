@@ -526,7 +526,7 @@ export const DebtView: React.FC<DebtViewProps> = ({
       {/* 2. Top Header & Add Debt action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
+          <h1 className="font-display text-[28px] sm:text-[34px] text-[var(--color-text)]">
             Debts
           </h1>
         </div>

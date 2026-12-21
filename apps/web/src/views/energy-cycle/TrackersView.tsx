@@ -110,7 +110,7 @@ export const TrackersView: React.FC = () => {
       <StitchCard className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Year in pixels</h2>
+            <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">Year in pixels</h2>
             <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               Each box is one day, filled from your daily check-ins and Huawei Health.
             </p>

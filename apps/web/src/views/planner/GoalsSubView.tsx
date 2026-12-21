@@ -194,7 +194,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
       {/* Year Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
+          <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">
             {year} Goals, Word of the Year &amp; Life Compass
           </h2>
           <p className="text-xs font-semibold text-[var(--c-muted)]">

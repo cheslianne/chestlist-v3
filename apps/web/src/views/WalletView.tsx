@@ -185,7 +185,7 @@ export const WalletView: React.FC<WalletViewProps> = ({
             </button>
           )}
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight">
+            <h1 className="font-display text-[28px] sm:text-[34px] text-[var(--color-text)]">
               Wallet
             </h1>
             <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5">

@@ -38,7 +38,7 @@ export const NewYearCard: React.FC<{
         <div className="flex items-start gap-2.5 min-w-0">
           <PartyPopper className="w-5 h-5 text-[var(--c-primary-ink)] shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Hello, {year}! 🎆</h2>
+            <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">Hello, {year}! 🎆</h2>
             <p className="text-[12px] font-semibold text-[var(--c-tertiary)]">
               Two things to start the year: set your {year} goals, and write a letter that opens
               with your Wrapped on December 1.

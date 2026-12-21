@@ -166,7 +166,7 @@ export const GoogleCalendarCard: React.FC<GoogleCalendarCardProps> = ({
             <CalendarDays className="w-4 h-4" />
           </StitchMedallion>
           <div>
-            <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Google Calendar</h2>
+            <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">Google Calendar</h2>
             <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               Read-only: your Google events show in Planner. Edit them in Google Calendar.
             </p>

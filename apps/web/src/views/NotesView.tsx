@@ -771,7 +771,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
             <Lock className="w-4 h-4" strokeWidth={2.2} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h2 className="font-display text-[21px] sm:text-[30px] text-[var(--c-tertiary)]">
               Private Diary
             </h2>
             <p className="hidden sm:block text-xs sm:text-sm font-semibold text-[var(--c-muted)]">

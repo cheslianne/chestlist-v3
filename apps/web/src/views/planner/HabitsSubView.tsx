@@ -927,7 +927,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
                 <span className="inline-block whitespace-nowrap text-[12px] font-extrabold px-2.5 py-0.5 rounded-full bg-[var(--c-card-pure)] text-[var(--c-secondary-ink)]">
                   Today’s Bloom · Stage {analytics?.todayTree.stage ?? 1}/5
                 </span>
-                <h2 className="text-xl font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[23px] text-[var(--c-tertiary)]">
                   {analytics?.todayTree.name ?? 'Seed'} ({analytics?.momentumRings.todayPct ?? 0}%)
                 </h2>
                 <p className="text-xs font-semibold text-[var(--c-muted)] leading-relaxed">

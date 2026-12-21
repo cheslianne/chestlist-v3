@@ -580,7 +580,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
             <Sparkles className="w-5 h-5" strokeWidth={2.2} />
           </StitchMedallion>
           <div>
-            <h1 className="text-[22px] leading-tight sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">
               Energy &amp; Cycle
             </h1>
           </div>
@@ -622,7 +622,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   <p className="text-[12px] font-extrabold text-[var(--c-primary-ink)]">
                     {selectedDate}
                   </p>
-                  <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] mt-0.5">
+                  <h2 className="font-display text-[21px] text-[var(--c-tertiary)] mt-0.5">
                     Daily Energy Battery
                   </h2>
                 </div>
@@ -650,7 +650,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <Moon className="w-4 h-4" />
                   </StitchMedallion>
                   <div>
-                    <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">
                       Sleep Log &amp; Huawei Health Import
                     </h2>
                     <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -961,7 +961,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </StitchMedallion>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] sm:text-[21px] text-[var(--c-tertiary)]">
                       AI Day Recommendation
                     </h2>
                     {dayPlan && (
@@ -1060,7 +1060,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   <Heart className="w-5 h-5" />
                 </StitchMedallion>
                 <div>
-                  <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
+                  <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">
                     Menstrual Cycle &amp; Phase Pacing
                   </h2>
                   <p className="text-xs font-semibold text-[var(--c-muted)]">
@@ -1311,7 +1311,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                 </StitchMedallion>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Direct Huawei Health Kit Cloud Sync
                     </h2>
                     <span
@@ -1445,7 +1445,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   <CloudSun className="w-4 h-4" />
                 </StitchMedallion>
                 <div>
-                  <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
+                  <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">
                     Mood, Weather &amp; Note ({selectedDate})
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -1533,7 +1533,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
 
             {/* 30-Day Mood & Weather Overview */}
             <StitchCard className="lg:col-span-5 space-y-4">
-              <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+              <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                 Your moods this month
               </h2>
               <MoodMonth date={selectedDate} moodsByDate={data?.moodsByDate ?? {}} />
@@ -1550,7 +1550,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <Wand2 className="w-4 h-4" />
                   </StitchMedallion>
                   <div>
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Energy Day Coach
                     </h2>
                     <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -1649,7 +1649,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     <TrendingUp className="w-4 h-4" />
                   </StitchMedallion>
                   <div>
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Personal Rhythm Patterns
                     </h2>
                     <p className="text-[12px] font-semibold text-[var(--c-muted)]">

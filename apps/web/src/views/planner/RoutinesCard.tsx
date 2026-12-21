@@ -121,7 +121,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
 
   return (
     <section aria-labelledby="routines-heading" className="space-y-3">
-      <h2 id="routines-heading" className="text-base font-extrabold text-[var(--c-tertiary)]">
+      <h2 id="routines-heading" className="font-display text-[19px] text-[var(--c-tertiary)]">
         Routines
       </h2>
 

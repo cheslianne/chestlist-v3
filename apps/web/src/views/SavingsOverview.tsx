@@ -58,7 +58,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
         <div className="flex items-center gap-4">
           <Icon3D name="coin" size={56} />
           <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--c-tertiary)]">
+            <h1 className="font-display text-[28px] sm:text-[34px] text-[var(--c-tertiary)]">
               Savings
             </h1>
             <p className="text-[14px] font-semibold text-[var(--c-muted)]">

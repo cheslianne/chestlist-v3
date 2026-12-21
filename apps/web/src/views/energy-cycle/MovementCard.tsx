@@ -107,7 +107,7 @@ export const MovementCard: React.FC<MovementCardProps> = ({ date, refreshKey }) 
   if (failed) {
     return (
       <StitchCard className="space-y-1">
-        <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Today&rsquo;s movement</h2>
+        <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">Today&rsquo;s movement</h2>
         <p role="status" className="text-xs font-semibold text-[var(--c-muted)]">
           Could not load your movement right now. It will show again after the next Huawei sync.
         </p>
@@ -127,7 +127,7 @@ export const MovementCard: React.FC<MovementCardProps> = ({ date, refreshKey }) 
             <Footprints className="w-4 h-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 id="movement-title" className="text-lg font-extrabold text-[var(--c-tertiary)]">
+            <h2 id="movement-title" className="font-display text-[21px] text-[var(--c-tertiary)]">
               Today&rsquo;s movement
             </h2>
             <p className="text-[12px] font-semibold text-[var(--c-muted)]">

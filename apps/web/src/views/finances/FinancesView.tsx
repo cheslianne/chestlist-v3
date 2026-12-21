@@ -152,7 +152,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             <Wallet className="w-5 h-5" strokeWidth={2.2} />
           </StitchMedallion>
           <div>
-            <h1 className="text-[22px] leading-tight sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">
               Finances
             </h1>
           </div>
