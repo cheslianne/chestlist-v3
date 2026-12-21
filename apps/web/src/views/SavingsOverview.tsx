@@ -92,7 +92,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
           <div className="min-w-0">
             <h2
               id="savings-growth-heading"
-              className="text-[15px] font-extrabold text-[var(--c-tertiary)]"
+              className="font-display text-[19px] text-[var(--c-tertiary)]"
             >
               Savings growth
             </h2>
@@ -184,7 +184,7 @@ export const SavingsOverview: React.FC<SavingsOverviewProps> = ({
 
                 <div className="flex flex-1 flex-col gap-3 p-5">
                   <div>
-                    <h2 className="text-[16px] font-extrabold leading-snug text-[var(--c-tertiary)] [overflow-wrap:anywhere]">
+                    <h2 className="font-display text-[19px] leading-snug text-[var(--c-tertiary)] [overflow-wrap:anywhere]">
                       {goal.title}
                     </h2>
                     <p className="text-[14px] font-bold text-[var(--c-tertiary)] tabular">

@@ -109,7 +109,7 @@ export const SpendingWeekChart: React.FC<{
         <div>
           <h2
             id="week-chart-heading"
-            className="text-[15px] font-extrabold text-[var(--c-tertiary)]"
+            className="font-display text-[19px] text-[var(--c-tertiary)]"
           >
             Daily spending
           </h2>

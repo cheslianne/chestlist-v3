@@ -316,7 +316,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <section className="sk-card flex items-center gap-3 rounded-[24px] border bg-[var(--c-primary-soft)] p-4">
               <Icon3D name="bubbles" size={44} />
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                   Sunday Reset
                 </h2>
                 <p className="text-[12px] font-semibold text-[var(--c-muted)]">
