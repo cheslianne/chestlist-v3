@@ -1129,6 +1129,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         setBlockView('list');
                         startEditBlock(b);
                       }}
+                      onMoveBlock={(b, startMinute, endMinute) => {
+                        void (async () => {
+                          try {
+                            await updateTimeBlock(b.id, { startMinute, endMinute });
+                            await onRefreshPlanner();
+                            showToast?.(
+                              `Moved ${b.title} to ${formatMinuteOfDay(startMinute)}.`
+                            );
+                          } catch {
+                            showToast?.('Could not move that block. Try again.');
+                          }
+                        })();
+                      }}
                     />
                   ) : (data?.todayBlocks ?? []).length === 0 ? (
                     <p className="text-xs font-semibold text-[var(--c-muted)] py-2 text-center">

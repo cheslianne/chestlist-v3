@@ -1,4 +1,4 @@
-import React, { useMemo, useSyncExternalStore } from 'react';
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { motion } from 'motion/react';
 import { ClayIcon } from '../../components/ui';
 import { gridHourRange, layoutTimeGrid, manilaMinuteOfDay } from '@chestlist/domain/dayTimeline';
@@ -9,6 +9,19 @@ import { springSoft, stagger } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 
 const PX_PER_MIN = 1.1;
+const SNAP_MIN = 15;
+const DAY_START = 0;
+const DAY_END = 24 * 60;
+
+/** Snap a pixel drag to whole 15-minute steps. */
+export const dragMinutes = (dy: number) => Math.round(dy / PX_PER_MIN / SNAP_MIN) * SNAP_MIN;
+
+/** Keep a moved block inside the day, same length. */
+export function clampMove(start: number, end: number, delta: number): [number, number] {
+  const len = end - start;
+  const s = Math.min(DAY_END - len, Math.max(DAY_START, start + delta));
+  return [s, s + len];
+}
 
 const subscribeClock = (cb: () => void) => {
   const id = window.setInterval(cb, 30_000);
@@ -36,7 +49,11 @@ export const TimeGrid: React.FC<{
   googleEvents: ExternalCalendarEvent[];
   isToday: boolean;
   onEditBlock: (block: TimeBlock) => void;
-}> = ({ blocks, googleEvents, isToday, onEditBlock }) => {
+  /** Drag a block (mouse or pen) or press ↑ ↓ on it to move it in 15-minute steps. */
+  onMoveBlock?: (block: TimeBlock, startMinute: number, endMinute: number) => void;
+}> = ({ blocks, googleEvents, isToday, onEditBlock, onMoveBlock }) => {
+  const [drag, setDrag] = useState<{ id: string; delta: number } | null>(null);
+  const dragStart = useRef<{ id: string; y: number; moved: boolean } | null>(null);
   const now = useSyncExternalStore(
     isToday ? subscribeClock : noop,
     () => (isToday ? manilaMinuteOfDay() : null),
@@ -99,9 +116,12 @@ export const TimeGrid: React.FC<{
             .sort((a, b) => a.startMinute - b.startMinute)
             .map((it, i) => {
               const p = placement.get(it.id) ?? { lane: 0, lanes: 1 };
+              const offset = drag?.id === it.id ? drag.delta : 0;
+              const shownStart = it.startMinute + offset;
+              const shownEnd = it.endMinute + offset;
               const h = Math.max(26, (it.endMinute - it.startMinute) * PX_PER_MIN - 3);
               const short = h < 46;
-              const label = `${it.title}, ${formatMinuteOfDay(it.startMinute)} to ${formatMinuteOfDay(it.endMinute)}${
+              const label = `${it.title}, ${formatMinuteOfDay(shownStart)} to ${formatMinuteOfDay(shownEnd)}${
                 it.google ? ', from Google Calendar' : ''
               }${it.done ? ', done' : ''}`;
               const body = (
@@ -119,13 +139,13 @@ export const TimeGrid: React.FC<{
                   </span>
                   {!short && (
                     <span className="block truncate text-[11px] font-semibold opacity-80 tabular">
-                      {formatMinuteOfDay(it.startMinute)} – {formatMinuteOfDay(it.endMinute)}
+                      {formatMinuteOfDay(shownStart)} – {formatMinuteOfDay(shownEnd)}
                     </span>
                   )}
                 </>
               );
               const style: React.CSSProperties = {
-                top: top(it.startMinute) + 1.5,
+                top: top(shownStart) + 1.5,
                 height: h,
                 left: `calc(${(p.lane / p.lanes) * 100}% + ${p.lane ? 3 : 0}px)`,
                 width: `calc(${100 / p.lanes}% - ${p.lanes > 1 ? 3 : 0}px)`,
@@ -138,6 +158,7 @@ export const TimeGrid: React.FC<{
                   key={it.id}
                   className="absolute"
                   style={{
+                    zIndex: drag?.id === it.id ? 5 : undefined,
                     top: style.top,
                     left: style.left,
                     width: style.width,
@@ -150,9 +171,57 @@ export const TimeGrid: React.FC<{
                   {it.block ? (
                     <button
                       type="button"
-                      onClick={() => onEditBlock(it.block as TimeBlock)}
+                      onClick={() => {
+                        if (dragStart.current?.moved) {
+                          dragStart.current = null;
+                          return;
+                        }
+                        onEditBlock(it.block as TimeBlock);
+                      }}
+                      onPointerDown={(e) => {
+                        if (!onMoveBlock || e.pointerType === 'touch' || e.button !== 0) return;
+                        dragStart.current = { id: it.id, y: e.clientY, moved: false };
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }}
+                      onPointerMove={(e) => {
+                        const d = dragStart.current;
+                        if (!d || d.id !== it.id) return;
+                        const delta = dragMinutes(e.clientY - d.y);
+                        if (delta !== 0) d.moved = true;
+                        const [ns] = clampMove(it.startMinute, it.endMinute, delta);
+                        setDrag({ id: it.id, delta: ns - it.startMinute });
+                      }}
+                      onPointerUp={() => {
+                        const d = dragStart.current;
+                        const moved = drag?.id === it.id ? drag.delta : 0;
+                        setDrag(null);
+                        if (!d || !d.moved) {
+                          dragStart.current = null;
+                          return;
+                        }
+                        if (moved !== 0 && it.block && onMoveBlock) {
+                          onMoveBlock(it.block, it.startMinute + moved, it.endMinute + moved);
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        dragStart.current = null;
+                        setDrag(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (!onMoveBlock || !it.block) return;
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                        e.preventDefault();
+                        const [ns, ne] = clampMove(
+                          it.startMinute,
+                          it.endMinute,
+                          e.key === 'ArrowUp' ? -SNAP_MIN : SNAP_MIN
+                        );
+                        if (ns !== it.startMinute) onMoveBlock(it.block, ns, ne);
+                      }}
                       aria-label={`Edit ${label}`}
-                      className="sk-press flex h-full w-full flex-col justify-start overflow-hidden rounded-[10px] px-2.5 py-1.5 text-left shadow-[var(--sk-card-shadow)] cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+                      aria-keyshortcuts={onMoveBlock ? 'ArrowUp ArrowDown' : undefined}
+                      title={onMoveBlock ? 'Drag, or press ↑ ↓, to move by 15 minutes' : undefined}
+                      className="sk-press touch-pan-y flex h-full w-full flex-col justify-start overflow-hidden rounded-[10px] px-2.5 py-1.5 text-left shadow-[var(--sk-card-shadow)] cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
                       style={{
                         backgroundColor: style.backgroundColor,
                         color: style.color,
