@@ -6,6 +6,8 @@ import '@fontsource/poppins/600.css';
 import '@fontsource/poppins/700.css';
 import '@fontsource/poppins/800.css';
 import '@fontsource/patrick-hand/latin-400.css';
+import '@fontsource/fraunces/latin-500.css';
+import '@fontsource/fraunces/latin-600.css';
 import App from './App.tsx';
 import './index.css';
 import { startPwa } from './lib/pwa';

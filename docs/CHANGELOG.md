@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Changed
-- **Overview, first redesign pass (Dec 22):** the daily check-in now sits right under the greeting, above the week strip and the day; the greeting follows the time of day (morning, afternoon, evening); ticked "Anytime today" tasks fold into "Done (n)" so the next open one moves up; the Top 3 boxes no longer show the browser's old suggestions; the water glass no longer waves all the time and only ripples once when a cup is added.
+- **Overview, first redesign pass (Dec 22):** the daily check-in now sits right under the greeting, above the week strip and the day; the greeting follows the time of day (morning, afternoon, evening); ticked "Anytime today" tasks fold into "Done (n)" so the next open one moves up; the Top 3 boxes no longer show the browser's old suggestions; the water glass no longer waves all the time and only ripples once when a cup is added. Overview titles (greeting, vision board, daily check-in, Your day) use the Fraunces serif (`@fontsource/fraunces`, `.font-display`).
 
 ### Added
 - **Savings withdraw (ADR-062):** "Take money out" on each goal's page, with the amount, the account it goes to, and one confirm step. Migration `20261222000100_goal_withdrawals.sql` (`goal_deposits.kind`, `record_goal_withdrawal_atomic`); `POST /api/v1/finances/goals/:id/withdrawals`; history shows withdrawals with a minus. Tests in `tests/integration/savings-withdrawals.test.ts` and `tests/unit/domain/goalWithdrawals.test.ts`.

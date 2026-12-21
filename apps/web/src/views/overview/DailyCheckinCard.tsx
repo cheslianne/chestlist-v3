@@ -629,7 +629,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     <StitchCard className="space-y-4" aria-busy={!data && !loadError}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+          <h2 className="font-display text-[20px] text-[var(--c-tertiary)]">
             {isToday ? 'Daily check-in' : `Check-in for ${date}`}
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">

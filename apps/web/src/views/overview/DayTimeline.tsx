@@ -158,7 +158,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
           <div className="min-w-0">
             <h2
               id="your-day-heading"
-              className="text-[17px] font-extrabold text-[var(--c-tertiary)] leading-tight"
+              className="font-display text-[22px] text-[var(--c-tertiary)] leading-tight"
             >
               Your day
             </h2>
