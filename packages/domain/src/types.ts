@@ -1214,3 +1214,27 @@ export interface Routine {
   items: RoutineItem[];
 }
 
+
+// Meals (ADR-063): planned meals per day and slot, plus a grocery list.
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
+
+export interface PlannedMeal {
+  id: string;
+  date: string; // YYYY-MM-DD
+  slot: MealSlot;
+  title: string;
+}
+
+export interface GroceryItem {
+  id: string;
+  name: string;
+  priceCentavos: number;
+  bought: boolean;
+  sortOrder: number;
+}
+
+export interface MealWeekPayload {
+  weekStart: string;
+  meals: PlannedMeal[];
+  groceries: GroceryItem[];
+}

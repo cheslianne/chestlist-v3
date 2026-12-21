@@ -107,9 +107,30 @@ const routineSchema = z.object({
   icon: z.enum(ROUTINE_ICONS).default('sun'),
 });
 const routinePatchSchema = z
-  .object({ name: z.string().trim().min(1).max(40).optional(), icon: z.enum(ROUTINE_ICONS).optional() })
+  .object({
+    name: z.string().trim().min(1).max(40).optional(),
+    icon: z.enum(ROUTINE_ICONS).optional(),
+  })
   .refine((v) => v.name !== undefined || v.icon !== undefined);
 const routineItemSchema = z.object({ title: z.string().trim().min(1).max(80) });
+// ADR-063: meals and groceries
+const mealPlanSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slot: z.enum(['breakfast', 'lunch', 'dinner']),
+  title: z.string().trim().max(80),
+});
+const groceryCentavos = z.number().int().min(0).max(100_000_000);
+const grocerySchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  priceCentavos: groceryCentavos.default(0),
+});
+const groceryPatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60).optional(),
+    priceCentavos: groceryCentavos.optional(),
+    bought: z.boolean().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.priceCentavos !== undefined || v.bought !== undefined);
 const routineCheckSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   done: z.boolean(),
@@ -453,6 +474,139 @@ export function createHonoPlannerRouter(options: {
                 message: 'Could not disconnect Google Calendar right now.',
               },
             },
+            500
+          );
+        }
+      })
+      // ADR-063: meals (planned per day and slot) and the grocery list.
+      .get('/planner/meals', auth, async (c) => {
+        const raw = (c.req.query('date') ?? '').trim();
+        const date = DATE_RE.test(raw) ? raw : getManilaDateString();
+        const { weekStart, weekEnd } = getManilaWeekBounds(date);
+        try {
+          const userId = c.get('auth').userId;
+          const [meals, groceries] = await Promise.all([
+            store.listMealPlans(userId, weekStart, weekEnd),
+            store.listGroceries(userId),
+          ]);
+          return c.json({ data: { weekStart, meals, groceries }, error: null }, 200);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'MEALS_ERROR', message: 'Could not load your meals.' } },
+            500
+          );
+        }
+      })
+      .put('/planner/meals', auth, async (c) => {
+        const parsed = mealPlanSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Pick a day and a meal, up to 80 characters.',
+              },
+            },
+            400
+          );
+        }
+        try {
+          const { date, slot, title } = parsed.data;
+          const meal = await store.setMealPlan(c.get('auth').userId, date, slot, title);
+          return c.json({ data: { meal }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'MEAL_SAVE_ERROR', message: 'Could not save that meal.' },
+            },
+            500
+          );
+        }
+      })
+      .post('/planner/groceries', auth, async (c) => {
+        const parsed = grocerySchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Give the item a name (up to 60 characters).',
+              },
+            },
+            400
+          );
+        }
+        try {
+          const item = await store.addGrocery(c.get('auth').userId, parsed.data);
+          return c.json({ data: { item }, error: null }, 201);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'GROCERY_ERROR', message: 'Could not add that item.' } },
+            500
+          );
+        }
+      })
+      .patch('/planner/groceries/:id', auth, async (c) => {
+        const parsed = groceryPatchSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Nothing to change.' } },
+            400
+          );
+        }
+        try {
+          const item = await store.updateGrocery(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data
+          );
+          if (!item) {
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'That item is gone.' } },
+              404
+            );
+          }
+          return c.json({ data: { item }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'GROCERY_ERROR', message: 'Could not update that item.' },
+            },
+            500
+          );
+        }
+      })
+      .delete('/planner/groceries/:id', auth, async (c) => {
+        try {
+          const ok = await store.deleteGrocery(c.get('auth').userId, c.req.param('id'));
+          if (!ok) {
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'That item is gone.' } },
+              404
+            );
+          }
+          return c.json({ data: { deleted: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'GROCERY_ERROR', message: 'Could not remove that item.' },
+            },
+            500
+          );
+        }
+      })
+      .post('/planner/groceries/clear-bought', auth, async (c) => {
+        try {
+          const cleared = await store.clearBoughtGroceries(c.get('auth').userId);
+          return c.json({ data: { cleared }, error: null }, 200);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'GROCERY_ERROR', message: 'Could not clear the list.' } },
             500
           );
         }
