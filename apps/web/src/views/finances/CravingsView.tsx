@@ -316,6 +316,7 @@ export const CravingsView: React.FC<{
                         variant="secondary"
                         disabled={busyId === c.id}
                         onClick={() => void decide(c, 'resisted')}
+                        aria-label={`Resisted: ${c.item}`}
                       >
                         <X className="w-3.5 h-3.5" aria-hidden="true" />
                         Resisted
@@ -325,6 +326,7 @@ export const CravingsView: React.FC<{
                         variant="outlined"
                         disabled={busyId === c.id}
                         aria-expanded={loggingId === c.id}
+                        aria-label={`Bought: ${c.item}`}
                         onClick={() =>
                           onLogExpense
                             ? setLoggingId(loggingId === c.id ? null : c.id)

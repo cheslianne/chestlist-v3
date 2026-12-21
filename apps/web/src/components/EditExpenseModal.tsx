@@ -11,6 +11,7 @@ import {
 } from '../api';
 import { AccountWallet, Expense, ExpenseCategory } from '@chestlist/domain/types';
 import { X, Check, Trash2, AlertCircle, Plus } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface EditExpenseModalProps {
   expense: Expense;
@@ -35,6 +36,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
   onDelete,
   onSubcategoryCreated,
 }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const activeAccounts = accounts.filter((a) => !a.isArchived);
   const activeCategories = categories.filter((c) => !c.isArchived);
 
@@ -170,12 +172,12 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[24px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <h3 className="text-lg font-bold text-[var(--color-text)]">Edit Expense</h3>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
@@ -184,7 +186,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Title
             </label>
             <input
@@ -197,7 +199,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
                 Amount (PHP)
               </label>
               <div className="relative">
@@ -232,7 +234,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
                 Date
               </label>
               <input
@@ -247,7 +249,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
           {/* Primary Categories */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1.5">
               Category
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -283,7 +285,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
           {useSubcategories && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-[var(--color-text)]">
                   Subcategory ({currentCategory.label})
                 </label>
                 {selectedSubcategoryId && (
@@ -309,7 +311,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                     className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer border ${
                       selectedSubcategoryId === sub.id
                         ? 'bg-[var(--color-primary)] text-white border-[var(--color-primary)] shadow-xs'
-                        : 'bg-white text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]/60'
+                        : 'bg-[var(--c-card-pure)] text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-primary)]/60'
                     }`}
                   >
                     {sub.label}
@@ -369,7 +371,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
                 Account
               </label>
               <select
@@ -404,7 +406,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1">
+              <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
                 Note (optional)
               </label>
               <input

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { DebtItem } from '@chestlist/domain/types';
 import { formatPHP, getUserSafeErrorMessage } from '../api';
 import { Sparkles, CheckCircle2, Archive, X, AlertCircle } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface DebtCompletionModalProps {
   debt: DebtItem | null;
@@ -16,6 +17,7 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
   onClose,
   onArchive,
 }) => {
+  const dialogRef = useDialogA11y(isOpen && !!debt, onClose);
   const [isArchiving, setIsArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [showSparkles, setShowSparkles] = useState(false);
@@ -47,20 +49,20 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
   };
 
   return (
-    <div
+    <div ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="completion-modal-title"
     >
-      <div className="bg-white rounded-[24px] max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200 text-center relative overflow-hidden">
+      <div className="bg-[var(--c-card-pure)] rounded-[24px] max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200 text-center relative overflow-hidden">
         {/* Soft celebratory background shimmer */}
         <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-emerald-100/60 blur-2xl pointer-events-none" />
         <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-[var(--color-container)]/50 blur-2xl pointer-events-none" />
 
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
           aria-label="Close modal"
         >
           <X className="w-4 h-4" strokeWidth={1.75} />
@@ -101,7 +103,7 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
           )}
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--c-secondary-ink)] mb-1">
+        <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-[var(--c-secondary-ink)] mb-1">
           <Sparkles className="w-3.5 h-3.5" />
           <span>Milestone Reached</span>
         </div>
@@ -148,7 +150,7 @@ export const DebtCompletionModal: React.FC<DebtCompletionModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-full py-2.5 px-4 rounded-[12px] border border-[var(--color-border)] text-[var(--color-text)] text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-[12px] border border-[var(--color-border)] text-[var(--color-text)] text-xs font-semibold hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
           >
             Close
           </button>

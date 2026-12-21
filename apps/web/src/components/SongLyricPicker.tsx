@@ -534,7 +534,7 @@ export const SongLyricPicker: React.FC<SongLyricPickerProps> = ({
         </button>
 
         <div className="text-center">
-          <span className="block text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <span className="block text-[12px] font-extrabold text-[var(--c-muted)]">
             {isSpotifyFullSong ? 'Full Song · Spotify' : 'Choose Music Part'}
           </span>
         </div>

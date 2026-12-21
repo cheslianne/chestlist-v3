@@ -96,7 +96,10 @@ export type ContainerSkin = 'glass jar' | 'bamboo' | 'piggy bank' | 'treasure ch
 export interface GoalDeposit {
   id: string;
   goalId: string;
+  /** Signed: a withdrawal is negative, so summing a goal's rows gives what is saved now. */
   amountCentavos: number;
+  /** Missing on older rows, which are all deposits. */
+  kind?: 'deposit' | 'withdrawal';
   date: string; // YYYY-MM-DD
   fromAccount?: string;
   createdAt: number;

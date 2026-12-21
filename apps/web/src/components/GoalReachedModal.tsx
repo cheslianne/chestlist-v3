@@ -3,6 +3,7 @@ import { SavingsGoal } from '@chestlist/domain/types';
 import { ContainerIllustration } from './ContainerIllustration';
 import { formatPHP } from '../api';
 import { Sparkles, Trophy, Check, X } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface GoalReachedModalProps {
   goal: SavingsGoal | null;
@@ -17,16 +18,17 @@ export const GoalReachedModal: React.FC<GoalReachedModalProps> = ({
   onClose,
   onMarkDone,
 }) => {
+  const dialogRef = useDialogA11y(isOpen && !!goal, onClose);
   if (!isOpen || !goal) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] text-center animate-in zoom-in-95 duration-200 relative overflow-hidden">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] text-center animate-in zoom-in-95 duration-200 relative overflow-hidden">
         {/* Soft sparkle particles decoration */}
         <div className="absolute top-3 right-3">
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             aria-label="Close celebration modal"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
@@ -38,7 +40,7 @@ export const GoalReachedModal: React.FC<GoalReachedModalProps> = ({
             <Trophy className="w-6 h-6" strokeWidth={1.75} />
           </div>
 
-          <span className="text-xs uppercase tracking-wider font-bold text-[var(--c-primary-ink)] inline-flex items-center gap-1">
+          <span className="text-xs font-bold text-[var(--c-primary-ink)] inline-flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5" />
             Milestone Unlocked!
           </span>

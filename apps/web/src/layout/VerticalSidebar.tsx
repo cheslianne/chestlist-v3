@@ -235,7 +235,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 <span className="block text-[17px] font-extrabold tracking-tight text-[var(--c-tertiary)] leading-none">
                   Chestlist
                 </span>
-                <span className="block text-[12px] font-bold uppercase tracking-wider text-[var(--c-muted)] mt-1">
+                <span className="block text-[12px] font-bold text-[var(--c-muted)] mt-1">
                   Life &amp; Finance
                 </span>
               </div>
@@ -326,7 +326,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
           {!collapsed && (
             <span
               className={cn(
-                'text-[12px] font-extrabold uppercase px-1.5 py-0.5 rounded-full',
+                'text-[12px] font-extrabold px-1.5 py-0.5 rounded-full',
                 discreteMode
                   ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)]'
                   : 'bg-[var(--c-soft)] text-[var(--c-muted)]'

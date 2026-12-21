@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AccountType } from '@chestlist/domain/types';
 import { pesosToCentavos, ACCOUNT_TYPE_OPTIONS, getUserSafeErrorMessage } from '../api';
 import { X, Landmark, AlertCircle, ShieldCheck } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface AddAccountModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
   onClose,
   onAddAccount,
 }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
   const [type, setType] = useState<AccountType>('Bank');
@@ -108,8 +110,8 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div
-        className="bg-white rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
+      <div ref={dialogRef}
+        className="bg-[var(--c-card-pure)] rounded-[24px] max-w-md w-full p-6 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto"
         role="dialog"
         aria-labelledby="add-account-modal-title"
       >
@@ -130,7 +132,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -141,7 +143,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
           {/* Account Name */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Account Name <span className="text-[var(--c-alert)]">*</span>
             </label>
             <input
@@ -168,7 +170,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           {/* Nickname & Type Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+              <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
                 Nickname (Optional)
               </label>
               <input
@@ -181,7 +183,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+              <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
                 Account Type <span className="text-[var(--c-alert)]">*</span>
               </label>
               <select
@@ -203,7 +205,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             <div>
               <label
                 htmlFor="account-number-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Account or Mobile No.
               </label>
@@ -236,7 +238,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             <div>
               <label
                 htmlFor="account-last4-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Last 4 Digits
               </label>
@@ -267,7 +269,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
           {/* Starting Balance */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1">
               Starting Balance (PHP) <span className="text-[var(--c-alert)]">*</span>
             </label>
             <div className="relative">
@@ -303,7 +305,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
           {/* Card Color (Row of 8 Pastel Swatches) */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-text)] uppercase mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--color-text)] mb-1.5">
               Card Color
             </label>
             <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
@@ -333,7 +335,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           </div>
 
           {/* Privacy Note */}
-          <div className="p-3 rounded-[14px] bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-start gap-2 leading-relaxed">
+          <div className="p-3 rounded-[14px] bg-[var(--c-soft)] border border-slate-200 text-[var(--c-muted)] text-xs flex items-start gap-2 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <p className="text-[12px]">
               We never ask for your bank login, OTP, or full card number. You add your accounts yourself, and Chestlist adds up your totals.

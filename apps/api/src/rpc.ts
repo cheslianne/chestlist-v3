@@ -16,4 +16,5 @@ export type {
   FinanceSnapshotDto,
   FinanceTransactionDto,
   GoalDepositResultDto,
+  GoalWithdrawalResultDto,
 } from './services/financeStore.ts';

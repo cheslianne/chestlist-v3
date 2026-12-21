@@ -342,7 +342,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
           <div className="mt-5 space-y-2.5">
             <div className="relative flex items-center justify-center my-4">
               <div className="border-t border-[var(--color-border)] w-full" />
-              <span className="bg-white px-3 text-[12px] uppercase tracking-wider text-[var(--color-muted)] absolute">
+              <span className="bg-white px-3 text-[12px] text-[var(--color-muted)] absolute">
                 quick preview
               </span>
             </div>
@@ -365,7 +365,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             {/* Social Fast Sign In */}
             <div className="relative flex items-center justify-center my-5">
               <div className="border-t border-[var(--color-border)] w-full" />
-              <span className="bg-white px-3 text-[12px] uppercase tracking-wider text-[var(--color-muted)] absolute">
+              <span className="bg-white px-3 text-[12px] text-[var(--color-muted)] absolute">
                 or continue with
               </span>
             </div>

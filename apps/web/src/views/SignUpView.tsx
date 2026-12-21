@@ -296,7 +296,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
             })}
           </div>
 
-          <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+          <span className="text-[12px] font-bold text-[var(--color-muted)]">
             Step {currentStep} of 3
           </span>
         </div>
@@ -382,7 +382,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
 
                 <div className="relative flex items-center justify-center">
                   <div className="border-t border-[var(--color-border)] w-full" />
-                  <span className="bg-white px-3 text-[12px] uppercase tracking-wider text-[var(--color-muted)] absolute">
+                  <span className="bg-white px-3 text-[12px] text-[var(--color-muted)] absolute">
                     or sign up with email
                   </span>
                 </div>

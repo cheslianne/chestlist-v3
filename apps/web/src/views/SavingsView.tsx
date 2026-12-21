@@ -32,6 +32,7 @@ interface SavingsViewProps {
   onMarkGoalCompleted: (goalId: string) => Promise<void>;
   onOpenWallet: () => void;
   onOpenQuickDeposit: (goalId: string) => void;
+  onWithdraw: (goalId: string, amountCentavos: number, toAccount: string) => Promise<void>;
 }
 
 export const SavingsView: React.FC<SavingsViewProps> = ({
@@ -45,6 +46,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
   onMarkGoalCompleted,
   onOpenWallet,
   onOpenQuickDeposit,
+  onWithdraw,
 }) => {
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -75,6 +77,7 @@ export const SavingsView: React.FC<SavingsViewProps> = ({
           onAddDeposit={handleDeposit}
           onUpdateSkin={onUpdateSkin}
           onUpdateGoal={onUpdateGoal}
+          onWithdraw={onWithdraw}
         />
       ) : (
         <SavingsOverview

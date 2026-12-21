@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarClock, Check, Pencil, Star, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, Pencil, Star } from 'lucide-react';
 import { PRIORITY_META } from '@chestlist/domain/planner';
 import { taskDay } from '@chestlist/domain/taskList';
 import type { ActivityCategory } from '@chestlist/domain/categories';
@@ -7,6 +7,7 @@ import { CategoryChip, CategoryPicker } from './CategoryPicker';
 import type { PlannerTask, TaskPriority } from '@chestlist/domain/types';
 import { StitchButton } from './ui';
 import { cn } from '../lib/cn';
+import { ConfirmDeleteButton } from './ui/ConfirmDeleteButton';
 
 export type TaskPatch = Partial<
   Pick<
@@ -231,15 +232,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         >
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          onClick={() => onDelete(task)}
-          aria-label={`Delete task: ${task.title}`}
-          title="Delete task"
-          className="p-1.5 rounded-[8px] text-[var(--c-muted)] hover:text-[var(--c-alert)] hover:bg-[var(--c-alert-soft)] cursor-pointer"
-        >
-          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        <ConfirmDeleteButton itemLabel={`task: ${task.title}`} onConfirm={() => onDelete(task)} />
       </div>
     </li>
   );

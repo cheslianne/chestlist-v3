@@ -156,7 +156,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
             }}
             className="overflow-y-auto p-3.5 bg-[var(--c-card-pure)] rounded-[22px] shadow-2xl border border-[var(--c-border-strong)] z-[80] animate-in fade-in zoom-in-95 duration-150"
           >
-            <div className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)] px-1 mb-2.5">
+            <div className="text-[12px] font-extrabold text-[var(--c-muted)] px-1 mb-2.5">
               Color Theme
             </div>
 

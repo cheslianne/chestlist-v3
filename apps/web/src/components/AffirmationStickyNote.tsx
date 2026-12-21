@@ -100,7 +100,7 @@ export const AffirmationStickyNote: React.FC<AffirmationStickyNoteProps> = ({
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-1.5">
           <Pin className="w-3.5 h-3.5 text-[var(--c-sticky-muted)] fill-current -rotate-12 shrink-0" />
-          <span className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-sticky-muted)]">
+          <span className="text-[12px] font-extrabold text-[var(--c-sticky-muted)]">
             Daily Affirmation
           </span>
         </div>

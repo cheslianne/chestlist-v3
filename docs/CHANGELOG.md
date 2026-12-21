@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Savings withdraw (ADR-062):** "Take money out" on each goal's page, with the amount, the account it goes to, and one confirm step. Migration `20261222000100_goal_withdrawals.sql` (`goal_deposits.kind`, `record_goal_withdrawal_atomic`); `POST /api/v1/finances/goals/:id/withdrawals`; history shows withdrawals with a minus. Tests in `tests/integration/savings-withdrawals.test.ts` and `tests/unit/domain/goalWithdrawals.test.ts`.
+- **Web completion fixes (ADR-062):** 14 pop-ups act as real dialogs (`hooks/useDialogA11y.ts`: named, focus kept inside, Esc closes, labels read out, focus returns; theme card colour instead of white); saved messages are read aloud (`components/ui/SavedToast.tsx`); deleting a task, time block, project, life goal or compass item asks first (`components/ui/ConfirmDeleteButton.tsx`); year arrows, Deposit, Details, Resisted and Bought name their item; all-caps labels removed app-wide; no gap under the Energy battery. Tests in `tests/unit/components/dialogsAndConfirms.test.tsx`.
+
 - **Phone pass (ADR-061):** + moved into the bottom bar on phones, top and bottom bars hide while scrolling down, compact space headers, fading scrollable tabs, vision strip, short Energy disclaimer, full Diary keypad on one screen, one-row Bookshelf stats; pastel colours for every Year in pixels tracker. Tests in `tests/unit/components/phoneShell.test.tsx`.
 
 - **Mood stickers (ADR-060):** her 11 bunny stickers replace the color blocks and placeholder faces in the night check-in, the Overview mood summary, Energy & Cycle mood chips and the mood calendar (`components/ui/MoodSticker.tsx`, `public/moods/`).

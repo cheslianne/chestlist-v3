@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { DebtItem, DebtType } from '@chestlist/domain/types';
 import { pesosToCentavos, getManilaDateString, getUserSafeErrorMessage, formatPHP } from '../api';
 import { CreditCard, X, AlertCircle, Bell, Pencil } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface AddDebtModalProps {
   isOpen: boolean;
@@ -48,6 +49,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
   debt = null,
   onUpdateDebt,
 }) => {
+  const dialogRef = useDialogA11y(isOpen, onClose);
   const isEdit = Boolean(debt);
   const [title, setTitle] = useState(debt?.title ?? '');
   const [totalAmountStr, setTotalAmountStr] = useState(
@@ -137,13 +139,13 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
   };
 
   return (
-    <div
+    <div ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-debt-title"
     >
-      <div className="bg-white rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
+      <div className="bg-[var(--c-card-pure)] rounded-[24px] max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] max-h-[92vh] overflow-y-auto animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-[var(--color-container)] flex items-center justify-center text-[var(--c-primary-ink)]">
@@ -169,7 +171,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--color-muted)] hover:bg-[var(--c-soft)] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
@@ -181,7 +183,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
           <div>
             <label
               htmlFor="debt-title-input"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
             >
               Creditor or Name
             </label>
@@ -216,7 +218,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
             <div>
               <label
                 htmlFor="debt-total-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Total Amount (PHP)
               </label>
@@ -259,7 +261,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
             <div>
               <label
                 htmlFor="debt-type-select"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Type
               </label>
@@ -283,7 +285,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
             <div>
               <label
                 htmlFor="debt-duedate-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Due Date
               </label>
@@ -317,7 +319,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
             <div>
               <label
                 htmlFor="debt-duetime-input"
-                className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+                className="block text-xs font-semibold text-[var(--color-text)] mb-1"
               >
                 Due Time
               </label>
@@ -396,7 +398,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({
           <div>
             <label
               htmlFor="debt-notes-input"
-              className="block text-xs font-semibold text-[var(--color-text)] uppercase tracking-wider mb-1"
+              className="block text-xs font-semibold text-[var(--color-text)] mb-1"
             >
               Notes (Optional)
             </label>

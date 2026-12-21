@@ -1287,7 +1287,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
                     {/* Mood Picker Dropdown */}
                     {isMoodPickerOpen && (
                       <div className="absolute right-0 top-9 z-30 p-2 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-48 space-y-1 animate-in zoom-in-95 duration-100">
-                        <span className="text-[12px] font-bold text-[var(--color-muted)] uppercase px-2">
+                        <span className="text-[12px] font-bold text-[var(--color-muted)] px-2">
                           Select Mood
                         </span>
                         {(Object.keys(api.MOOD_CONFIGS) as DiaryMood[]).map((m) => {
@@ -1514,7 +1514,7 @@ export const NotesView: React.FC<NotesViewProps> = ({
 
                     {isStickerPickerOpen && (
                       <div className="absolute left-0 bottom-10 z-30 p-3 bg-white rounded-[16px] shadow-xl border border-[var(--color-border)] w-60 animate-in zoom-in-95 duration-100">
-                        <span className="text-[12px] font-bold text-[var(--color-muted)] uppercase block mb-1.5">
+                        <span className="text-[12px] font-bold text-[var(--color-muted)] block mb-1.5">
                           Drop a Sticker on Paper
                         </span>
                         <div className="grid grid-cols-4 gap-2">

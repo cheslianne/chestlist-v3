@@ -226,7 +226,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
 
       {recentActivities.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[12px] font-extrabold uppercase tracking-wider text-[var(--c-muted)]">
+          <p className="text-[12px] font-extrabold text-[var(--c-muted)]">
             Recent workouts
           </p>
           <ul className="space-y-1.5">
