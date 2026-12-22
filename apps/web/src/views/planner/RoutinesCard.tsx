@@ -155,6 +155,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
               initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ ...springSoft, delay: stagger(i, 0.06) }}
+              className="relative"
             >
               <button
                 type="button"
@@ -175,7 +176,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                     {total ? `${done}/${total}` : '0'}
                   </span>
                 </span>
-                <span className="flex items-center gap-1.5 truncate text-[15px] font-extrabold text-[var(--c-tertiary)]">
+                <span className="flex items-center gap-1.5 truncate pr-16 text-[15px] font-extrabold text-[var(--c-tertiary)]">
                   {r.name}
                   {complete && (
                     <motion.span
@@ -189,6 +190,16 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                     </motion.span>
                   )}
                 </span>
+              </button>
+              {/* A visible way in to change the steps (Dec 22); the card itself also opens. */}
+              <button
+                type="button"
+                onClick={() => setOpenId(r.id)}
+                aria-label={`Edit ${r.name}`}
+                className="absolute bottom-3 right-3 inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-[12px] font-extrabold text-[var(--c-tertiary)] cursor-pointer hover:bg-[var(--c-soft)] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
               </button>
             </motion.li>
           );

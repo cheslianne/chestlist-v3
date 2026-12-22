@@ -469,14 +469,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   />
                 </summary>
                 <div className="space-y-4 px-4 pb-4">
-                  <AffirmationStickyNote
-                    selectedDate={selectedDate}
-                    affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
-                    onSaved={onRefreshAll}
-                    showToast={showToast}
-                    compact
-                  />
-
                   <div className="rounded-[18px] sk-well p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -525,6 +517,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
 
             <div className="contents lg:block lg:col-span-5 lg:space-y-5">
+              {/* Daily affirmation sits beside Your day (Dec 22); on phones it follows it. */}
+              <div className="max-lg:order-1">
+                <AffirmationStickyNote
+                  selectedDate={selectedDate}
+                  affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
+                  onSaved={onRefreshAll}
+                  showToast={showToast}
+                />
+              </div>
               <div className="max-lg:order-2">
                 <TodayTiles
                   financialHealth={financialHealth}

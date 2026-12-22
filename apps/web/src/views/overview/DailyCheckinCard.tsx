@@ -742,18 +742,50 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           ) : !showForm ? (
             <div className="space-y-3">
               {part === 'morning' ? (
-                <ul className="text-sm font-semibold text-[var(--c-tertiary)] space-y-1">
-                  <li>
-                    Sleep quality: {checkin.sleepQuality ?? '—'}/5 · Energy: {checkin.energy ?? '—'}
-                    /5
-                  </li>
-                  {checkin.priorities.length > 0 && (
-                    <li className="break-words">
-                      Priorities:{' '}
-                      {checkin.priorities.map((p) => `${p.done ? '✓ ' : ''}${p.text}`).join(' · ')}
-                    </li>
-                  )}
-                </ul>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
+                  {/* Morning summary (Dec 22): dots for the scales, a short list for priorities */}
+                  <div className="space-y-2.5 rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3.5">
+                    <DotMeter label="Sleep quality" value={checkin.sleepQuality} />
+                    <DotMeter label="Energy" value={checkin.energy} />
+                  </div>
+                  <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3.5">
+                    <p className="text-[12px] font-bold text-[var(--c-muted)]">Top priorities today</p>
+                    {checkin.priorities.length === 0 ? (
+                      <p className="mt-1.5 text-[13px] font-semibold text-[var(--c-muted)]">
+                        None written yet.
+                      </p>
+                    ) : (
+                      <ol className="mt-1.5 space-y-1.5">
+                        {checkin.priorities.map((p, i) => (
+                          <li key={`${i}-${p.text}`} className="flex items-start gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold',
+                                p.done
+                                  ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)]'
+                                  : 'bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]'
+                              )}
+                            >
+                              {p.done ? '✓' : i + 1}
+                            </span>
+                            <span
+                              className={cn(
+                                'text-[14px] font-semibold break-words',
+                                p.done
+                                  ? 'text-[var(--c-muted)] line-through'
+                                  : 'text-[var(--c-tertiary)]'
+                              )}
+                            >
+                              {p.text}
+                              {p.done && <span className="sr-only"> (done)</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                </div>
               ) : (
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-1.5">
@@ -1122,3 +1154,27 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     </StitchCard>
   );
 };
+
+/** Five dots for a 1–5 answer in the morning summary; the number is also written out. */
+const DotMeter: React.FC<{ label: string; value: number | null | undefined }> = ({
+  label,
+  value,
+}) => (
+  <div>
+    <p className="flex items-baseline justify-between text-[12px] font-bold text-[var(--c-muted)]">
+      <span>{label}</span>
+      <span className="text-[var(--c-tertiary)] tabular">{value != null ? `${value}/5` : 'Not set'}</span>
+    </p>
+    <span className="mt-1 flex gap-1.5" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span
+          key={n}
+          className={cn(
+            'h-2.5 flex-1 rounded-full',
+            value != null && n <= value ? 'bg-[var(--c-primary)]' : 'bg-[var(--c-soft)]'
+          )}
+        />
+      ))}
+    </span>
+  </div>
+);
