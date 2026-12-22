@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@chestlist/domain/dates';
 import { computePersonalPatternStats } from '@chestlist/domain/energy';
@@ -35,6 +35,8 @@ import {
   GoogleCalendarAuthError,
 } from '../../services/googleCalendarApi.ts';
 import { ProjectGoalNotFoundError, type LifeStore } from '../../services/lifeStore.ts';
+import type { ReceiptReader } from '../../services/receiptReader.ts';
+import { detectVerifiedImageMime } from './energyCycle.ts';
 import { signOAuthState, verifyOAuthState } from '../../services/oauthState.ts';
 import { createHonoAuthMiddleware, readJsonBodySafe, type HonoAuthEnv } from '../middleware.ts';
 
@@ -61,6 +63,11 @@ const updateProjectSchema = z.object({
   status: z.enum(['active', 'completed', 'archived']).optional(),
   sortOrder: z.number().int().min(0).optional(),
   goalId: z.string().uuid().nullable().optional(),
+});
+
+const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
+const receiptBodySchema = z.object({
+  imageBase64: z.string().min(16).max(5_200_000),
 });
 
 const createTaskSchema = z.object({
@@ -236,8 +243,17 @@ export function createHonoPlannerRouter(options: {
   oauthStateSecret?: string;
   /** Where the browser returns after Google sign-in. */
   appUrl?: string;
+  /** Reads a grocery receipt photo (ADR-063); null when no AI is configured. */
+  receiptReader?: ReceiptReader | null;
+  /** AI rate limit and per-account daily AI limit (ADR-059) for the receipt reader. */
+  aiLimiter?: MiddlewareHandler;
+  aiQuota?: MiddlewareHandler;
 }) {
   const { store, verifyToken } = options;
+  const receiptReader = options.receiptReader ?? null;
+  const passThrough: MiddlewareHandler = async (_c, next) => next();
+  const aiLimiter = options.aiLimiter ?? passThrough;
+  const aiQuota = options.aiQuota ?? passThrough;
   const calendarFetcher = options.calendarFetcher ?? fetchGoogleCalendarFeed;
   const api = options.googleCalendarApi ?? null;
   const apiConfigured = Boolean(api && options.oauthStateSecret);
@@ -610,6 +626,91 @@ export function createHonoPlannerRouter(options: {
           return c.json(
             { data: null, error: { code: 'GROCERY_ERROR', message: 'Could not clear the list.' } },
             500
+          );
+        }
+      })
+      // ADR-063: read a grocery receipt photo into items and prices. In memory only, never stored;
+      // nothing is logged here, she checks the list and logs it herself.
+      .post('/planner/groceries/scan-receipt', auth, aiQuota, aiLimiter, async (c) => {
+        const parsed = receiptBodySchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'INVALID_RECEIPT',
+                message: 'Please choose a JPEG, PNG or WebP photo of the receipt, up to 3 MB.',
+              },
+            },
+            400
+          );
+        }
+        const raw = parsed.data.imageBase64.trim();
+        const comma = raw.indexOf(',');
+        const buf = Buffer.from(raw.startsWith('data:') && comma > 0 ? raw.slice(comma + 1) : raw, 'base64');
+        if (buf.length < 16 || buf.length > MAX_RECEIPT_BYTES) {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'RECEIPT_TOO_LARGE', message: 'Please use a photo smaller than 3 MB.' },
+            },
+            413
+          );
+        }
+        const mime = detectVerifiedImageMime(buf);
+        if (!mime) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'INVALID_IMAGE_FORMAT',
+                message: 'Only real JPEG, PNG or WebP photos can be read.',
+              },
+            },
+            400
+          );
+        }
+        if (!receiptReader) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'AI_UNAVAILABLE',
+                message: 'The receipt reader is not connected right now. You can type the items in.',
+              },
+            },
+            503
+          );
+        }
+        try {
+          const scan = await receiptReader(buf, mime);
+          if (!scan) {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'UNREADABLE_RECEIPT',
+                  message:
+                    'I could not read items from that photo. Try a flat, well-lit photo of the whole receipt.',
+                },
+              },
+              422
+            );
+          }
+          return c.json({ data: { scan }, error: null }, 200);
+        } catch (err) {
+          const missing = err instanceof Error && err.name === 'MissingApiKeyError';
+          return c.json(
+            {
+              data: null,
+              error: missing
+                ? {
+                    code: 'AI_UNAVAILABLE',
+                    message: 'The receipt reader is not connected right now. You can type the items in.',
+                  }
+                : { code: 'RECEIPT_READ_ERROR', message: 'Could not read the receipt. Please try again.' },
+            },
+            missing ? 503 : 502
           );
         }
       })

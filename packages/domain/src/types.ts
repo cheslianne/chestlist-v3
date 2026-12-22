@@ -661,6 +661,20 @@ export interface PlannerProject {
   goalId?: string | null;
 }
 
+/** One line read off a grocery receipt (ADR-063). Prices are whole centavos. */
+export interface ReceiptLine {
+  name: string;
+  priceCentavos: number;
+}
+
+/** What the receipt reader found; she checks and edits it before anything is logged. */
+export interface ReceiptScan {
+  store: string | null;
+  date: string | null; // YYYY-MM-DD when printed, else null
+  items: ReceiptLine[];
+  totalCentavos: number | null;
+}
+
 export interface PlannerTask {
   id: string;
   projectId: string | null;

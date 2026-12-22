@@ -1254,6 +1254,25 @@ function ChestlistApp() {
                   await reloadData();
                   showToast(`Logged ${api.formatPHP(amountCentavos)} as Groceries.`);
                 }}
+                accounts={accounts}
+                onLogReceipt={async ({ title, amountCentavos, accountId, date, merchant, note }) => {
+                  await api.addExpense({
+                    title,
+                    amountCentavos,
+                    category: 'Food',
+                    subcategoryLabel: 'Groceries',
+                    date,
+                    account: accountId,
+                    merchant,
+                    note,
+                    categoryUserConfirmed: true,
+                  });
+                  await reloadData();
+                  const wallet = accounts.find((a) => a.id === accountId);
+                  showToast(
+                    `Logged ${api.formatPHP(amountCentavos)} as Groceries${wallet ? ` from ${wallet.nickname || wallet.name}` : ''}.`
+                  );
+                }}
               />
             )}
 

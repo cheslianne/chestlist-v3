@@ -31,6 +31,7 @@ import type {
   PlannedVsActualReport,
   PlannerProject,
   PlannerTask,
+  ReceiptScan,
   TaskPriority,
   TaskStatus,
   TimeBlock,
@@ -1246,4 +1247,29 @@ export async function clearBoughtGroceries(): Promise<void> {
     return;
   }
   await apiRequest('/planner/groceries/clear-bought', { method: 'POST' });
+}
+
+/**
+ * Reads a receipt photo into items and prices (ADR-063). The photo is read on the server in
+ * memory and never stored; nothing is logged until she checks the list and taps Log.
+ */
+export async function scanGroceryReceipt(imageDataUrl: string): Promise<ReceiptScan> {
+  if (await shouldUseDevDemoStore()) {
+    return {
+      store: 'Sample grocery',
+      date: null,
+      items: [
+        { name: 'Eggs, 1 tray', priceCentavos: 23500 },
+        { name: 'Rice 5kg', priceCentavos: 29000 },
+        { name: 'Bear Brand 300g', priceCentavos: 8900 },
+      ],
+      totalCentavos: 61400,
+    };
+  }
+
+  const res = await apiRequest<{ scan: ReceiptScan }>('/planner/groceries/scan-receipt', {
+    method: 'POST',
+    body: JSON.stringify({ imageBase64: imageDataUrl }),
+  });
+  return res.scan;
 }

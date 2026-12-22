@@ -177,6 +177,9 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 ### Projects serve goals (ADR-063)
 - `POST /api/v1/projects` and `PATCH /api/v1/projects/:id` accept `goalId` (uuid or null). Projects carry `goalId`. 400 `INVALID_PROJECT_GOAL` when the goal isn't hers.
 
+### Receipt scan (ADR-063)
+- `POST /api/v1/planner/groceries/scan-receipt` `{ imageBase64 }` (JPEG, PNG or WebP, at most 3 MB) → `{ scan: { store, date, items: [{ name, priceCentavos }], totalCentavos } }`. Counts toward the daily AI limit. 400 not an image · 413 too large · 422 not a readable receipt · 503 no reader configured. Logs nothing and stores nothing.
+
 ### Planner routines (ADR-056)
 - `GET /api/v1/planner/routines?date=YYYY-MM-DD` → `{ routines: Routine[] }` (seeds empty Morning and Night on first call).
 - `POST /api/v1/planner/routines` `{ name, icon }` · `PATCH /api/v1/planner/routines/:id` `{ name?, icon? }` · `DELETE /api/v1/planner/routines/:id`.

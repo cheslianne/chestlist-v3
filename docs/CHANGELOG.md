@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Planner block moves (ADR-063):** drag a block, or press ↑ ↓ on it, to move it in 15-minute steps. Tests in `tests/unit/components/plannerMove.test.tsx`.
 - **Sunday Reset "Your week, wrapped" (ADR-063).**
 - **Suggested routine steps (ADR-063):** Morning and Night routines offer steps to add, including a 4 AM walk, vitamins, Study and "Read a book: N pages". Tests in `tests/unit/domain/routineSuggestions.test.ts`.
+- **Receipt scan (ADR-063):** scan a grocery receipt, check the items and prices, pick the wallet, and log one Groceries expense. The photo is never stored. Tests in `tests/unit/services/receiptReader.test.ts` and `tests/integration/receipt-scan.test.ts`.
 - **Projects serve goals (ADR-063):** a project can pick the goal it serves, and each goal lists its projects. Migration `20261222000400_project_goal_link.sql`. Tests in `tests/integration/planner-project-goal.test.ts`.
 
 ### Changed

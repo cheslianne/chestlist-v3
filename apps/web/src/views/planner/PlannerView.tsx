@@ -43,7 +43,7 @@ import {
   splitTaskList,
   taskDay,
 } from '@chestlist/domain/taskList';
-import type { Expense, PlannerTask } from '@chestlist/domain/types';
+import type { AccountWallet, Expense, PlannerTask } from '@chestlist/domain/types';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@chestlist/domain/dates';
 import { formatPHP } from '@chestlist/domain/money';
@@ -86,6 +86,7 @@ import type {
 import { HabitsSubView } from './HabitsSubView';
 import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
+import type { ReceiptLogInput } from './ReceiptScan';
 import { TimeGrid } from './TimeGrid';
 import { MealsView } from './MealsView';
 import { RoutinesCard } from './RoutinesCard';
@@ -164,6 +165,9 @@ interface PlannerViewProps {
   /** Meals tab (ADR-063): Food expenses fill the meal slots; bought groceries log as one expense. */
   expenses?: Expense[];
   onLogGroceries?: (input: { title: string; amountCentavos: number }) => Promise<void>;
+  /** Wallets for the receipt scan, and how a checked receipt is logged (ADR-063). */
+  accounts?: AccountWallet[];
+  onLogReceipt?: (input: ReceiptLogInput) => Promise<void>;
 }
 
 const PLANNER_PANEL_ID = 'planner-subtab-panel';
@@ -211,6 +215,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   showToast,
   expenses,
   onLogGroceries,
+  accounts,
+  onLogReceipt,
 }) => {
   // Add Task form state
   const [taskTitle, setTaskTitle] = useState('');
@@ -2189,6 +2195,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 showToast?.('Logging groceries is not available here.');
               })
             }
+            accounts={accounts ?? []}
+            onLogReceipt={onLogReceipt}
             showToast={showToast}
           />
         )}

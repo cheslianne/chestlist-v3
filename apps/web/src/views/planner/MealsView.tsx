@@ -12,7 +12,8 @@ import {
   mealWeekSpent,
   type MealCell,
 } from '@chestlist/domain/meals';
-import type { Expense, MealSlot } from '@chestlist/domain/types';
+import type { AccountWallet, Expense, MealSlot } from '@chestlist/domain/types';
+import { ReceiptScanButton, type ReceiptLogInput } from './ReceiptScan';
 import {
   addGroceryItem,
   clearBoughtGroceries,
@@ -39,8 +40,18 @@ export const MealsView: React.FC<{
   expenses: Expense[];
   discreteMode: boolean;
   onLogGroceries: (input: { title: string; amountCentavos: number }) => Promise<void>;
+  accounts?: AccountWallet[];
+  onLogReceipt?: (input: ReceiptLogInput) => Promise<void>;
   showToast?: (message: string) => void;
-}> = ({ selectedDate, expenses, discreteMode, onLogGroceries, showToast }) => {
+}> = ({
+  selectedDate,
+  expenses,
+  discreteMode,
+  onLogGroceries,
+  accounts = [],
+  onLogReceipt,
+  showToast,
+}) => {
   const qc = useQueryClient();
   const { weekStart } = getManilaWeekBounds(selectedDate);
   const week = useQuery({
@@ -169,6 +180,8 @@ export const MealsView: React.FC<{
         money={money}
         onChanged={refresh}
         onLogGroceries={onLogGroceries}
+        accounts={accounts}
+        onLogReceipt={onLogReceipt}
         showToast={showToast}
       />
     </div>
@@ -299,8 +312,10 @@ const GroceryList: React.FC<{
   money: (c: number) => string;
   onChanged: () => Promise<void>;
   onLogGroceries: (input: { title: string; amountCentavos: number }) => Promise<void>;
+  accounts: AccountWallet[];
+  onLogReceipt?: (input: ReceiptLogInput) => Promise<void>;
   showToast?: (message: string) => void;
-}> = ({ items, money, onChanged, onLogGroceries, showToast }) => {
+}> = ({ items, money, onChanged, onLogGroceries, accounts, onLogReceipt, showToast }) => {
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -329,8 +344,18 @@ const GroceryList: React.FC<{
         Grocery list
       </h2>
       <p className="text-[13px] font-semibold text-[var(--c-muted)]">
-        Tick what you bought, then log it all as one Groceries expense.
+        Tick what you bought, then log it all as one Groceries expense. Or scan the receipt.
       </p>
+      {onLogReceipt && (
+        <div className="mt-3">
+          <ReceiptScanButton
+            accounts={accounts}
+            money={money}
+            onLogReceipt={onLogReceipt}
+            showToast={showToast}
+          />
+        </div>
+      )}
 
       <form
         className="mt-4 flex flex-wrap items-end gap-2"
