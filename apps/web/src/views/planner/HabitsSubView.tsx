@@ -203,6 +203,12 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
     () => (monthlyData?.habits ?? []).filter((h) => h.cadence === 'daily' && !h.isArchived),
     [monthlyData?.habits]
   );
+  // One habits card with a Week / Month switch (Dec 22): Week is the quick tick list,
+  // Month is the full grid. Other months always show the grid.
+  const [habitView, setHabitView] = useState<'week' | 'month'>('week');
+  const canShowWeek = ymPrefix === todayStr.slice(0, 7) && activeDailyHabits.length > 0;
+  const showWeek = canShowWeek && habitView === 'week';
+
   const activeWeeklyHabits = useMemo(
     () => (monthlyData?.habits ?? []).filter((h) => h.cadence === 'weekly' && !h.isArchived),
     [monthlyData?.habits]
@@ -974,8 +980,38 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           {/* Add New Habit Bar */}
           {renderAddHabitBar()}
 
+          {canShowWeek && (
+            <div
+              role="group"
+              aria-label="Habits view"
+              className="inline-flex rounded-full bg-[var(--c-soft)] p-1"
+            >
+              {(
+                [
+                  ['week', 'This week'],
+                  ['month', 'Whole month'],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={habitView === v}
+                  onClick={() => setHabitView(v)}
+                  className={cn(
+                    'min-h-9 rounded-full px-4 text-[13px] font-extrabold cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
+                    habitView === v
+                      ? 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)]'
+                      : 'text-[var(--c-tertiary)]'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Habit rows with streaks and the last 5 days (ADR-055) */}
-          {ymPrefix === todayStr.slice(0, 7) && activeDailyHabits.length > 0 && (
+          {showWeek && (
             <StitchCard className="space-y-1">
               {(() => {
                 const dayN = Number(todayStr.slice(8, 10));
@@ -1095,7 +1131,7 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
           )}
 
           {/* 1-Click Monthly Daily Habit Grid */}
-          <StitchCard className="space-y-3 overflow-hidden">
+          <StitchCard className={cn('space-y-3 overflow-hidden', showWeek && 'hidden')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3
