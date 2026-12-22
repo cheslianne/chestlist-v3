@@ -1,6 +1,7 @@
 /**
  * Library, Learning and Bucket list (ADR-064).
  *   /api/v1/library                    GET ?year=
+ *   /api/v1/library/search             GET ?q= (Open Library, ADR-065)
  *   /api/v1/library/books              POST · PATCH|DELETE /:id · POST /:id/page
  *   /api/v1/library/quotes             POST · DELETE /:id
  *   /api/v1/library/goal               PUT
@@ -11,6 +12,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { getManilaDateString } from '@chestlist/domain/dates';
+import { BOOK_GENRES, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, type BookGenre } from '@chestlist/domain/books';
 import {
   BOOK_STATUSES,
   BUCKET_CATEGORIES,
@@ -25,6 +27,7 @@ import {
   PursuitLinkNotFoundError,
   type PursuitsStore,
 } from '../../services/pursuitsStore.ts';
+import { BookSearchUnavailableError, type BookSearcher } from '../../services/bookSearch.ts';
 import { createHonoAuthMiddleware, readJsonBodySafe, type HonoAuthEnv } from '../middleware.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -46,6 +49,13 @@ const bookSchema = z.object({
   startedOn: date.nullable().optional(),
   finishedOn: date.nullable().optional(),
   rating: z.number().int().min(1).max(5).nullable().optional(),
+  genres: z
+    .array(z.enum(BOOK_GENRES as [BookGenre, ...BookGenre[]]))
+    .max(MAX_BOOK_GENRES)
+    .transform((g) => [...new Set(g)])
+    .optional(),
+  coverId: z.number().int().positive().max(2_147_483_647).nullable().optional(),
+  review: optText(MAX_REVIEW_LENGTH),
 });
 const pageSchema = z.object({ page: z.number().int().min(0).max(MAX_PAGES), date: date.optional() });
 const quoteSchema = z.object({
@@ -94,7 +104,7 @@ const photoCommitSchema = z.object({
 });
 
 type Ctx = Context<HonoAuthEnv>;
-const fail = (c: Ctx, status: 400 | 403 | 404 | 409 | 500, code: string, message: string) =>
+const fail = (c: Ctx, status: 400 | 403 | 404 | 409 | 500 | 503, code: string, message: string) =>
   c.json({ data: null, error: { code, message } }, status);
 
 async function parse<T extends z.ZodTypeAny>(c: Ctx, schema: T): Promise<z.infer<T> | null> {
@@ -102,7 +112,11 @@ async function parse<T extends z.ZodTypeAny>(c: Ctx, schema: T): Promise<z.infer
   return r.success ? r.data : null;
 }
 
-export function createHonoPursuitsRouter(options: { store: PursuitsStore; verifyToken: TokenVerifier }) {
+export function createHonoPursuitsRouter(options: {
+  store: PursuitsStore;
+  verifyToken: TokenVerifier;
+  searchBooks: BookSearcher;
+}) {
   const { store } = options;
   const auth = createHonoAuthMiddleware(options.verifyToken);
   const uid = (c: Ctx) => c.get('auth').userId;
@@ -132,6 +146,20 @@ export function createHonoPursuitsRouter(options: { store: PursuitsStore; verify
           return c.json({ data: await store.getLibrary(uid(c), year), error: null }, 200);
         })
       )
+      .get(
+        '/library/search',
+        auth,
+        safely('Could not search for books.', async (c) => {
+          const q = (c.req.query('q') ?? '').trim();
+          if (q.length < 2 || q.length > 100) return fail(c, 400, 'INVALID_QUERY', 'Type at least 2 letters.');
+          try {
+            return c.json({ data: { results: await options.searchBooks(q) }, error: null }, 200);
+          } catch (err) {
+            if (err instanceof BookSearchUnavailableError) return fail(c, 503, 'BOOK_SEARCH_UNAVAILABLE', err.message);
+            throw err;
+          }
+        })
+      )
       .post(
         '/library/books',
         auth,
@@ -147,6 +175,9 @@ export function createHonoPursuitsRouter(options: { store: PursuitsStore; verify
             startedOn: b.startedOn ?? (b.status === 'want' ? null : getManilaDateString()),
             finishedOn: b.finishedOn ?? null,
             rating: b.rating ?? null,
+            genres: b.genres ?? [],
+            coverId: b.coverId ?? null,
+            review: b.review ?? null,
           });
           return c.json({ data: { book }, error: null }, 201);
         })

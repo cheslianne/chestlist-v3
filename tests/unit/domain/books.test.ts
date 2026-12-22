@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BOOK_GENRES,
+  bookCoverUrl,
+  findSameBook,
+  finishEstimate,
+  genresFromSubjects,
+  parseOpenLibrarySearch,
+} from '../../../packages/domain/src/books';
+import fs from 'node:fs';
+
+describe('book genres from Open Library subjects (ADR-065)', () => {
+  it('keeps the three most mentioned genres', () => {
+    expect(
+      genresFromSubjects(['Fantasy fiction', 'Magic', 'Wizards', 'Juvenile fiction', 'Young adult', 'Romance', 'Horror tales'])
+    ).toEqual(['fantasy', 'young_adult', 'romance']);
+  });
+  it('does not mistake look-alike words', () => {
+    expect(genresFromSubjects(['Imagination', 'Computer science'])).not.toContain('fantasy');
+    expect(genresFromSubjects(['Science fiction'])).toEqual(['sci_fi']);
+    expect(genresFromSubjects(['Nonfiction', 'Whales'])).toEqual(['other_nonfiction']);
+    expect(genresFromSubjects(['Fiction, general'])).toEqual(['other_fiction']);
+    expect(genresFromSubjects([])).toEqual([]);
+  });
+  it('the database allows exactly the same genres', () => {
+    const sql = fs.readFileSync('supabase/migrations/20261222000600_book_genres_cover_review.sql', 'utf8');
+    const list = sql.slice(sql.indexOf('array['), sql.indexOf(']::text[]'));
+    expect([...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual([...BOOK_GENRES].sort());
+  });
+});
+
+describe('reading Open Library results', () => {
+  it('maps what it can and skips broken entries', () => {
+    const results = parseOpenLibrarySearch({
+      docs: [
+        { key: '/works/OL1W', title: ' Atomic Habits ', author_name: ['James Clear'], first_publish_year: 2018, number_of_pages_median: 319, cover_i: 12539702, subject: ['Self-help', 'Habit'] },
+        { key: '/works/OL2W', title: 'T'.repeat(300), number_of_pages_median: 99999, cover_i: -1, subject: 'x' },
+        { title: 'No key' },
+        null,
+      ],
+    });
+    expect(results[0]).toEqual({ key: '/works/OL1W', title: 'Atomic Habits', author: 'James Clear', year: 2018, totalPages: 319, coverId: 12539702, genres: ['self_help'] });
+    expect(results[1]).toMatchObject({ author: null, totalPages: null, coverId: null, genres: [] });
+    expect(results[1]!.title).toHaveLength(140);
+    expect(results).toHaveLength(2);
+    expect(parseOpenLibrarySearch('<html>')).toEqual([]);
+  });
+  it('builds cover links only from a real number', () => {
+    expect(bookCoverUrl(12)).toBe('https://covers.openlibrary.org/b/id/12-M.jpg?default=false');
+    expect(bookCoverUrl(null)).toBeNull();
+  });
+});
+
+describe('finding a book she already has', () => {
+  const mine = [{ title: 'Atomic Habits', author: 'James Clear' }, { title: 'It', author: 'Stephen King' }];
+  it('ignores case, accents, subtitles and extra authors', () => {
+    expect(findSameBook(mine, 'atomic habits: an easy & proven way', 'Clear, James')).toBe(mine[0]);
+    expect(findSameBook(mine, 'Atomic Habits', null)).toBe(mine[0]);
+  });
+  it('keeps same-titled books by other people apart', () => {
+    expect(findSameBook(mine, 'It', 'Alexa Chung')).toBeNull();
+    expect(findSameBook(mine, 'Italy', null)).toBeNull();
+  });
+});
+
+describe('finish estimate', () => {
+  const book = { id: 'a', status: 'reading' as const, totalPages: 300, currentPage: 100 };
+  const log = (date: string, pages: number, bookId = 'a') => ({ bookId, date, pages });
+  it('uses her typical day and how often she reads', () => {
+    // 20 pages on 3 of the last 4 days = 15 a day; 200 pages left = 14 days.
+    expect(finishEstimate(book, [log('2027-01-07', 20), log('2027-01-08', 20), log('2027-01-10', 20)], '2027-01-10')).toBe('2027-01-24');
+  });
+  it('is not thrown off by one big catch-up entry', () => {
+    expect(finishEstimate(book, [log('2027-01-08', 80), log('2027-01-09', 10), log('2027-01-10', 10)], '2027-01-10')).toBe('2027-01-30');
+  });
+  it('stays quiet without enough to go on', () => {
+    expect(finishEstimate(book, [log('2027-01-09', 20), log('2027-01-10', 20)], '2027-01-10')).toBeNull();
+    expect(finishEstimate(book, [log('2026-12-01', 20), log('2026-12-02', 20), log('2026-12-03', 20)], '2027-01-10')).toBeNull();
+    expect(finishEstimate({ ...book, totalPages: null }, [], '2027-01-10')).toBeNull();
+  });
+});

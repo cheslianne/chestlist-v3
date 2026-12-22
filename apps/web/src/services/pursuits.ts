@@ -4,6 +4,7 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { isDevDemoModeEnabled } from '../lib/demoMode';
 import { getManilaDateString } from '@chestlist/domain/dates';
+import { MAX_BOOK_GENRES, type BookGenre, type BookSearchResult } from '@chestlist/domain/books';
 import {
   clampPage,
   type Book,
@@ -77,7 +78,8 @@ export async function fetchLibrary(year: number): Promise<LibraryPayload> {
     const s = loadDemo();
     return {
       year,
-      books: s.books,
+      // Books saved in the demo before ADR-065 have no genres, cover or review.
+      books: s.books.map((b) => ({ ...b, genres: b.genres ?? [], coverId: b.coverId ?? null, review: b.review ?? null })),
       quotes: s.quotes,
       logs: s.logs.filter((l) => l.date.startsWith(`${year}-`)),
       goalBooks: s.goals[String(year)] ?? null,
@@ -86,11 +88,32 @@ export async function fetchLibrary(year: number): Promise<LibraryPayload> {
   return api<LibraryPayload>(`/library?year=${year}`);
 }
 
+/** A few made-up results so the search can be tried in Demo Mode, which has no server. */
+const DEMO_RESULTS: BookSearchResult[] = [
+  { key: 'demo-1', title: 'The Harbor Lights', author: 'Demo Author', year: 2019, totalPages: 312, coverId: null, genres: ['romance', 'historical'] },
+  { key: 'demo-2', title: 'The Harbor Master', author: 'Sample Writer', year: 2021, totalPages: 268, coverId: null, genres: ['mystery'] },
+  { key: 'demo-3', title: 'Small Steady Habits', author: 'Demo Author', year: 2020, totalPages: null, coverId: null, genres: ['self_help'] },
+];
+
+export async function searchBooks(query: string, signal?: AbortSignal): Promise<BookSearchResult[]> {
+  if (await isDemo()) {
+    const q = query.trim().toLowerCase();
+    return DEMO_RESULTS.filter((r) => r.title.toLowerCase().includes(q));
+  }
+  return (await api<{ results: BookSearchResult[] }>(`/library/search?q=${encodeURIComponent(query)}`, { signal })).results;
+}
+
+/** Adds or removes a genre, keeping to the limit. */
+export const toggleGenre = (genres: BookGenre[], g: BookGenre): BookGenre[] =>
+  genres.includes(g) ? genres.filter((x) => x !== g) : genres.length < MAX_BOOK_GENRES ? [...genres, g] : genres;
+
 export interface BookDraft {
   title: string;
   author: string | null;
   totalPages: number | null;
   status: BookStatus;
+  genres: BookGenre[];
+  coverId: number | null;
 }
 
 export async function addBook(draft: BookDraft): Promise<void> {
@@ -103,6 +126,7 @@ export async function addBook(draft: BookDraft): Promise<void> {
       startedOn: draft.status === 'want' ? null : getManilaDateString(),
       finishedOn: draft.status === 'finished' ? getManilaDateString() : null,
       rating: null,
+      review: null,
       createdAt: now(),
     });
     saveDemo(s);
@@ -113,7 +137,7 @@ export async function addBook(draft: BookDraft): Promise<void> {
 
 export async function updateBook(
   id: string,
-  patch: Partial<Pick<Book, 'title' | 'author' | 'totalPages' | 'status' | 'rating'>>
+  patch: Partial<Pick<Book, 'title' | 'author' | 'totalPages' | 'status' | 'rating' | 'genres' | 'review'>>
 ): Promise<void> {
   if (await isDemo()) {
     const s = loadDemo();

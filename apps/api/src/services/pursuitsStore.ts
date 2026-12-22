@@ -5,6 +5,7 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ServerConfig } from '../config.ts';
+import type { BookGenre } from '@chestlist/domain/books';
 import {
   clampPage,
   type Book,
@@ -51,6 +52,9 @@ export interface BookInput {
   startedOn: string | null;
   finishedOn: string | null;
   rating: number | null;
+  genres: BookGenre[];
+  coverId: number | null;
+  review: string | null;
 }
 export interface CourseInput {
   title: string;
@@ -157,6 +161,9 @@ export class SupabasePursuitsStore implements PursuitsStore {
       startedOn: str(r.started_on),
       finishedOn: str(r.finished_on),
       rating: num(r.rating),
+      genres: (r.genres as BookGenre[] | null) ?? [],
+      coverId: num(r.cover_id),
+      review: str(r.review),
       createdAt: String(r.created_at),
     };
   }
@@ -170,6 +177,9 @@ export class SupabasePursuitsStore implements PursuitsStore {
     if (p.startedOn !== undefined) row.started_on = p.startedOn;
     if (p.finishedOn !== undefined) row.finished_on = p.finishedOn;
     if (p.rating !== undefined) row.rating = p.rating;
+    if (p.genres !== undefined) row.genres = p.genres;
+    if (p.coverId !== undefined) row.cover_id = p.coverId;
+    if (p.review !== undefined) row.review = p.review;
     return row;
   }
 

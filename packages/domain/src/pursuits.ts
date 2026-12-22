@@ -3,6 +3,8 @@
  * Money is whole centavos; dates are Manila YYYY-MM-DD.
  */
 
+import type { BookGenre } from './books.ts';
+
 export type BookStatus = 'want' | 'reading' | 'finished' | 'dropped';
 export type CourseStatus = 'planned' | 'in_progress' | 'paused' | 'done';
 export type BucketCategory = 'travel' | 'experience' | 'learn' | 'create' | 'give' | 'other';
@@ -50,6 +52,11 @@ export interface Book {
   startedOn: string | null;
   finishedOn: string | null;
   rating: number | null;
+  genres: BookGenre[];
+  /** Open Library cover number; the picture itself stays with them. */
+  coverId: number | null;
+  /** One sentence on what she thought. */
+  review: string | null;
   createdAt: string;
 }
 

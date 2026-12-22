@@ -544,3 +544,14 @@ This log is the permanent record of every product and technical decision. Do not
   4. **Bucket list:** `bucket_items` with a category, target year, optional cost and optional link to one of her own savings jars (`savings_goal_id`, the server checks ownership; deleting the jar unlinks). Ticking one off records the day; done items show as polaroids, and she can add a photo (WebP under 500 KB in the private `memories` bucket at `<userId>/bucket/<itemId>-<uuid>.webp`, one-hour links, same rules as achievement proof photos).
   5. **Security:** every table has owner-only RLS in the same migration; the API filters by user_id, checks parent ownership before adding a quote, module or study log, and checks the photo key is in her own folder.
 - **Rollout:** migration `20261222000500_library_learning_bucket.sql` must be applied to the live database (with Ches's go-ahead) before the three tabs can save anything.
+
+### ADR-065 — Book search, genres, covers and one-line reviews
+- **Status:** Accepted (2026-12-22)
+- **Context:** Ches typed a book in the Library and expected results; the form only saved what was typed. She also asked for genre tags. Reading EPUBs inside the app was considered and declined.
+- **Decision:**
+  1. **Search:** the title field looks books up in Open Library (free, no key) through our server at `GET /api/v1/library/search`. Only the typed words are sent. Answers are kept in memory for a day, identical searches share one call, and calls are spaced 1.1 s apart. If it fails, the book can still be typed in.
+  2. **Genres:** a fixed list of 17 (`packages/domain/src/books.ts`), up to 5 per book. Open Library's free-text subjects are matched to that list and at most 3 are suggested; she can change them. The database refuses any other value.
+  3. **Covers:** only Open Library's cover number is saved. The browser loads the picture from `covers.openlibrary.org` without a referrer; without one, the plain coloured book shows.
+  4. **Reviews:** finishing a book asks for a rating and one sentence (up to 300 characters), which can be skipped and edited later.
+  5. **Finish estimate:** shown after 3 reading days in the last 14, from the middle day's pages and how often she reads. Same-title, same-author books are pointed out before adding again.
+- **Rollout:** migration `20261222000600_book_genres_cover_review.sql` (adds columns only) must be applied to the live database before the code is deployed.

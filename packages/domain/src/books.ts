@@ -1,0 +1,190 @@
+/**
+ * Book search, genres and reading helpers (ADR-065). Pure: the API fetches Open Library,
+ * this file turns its answer into something the Library can show.
+ */
+import { MAX_PAGES, type Book, type ReadingLog } from './pursuits.ts';
+
+export type BookGenre =
+  | 'romance'
+  | 'fantasy'
+  | 'sci_fi'
+  | 'mystery'
+  | 'horror'
+  | 'historical'
+  | 'young_adult'
+  | 'classics'
+  | 'poetry'
+  | 'comics'
+  | 'self_help'
+  | 'biography'
+  | 'business'
+  | 'faith'
+  | 'study'
+  | 'other_fiction'
+  | 'other_nonfiction';
+
+export const BOOK_GENRE_LABEL: Record<BookGenre, string> = {
+  romance: 'Romance',
+  fantasy: 'Fantasy',
+  sci_fi: 'Sci-fi',
+  mystery: 'Mystery and thriller',
+  horror: 'Horror',
+  historical: 'Historical',
+  young_adult: 'Young adult',
+  classics: 'Classics',
+  poetry: 'Poetry',
+  comics: 'Comics and manga',
+  self_help: 'Self-help',
+  biography: 'Biography',
+  business: 'Business and money',
+  faith: 'Faith',
+  study: 'Study and tech',
+  other_fiction: 'Other fiction',
+  other_nonfiction: 'Other non-fiction',
+};
+export const BOOK_GENRES = Object.keys(BOOK_GENRE_LABEL) as BookGenre[];
+/** Most genres one book can carry. */
+export const MAX_BOOK_GENRES = 5;
+/** Most genres the search suggests by itself. */
+const MAX_SUGGESTED_GENRES = 3;
+export const MAX_REVIEW_LENGTH = 300;
+
+/** Open Library subjects are free text, so each genre looks for the words people really use. */
+const GENRE_RULES: [BookGenre, RegExp][] = [
+  ['romance', /\bromance\b|\blove stor(y|ies)\b|man-woman relationships/],
+  ['fantasy', /\bfantasy\b|\bfantastic fiction\b|\bwizards?\b|\bmagic\b|\bdragons?\b/],
+  ['sci_fi', /\bscience[- ]fiction\b|\bsci-?fi\b|\bdystopias?\b|\bdystopian\b|\bspace opera\b|\btime travel\b/],
+  ['mystery', /\bmystery\b|\bthrillers?\b|\bdetectives?\b|\bsuspense\b|\bcrime fiction\b|\bmurder\b/],
+  ['horror', /\bhorror\b|\bghost stories\b/],
+  ['historical', /\bhistorical\b|\bworld history\b|^history$/],
+  ['young_adult', /\byoung adult\b|\bjuvenile (fiction|literature)\b|\bteen(age)? fiction\b/],
+  ['classics', /\bclassics?\b|\bclassic literature\b/],
+  ['poetry', /\bpoetry\b|\bpoems\b/],
+  ['comics', /\bcomics?\b|\bgraphic novels?\b|\bmanga\b|\bwebtoons?\b/],
+  ['self_help', /\bself[- ]help\b|\bself-actualization\b|\bself[- ]improvement\b|\bpersonal (growth|development)\b|\bhabits?\b/],
+  ['biography', /\bbiograph(y|ies|ical)\b|\bautobiograph(y|ies|ical)\b|\bmemoirs?\b/],
+  ['business', /\bbusiness\b|\bpersonal finance\b|\bfinance, personal\b|\binvest(ing|ments?)\b|\bentrepreneurs?(hip)?\b|\beconomics\b/],
+  ['faith', /\bchristian(ity)?\b|\bbible\b|\bspiritual(ity)?\b|\bdevotional\b|\bprayers?\b|\btheology\b/],
+  ['study', /\bcomputers?\b|\bprogramming\b|\bsoftware\b|\bmathematics\b|\btextbooks?\b|\bengineering\b|\bdata science\b/],
+];
+
+/** Up to three genres for a book, the ones its subjects mention most first. */
+export function genresFromSubjects(subjects: readonly string[]): BookGenre[] {
+  const clean = subjects.map((s) => s.toLowerCase());
+  const counted = GENRE_RULES.map(([genre, rule], order) => ({
+    genre,
+    order,
+    n: clean.filter((s) => rule.test(s)).length,
+  })).filter((g) => g.n > 0);
+  if (counted.length > 0) {
+    return counted
+      .sort((a, b) => b.n - a.n || a.order - b.order)
+      .slice(0, MAX_SUGGESTED_GENRES)
+      .map((g) => g.genre);
+  }
+  if (clean.some((s) => /\bnon-?fiction\b/.test(s))) return ['other_nonfiction'];
+  if (clean.some((s) => /\bfiction\b/.test(s))) return ['other_fiction'];
+  return [];
+}
+
+export interface BookSearchResult {
+  /** Open Library work key, e.g. "/works/OL45804W". */
+  key: string;
+  title: string;
+  author: string | null;
+  year: number | null;
+  totalPages: number | null;
+  coverId: number | null;
+  genres: BookGenre[];
+}
+
+const posInt = (v: unknown, max = Number.MAX_SAFE_INTEGER): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= max ? v : null;
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/** Reads Open Library's search.json; anything malformed is skipped. */
+export function parseOpenLibrarySearch(payload: unknown): BookSearchResult[] {
+  const docs = (payload as { docs?: unknown } | null)?.docs;
+  if (!Array.isArray(docs)) return [];
+  const out: BookSearchResult[] = [];
+  for (const raw of docs) {
+    if (!raw || typeof raw !== 'object') continue;
+    const d = raw as Record<string, unknown>;
+    const title = typeof d.title === 'string' ? d.title.trim().slice(0, 140) : '';
+    if (typeof d.key !== 'string' || !title) continue;
+    out.push({
+      key: d.key,
+      title,
+      author: strings(d.author_name).slice(0, 2).join(', ').slice(0, 100).trim() || null,
+      year: posInt(d.first_publish_year, 9999),
+      totalPages: posInt(d.number_of_pages_median, MAX_PAGES),
+      coverId: posInt(d.cover_i, 2_147_483_647),
+      genres: genresFromSubjects(strings(d.subject)),
+    });
+  }
+  return out;
+}
+
+export function bookCoverUrl(coverId: number | null, size: 'S' | 'M' = 'M'): string | null {
+  return posInt(coverId) ? `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg?default=false` : null;
+}
+
+const plain = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+/** Title without its subtitle, so "Atomic Habits: An Easy Way…" matches "Atomic Habits". */
+const plainTitle = (t: string) => plain(t.split(':')[0]!) || plain(t);
+
+/** A book already on her shelves with the same title and, when both are known, the same author. */
+export function findSameBook<T extends Pick<Book, 'title' | 'author'>>(
+  books: readonly T[],
+  title: string,
+  author: string | null
+): T | null {
+  const t = plainTitle(title);
+  if (!t) return null;
+  const words = new Set(plain(author ?? '').split(' ').filter((w) => w.length > 1));
+  return (
+    books.find((b) => {
+      if (plainTitle(b.title) !== t) return false;
+      const theirs = plain(b.author ?? '').split(' ').filter((w) => w.length > 1);
+      return words.size === 0 || theirs.length === 0 || theirs.some((w) => words.has(w));
+    }) ?? null
+  );
+}
+
+const DAY_MS = 86_400_000;
+const toMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
+const ESTIMATE_WINDOW_DAYS = 14;
+const ESTIMATE_MIN_DAYS = 3;
+
+/**
+ * The day she'd finish at her recent pace, or null when there isn't enough to go on (fewer than
+ * three reading days in the last two weeks). Uses the middle day's pages, so one big catch-up
+ * entry doesn't promise too much, and how often she reads.
+ */
+export function finishEstimate(
+  book: Pick<Book, 'id' | 'status' | 'totalPages' | 'currentPage'>,
+  logs: readonly ReadingLog[],
+  today: string
+): string | null {
+  if (book.status !== 'reading' || !book.totalPages || book.currentPage >= book.totalPages) return null;
+  const end = toMs(today);
+  const from = end - (ESTIMATE_WINDOW_DAYS - 1) * DAY_MS;
+  const recent = logs.filter(
+    (l) => l.bookId === book.id && l.pages > 0 && toMs(l.date) >= from && toMs(l.date) <= end
+  );
+  if (recent.length < ESTIMATE_MIN_DAYS) return null;
+  const pages = recent.map((l) => l.pages).sort((a, b) => a - b);
+  const mid = pages.length >> 1;
+  const typical = pages.length % 2 ? pages[mid]! : (pages[mid - 1]! + pages[mid]!) / 2;
+  const elapsed = (end - Math.min(...recent.map((l) => toMs(l.date)))) / DAY_MS + 1;
+  const perDay = typical * (recent.length / elapsed);
+  const days = Math.max(1, Math.ceil((book.totalPages - book.currentPage) / perDay));
+  return days > 365 ? null : new Date(end + days * DAY_MS).toISOString().slice(0, 10);
+}
