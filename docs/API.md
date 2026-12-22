@@ -174,6 +174,9 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 - `PUT /api/v1/planner/meals` `{ date, slot: 'breakfast'|'lunch'|'merienda'|'dinner'|'midnight_snack', title }` sets that slot's plan; an empty title clears it.
 - `POST /api/v1/planner/groceries` `{ name, priceCentavos? }` · `PATCH /api/v1/planner/groceries/:id` `{ name?, priceCentavos?, bought? }` · `DELETE /api/v1/planner/groceries/:id` · `POST /api/v1/planner/groceries/clear-bought`.
 
+### Projects serve goals (ADR-063)
+- `POST /api/v1/projects` and `PATCH /api/v1/projects/:id` accept `goalId` (uuid or null). Projects carry `goalId`. 400 `INVALID_PROJECT_GOAL` when the goal isn't hers.
+
 ### Planner routines (ADR-056)
 - `GET /api/v1/planner/routines?date=YYYY-MM-DD` → `{ routines: Routine[] }` (seeds empty Morning and Night on first call).
 - `POST /api/v1/planner/routines` `{ name, icon }` · `PATCH /api/v1/planner/routines/:id` `{ name?, icon? }` · `DELETE /api/v1/planner/routines/:id`.

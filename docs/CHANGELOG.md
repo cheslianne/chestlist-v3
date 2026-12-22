@@ -14,9 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Your year by month (ADR-063):** 12 month boxes shaded by monthly goals done. Tests in `tests/unit/domain/monthGoalBoxes.test.ts`.
 - **Planner block moves (ADR-063):** drag a block, or press ↑ ↓ on it, to move it in 15-minute steps. Tests in `tests/unit/components/plannerMove.test.tsx`.
 - **Sunday Reset "Your week, wrapped" (ADR-063).**
+- **Suggested routine steps (ADR-063):** Morning and Night routines offer steps to add, including a 4 AM walk, vitamins, Study and "Read a book: N pages". Tests in `tests/unit/domain/routineSuggestions.test.ts`.
+- **Projects serve goals (ADR-063):** a project can pick the goal it serves, and each goal lists its projects. Migration `20261222000400_project_goal_link.sql`. Tests in `tests/integration/planner-project-goal.test.ts`.
 
 ### Changed
 - **Serif titles (ADR-063):** page and card titles in every space use Fraunces.
+- **One habits card (ADR-063):** "Your habits" and the month grid are one card with a This week / Whole month switch. "Project Manager" is now "Projects".
 - **Overview, first redesign pass (Dec 22):** the daily check-in now sits right under the greeting, above the week strip and the day; the greeting follows the time of day (morning, afternoon, evening); ticked "Anytime today" tasks fold into "Done (n)" so the next open one moves up; the Top 3 boxes no longer show the browser's old suggestions; the water glass no longer waves all the time and only ripples once when a cup is added. Overview titles (greeting, vision board, daily check-in, Your day) use the Fraunces serif (`@fontsource/fraunces`, `.font-display`).
 
 ### Added

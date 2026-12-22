@@ -34,7 +34,7 @@ import {
   GoogleCalendarApiError,
   GoogleCalendarAuthError,
 } from '../../services/googleCalendarApi.ts';
-import type { LifeStore } from '../../services/lifeStore.ts';
+import { ProjectGoalNotFoundError, type LifeStore } from '../../services/lifeStore.ts';
 import { signOAuthState, verifyOAuthState } from '../../services/oauthState.ts';
 import { createHonoAuthMiddleware, readJsonBodySafe, type HonoAuthEnv } from '../middleware.ts';
 
@@ -50,6 +50,7 @@ const createProjectSchema = z.object({
   color: z.string().trim().min(3).max(24).optional().default('#B85D43'),
   targetDate: z.string().regex(DATE_RE).nullable().optional().default(null),
   status: z.enum(['active', 'completed', 'archived']).optional().default('active'),
+  goalId: z.string().uuid().nullable().optional().default(null),
 });
 
 const updateProjectSchema = z.object({
@@ -59,6 +60,7 @@ const updateProjectSchema = z.object({
   targetDate: z.string().regex(DATE_RE).nullable().optional(),
   status: z.enum(['active', 'completed', 'archived']).optional(),
   sortOrder: z.number().int().min(0).optional(),
+  goalId: z.string().uuid().nullable().optional(),
 });
 
 const createTaskSchema = z.object({
@@ -1382,7 +1384,16 @@ export function createHonoPlannerRouter(options: {
         try {
           const project = await store.createProject(c.get('auth').userId, parsed.data);
           return c.json({ data: { project }, error: null }, 201);
-        } catch {
+        } catch (err) {
+          if (err instanceof ProjectGoalNotFoundError) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'INVALID_PROJECT_GOAL', message: 'That goal was not found.' },
+              },
+              400
+            );
+          }
           return c.json(
             {
               data: null,
@@ -1421,7 +1432,16 @@ export function createHonoPlannerRouter(options: {
             );
           }
           return c.json({ data: { project }, error: null }, 200);
-        } catch {
+        } catch (err) {
+          if (err instanceof ProjectGoalNotFoundError) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'INVALID_PROJECT_GOAL', message: 'That goal was not found.' },
+              },
+              400
+            );
+          }
           return c.json(
             {
               data: null,

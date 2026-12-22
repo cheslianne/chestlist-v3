@@ -541,6 +541,7 @@ export async function createPlannerProject(input: {
   lifeArea?: PlannerProject['lifeArea'];
   color?: string;
   targetDate?: string | null;
+  goalId?: string | null;
 }): Promise<PlannerProject> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemoPlannerState();
@@ -553,6 +554,7 @@ export async function createPlannerProject(input: {
       status: 'active',
       sortOrder: state.projects.length,
       createdAt: new Date().toISOString(),
+      goalId: input.goalId ?? null,
     };
     state.projects.push(project);
     saveDemoPlannerState(state);
@@ -564,6 +566,21 @@ export async function createPlannerProject(input: {
     body: JSON.stringify(input),
   });
   return res.project;
+}
+
+/** Links a project to the goal it serves, or unlinks it with null (ADR-063). */
+export async function setPlannerProjectGoal(id: string, goalId: string | null): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    state.projects = state.projects.map((p) => (p.id === id ? { ...p, goalId } : p));
+    saveDemoPlannerState(state);
+    return;
+  }
+
+  await apiRequest<{ project: PlannerProject }>(`/projects/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ goalId }),
+  });
 }
 
 export async function deletePlannerProject(id: string): Promise<boolean> {

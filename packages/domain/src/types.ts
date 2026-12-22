@@ -657,6 +657,8 @@ export interface PlannerProject {
   status: 'active' | 'completed' | 'archived';
   sortOrder: number;
   createdAt: string;
+  /** The goal this project serves (ADR-063); null when it stands alone. */
+  goalId?: string | null;
 }
 
 export interface PlannerTask {

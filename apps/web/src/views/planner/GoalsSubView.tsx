@@ -9,7 +9,9 @@ import {
   Sparkles,
   LayoutGrid,
   Table as TableIcon,
+  FolderKanban,
 } from 'lucide-react';
+import type { ProjectWithProgress } from '../../services/planner';
 import {
   StitchButton,
   StitchCard,
@@ -46,6 +48,8 @@ interface GoalsSubViewProps {
   data: CompassGoalsPayload | null;
   onRefresh: () => Promise<void>;
   showToast?: (message: string) => void;
+  /** Planner projects, so each goal can show the projects that serve it (ADR-063). */
+  projects?: ProjectWithProgress[];
 }
 
 export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
@@ -54,6 +58,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
   data,
   onRefresh,
   showToast,
+  projects = [],
 }) => {
   // Word of the Year & Yearly Focus (render-synced by year revision)
   const visionSyncKey = data?.visionYear
@@ -535,6 +540,27 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                       label={`${goal.title} progress`}
                     />
                   </div>
+
+                  {projects.some((p) => p.goalId === goal.id) && (
+                    <ul className="space-y-1.5" aria-label={`Projects for ${goal.title}`}>
+                      {projects
+                        .filter((p) => p.goalId === goal.id)
+                        .map((p) => (
+                          <li
+                            key={p.id}
+                            className="flex items-center gap-2 text-xs rounded-[10px] px-2.5 py-1.5 bg-[var(--c-soft)]"
+                          >
+                            <FolderKanban className="w-3.5 h-3.5 text-[var(--c-muted)] shrink-0" aria-hidden />
+                            <span className="font-bold truncate flex-1 text-[var(--c-tertiary)]">
+                              {p.title}
+                            </span>
+                            <span className="font-extrabold tabular-numbers text-[var(--c-muted)]">
+                              {p.progress.doneTasks}/{p.progress.totalTasks} tasks
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
 
                   {/* Sub-goals list */}
                   <ul className="space-y-1.5">

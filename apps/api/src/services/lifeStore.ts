@@ -103,6 +103,14 @@ function mapActivityCategoryRow(row: Record<string, unknown>): ActivityCategory 
   };
 }
 
+/** Thrown when a project names a goal that isn't the user's (ADR-063). */
+export class ProjectGoalNotFoundError extends Error {
+  constructor() {
+    super('That goal was not found.');
+    this.name = 'ProjectGoalNotFoundError';
+  }
+}
+
 export interface LifeStore {
   // Energy & Cycle (RA 10173 SPI)
   getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null>;
@@ -1277,7 +1285,21 @@ export class SupabaseLifeStore implements LifeStore {
       status: (row.status as PlannerProject['status']) ?? 'active',
       sortOrder: Number(row.sort_order || 0),
       createdAt: String(row.created_at),
+      goalId: row.goal_id ? String(row.goal_id) : null,
     };
+  }
+
+  /** A project may only link to one of the same user's goals (ADR-063). */
+  private async assertOwnGoal(userId: string, goalId: string | null | undefined): Promise<void> {
+    if (!goalId) return;
+    const { data, error } = await this.admin
+      .from('life_goals')
+      .select('id')
+      .eq('id', goalId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ProjectGoalNotFoundError();
   }
 
   async listProjects(userId: string): Promise<PlannerProject[]> {
@@ -1295,6 +1317,7 @@ export class SupabaseLifeStore implements LifeStore {
     userId: string,
     input: Omit<PlannerProject, 'id' | 'createdAt' | 'sortOrder'>
   ): Promise<PlannerProject> {
+    await this.assertOwnGoal(userId, input.goalId);
     const { data, error } = await this.admin
       .from('projects')
       .insert({
@@ -1304,6 +1327,7 @@ export class SupabaseLifeStore implements LifeStore {
         color: input.color,
         target_date: input.targetDate,
         status: input.status,
+        goal_id: input.goalId ?? null,
       })
       .select('*')
       .single();
@@ -1323,6 +1347,10 @@ export class SupabaseLifeStore implements LifeStore {
     if (patch.targetDate !== undefined) updatePayload.target_date = patch.targetDate;
     if (patch.status !== undefined) updatePayload.status = patch.status;
     if (patch.sortOrder !== undefined) updatePayload.sort_order = patch.sortOrder;
+    if (patch.goalId !== undefined) {
+      await this.assertOwnGoal(userId, patch.goalId);
+      updatePayload.goal_id = patch.goalId;
+    }
 
     const { data, error } = await this.admin
       .from('projects')
