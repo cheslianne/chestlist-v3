@@ -199,14 +199,14 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                     {total ? `${done}/${total}` : '0'}
                   </span>
                 </span>{' '}
-                <span className="flex items-center gap-1.5 truncate pr-16 text-[15px] font-extrabold text-[var(--c-tertiary)]">
-                  {r.name}
+                <span className="flex items-center gap-1.5 pr-9 text-[15px] font-extrabold leading-tight text-[var(--c-tertiary)] sm:pr-16">
+                  <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{r.name}</span>
                   {complete && (
                     <motion.span
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       transition={{ type: 'spring', stiffness: 500, damping: 18 }}
-                      className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--c-secondary)] text-[var(--c-on-secondary)]"
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--c-secondary)] text-[var(--c-on-secondary)]"
                       aria-hidden="true"
                     >
                       <Check className="h-3 w-3" strokeWidth={3} />
@@ -219,10 +219,10 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                 type="button"
                 onClick={() => setOpenId(r.id)}
                 aria-label={`Edit ${r.name}`}
-                className="absolute bottom-3 right-3 inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-[12px] font-extrabold text-[var(--c-tertiary)] cursor-pointer hover:bg-[var(--c-soft)] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+                className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center gap-1 rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] text-[12px] sm:w-auto sm:px-3 font-extrabold text-[var(--c-tertiary)] cursor-pointer hover:bg-[var(--c-soft)] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Edit
+                <span className="hidden sm:inline">Edit</span>
               </button>
             </motion.li>
           );
