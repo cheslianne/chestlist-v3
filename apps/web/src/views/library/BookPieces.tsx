@@ -26,17 +26,27 @@ const SPINES = [
 const spineFor = (title: string) =>
   SPINES[[...title].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % SPINES.length];
 
-/** The cover from Open Library, or a plain book in one of the app's colours when there is none. */
-export const BookCover: React.FC<{ title: string; coverId: number | null; large?: boolean; titled?: boolean; height?: number; className?: string }> = ({
+/** The cover from Open Library or Hardcover, or a plain book in one of the app's colours when there is none. */
+export const BookCover: React.FC<{
+  title: string;
+  coverId: number | null;
+  coverUrl: string | null;
+  large?: boolean;
+  titled?: boolean;
+  height?: number;
+  className?: string;
+}> = ({
   title,
   coverId,
+  coverUrl,
   large = false,
   titled = large,
   height,
   className,
 }) => {
-  const [broken, setBroken] = useState<number | null>(null);
-  const src = broken === coverId ? null : bookCoverUrl(coverId, large ? 'L' : 'M');
+  // A picture that fails to load falls through to the next one, then to the plain book.
+  const [broken, setBroken] = useState<string[]>([]);
+  const src = [bookCoverUrl(coverId, large ? 'L' : 'M'), coverUrl].find((u) => u && !broken.includes(u)) ?? null;
   return (
     <span
       aria-hidden="true"
@@ -44,7 +54,7 @@ export const BookCover: React.FC<{ title: string; coverId: number | null; large?
       style={{ background: spineFor(title), height }}
     >
       {src && (
-        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(coverId)} className="h-full w-full object-cover" />
+        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, src])} className="h-full w-full object-cover" />
       )}
       {titled && !src && (
         <span
@@ -61,9 +71,16 @@ export const BookCover: React.FC<{ title: string; coverId: number | null; large?
 };
 
 /** A cover she can press to see the book up close. */
-export const CoverButton: React.FC<{ title: string; coverId: number | null; onClick: () => void; className?: string }> = ({
+export const CoverButton: React.FC<{
+  title: string;
+  coverId: number | null;
+  coverUrl: string | null;
+  onClick: () => void;
+  className?: string;
+}> = ({
   title,
   coverId,
+  coverUrl,
   onClick,
   className,
 }) => (
@@ -73,7 +90,7 @@ export const CoverButton: React.FC<{ title: string; coverId: number | null; onCl
     aria-label={`Preview ${title}`}
     className="shrink-0 cursor-pointer self-start rounded-[3px_8px_8px_3px] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] motion-reduce:transition-none"
   >
-    <BookCover title={title} coverId={coverId} className={className} />
+    <BookCover title={title} coverId={coverId} coverUrl={coverUrl} className={className} />
   </button>
 );
 
@@ -284,13 +301,13 @@ const BookAbout: React.FC<{ bookId: string }> = ({ bookId }) => {
   const [open, setOpen] = useState(false);
   if (about.isPending) return <p role="status" className="text-[13px] font-semibold text-[var(--c-muted)]">Loading what it's about…</p>;
   if (about.isError) return <p role="status" className="text-[13px] font-semibold text-[var(--c-muted)]">{about.error.message}</p>;
-  if (!about.data)
-    return <p className="text-[13px] font-semibold text-[var(--c-muted)]">Open Library has no description for this one.</p>;
-  const long = about.data.length > 260;
+  const { description, source } = about.data;
+  if (!description) return <p className="text-[13px] font-semibold text-[var(--c-muted)]">No description found for this one.</p>;
+  const long = description.length > 260;
   return (
     <section aria-label="About this book" className="w-full text-left">
       <p className={cn('whitespace-pre-line text-[14px] leading-relaxed text-[var(--c-tertiary)] [overflow-wrap:anywhere]', long && !open && 'line-clamp-5')}>
-        {about.data}
+        {description}
       </p>
       <p className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold text-[var(--c-muted)]">
         {long && (
@@ -303,7 +320,7 @@ const BookAbout: React.FC<{ bookId: string }> = ({ bookId }) => {
             {open ? 'Show less' : 'Read more'}
           </button>
         )}
-        <span>From Open Library</span>
+        <span>From {source}</span>
       </p>
     </section>
   );
@@ -342,14 +359,14 @@ export const BookPreviewDialog: React.FC<{
     <StitchDialog open onOpenChange={(open) => !open && onClose()}>
       <StitchDialogContent className="max-h-[88vh] overflow-y-auto" onCloseAutoFocus={onClosed}>
         <div className="flex flex-col items-center gap-4 pt-4 text-center">
-          <BookCover title={book.title} coverId={book.coverId} large className="aspect-[2/3] w-[190px]" />
+          <BookCover title={book.title} coverId={book.coverId} coverUrl={book.coverUrl} large className="aspect-[2/3] w-[190px]" />
           <div>
             <StitchDialogTitle className="font-display text-[22px] leading-tight">{book.title}</StitchDialogTitle>
             {book.author && <p className="mt-0.5 text-[14px] font-semibold text-[var(--c-muted)]">{book.author}</p>}
             <StitchDialogDescription className="mt-1 text-[13px] font-semibold text-[var(--c-muted)]">{facts.join(' · ')}</StitchDialogDescription>
           </div>
           <GenreTags genres={book.genres} className="justify-center" />
-          {(book.workKey || book.coverId) && <BookAbout bookId={book.id} />}
+          {(book.workKey || book.coverId || book.hardcoverId) && <BookAbout bookId={book.id} />}
           {book.review && <p className="text-[14px] text-[var(--c-tertiary)] [overflow-wrap:anywhere]">{book.review}</p>}
           {quotes.length > 0 && (
             <ul aria-label="Quotes you saved" className="w-full space-y-2 border-t border-[var(--c-border)] pt-4">

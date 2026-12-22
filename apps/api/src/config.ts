@@ -19,6 +19,7 @@ const envSchema = z.object({
   GROQ_VISION_MODEL: z.string().trim().optional().default(''),
   // Optional real listening data for song candidates (free key: last.fm/api/account/create)
   LASTFM_API_KEY: z.string().trim().optional().default(''),
+  HARDCOVER_API_TOKEN: z.string().trim().optional().default(''),
   VITE_SUPABASE_URL: z.string().trim().optional().default(''),
   SUPABASE_URL: z.string().trim().optional().default(''),
   VITE_SUPABASE_ANON_KEY: z.string().trim().optional().default(''),
@@ -54,6 +55,7 @@ export interface ServerConfig {
   /** Groq model that reads images (Huawei sleep screenshots). */
   groqVisionModel: string;
   lastfmApiKey: string;
+  hardcoverApiToken: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
@@ -167,6 +169,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
         .filter(Boolean),
     },
     lastfmApiKey: parsed.LASTFM_API_KEY,
+    hardcoverApiToken: parsed.HARDCOVER_API_TOKEN,
     supabaseUrl,
     supabaseAnonKey,
     supabaseServiceRoleKey: parsed.SUPABASE_SERVICE_ROLE_KEY,

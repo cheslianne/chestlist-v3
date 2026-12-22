@@ -1,13 +1,15 @@
 import React, { useEffect, useId, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import { findSameBook, type BookGenre, type BookSearchResult } from '@chestlist/domain/books';
+import { WORK_KEY_RE, findSameBook, type BookGenre, type BookSearchResult } from '@chestlist/domain/books';
 import { BOOK_STATUSES, BOOK_STATUS_LABEL, type Book, type BookStatus } from '@chestlist/domain/pursuits';
 import { StitchButton } from '../../components/ui';
 import { searchBooks, type BookDraft } from '../../services/pursuits';
 import { cn } from '../../lib/cn';
 import { BookCover, GenrePicker, GenreTags } from './BookPieces';
 
+type CatalogLink = Pick<BookDraft, 'coverId' | 'workKey' | 'hardcoverId' | 'coverUrl'>;
+const NO_LINK: CatalogLink = { coverId: null, workKey: null, hardcoverId: null, coverUrl: null };
 const MIN_QUERY = 3;
 const PAUSE_MS = 400;
 
@@ -21,7 +23,7 @@ function useDebounced(value: string, ms: number): string {
 }
 
 /**
- * Add a book (ADR-065). Typing a title looks it up in Open Library; picking a match fills in the
+ * Add a book (ADR-065). Typing a title looks it up in Open Library and Hardcover; picking a match fills in the
  * rest. Everything can also be typed by hand, so a missing book or a failed search never blocks her.
  */
 export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) => Promise<boolean> }> = ({ books, onAdd }) => {
@@ -31,8 +33,8 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
   const [pages, setPages] = useState('');
   const [status, setStatus] = useState<BookStatus>('reading');
   const [genres, setGenres] = useState<BookGenre[]>([]);
-  const [coverId, setCoverId] = useState<number | null>(null);
-  const [workKey, setWorkKey] = useState<string | null>(null);
+  /** What the picked result is in the catalogues, so its cover and description can be found again. */
+  const [link, setLink] = useState<CatalogLink>(NO_LINK);
   const [busy, setBusy] = useState(false);
   /** Results show while she types, and close once she picks one or presses Escape. */
   const [open, setOpen] = useState(false);
@@ -69,8 +71,12 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
     setAuthor(r.author ?? '');
     setPages(r.totalPages ? String(r.totalPages) : '');
     setGenres(r.genres);
-    setCoverId(r.coverId);
-    setWorkKey(r.key);
+    setLink({
+      coverId: r.coverId,
+      workKey: WORK_KEY_RE.test(r.key) ? r.key : null,
+      hardcoverId: r.hardcoverId,
+      coverUrl: r.coverUrl,
+    });
     setOpen(false);
     setActive(-1);
   };
@@ -79,8 +85,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
     setAuthor('');
     setPages('');
     setGenres([]);
-    setCoverId(null);
-    setWorkKey(null);
+    setLink(NO_LINK);
     setOpen(false);
     setActive(-1);
   };
@@ -101,8 +106,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
           totalPages: Number.isInteger(n) && n > 0 ? Math.min(n, 5000) : null,
           status,
           genres,
-          coverId,
-          workKey,
+          ...link,
         }).then((ok) => {
           setBusy(false);
           if (ok) clear();
@@ -111,7 +115,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
     >
       <h3 className="w-full font-display text-[18px] text-[var(--c-tertiary)]">Add a book</h3>
       <div className="flex w-full items-end gap-3">
-        {coverId && <BookCover title={title} coverId={coverId} className="h-[72px] w-12" />}
+        {(link.coverId || link.coverUrl) && <BookCover title={title} {...link} className="h-[72px] w-12" />}
         <label className={cn(field, 'min-w-0 flex-1')}>
           Title
           <span className="relative block">
@@ -128,8 +132,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
                 setActive(-1);
                 setOpen(true);
                 if (!e.target.value.trim()) {
-                  setCoverId(null);
-                  setWorkKey(null);
+                  setLink(NO_LINK);
                   setGenres([]);
                 }
               }}
@@ -178,7 +181,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
                 onClick={() => pick(r)}
                 className={cn('flex min-h-[72px] cursor-pointer items-center gap-3 px-3 py-2 hover:bg-[var(--c-soft)]', i === active && 'bg-[var(--c-soft)]')}
               >
-                <BookCover title={r.title} coverId={r.coverId} className="h-14 w-10" />
+                <BookCover title={r.title} coverId={r.coverId} coverUrl={r.coverUrl} className="h-14 w-10" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-bold leading-snug text-[var(--c-tertiary)] line-clamp-2">{r.title}</span>{' '}
                   <span className="block truncate text-[12px] font-semibold text-[var(--c-muted)]">
@@ -194,7 +197,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
             );
           })}
         </ul>
-        {results.length > 0 && <p className="mt-1 text-[12px] font-semibold text-[var(--c-muted)]">Book details from Open Library</p>}
+        {results.length > 0 && <p className="mt-1 text-[12px] font-semibold text-[var(--c-muted)]">Book details from {results.some((r) => r.hardcoverId) ? 'Open Library and Hardcover' : 'Open Library'}</p>}
       </div>
       <label className={cn(field, 'min-w-[140px] flex-1')}>
         Author (optional)

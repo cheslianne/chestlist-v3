@@ -88,13 +88,16 @@ export function genresFromSubjects(subjects: readonly string[]): BookGenre[] {
 }
 
 export interface BookSearchResult {
-  /** Open Library work key, e.g. "/works/OL45804W". */
+  /** Unique in a result list: an Open Library work key ("/works/OL45804W") or "hardcover:123". */
   key: string;
   title: string;
   author: string | null;
   year: number | null;
   totalPages: number | null;
   coverId: number | null;
+  /** Hardcover's book number and cover picture, when the book is there. */
+  hardcoverId: number | null;
+  coverUrl: string | null;
   genres: BookGenre[];
 }
 
@@ -120,6 +123,8 @@ export function parseOpenLibrarySearch(payload: unknown): BookSearchResult[] {
       year: posInt(d.first_publish_year, 9999),
       totalPages: posInt(d.number_of_pages_median, MAX_PAGES),
       coverId: posInt(d.cover_i, 2_147_483_647),
+      hardcoverId: null,
+      coverUrl: null,
       genres: genresFromSubjects(strings(d.subject)),
     });
   }
@@ -155,6 +160,73 @@ export function parseWorkDescription(payload: unknown): string | null {
   const cut = clean.slice(0, MAX_DESCRIPTION);
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
   return end > MAX_DESCRIPTION / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+}
+
+/** Covers are only ever loaded from Hardcover's own picture hosts. */
+export const HARDCOVER_COVER_RE =
+  /^https:\/\/(assets\.hardcover\.app|storage\.googleapis\.com\/hardcover)\/[\w\-./%]{1,240}$/;
+
+/** Reads Hardcover's search answer; anything malformed is skipped. */
+export function parseHardcoverSearch(payload: unknown): BookSearchResult[] {
+  const hits = (payload as { data?: { search?: { results?: { hits?: unknown } } } } | null)?.data?.search?.results?.hits;
+  if (!Array.isArray(hits)) return [];
+  const out: BookSearchResult[] = [];
+  for (const hit of hits) {
+    const d = (hit as { document?: Record<string, unknown> } | null)?.document;
+    if (!d || typeof d !== 'object') continue;
+    const id = posInt(Number(d.id), 2_147_483_647);
+    const title = typeof d.title === 'string' ? d.title.trim().slice(0, 140) : '';
+    if (!id || !title) continue;
+    const cover = (d.image as { url?: unknown } | null | undefined)?.url;
+    out.push({
+      key: `hardcover:${id}`,
+      title,
+      author: strings(d.author_names).slice(0, 2).join(', ').slice(0, 100).trim() || null,
+      year: posInt(d.release_year, 9999),
+      totalPages: posInt(d.pages, MAX_PAGES),
+      coverId: null,
+      hardcoverId: id,
+      coverUrl: typeof cover === 'string' && HARDCOVER_COVER_RE.test(cover) ? cover : null,
+      genres: genresFromSubjects(strings(d.genres)),
+    });
+  }
+  return out;
+}
+
+/**
+ * One list from both catalogues. The same book is shown once, with each side filling the other's
+ * gaps, and books that contain every word she typed come first.
+ */
+export function mergeBookResults(
+  query: string,
+  openLibrary: readonly BookSearchResult[],
+  hardcover: readonly BookSearchResult[],
+  max = 10
+): BookSearchResult[] {
+  const merged = openLibrary.map((b) => ({ ...b }));
+  for (const h of hardcover) {
+    const same = findSameBook(merged, h.title, h.author);
+    if (!same) {
+      merged.push({ ...h });
+      continue;
+    }
+    same.author ??= h.author;
+    same.year ??= h.year;
+    same.totalPages ??= h.totalPages;
+    same.hardcoverId ??= h.hardcoverId;
+    same.coverUrl ??= h.coverUrl;
+    if (same.genres.length === 0) same.genres = h.genres;
+  }
+  const words = plain(query).split(' ').filter(Boolean);
+  const misses = (b: BookSearchResult) => {
+    const text = plain(`${b.title} ${b.author ?? ''}`);
+    return words.filter((w) => !text.includes(w)).length;
+  };
+  return merged
+    .map((book, order) => ({ book, order, misses: misses(book) }))
+    .sort((a, b) => a.misses - b.misses || a.order - b.order)
+    .slice(0, max)
+    .map((x) => x.book);
 }
 
 export function bookCoverUrl(coverId: number | null, size: 'M' | 'L' = 'M'): string | null {

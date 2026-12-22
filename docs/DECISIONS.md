@@ -557,3 +557,14 @@ This log is the permanent record of every product and technical decision. Do not
   6. **Descriptions:** a book picked from the search keeps its Open Library work key (`work_key`, checked against one fixed shape). The preview asks our server, which fetches the description, strips links and markup, and keeps it in memory for a day. The text is shown as Open Library's and is never saved. A book picked from the search before work keys existed (it has a cover but no key) is looked up once by title and author, matched by cover number or by same title and author, and then remembers its key.
   7. **List or Bookshelf:** a switch at the top of Library, remembered in the browser. The bookshelf shows every shelf as covers standing on wooden planks, with a ribbon that hangs lower the further she has read. Pressing a book opens the preview, which carries the page counter, quotes and shelf menu, so nothing needs the list view.
 - **Rollout:** migrations `20261222000600_book_genres_cover_review.sql` and `20261222000700_book_work_key.sql` (add columns only) must be applied to the live database before the code is deployed.
+
+### ADR-066 — Hardcover as a second book catalogue
+- **Status:** Accepted (2026-12-22)
+- **Context:** Open Library has few Filipino and Wattpad-born books; *Mapapansin Kaya?* by Jonaxx had no match. Hardcover has it, along with many other Jonaxx titles, Bob Ong and Lualhati Bautista.
+- **Decision:**
+  1. With `HARDCOVER_API_TOKEN` set, the search asks Open Library and Hardcover together and shows one list: the same book once, each side filling the other's gaps, real matches first. Without the token, or when one side is down, the other still works.
+  2. The token stays on the server and needs only `read:catalog`. Failures log the status only.
+  3. A book keeps its Hardcover number and cover address. Covers may only point at Hardcover's own picture hosts, checked in the API and the database. Descriptions come from Open Library first, then Hardcover, and are not saved.
+  4. Piracy sites such as Z-Library are not connected.
+- **Limits:** Hardcover's API is in beta and may change; its tokens expire and must then be replaced in Render.
+- **Rollout:** migration `20261222000800_book_hardcover.sql` (adds columns only) before the code is deployed.

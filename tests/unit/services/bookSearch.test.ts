@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BookSearchUnavailableError, createOpenLibrary } from '../../../apps/api/src/services/bookSearch';
+import { BookSearchUnavailableError, createBookCatalog, createHardcover, createOpenLibrary } from '../../../apps/api/src/services/bookSearch';
 
 const ok = () => new Response(JSON.stringify({ docs: [{ key: '/works/OL1W', title: 'Dune', subject: ['Science fiction'] }] }));
 const make = (fetchImpl: typeof fetch, extra = {}) =>
@@ -50,5 +50,56 @@ describe('Open Library search (ADR-065)', () => {
     await books.describe('/works/OL1W');
     expect(await books.describe('/../secret')).toBeNull();
     expect(fetchImpl.mock.calls.map((c) => String(c[0]))).toEqual(['https://openlibrary.org/works/OL1W.json']);
+  });
+});
+
+describe('Hardcover and both catalogues together (ADR-066)', () => {
+  const hit = (id: number, title: string, extra = {}) => ({
+    document: { id: String(id), title, author_names: ['Jonaxx'], pages: 297, genres: ['Young Adult'], image: { url: 'https://assets.hardcover.app/x/1.jpeg' }, ...extra },
+  });
+  const answer = (hits: unknown[]) => new Response(JSON.stringify({ data: { search: { results: { found: hits.length, hits } } } }));
+  const hardcover = (fetchImpl: unknown, token = 'Bearer abc') => createHardcover({ token, appUrl: 'https://chestlist.example', fetchImpl: fetchImpl as typeof fetch });
+  const openLibrary = (docs: unknown[] | null) => createOpenLibrary({ appUrl: 'x', spacingMs: 0, fetchImpl: (async () => (docs ? new Response(JSON.stringify({ docs })) : new Response('', { status: 500 }))) as unknown as typeof fetch });
+
+  it('finds a Filipino book Open Library does not have', async () => {
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => answer([hit(1414940, 'Mapapansin Kaya?')]));
+    const found = await createBookCatalog(openLibrary([]), hardcover(fetchImpl)).search('Mapapansin kaya');
+    expect(found).toEqual([
+      { key: 'hardcover:1414940', title: 'Mapapansin Kaya?', author: 'Jonaxx', year: null, totalPages: 297, coverId: null, hardcoverId: 1414940, coverUrl: 'https://assets.hardcover.app/x/1.jpeg', genres: ['young_adult'] },
+    ]);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe('https://api.hardcover.app/v1/graphql');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer abc' });
+    expect(JSON.parse(String(init.body)).variables).toEqual({ q: 'mapapansin kaya' });
+  });
+
+  it('shows the same book once, fills the gaps, and puts real matches first', async () => {
+    const found = await createBookCatalog(
+      openLibrary([{ key: '/works/OL1W', title: 'Something else' }, { key: '/works/OL2W', title: 'Heartless', author_name: ['Jonaxx'], cover_i: 9 }]),
+      hardcover(async () => answer([hit(5, 'Heartless')]))
+    ).search('heartless');
+    expect(found.map((b) => b.title)).toEqual(['Heartless', 'Something else']);
+    expect(found[0]).toMatchObject({ key: '/works/OL2W', coverId: 9, totalPages: 297, hardcoverId: 5, genres: ['young_adult'] });
+  });
+
+  it('works when one is down, and only fails when both are', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const expired = hardcover(async () => new Response('{}', { status: 401 }));
+    const docs = [{ key: '/works/OL1W', title: 'Dune' }];
+    expect(await createBookCatalog(openLibrary(docs), expired).search('dune')).toHaveLength(1);
+    expect(await createBookCatalog(openLibrary(null), hardcover(async () => answer([hit(1, 'Dune')]))).search('dune')).toHaveLength(1);
+    await expect(createBookCatalog(openLibrary(null), expired).search('dune')).rejects.toBeInstanceOf(BookSearchUnavailableError);
+    await expect(createBookCatalog(openLibrary(null), null).search('dune')).rejects.toBeInstanceOf(BookSearchUnavailableError);
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('abc');
+    warn.mockRestore();
+  });
+
+  it('drops covers from other places and asks Hardcover for a description last', async () => {
+    const bad = hardcover(async () => answer([hit(1, 'X', { image: { url: 'https://evil.example/a.jpg' } }), hit(0, 'No id'), null]));
+    const found = await bad.search('x');
+    expect(found).toHaveLength(1);
+    expect(found[0]!.coverUrl).toBeNull();
+    const about = hardcover(async () => new Response(JSON.stringify({ data: { books: [{ description: 'Hi **there**.' }] } })));
+    expect(await createBookCatalog(openLibrary([]), about).describe({ workKey: null, hardcoverId: 5 })).toEqual({ text: 'Hi there.', source: 'Hardcover' });
   });
 });

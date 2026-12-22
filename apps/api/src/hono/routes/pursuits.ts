@@ -1,7 +1,7 @@
 /**
  * Library, Learning and Bucket list (ADR-064).
  *   /api/v1/library                    GET ?year=
- *   /api/v1/library/search             GET ?q= (Open Library, ADR-065)
+ *   /api/v1/library/search             GET ?q= (Open Library and Hardcover, ADR-066)
  *   /api/v1/library/books              POST · PATCH|DELETE /:id · POST /:id/page
  *   /api/v1/library/books/:id/description   GET (Open Library, ADR-065)
  *   /api/v1/library/quotes             POST · DELETE /:id
@@ -13,7 +13,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { getManilaDateString } from '@chestlist/domain/dates';
-import { BOOK_GENRES, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, WORK_KEY_RE, findSameBook, type BookGenre } from '@chestlist/domain/books';
+import { BOOK_GENRES, HARDCOVER_COVER_RE, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, WORK_KEY_RE, findSameBook, type BookGenre } from '@chestlist/domain/books';
 import {
   BOOK_STATUSES,
   BUCKET_CATEGORIES,
@@ -57,6 +57,8 @@ const bookSchema = z.object({
     .optional(),
   coverId: z.number().int().positive().max(2_147_483_647).nullable().optional(),
   workKey: z.string().regex(WORK_KEY_RE).nullable().optional(),
+  hardcoverId: z.number().int().positive().max(2_147_483_647).nullable().optional(),
+  coverUrl: z.string().regex(HARDCOVER_COVER_RE).nullable().optional(),
   review: optText(MAX_REVIEW_LENGTH),
 });
 const pageSchema = z.object({ page: z.number().int().min(0).max(MAX_PAGES), date: date.optional() });
@@ -180,6 +182,8 @@ export function createHonoPursuitsRouter(options: {
             genres: b.genres ?? [],
             coverId: b.coverId ?? null,
             workKey: b.workKey ?? null,
+            hardcoverId: b.hardcoverId ?? null,
+            coverUrl: b.coverUrl ?? null,
             review: b.review ?? null,
           });
           return c.json({ data: { book }, error: null }, 201);
@@ -225,8 +229,8 @@ export function createHonoPursuitsRouter(options: {
                 await store.updateBook(uid(c), book.id, { workKey });
               }
             }
-            const description = workKey ? await options.bookCatalog.describe(workKey) : null;
-            return c.json({ data: { description }, error: null }, 200);
+            const about = await options.bookCatalog.describe({ workKey, hardcoverId: book.hardcoverId });
+            return c.json({ data: { description: about?.text ?? null, source: about?.source ?? null }, error: null }, 200);
           } catch (err) {
             if (err instanceof BookSearchUnavailableError)
               return fail(c, 503, 'BOOK_SEARCH_UNAVAILABLE', 'The description could not be loaded right now.');

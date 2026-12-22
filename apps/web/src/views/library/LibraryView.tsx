@@ -193,7 +193,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
             <ul className="mt-3 divide-y divide-[var(--c-border)]">
               {shelf.map((b) => (
                 <li key={b.id} className="flex min-h-12 flex-wrap items-center gap-3 py-2">
-                  <CoverButton title={b.title} coverId={b.coverId} onClick={() => openPreview(b.id)} className="h-14 w-10" />
+                  <CoverButton title={b.title} coverId={b.coverId} coverUrl={b.coverUrl} onClick={() => openPreview(b.id)} className="h-14 w-10" />
                   <span className="min-w-[160px] flex-1">
                     <span className="block text-[14px] leading-snug line-clamp-2 font-bold text-[var(--c-tertiary)]">{b.title}</span>
                     <span className="block truncate text-[12px] font-semibold text-[var(--c-muted)]">
@@ -355,7 +355,7 @@ const ReadingCard: React.FC<{ book: Book; onPreview: () => void; menu: React.Rea
   children,
 }) => (
   <div className="flex gap-4 rounded-[18px] border border-[var(--c-border)] bg-[var(--c-card-pure)] p-4">
-    <CoverButton title={book.title} coverId={book.coverId} onClick={onPreview} className="h-28 w-[72px]" />
+    <CoverButton title={book.title} coverId={book.coverId} coverUrl={book.coverUrl} onClick={onPreview} className="h-28 w-[72px]" />
     <div className="min-w-0 flex-1 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-[1_1_200px]">

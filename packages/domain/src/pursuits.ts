@@ -57,6 +57,9 @@ export interface Book {
   coverId: number | null;
   /** Open Library work, e.g. "/works/OL45804W"; null for books typed in by hand. */
   workKey: string | null;
+  /** Hardcover's book number and cover picture, when it was found there. */
+  hardcoverId: number | null;
+  coverUrl: string | null;
   /** One sentence on what she thought. */
   review: string | null;
   createdAt: string;

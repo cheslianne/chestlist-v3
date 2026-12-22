@@ -42,14 +42,14 @@ Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle
 
 - **NEVER** commit real secrets, hardcode keys, or prefix private keys with `VITE_`.
 - **Public (`VITE_*`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SPOTIFY_CLIENT_ID`, `VITE_ENABLED_OAUTH_PROVIDERS`, `VITE_ENABLE_DEMO_MODE` ONLY.
-- **Private (Server-Only):** `SUPABASE_SERVICE_ROLE_KEY`, `DIARY_ENCRYPTION_KEY`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `FALLBACK_LLM_API_KEY`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `HUAWEI_CLIENT_SECRET`, `LASTFM_API_KEY`. The cron token and push (VAPID) keys are stored in `app_secrets`.
+- **Private (Server-Only):** `SUPABASE_SERVICE_ROLE_KEY`, `DIARY_ENCRYPTION_KEY`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `FALLBACK_LLM_API_KEY`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `HUAWEI_CLIENT_SECRET`, `LASTFM_API_KEY`, `HARDCOVER_API_TOKEN`. The cron token and push (VAPID) keys are stored in `app_secrets`.
 
 ---
 
 ## 5. API, Web & File Upload Security
 
 - **Validation & Headers:** Zod validation on 100% of inputs; native Hono security headers with strict CSP (allowing Google Fonts, Supabase URL, Deezer preview `media-src`, and `open.spotify.com` `frame-src` only); explicit `ALLOWED_ORIGINS` CORS allowlist; HSTS; `X-Frame-Options: DENY`.
-- **Book search (`ADR-065`):** signed-in users only; the server sends Open Library the typed words or a book's work key and nothing about the account. It saves only a cover number and a work key in one fixed shape, never a link or address from the response.
+- **Book search (`ADR-065`):** signed-in users only; the server sends Open Library, and Hardcover when its token is set, the typed words or a book's work key and nothing about the account. It saves only a cover number, a work key in one fixed shape, a Hardcover number, and a cover address that must be on Hardcover's own picture hosts.
 - **Rate Limits:** General API `120 req/min`; AI endpoints `20 req/min` per IP + daily per-account cap (`100` AI helps, counted by signed-in user id; ADR-059); Diary PIN routes `30 per 15 min` + 5-attempt DB lockout (`60s/300s/900s`). Values live in `apps/api/src/hono/rateLimit.ts`.
 - **File Uploads & Media Protection:**
   - **Bookshelf & Vision Board Photos (`R-47`):** Allowed formats `image/webp` (compressed client-side from JPEG/PNG/HEIC), max `500 KB` stored (`<= 3 MB` raw pre-compression), max **5 photos/day** on Bookshelf. **EXIF GPS/camera metadata MUST be stripped** prior to upload. Served via private Supabase Storage signed URLs (`1h` expiry) — never public URLs.

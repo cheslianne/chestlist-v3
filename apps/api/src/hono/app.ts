@@ -21,7 +21,7 @@ import {
   createHonoAuthMiddleware,
   createNormalizeEmptyJsonMiddleware,
 } from './middleware.ts';
-import { createOpenLibrary, type BookCatalog } from '../services/bookSearch.ts';
+import { createBookCatalog, createHardcover, createOpenLibrary, type BookCatalog } from '../services/bookSearch.ts';
 import { AI_DAILY_LIMIT_PER_ACCOUNT, createAiDailyQuota, createHonoRateLimiters } from './rateLimit.ts';
 import { InMemoryUsageStore, SupabaseUsageStore, type UsageStore } from '../services/usageStore.ts';
 import { getManilaDateString } from '@chestlist/domain/dates';
@@ -196,7 +196,12 @@ export function createHonoApp(options: CreateHonoAppOptions) {
   const pursuitsRouter = createHonoPursuitsRouter({
     store: pursuitsStore,
     verifyToken,
-    bookCatalog: options.bookCatalog ?? createOpenLibrary({ appUrl: config.appUrl }),
+    bookCatalog:
+      options.bookCatalog ??
+      createBookCatalog(
+        createOpenLibrary({ appUrl: config.appUrl }),
+        config.hardcoverApiToken ? createHardcover({ token: config.hardcoverApiToken, appUrl: config.appUrl }) : null
+      ),
   });
   const remindersRouter = createHonoRemindersRouter({
     store: reminderStore,
