@@ -24,6 +24,9 @@ import {
   Sun,
   Moon,
   Trees,
+  BookOpen,
+  GraduationCap,
+  Mountain,
 } from 'lucide-react';
 import type {
   CategoryConfig,
@@ -92,6 +95,12 @@ export function getSpaceIcon(space: PrimarySpace) {
       return Wallet;
     case 'keepsakes':
       return BookHeart;
+    case 'library':
+      return BookOpen;
+    case 'learning':
+      return GraduationCap;
+    case 'bucket-list':
+      return Mountain;
   }
 }
 
@@ -102,6 +111,9 @@ export const SPACE_ICON_3D: Record<PrimarySpace, Icon3DName> = {
   'energy-cycle': 'high-voltage',
   finances: 'purse',
   keepsakes: 'notebook-with-decorative-cover',
+  library: 'books',
+  learning: 'graduation-cap',
+  'bucket-list': 'glowing-star',
 };
 
 /** Space icon that hops a little when its space becomes active. */

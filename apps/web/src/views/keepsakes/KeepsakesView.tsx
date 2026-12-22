@@ -8,14 +8,11 @@ import {
 import { NotesView } from '../NotesView';
 import { AchievementsView } from './AchievementsView';
 import { BookshelfSubView } from './BookshelfSubView';
-import { LibraryView } from './LibraryView';
-import { BucketListView } from './BucketListView';
 import type {
   ChecklistItem,
   DiaryEntry,
   DiaryMood,
   KeepsakesSubTab,
-  SavingsGoal,
 } from '@chestlist/domain/types';
 
 const KEEPSAKES_PANEL_ID = 'keepsakes-subtab-panel';
@@ -36,9 +33,6 @@ interface KeepsakesViewProps {
   /** Optional one-way mood pre-fill from Energy & Cycle (ADR-021 — Diary moods NEVER leak out). */
   energyMoodPrefill?: DiaryMood | null;
   showToast?: (message: string) => void;
-  /** Savings jars, so a bucket list item can show how much is saved (ADR-064). */
-  savingsGoals?: SavingsGoal[];
-  discreteMode?: boolean;
 }
 
 export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
@@ -56,8 +50,6 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
   autoReadMoodOnSave,
   energyMoodPrefill,
   showToast,
-  savingsGoals = [],
-  discreteMode = false,
 }) => {
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -88,8 +80,6 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
             },
             { value: 'bookshelf', label: 'Bookshelf' },
             { value: 'achievements', label: 'Achievements' },
-            { value: 'library', label: 'Library' },
-            { value: 'bucket-list', label: 'Bucket list' },
           ]}
         />
       </div>
@@ -125,10 +115,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
         </div>
       ) : activeSubTab === 'achievements' ? (
         <AchievementsView showToast={showToast} />
-      ) : activeSubTab === 'library' ? (
-        <LibraryView showToast={showToast} />
-      ) : activeSubTab === 'bucket-list' ? (
-        <BucketListView savingsGoals={savingsGoals} discreteMode={discreteMode} showToast={showToast} />
+
       ) : (
         /* Unlocked Monthly Photo Bookshelf (Phase E — NO Diary PIN!) */
         <BookshelfSubView showToast={showToast} />

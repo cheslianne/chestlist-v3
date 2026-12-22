@@ -33,7 +33,7 @@ const BUCKET_KEY = ['bucket-list'] as const;
 const savedIn = (g: SavingsGoal) => Math.max(0, g.deposits.reduce((s, d) => s + d.amountCentavos, 0));
 
 /**
- * Keepsakes › Bucket list (ADR-064): things she wants to do in life. An item with a cost can
+ * Bucket list (ADR-064), its own space in the sidebar: things she wants to do in life. An item with a cost can
  * be tied to a savings jar; ticking one off asks for a photo, and done items show as polaroids.
  */
 export const BucketListView: React.FC<{
@@ -91,7 +91,7 @@ export const BucketListView: React.FC<{
         onChange={(e) => void onPhoto(e.target.files?.[0])}
       />
       <header>
-        <h2 className="font-display text-[26px] text-[var(--c-tertiary)]">Bucket list</h2>
+        <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">Bucket list</h1>
         <p className="text-[13px] font-semibold text-[var(--c-muted)]">
           {done.length} done{items.length ? ` of ${items.length}` : ''}. Tick one off and add a photo of the day.
         </p>

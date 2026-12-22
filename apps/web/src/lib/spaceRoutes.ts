@@ -9,10 +9,13 @@ import type {
 /** Each space's sub-tabs, first one is the default. */
 export const SPACE_SUB_TABS = {
   overview: [],
-  planner: ['today', 'calendar', 'habits', 'goals', 'meals', 'learning'],
+  planner: ['today', 'calendar', 'habits', 'goals', 'meals'],
   'energy-cycle': ['dashboard', 'mood-patterns', 'trackers'],
   finances: ['budget', 'savings', 'debt-wallet', 'cravings'],
-  keepsakes: ['diary', 'bookshelf', 'achievements', 'library', 'bucket-list'],
+  keepsakes: ['diary', 'bookshelf', 'achievements'],
+  library: [],
+  learning: [],
+  'bucket-list': [],
 } as const satisfies Record<PrimarySpace, readonly string[]>;
 
 export interface SpaceRoute {
@@ -31,6 +34,7 @@ export function parseSpaceRoute(pathname: string): SpaceRoute {
   const [first = '', second = ''] = pathname.split('/').filter(Boolean);
   if (!isSpace(first) || first === 'overview') return { space: 'overview' };
   const tabs: readonly string[] = SPACE_SUB_TABS[first];
+  if (tabs.length === 0) return { space: first };
   const subTab = (tabs.includes(second) ? second : tabs[0]) as SpaceRoute['subTab'];
   return { space: first, subTab };
 }
@@ -39,6 +43,7 @@ export function parseSpaceRoute(pathname: string): SpaceRoute {
 export function buildSpacePath(route: SpaceRoute): string {
   if (route.space === 'overview') return '/';
   const tabs: readonly string[] = SPACE_SUB_TABS[route.space];
+  if (tabs.length === 0) return `/${route.space}`;
   const subTab = route.subTab && tabs.includes(route.subTab) ? route.subTab : tabs[0];
   return `/${route.space}/${subTab}`;
 }

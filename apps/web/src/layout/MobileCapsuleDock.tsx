@@ -14,7 +14,7 @@ import {
   Moon,
   Trees,
 } from 'lucide-react';
-import { PRIMARY_SPACES } from './navigation';
+import { DOCK_SPACES } from './navigation';
 import { SpaceNavIcon, type ShellControlsProps } from './VerticalSidebar';
 import { ChestIcon } from '../components/Navbar';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
@@ -306,7 +306,7 @@ export const MobileCapsuleDock: React.FC<{
       )}
     >
       <div className={cn('grid gap-0.5 items-center', action ? 'grid-cols-[repeat(5,minmax(0,1fr))_52px]' : 'grid-cols-5')}>
-        {PRIMARY_SPACES.map((space) => {
+        {DOCK_SPACES.map((space) => {
           const isActive = activeSpace === space.id;
           return (
             <button

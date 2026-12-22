@@ -40,7 +40,7 @@ const spineFor = (title: string) =>
 const libKey = (year: number) => ['library', year] as const;
 
 /**
- * Keepsakes › Library (ADR-064): what she's reading, a page counter that logs pages per day,
+ * Library (ADR-064), its own space in the sidebar: what she's reading, a page counter that logs pages per day,
  * saved quotes, and a yearly goal. Shelves for want to read, finished and stopped books.
  */
 export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = ({ showToast }) => {
@@ -70,7 +70,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
   return (
     <div className="space-y-5">
       <header>
-        <h2 className="font-display text-[26px] text-[var(--c-tertiary)]">Library</h2>
+        <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">Library</h1>
         <p className="text-[13px] font-semibold text-[var(--c-muted)]">
           Books you're reading, the pages you read each day, and lines worth keeping.
         </p>

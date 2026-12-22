@@ -488,11 +488,19 @@ export interface SignUpResult {
 // Phase B — 5-UI Stitch Navigation & Life Core Types
 // =============================================================================
 
-export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
-export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals' | 'meals' | 'learning';
+export type PrimarySpace =
+  | 'overview'
+  | 'planner'
+  | 'energy-cycle'
+  | 'finances'
+  | 'keepsakes'
+  | 'library'
+  | 'learning'
+  | 'bucket-list';
+export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals' | 'meals';
 export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns' | 'trackers';
 export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet' | 'cravings';
-export type KeepsakesSubTab = 'diary' | 'bookshelf' | 'achievements' | 'library' | 'bucket-list';
+export type KeepsakesSubTab = 'diary' | 'bookshelf' | 'achievements';
 
 export type EnergyLevel = 'rest' | '30' | '50' | '100';
 export type WeatherKind = 'Sunny' | 'Partly Cloudy' | 'Cloudy' | 'Rainy' | 'Stormy' | 'Breezy';

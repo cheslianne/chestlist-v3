@@ -35,7 +35,7 @@ const mins = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m %
 type SortKey = 'title' | 'status' | 'progress' | 'platform' | 'target' | 'week';
 
 /**
- * Planner › Learning (ADR-064): courses with modules to tick, minutes studied per day,
+ * Learning (ADR-064), its own space in the sidebar: courses with modules to tick, minutes studied per day,
  * shown as cards or as a sortable table.
  */
 export const LearningView: React.FC<{ showToast?: (message: string) => void }> = ({ showToast }) => {
@@ -59,7 +59,7 @@ export const LearningView: React.FC<{ showToast?: (message: string) => void }> =
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-[26px] text-[var(--c-tertiary)]">Learning</h2>
+          <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">Learning</h1>
           <p className="text-[13px] font-semibold text-[var(--c-muted)]">
             {courses.length
               ? `${mins(weekMinutes)} studied in the last 7 days across ${courses.length} course${courses.length === 1 ? '' : 's'}.`
