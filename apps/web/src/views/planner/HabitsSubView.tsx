@@ -1376,7 +1376,12 @@ export const HabitsSubView: React.FC<HabitsSubViewProps> = ({
               </span>
             </div>
 
-            <div className="overflow-x-auto pb-2">
+            <div
+              role="region"
+              aria-label="Daily progress by day"
+              tabIndex={0}
+              className="overflow-x-auto rounded-[8px] pb-2 outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+            >
               <div className="flex items-end gap-1.5 min-w-[660px] pt-2">
                 {(analytics?.dailyForest ?? []).map((pt) => {
                   const barColor = WEEK_COLORS[(pt.weekIndex - 1) % WEEK_COLORS.length];

@@ -7,6 +7,8 @@ import { drawIn } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 
 const LEVEL_COLOR = ['var(--c-alert)', 'var(--c-sticky-border)', 'var(--c-secondary)', 'var(--c-secondary)'];
+/** Text on each level color; both flip between light and Warm Dark together with the color. */
+const LEVEL_TEXT = ['var(--c-on-secondary)', 'var(--c-sticky-ink)', 'var(--c-on-secondary)', 'var(--c-on-secondary)'];
 
 /**
  * Energy battery (ADR-057): a matte battery with four cells; picking a level lights the cells
@@ -59,9 +61,9 @@ export const EnergyBattery: React.FC<{
             onClick={() => onChange(p.level)}
             className={cn(
               'rounded-[12px] px-2 py-2 text-[13px] font-extrabold cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
-              value === p.level ? 'sk-btn text-white' : 'sk-raised text-[var(--c-tertiary)]'
+              value === p.level ? 'sk-btn' : 'sk-raised text-[var(--c-tertiary)]'
             )}
-            style={value === p.level ? { backgroundColor: LEVEL_COLOR[i] } : undefined}
+            style={value === p.level ? { backgroundColor: LEVEL_COLOR[i], color: LEVEL_TEXT[i] } : undefined}
           >
             {p.shortLabel}
           </button>

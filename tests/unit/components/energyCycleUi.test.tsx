@@ -8,6 +8,7 @@ import { MoodSticker } from '@/components/ui/MoodSticker';
 import { EMOTIONS } from '@chestlist/domain/checkins';
 import fs from 'node:fs';
 import path from 'node:path';
+import { HalfGauge } from '../../../apps/web/src/components/ui/Gauge';
 
 const settings = { trackingEnabled: true, avgCycleLength: 28, avgPeriodLength: 5 };
 const logs = [{ id: 'a', periodStartDate: '2026-12-03', periodEndDate: null }];
@@ -19,6 +20,23 @@ describe('Energy & Cycle tactile pieces (ADR-057)', () => {
     expect(html).toContain('role="radiogroup"');
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(html).toContain('Steady 50%.');
+  });
+
+  it.each([
+    ['rest', '--c-on-secondary'],
+    ['30', '--c-sticky-ink'],
+    ['50', '--c-on-secondary'],
+    ['100', '--c-on-secondary'],
+  ] as const)('chosen energy level %s uses the text color made for its fill', (level, token) => {
+    const html = renderToStaticMarkup(<EnergyBattery value={level} onChange={noop} />);
+    const chosen = html.match(/<button[^>]*aria-checked="true"[^>]*>/)?.[0];
+    expect(chosen).toContain(`color:var(${token})`);
+  });
+
+  it('a gauge without a label is hidden from screen readers', () => {
+    const html = renderToStaticMarkup(<HalfGauge value={1} max={2} label="" />);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).not.toContain('role="img"');
   });
 
   it('sleep dial names the window and length for screen readers', () => {

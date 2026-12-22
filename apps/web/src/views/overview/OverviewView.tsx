@@ -399,11 +399,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       <span
                         className={cn(
                           'text-[12px] font-bold',
-                          isSelected ? 'text-white/85' : 'text-[var(--c-muted)]'
+                          isSelected ? 'text-white' : 'text-[var(--c-muted)]'
                         )}
                       >
-                        {day.label.slice(0, 2)}
-                      </span>
+                        {day.label}
+                      </span>{' '}
                       <span className="text-[17px] font-extrabold leading-tight tabular">
                         {day.dayNum}
                       </span>

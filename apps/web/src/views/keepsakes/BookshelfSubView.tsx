@@ -624,7 +624,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                         setCustomizeOpen(false);
                       }}
                       aria-pressed={isSelected}
-                      aria-label={`${MONTH_FULL_NAMES[book.month - 1]}: ${hasContent ? book.title : 'empty'}, ${book.photoCount} photos`}
+                      aria-label={`${MONTH_SHORT_NAMES[book.month - 1]}, ${hasContent ? `${book.title}, ${book.photoCount} ${book.photoCount === 1 ? 'photo' : 'photos'}` : 'empty'}`}
                       className={cn(
                         'sk-spine shrink-0 w-[56px] sm:w-[62px] flex flex-col items-center justify-between py-4 cursor-pointer origin-bottom-left overflow-hidden',
                         'outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
@@ -648,14 +648,14 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                       <span className="relative flex items-center gap-1 text-[11px] font-extrabold" style={{ color: hasContent ? 'var(--sk-paper)' : 'var(--c-muted)' }}>
                         {MONTH_SHORT_NAMES[book.month - 1]}
                         {book.favoriteCount > 0 && <Star className="w-3 h-3 fill-current" aria-hidden="true" />}
-                      </span>
+                      </span>{' '}
                       {hasContent ? (
                         <>
                           <span className="relative sk-spine-plate rounded-[3px] px-1 py-2 max-h-[96px] overflow-hidden">
                             <span className="sk-spine-label block text-[12px] font-extrabold leading-tight line-clamp-1">
                               {book.title}
                             </span>
-                          </span>
+                          </span>{' '}
                           <span className="relative text-[11px] font-extrabold tabular flex items-center gap-0.5" style={{ color: 'var(--sk-paper)' }}>
                             <Camera className="w-3 h-3" aria-hidden="true" />
                             {book.photoCount}

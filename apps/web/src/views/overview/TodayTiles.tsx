@@ -31,15 +31,14 @@ const Tile: React.FC<{
   index: number;
   icon: Icon3DName;
   label: string;
-  /** Spoken summary of the tile, e.g. "Water: 5 of 8 cups. Open Planner". */
-  ariaLabel: string;
+  /** Read out after the visible text, e.g. "Open Planner". */
+  spokenHint: string;
   onClick: () => void;
   children: React.ReactNode;
-}> = ({ index, icon, label, ariaLabel, onClick, children }) => (
+}> = ({ index, icon, label, spokenHint, onClick, children }) => (
   <motion.button
     type="button"
     onClick={onClick}
-    aria-label={ariaLabel}
     initial={{ opacity: 0, y: 14, scale: 0.97 }}
     animate={{ opacity: 1, y: 0, scale: 1 }}
     transition={{ ...springSoft, delay: stagger(index, 0.06, 0.1) }}
@@ -48,8 +47,9 @@ const Tile: React.FC<{
     <span className="flex items-center justify-between gap-2">
       <span className="text-[13px] font-extrabold text-[var(--c-muted)]">{label}</span>
       <Icon3D name={icon} size={30} />
-    </span>
+    </span>{' '}
     <span className="mt-auto block">{children}</span>
+    <span className="sr-only"> {spokenHint}</span>
   </motion.button>
 );
 
@@ -200,11 +200,7 @@ export const TodayTiles: React.FC<TodayTilesProps> = ({
           index={0}
           icon="seedling"
           label="Habits"
-          ariaLabel={
-            habits
-              ? `Habits: ${habits.done} of ${habits.total} done today. Open Planner habits`
-              : 'Habits. Open Planner habits'
-          }
+          spokenHint={habits && habits.total > 0 ? 'done today. Open Planner habits' : 'Open Planner habits'}
           onClick={() => onOpenSpace('planner', 'habits')}
         >
           {habits && habits.total > 0 ? (
@@ -226,11 +222,7 @@ export const TodayTiles: React.FC<TodayTilesProps> = ({
           index={1}
           icon="droplet"
           label="Water"
-          ariaLabel={
-            water
-              ? `Water: ${water.cups} of ${water.target} cups. Open Planner`
-              : 'Water. Open Planner'
-          }
+          spokenHint="Open Planner"
           onClick={() => onOpenSpace('planner', 'today')}
         >
           <span className="text-[26px] font-extrabold leading-none text-[var(--c-tertiary)] tabular">
@@ -247,10 +239,10 @@ export const TodayTiles: React.FC<TodayTilesProps> = ({
           index={2}
           icon="running-shoe"
           label="Steps"
-          ariaLabel={
+          spokenHint={
             steps?.steps != null
-              ? `Steps: ${steps.steps.toLocaleString('en-PH')} of ${steps.goal.toLocaleString('en-PH')}. Open Energy`
-              : 'Steps not synced yet. Open Energy'
+              ? `of ${steps.goal.toLocaleString('en-PH')}. Open Energy`
+              : 'Open Energy'
           }
           onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
         >
@@ -276,18 +268,18 @@ export const TodayTiles: React.FC<TodayTilesProps> = ({
           index={3}
           icon="crescent-moon"
           label="Sleep"
-          ariaLabel={`Sleep: ${formatSleepDuration(sleep?.minutes)}. Open Energy`}
+          spokenHint="Open Energy"
           onClick={() => onOpenSpace('energy-cycle', 'dashboard')}
         >
           <span className="block text-[22px] font-extrabold leading-none text-[var(--c-tertiary)] tabular">
             {sleep?.minutes ? formatSleepDuration(sleep.minutes) : 'Not logged'}
-          </span>
+          </span>{' '}
           <span className="mt-1.5 flex flex-wrap gap-1">
             {sleep?.quality && (
               <span className="rounded-full bg-[var(--c-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--c-muted)]">
                 {sleep.quality}
               </span>
-            )}
+            )}{' '}
             {energyLabel && (
               <span className="rounded-full bg-[var(--c-secondary-soft)] px-2 py-0.5 text-[12px] font-bold text-[var(--c-secondary-ink)]">
                 {energyLabel} energy
