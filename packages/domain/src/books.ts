@@ -99,12 +99,67 @@ export interface BookSearchResult {
   hardcoverId: number | null;
   coverUrl: string | null;
   genres: BookGenre[];
+  /** A Filipino author or a Tagalog edition; these are listed first. */
+  filipino?: boolean;
 }
 
 const posInt = (v: unknown, max = Number.MAX_SAFE_INTEGER): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= max ? v : null;
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/**
+ * Well-known Filipino authors, for the many books neither catalogue marks as Tagalog, often because
+ * the title is English ("Worthless" by Jonaxx). Written the way `plain` leaves a name.
+ */
+const FILIPINO_AUTHORS = new Set([
+  'jonaxx',
+  'bob ong',
+  'lualhati bautista',
+  'jose rizal',
+  'f sionil jose',
+  'ricky lee',
+  'ricardo lee',
+  'eros s atalia',
+  'eros atalia',
+  'amado v hernandez',
+  'nick joaquin',
+  'edgar calabia samar',
+  'genoveva edroza matute',
+  'liwayway a arceo',
+  'liwayway arceo',
+  'rogelio sicat',
+  'edgardo m reyes',
+  'efren abueg',
+  'manix abrera',
+  'pol medina jr',
+  'budjette tan',
+  'ambeth r ocampo',
+  'ambeth ocampo',
+  'marcelo santos iii',
+  'maxinejiji',
+  'haveyouseenthisgirl',
+  'beeyotch',
+  '4reuminct',
+  'gwy saludes',
+  'inksteady',
+  'cecelib',
+  'mina v esguerra',
+  'carlos bulosan',
+  'severino reyes',
+  'juan miguel severo',
+  'beverly w siy',
+  'beverly siy',
+  'rene o villanueva',
+  'virgilio s almario',
+  'virgilio almario',
+  'ninotchka rosca',
+]);
+const byFilipino = (authors: string[]) => authors.some((a) => FILIPINO_AUTHORS.has(plain(a)));
+/** ISO codes for Tagalog and Filipino. */
+export const FILIPINO_LANGUAGE_CODES = ['tl', 'tgl', 'fil'];
+/** Open Library lists every edition's language; a long list means a book translated everywhere. */
+const inTagalog = (languages: string[]) => languages.length <= 3 && languages.some((l) => FILIPINO_LANGUAGE_CODES.includes(l));
 
 /** Reads Open Library's search.json; anything malformed is skipped. */
 export function parseOpenLibrarySearch(payload: unknown): BookSearchResult[] {
@@ -126,6 +181,7 @@ export function parseOpenLibrarySearch(payload: unknown): BookSearchResult[] {
       hardcoverId: null,
       coverUrl: null,
       genres: genresFromSubjects(strings(d.subject)),
+      ...(byFilipino(strings(d.author_name)) || inTagalog(strings(d.language)) ? { filipino: true } : {}),
     });
   }
   return out;
@@ -188,14 +244,16 @@ export function parseHardcoverSearch(payload: unknown): BookSearchResult[] {
       hardcoverId: id,
       coverUrl: typeof cover === 'string' && HARDCOVER_COVER_RE.test(cover) ? cover : null,
       genres: genresFromSubjects(strings(d.genres)),
+      ...(byFilipino(strings(d.author_names)) ? { filipino: true } : {}),
     });
   }
   return out;
 }
 
 /**
- * One list from both catalogues. The same book is shown once, with each side filling the other's
- * gaps, and books that contain every word she typed come first.
+ * One list from both catalogues. Books with every word she typed come first; among those, Filipino
+ * books, then exact titles. The same book by the same author is shown once, with each copy filling
+ * the other's gaps, and an authorless copy of a title already listed is left out.
  */
 export function mergeBookResults(
   query: string,
@@ -203,28 +261,43 @@ export function mergeBookResults(
   hardcover: readonly BookSearchResult[],
   max = 10
 ): BookSearchResult[] {
-  const merged = openLibrary.map((b) => ({ ...b }));
-  for (const h of hardcover) {
-    const same = findSameBook(merged, h.title, h.author);
+  const all: BookSearchResult[] = [];
+  for (let i = 0; i < Math.max(openLibrary.length, hardcover.length); i++) {
+    if (openLibrary[i]) all.push(openLibrary[i]!);
+    if (hardcover[i]) all.push(hardcover[i]!);
+  }
+  const merged: BookSearchResult[] = [];
+  for (const b of [...all.filter((x) => x.author), ...all.filter((x) => !x.author)]) {
+    const same = findSameBook(merged, b.title, b.author);
     if (!same) {
-      merged.push({ ...h });
+      merged.push({ ...b });
       continue;
     }
-    same.author ??= h.author;
-    same.year ??= h.year;
-    same.totalPages ??= h.totalPages;
-    same.hardcoverId ??= h.hardcoverId;
-    same.coverUrl ??= h.coverUrl;
-    if (same.genres.length === 0) same.genres = h.genres;
+    if (!b.author) continue;
+    // Keep an Open Library key when there is one: it is how descriptions are found.
+    if (WORK_KEY_RE.test(b.key) && !WORK_KEY_RE.test(same.key)) same.key = b.key;
+    same.year ??= b.year;
+    same.totalPages ??= b.totalPages;
+    same.coverId ??= b.coverId;
+    same.hardcoverId ??= b.hardcoverId;
+    same.coverUrl ??= b.coverUrl;
+    if (same.genres.length === 0) same.genres = b.genres;
+    if (b.filipino) same.filipino = true;
   }
-  const words = plain(query).split(' ').filter(Boolean);
-  const misses = (b: BookSearchResult) => {
+  const typed = plain(query);
+  const words = typed.split(' ').filter(Boolean);
+  const rank = (b: BookSearchResult) => {
     const text = plain(`${b.title} ${b.author ?? ''}`);
-    return words.filter((w) => !text.includes(w)).length;
+    return [
+      words.filter((w) => !text.includes(w)).length,
+      b.filipino ? 0 : 1,
+      plain(b.title) === typed || plainTitle(b.title) === typed ? 0 : 1,
+      all.findIndex((x) => x.key === b.key),
+    ];
   };
   return merged
-    .map((book, order) => ({ book, order, misses: misses(book) }))
-    .sort((a, b) => a.misses - b.misses || a.order - b.order)
+    .map((book) => ({ book, rank: rank(book) }))
+    .sort((a, b) => a.rank.map((n, i) => n - b.rank[i]!).find((n) => n !== 0) ?? 0)
     .slice(0, max)
     .map((x) => x.book);
 }
@@ -242,6 +315,20 @@ const plain = (s: string) =>
     .trim();
 /** Title without its subtitle, so "Atomic Habits: An Easy Way…" matches "Atomic Habits". */
 const plainTitle = (t: string) => plain(t.split(':')[0]!) || plain(t);
+/** Same title, or one of them just leaves out the subtitle. Numbered subtitles are volumes, so they count. */
+const sameTitle = (a: string, b: string) => {
+  if (plain(a) === plain(b)) return true;
+  if (plainTitle(a) !== plainTitle(b)) return false;
+  const subtitles = [a, b].map((t) => plain(t.split(':').slice(1).join(' '))).filter(Boolean);
+  return subtitles.length === 1 && !/\d/.test(subtitles[0]!);
+};
+
+/** An author's names without initials, unless initials are all there is. */
+const authorWords = (author: string | null) => {
+  const words = plain(author ?? '').split(' ').filter(Boolean);
+  const names = words.filter((w) => w.length > 1);
+  return names.length > 0 ? names : words;
+};
 
 /** A book already on her shelves with the same title and, when both are known, the same author. */
 export function findSameBook<T extends Pick<Book, 'title' | 'author'>>(
@@ -249,13 +336,12 @@ export function findSameBook<T extends Pick<Book, 'title' | 'author'>>(
   title: string,
   author: string | null
 ): T | null {
-  const t = plainTitle(title);
-  if (!t) return null;
-  const words = new Set(plain(author ?? '').split(' ').filter((w) => w.length > 1));
+  if (!plain(title)) return null;
+  const words = new Set(authorWords(author));
   return (
     books.find((b) => {
-      if (plainTitle(b.title) !== t) return false;
-      const theirs = plain(b.author ?? '').split(' ').filter((w) => w.length > 1);
+      if (!sameTitle(b.title, title)) return false;
+      const theirs = authorWords(b.author);
       return words.size === 0 || theirs.length === 0 || theirs.some((w) => words.has(w));
     }) ?? null
   );

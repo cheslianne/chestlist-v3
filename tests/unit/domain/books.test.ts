@@ -46,6 +46,14 @@ describe('reading Open Library results', () => {
     expect(results).toHaveLength(2);
     expect(parseOpenLibrarySearch('<html>')).toEqual([]);
   });
+  it('marks Filipino books by author or by language, but not books translated everywhere', () => {
+    const doc = (extra: object) => parseOpenLibrarySearch({ docs: [{ key: '/works/OL1W', title: 'T', ...extra }] })[0]!.filipino;
+    expect(doc({ author_name: ['José Rizal'] })).toBe(true);
+    expect(doc({ author_name: ['F. Sionil José'] })).toBe(true);
+    expect(doc({ author_name: ['New Writer'], language: ['tgl'] })).toBe(true);
+    expect(doc({ author_name: ['J. K. Rowling'], language: ['eng', 'spa', 'fre', 'ger', 'tgl'] })).toBeUndefined();
+    expect(doc({ author_name: ['James Clear'], language: ['eng'] })).toBeUndefined();
+  });
   it('builds cover links only from a real number', () => {
     expect(bookCoverUrl(12)).toBe('https://covers.openlibrary.org/b/id/12-M.jpg?default=false');
     expect(bookCoverUrl(null)).toBeNull();
@@ -81,6 +89,9 @@ describe('finding a book she already has', () => {
   it('keeps same-titled books by other people apart', () => {
     expect(findSameBook(mine, 'It', 'Alexa Chung')).toBeNull();
     expect(findSameBook(mine, 'Italy', null)).toBeNull();
+    expect(findSameBook([{ title: 'Worthless', author: 'B' }], 'Worthless', 'Jonaxx')).toBeNull();
+    const saga = [{ title: 'Saga: Volume 1', author: 'X Y' }];
+    expect(findSameBook(saga, 'Saga: Volume 2', 'X Y')).toBeNull();
   });
 });
 
