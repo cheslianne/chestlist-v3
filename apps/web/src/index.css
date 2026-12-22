@@ -782,3 +782,64 @@ textarea:focus-visible {
   padding: 4px 12px 4px 20px;
   font-size: 13px;
 }
+
+/* Library bookshelf view (ADR-065): fixed-height rows, with one wooden plank drawn under each. */
+.book-shelf {
+  --row: 188px;
+  --plank: 14px;
+  --wood: var(--sk-wood);
+  --wood-edge: var(--sk-wood-edge);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  grid-auto-rows: var(--row);
+  padding-inline: 10px;
+  border-radius: 8px;
+  background:
+    linear-gradient(
+        to bottom,
+        transparent calc(100% - var(--plank) - 10px),
+        color-mix(in srgb, var(--wood) 78%, var(--c-card-pure)) calc(100% - var(--plank) - 10px),
+        color-mix(in srgb, var(--wood) 78%, var(--c-card-pure)) calc(100% - 10px - 9px),
+        var(--wood) calc(100% - 10px - 9px),
+        var(--wood-edge) calc(100% - 10px),
+        var(--c-shadow) calc(100% - 10px),
+        transparent 100%
+      )
+      0 0 / 100% var(--row) repeat-y,
+    color-mix(in srgb, var(--wood) 12%, var(--c-card));
+}
+.book-shelf__spot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 20px;
+}
+.book-shelf__book {
+  position: relative;
+  cursor: pointer;
+  border-radius: 2px 6px 6px 2px;
+  filter: drop-shadow(3px 1px 2px var(--c-shadow)) drop-shadow(0 3px 2px var(--c-shadow));
+  transition: transform 160ms ease-out;
+}
+.book-shelf__book:hover,
+.book-shelf__book:focus-visible {
+  transform: translateY(-5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-shelf__book {
+    transition: none;
+  }
+}
+.book-shelf__cover {
+  width: 90px;
+  border-radius: 2px 6px 6px 2px;
+}
+/* A ribbon bookmark that hangs lower the further she has read. */
+.book-shelf__ribbon {
+  position: absolute;
+  right: 12px;
+  top: -3px;
+  width: 10px;
+  background: var(--c-alert);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+}

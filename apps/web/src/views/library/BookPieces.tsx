@@ -27,10 +27,12 @@ const spineFor = (title: string) =>
   SPINES[[...title].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % SPINES.length];
 
 /** The cover from Open Library, or a plain book in one of the app's colours when there is none. */
-export const BookCover: React.FC<{ title: string; coverId: number | null; large?: boolean; className?: string }> = ({
+export const BookCover: React.FC<{ title: string; coverId: number | null; large?: boolean; titled?: boolean; height?: number; className?: string }> = ({
   title,
   coverId,
   large = false,
+  titled = large,
+  height,
   className,
 }) => {
   const [broken, setBroken] = useState<number | null>(null);
@@ -39,14 +41,19 @@ export const BookCover: React.FC<{ title: string; coverId: number | null; large?
     <span
       aria-hidden="true"
       className={cn('relative block shrink-0 overflow-hidden rounded-[3px_8px_8px_3px] shadow-[inset_5px_0_0_var(--c-shadow)]', className)}
-      style={{ background: spineFor(title) }}
+      style={{ background: spineFor(title), height }}
     >
       {src && (
         <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(coverId)} className="h-full w-full object-cover" />
       )}
-      {large && !src && (
-        <span className="absolute inset-x-6 top-12 flex min-h-[84px] items-center justify-center rounded-[3px] bg-[var(--c-card-pure)] px-3 py-4 text-center font-display text-[17px] leading-tight text-[var(--c-tertiary)]">
-          <span className="line-clamp-6">{title}</span>
+      {titled && !src && (
+        <span
+          className={cn(
+            'absolute flex items-center justify-center rounded-[3px] bg-[var(--c-card-pure)] text-center font-display leading-tight text-[var(--c-tertiary)]',
+            large ? 'inset-x-6 top-12 min-h-[84px] px-3 py-4 text-[17px]' : 'left-3 right-2 top-4 min-h-[44px] px-1 py-1.5 text-[11px]'
+          )}
+        >
+          <span className={cn('[overflow-wrap:anywhere]', large ? 'line-clamp-6' : 'line-clamp-4')}>{title}</span>
         </span>
       )}
     </span>
@@ -277,7 +284,8 @@ const BookAbout: React.FC<{ bookId: string }> = ({ bookId }) => {
   const [open, setOpen] = useState(false);
   if (about.isPending) return <p role="status" className="text-[13px] font-semibold text-[var(--c-muted)]">Loading what it's about…</p>;
   if (about.isError) return <p role="status" className="text-[13px] font-semibold text-[var(--c-muted)]">{about.error.message}</p>;
-  if (!about.data) return null;
+  if (!about.data)
+    return <p className="text-[13px] font-semibold text-[var(--c-muted)]">Open Library has no description for this one.</p>;
   const long = about.data.length > 260;
   return (
     <section aria-label="About this book" className="w-full text-left">
@@ -308,12 +316,18 @@ export const BookPreviewDialog: React.FC<{
   onClose: () => void;
   onClosed: () => void;
   onEdit: () => void;
+  /** Move to another shelf, or remove. */
+  menu: React.ReactNode;
+  /** Page counter and quotes while she's reading it. */
+  controls: React.ReactNode;
 }> = ({
   book,
   quotes,
   onClose,
   onClosed,
   onEdit,
+  menu,
+  controls,
 }) => {
   const facts = [
     BOOK_STATUS_LABEL[book.status],
@@ -335,7 +349,7 @@ export const BookPreviewDialog: React.FC<{
             <StitchDialogDescription className="mt-1 text-[13px] font-semibold text-[var(--c-muted)]">{facts.join(' · ')}</StitchDialogDescription>
           </div>
           <GenreTags genres={book.genres} className="justify-center" />
-          {book.workKey && <BookAbout bookId={book.id} />}
+          {(book.workKey || book.coverId) && <BookAbout bookId={book.id} />}
           {book.review && <p className="text-[14px] text-[var(--c-tertiary)] [overflow-wrap:anywhere]">{book.review}</p>}
           {quotes.length > 0 && (
             <ul aria-label="Quotes you saved" className="w-full space-y-2 border-t border-[var(--c-border)] pt-4">
@@ -347,9 +361,15 @@ export const BookPreviewDialog: React.FC<{
               ))}
             </ul>
           )}
-          <StitchButton type="button" variant="ghost" size="sm" onClick={onEdit}>
-            {book.status === 'finished' ? 'Edit rating and genres' : 'Edit genres'}
-          </StitchButton>
+          {controls && <div className="w-full border-t border-[var(--c-border)] pt-4 text-left">{controls}</div>}
+          <div className="flex w-full flex-wrap items-center justify-center gap-2 border-t border-[var(--c-border)] pt-4">
+            {menu}
+            {!controls && (
+              <StitchButton type="button" variant="ghost" size="sm" onClick={onEdit}>
+                {book.status === 'finished' ? 'Edit rating and genres' : 'Edit genres'}
+              </StitchButton>
+            )}
+          </div>
         </div>
       </StitchDialogContent>
     </StitchDialog>
