@@ -126,7 +126,7 @@ export function parseOpenLibrarySearch(payload: unknown): BookSearchResult[] {
   return out;
 }
 
-export function bookCoverUrl(coverId: number | null, size: 'S' | 'M' = 'M'): string | null {
+export function bookCoverUrl(coverId: number | null, size: 'M' | 'L' = 'M'): string | null {
   return posInt(coverId) ? `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg?default=false` : null;
 }
 

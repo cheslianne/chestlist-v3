@@ -25,7 +25,7 @@ import {
 } from '../../services/pursuits';
 import { springSoft } from '../../lib/motion';
 import { AddBookForm } from './AddBookForm';
-import { BookCover, BookDetailsDialog, GenreButton, GenreTags, Stars } from './BookPieces';
+import { BookDetailsDialog, BookPreviewDialog, CoverButton, GenreButton, GenreTags, Stars } from './BookPieces';
 
 const longDate = (date: string, thisYear: number) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -61,7 +61,25 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
   const shelves: { status: BookStatus; books: Book[] }[] = (['want', 'finished', 'dropped'] as const).map(
     (status) => ({ status, books: shelved.filter((b) => b.status === status && (!genre || b.genres.includes(genre))) })
   );
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const preview = books.find((b) => b.id === previewId) ?? null;
   const [details, setDetails] = useState<{ book: Book; justFinished: boolean } | null>(null);
+  /** What opened a dialog, so closing it returns the keyboard there. */
+  const opener = useRef<HTMLElement | null>(null);
+  const rememberOpener = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  };
+  const returnFocus = () => {
+    if (opener.current?.isConnected) opener.current.focus();
+  };
+  const openPreview = (id: string) => {
+    rememberOpener();
+    setPreviewId(id);
+  };
+  const openDetails = (book: Book, justFinished = false) => {
+    rememberOpener();
+    setDetails({ book, justFinished });
+  };
 
   const run = async (fn: () => Promise<unknown>, fail: string) => {
     try {
@@ -108,12 +126,13 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
                   <ReadingCard
                     book={b}
                     finishOn={finishEstimate(b, lib.data?.logs ?? [], today)}
-                    onEditGenres={() => setDetails({ book: b, justFinished: false })}
+                    onPreview={() => openPreview(b.id)}
+                    onEditGenres={() => openDetails(b)}
                     onPage={async (page) => {
                       try {
                         const saved = await setBookPage(b.id, page);
                         await refresh();
-                        if (saved.status === 'finished') setDetails({ book: saved, justFinished: true });
+                        if (saved.status === 'finished') openDetails(saved, true);
                       } catch (err) {
                         showToast?.(err instanceof Error ? err.message : 'Could not save your page.');
                       }
@@ -121,7 +140,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
                     onQuote={(text, page) => run(() => addQuote(b.id, text, page), 'Could not save the quote.')}
                     onStatus={async (status) => {
                       const ok = await run(() => updateBook(b.id, { status }), 'Could not update the book.');
-                      if (ok && status === 'finished') setDetails({ book: b, justFinished: true });
+                      if (ok && status === 'finished') openDetails(b, true);
                     }}
                     onDelete={() => run(() => deleteBook(b.id), 'Could not remove the book.')}
                   />
@@ -151,7 +170,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
             <ul className="mt-3 divide-y divide-[var(--c-border)]">
               {shelf.map((b) => (
                 <li key={b.id} className="flex min-h-12 flex-wrap items-center gap-3 py-2">
-                  <BookCover title={b.title} coverId={b.coverId} className="h-14 w-10" />
+                  <CoverButton title={b.title} coverId={b.coverId} onClick={() => openPreview(b.id)} className="h-14 w-10" />
                   <span className="min-w-[160px] flex-1">
                     <span className="block text-[14px] leading-snug line-clamp-2 font-bold text-[var(--c-tertiary)]">{b.title}</span>
                     <span className="block truncate text-[12px] font-semibold text-[var(--c-muted)]">
@@ -172,7 +191,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
                   )}
                   <button
                     type="button"
-                    onClick={() => setDetails({ book: b, justFinished: false })}
+                    onClick={() => openDetails(b)}
                     aria-label={`Edit ${b.title}`}
                     className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--c-muted)] hover:bg-[var(--c-soft)] cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
                   >
@@ -217,12 +236,26 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
         </section>
       )}
 
+      {preview && (
+        <BookPreviewDialog
+          book={preview}
+          quotes={(lib.data?.quotes ?? []).filter((q) => q.bookId === preview.id)}
+          onClose={() => setPreviewId(null)}
+          onClosed={returnFocus}
+          onEdit={() => {
+            setPreviewId(null);
+            setDetails({ book: preview, justFinished: false });
+          }}
+        />
+      )}
+
       {details && (
         <BookDetailsDialog
           key={details.book.id}
           book={details.book}
           justFinished={details.justFinished}
           onClose={() => setDetails(null)}
+          onClosed={returnFocus}
           onSave={(patch) => run(() => updateBook(details.book.id, patch), 'Could not save. Try again.')}
         />
       )}
@@ -294,11 +327,12 @@ const ReadingCard: React.FC<{
   /** The day she'd finish at her recent pace. */
   finishOn: string | null;
   onEditGenres: () => void;
+  onPreview: () => void;
   onPage: (page: number) => Promise<void>;
   onQuote: (text: string, page: number | null) => Promise<boolean>;
   onStatus: (status: BookStatus) => Promise<void>;
   onDelete: () => Promise<boolean>;
-}> = ({ book, finishOn, onEditGenres, onPage, onQuote, onStatus, onDelete }) => {
+}> = ({ book, finishOn, onEditGenres, onPreview, onPage, onQuote, onStatus, onDelete }) => {
   const [page, setPage] = useState(book.currentPage);
   const [synced, setSynced] = useState(book.currentPage);
   if (book.currentPage !== synced) {
@@ -349,7 +383,7 @@ const ReadingCard: React.FC<{
 
   return (
     <div className="flex gap-4 rounded-[18px] border border-[var(--c-border)] bg-[var(--c-card-pure)] p-4">
-      <BookCover title={book.title} coverId={book.coverId} className="h-28 w-[72px]" />
+      <CoverButton title={book.title} coverId={book.coverId} onClick={onPreview} className="h-28 w-[72px]" />
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-[1_1_200px]">

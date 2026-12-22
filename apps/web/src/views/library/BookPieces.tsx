@@ -8,7 +8,7 @@ import {
   bookCoverUrl,
   type BookGenre,
 } from '@chestlist/domain/books';
-import type { Book } from '@chestlist/domain/pursuits';
+import { BOOK_STATUS_LABEL, type Book, type BookQuote } from '@chestlist/domain/pursuits';
 import { StitchButton, StitchDialog, StitchDialogContent, StitchDialogDescription, StitchDialogTitle } from '../../components/ui';
 import { toggleGenre } from '../../services/pursuits';
 import { cn } from '../../lib/cn';
@@ -26,9 +26,14 @@ const spineFor = (title: string) =>
   SPINES[[...title].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % SPINES.length];
 
 /** The cover from Open Library, or a plain book in one of the app's colours when there is none. */
-export const BookCover: React.FC<{ title: string; coverId: number | null; className?: string }> = ({ title, coverId, className }) => {
+export const BookCover: React.FC<{ title: string; coverId: number | null; large?: boolean; className?: string }> = ({
+  title,
+  coverId,
+  large = false,
+  className,
+}) => {
   const [broken, setBroken] = useState<number | null>(null);
-  const src = broken === coverId ? null : bookCoverUrl(coverId);
+  const src = broken === coverId ? null : bookCoverUrl(coverId, large ? 'L' : 'M');
   return (
     <span
       aria-hidden="true"
@@ -38,9 +43,31 @@ export const BookCover: React.FC<{ title: string; coverId: number | null; classN
       {src && (
         <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(coverId)} className="h-full w-full object-cover" />
       )}
+      {large && !src && (
+        <span className="absolute inset-x-6 top-12 flex min-h-[84px] items-center justify-center rounded-[3px] bg-[var(--c-card-pure)] px-3 py-4 text-center font-display text-[17px] leading-tight text-[var(--c-tertiary)]">
+          <span className="line-clamp-6">{title}</span>
+        </span>
+      )}
     </span>
   );
 };
+
+/** A cover she can press to see the book up close. */
+export const CoverButton: React.FC<{ title: string; coverId: number | null; onClick: () => void; className?: string }> = ({
+  title,
+  coverId,
+  onClick,
+  className,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={`Preview ${title}`}
+    className="shrink-0 cursor-pointer self-start rounded-[3px_8px_8px_3px] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] motion-reduce:transition-none"
+  >
+    <BookCover title={title} coverId={coverId} className={className} />
+  </button>
+);
 
 /** Six pastel papers (tokens in index.css); related genres share one so shelves stay calm. */
 const ROSE = 'var(--c-tag-rose)';
@@ -176,8 +203,10 @@ export const BookDetailsDialog: React.FC<{
   book: Book;
   justFinished: boolean;
   onClose: () => void;
+  /** Runs once the dialog is gone, to put the keyboard back where it was. */
+  onClosed: () => void;
   onSave: (patch: BookDetailsPatch) => Promise<boolean>;
-}> = ({ book, justFinished, onClose, onSave }) => {
+}> = ({ book, justFinished, onClose, onClosed, onSave }) => {
   const [rating, setRating] = useState(book.rating);
   const [review, setReview] = useState(book.review ?? '');
   const [genres, setGenres] = useState(book.genres);
@@ -185,7 +214,7 @@ export const BookDetailsDialog: React.FC<{
   const finished = justFinished || book.status === 'finished';
   return (
     <StitchDialog open onOpenChange={(open) => !open && onClose()}>
-      <StitchDialogContent className="max-h-[88vh] overflow-y-auto">
+      <StitchDialogContent className="max-h-[88vh] overflow-y-auto" onCloseAutoFocus={onClosed}>
         <StitchDialogTitle className="pr-10 font-display text-[22px] leading-tight">
           {justFinished ? `You finished ${book.title}!` : book.title}
         </StitchDialogTitle>
@@ -231,6 +260,60 @@ export const BookDetailsDialog: React.FC<{
             </StitchButton>
           </div>
         </form>
+      </StitchDialogContent>
+    </StitchDialog>
+  );
+};
+
+/** The book up close: a large cover with everything saved about it. */
+export const BookPreviewDialog: React.FC<{
+  book: Book;
+  quotes: BookQuote[];
+  onClose: () => void;
+  onClosed: () => void;
+  onEdit: () => void;
+}> = ({
+  book,
+  quotes,
+  onClose,
+  onClosed,
+  onEdit,
+}) => {
+  const facts = [
+    BOOK_STATUS_LABEL[book.status],
+    book.totalPages
+      ? book.status === 'reading'
+        ? `page ${book.currentPage} of ${book.totalPages}`
+        : `${book.totalPages} pages`
+      : null,
+    book.rating ? `${book.rating} of 5 stars` : null,
+  ].filter(Boolean);
+  return (
+    <StitchDialog open onOpenChange={(open) => !open && onClose()}>
+      <StitchDialogContent className="max-h-[88vh] overflow-y-auto" onCloseAutoFocus={onClosed}>
+        <div className="flex flex-col items-center gap-4 pt-4 text-center">
+          <BookCover title={book.title} coverId={book.coverId} large className="aspect-[2/3] w-[190px]" />
+          <div>
+            <StitchDialogTitle className="font-display text-[22px] leading-tight">{book.title}</StitchDialogTitle>
+            {book.author && <p className="mt-0.5 text-[14px] font-semibold text-[var(--c-muted)]">{book.author}</p>}
+            <StitchDialogDescription className="mt-1 text-[13px] font-semibold text-[var(--c-muted)]">{facts.join(' · ')}</StitchDialogDescription>
+          </div>
+          <GenreTags genres={book.genres} className="justify-center" />
+          {book.review && <p className="text-[14px] text-[var(--c-tertiary)] [overflow-wrap:anywhere]">{book.review}</p>}
+          {quotes.length > 0 && (
+            <ul aria-label="Quotes you saved" className="w-full space-y-2 border-t border-[var(--c-border)] pt-4">
+              {quotes.map((q) => (
+                <li key={q.id} className="font-display text-[15px] leading-snug text-[var(--c-tertiary)] [overflow-wrap:anywhere]">
+                  {q.quote}
+                  {q.page ? <span className="block font-sans text-[12px] font-semibold text-[var(--c-muted)]">page {q.page}</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          <StitchButton type="button" variant="ghost" size="sm" onClick={onEdit}>
+            {book.status === 'finished' ? 'Edit rating and genres' : 'Edit genres'}
+          </StitchButton>
+        </div>
       </StitchDialogContent>
     </StitchDialog>
   );
