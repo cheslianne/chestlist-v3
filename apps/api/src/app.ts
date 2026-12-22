@@ -36,6 +36,11 @@ import {
   type ExtrasStore,
 } from './services/extrasStore.ts';
 import {
+  InMemoryPursuitsStore,
+  SupabasePursuitsStore,
+  type PursuitsStore,
+} from './services/pursuitsStore.ts';
+import {
   InMemoryCheckinStore,
   SupabaseCheckinStore,
   type CheckinStore,
@@ -70,6 +75,7 @@ export interface CreateAppOptions {
   phaseFStore?: PhaseFStore;
   checkinStore?: CheckinStore;
   extrasStore?: ExtrasStore;
+  pursuitsStore?: PursuitsStore;
   reminderStore?: ReminderStore;
   pushSender?: PushSender;
   /** For tests: the reminders clock. */
@@ -163,6 +169,12 @@ export function createApp(options: CreateAppOptions = {}): {
       ? new SupabaseExtrasStore(config)
       : new InMemoryExtrasStore());
 
+  const pursuitsStore: PursuitsStore =
+    options.pursuitsStore ??
+    (config.supabaseUrl && config.supabaseServiceRoleKey
+      ? new SupabasePursuitsStore(config)
+      : new InMemoryPursuitsStore());
+
   const financeStore: FinanceStore =
     options.financeStore ??
     (config.supabaseUrl && (config.supabaseAnonKey || config.supabaseServiceRoleKey)
@@ -178,6 +190,7 @@ export function createApp(options: CreateAppOptions = {}): {
     bookshelfStore,
     phaseFStore,
     extrasStore,
+    pursuitsStore,
     reminderStore,
     pushSender,
     checkinStore,

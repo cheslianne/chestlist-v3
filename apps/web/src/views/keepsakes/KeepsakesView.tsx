@@ -115,6 +115,7 @@ export const KeepsakesView: React.FC<KeepsakesViewProps> = ({
         </div>
       ) : activeSubTab === 'achievements' ? (
         <AchievementsView showToast={showToast} />
+
       ) : (
         /* Unlocked Monthly Photo Bookshelf (Phase E — NO Diary PIN!) */
         <BookshelfSubView showToast={showToast} />

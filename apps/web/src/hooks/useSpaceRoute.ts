@@ -7,6 +7,9 @@ const TITLES: Record<SpaceRoute['space'], string> = {
   'energy-cycle': 'Energy & Cycle',
   finances: 'Finances',
   keepsakes: 'Keepsakes',
+  library: 'Library',
+  learning: 'Learning',
+  'bucket-list': 'Bucket list',
 };
 
 /**

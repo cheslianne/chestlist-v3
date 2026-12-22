@@ -1,0 +1,513 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
+import { Minus, Plus, Quote, Star, Trash2 } from 'lucide-react';
+import { StitchButton, StitchProgressTrack, ConfirmDeleteButton } from '../../components/ui';
+import { getManilaDateString } from '@chestlist/domain/dates';
+import {
+  BOOK_STATUSES,
+  BOOK_STATUS_LABEL,
+  bookPercent,
+  readingStats,
+  type Book,
+  type BookStatus,
+} from '@chestlist/domain/pursuits';
+import {
+  addBook,
+  addQuote,
+  deleteBook,
+  deleteQuote,
+  fetchLibrary,
+  setBookPage,
+  setReadingGoal,
+  updateBook,
+} from '../../services/pursuits';
+import { springSoft } from '../../lib/motion';
+import { cn } from '../../lib/cn';
+
+/** Book spines take one of the app's own colours, picked from the title so it stays the same. */
+const SPINES = [
+  'var(--c-primary)',
+  'var(--c-secondary)',
+  'var(--c-tertiary)',
+  'var(--c-water)',
+  'var(--c-primary-ink)',
+  'var(--c-secondary-ink)',
+];
+const spineFor = (title: string) =>
+  SPINES[[...title].reduce((s, ch) => (s * 31 + ch.charCodeAt(0)) >>> 0, 7) % SPINES.length];
+
+const libKey = (year: number) => ['library', year] as const;
+
+/**
+ * Library (ADR-064), its own space in the sidebar: what she's reading, a page counter that logs pages per day,
+ * saved quotes, and a yearly goal. Shelves for want to read, finished and stopped books.
+ */
+export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = ({ showToast }) => {
+  const qc = useQueryClient();
+  const today = getManilaDateString();
+  const year = Number(today.slice(0, 4));
+  const lib = useQuery({ queryKey: libKey(year), queryFn: () => fetchLibrary(year) });
+  const refresh = () => qc.invalidateQueries({ queryKey: libKey(year) });
+
+  const books = lib.data?.books ?? [];
+  const stats = readingStats(year, books, lib.data?.logs ?? [], today);
+  const goal = lib.data?.goalBooks ?? null;
+  const reading = books.filter((b) => b.status === 'reading');
+  const shelves: { status: BookStatus; books: Book[] }[] = (['want', 'finished', 'dropped'] as const).map(
+    (status) => ({ status, books: books.filter((b) => b.status === status) })
+  );
+
+  const run = async (fn: () => Promise<unknown>, fail: string) => {
+    try {
+      await fn();
+      await refresh();
+    } catch (err) {
+      showToast?.(err instanceof Error ? err.message : fail);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <header>
+        <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">Library</h1>
+        <p className="text-[13px] font-semibold text-[var(--c-muted)]">
+          Books you're reading, the pages you read each day, and lines worth keeping.
+        </p>
+      </header>
+
+      <section aria-label={`Reading in ${year}`} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <GoalTile year={year} finished={stats.booksFinished} goal={goal} onSave={(n) => run(() => setReadingGoal(year, n), 'Could not save your goal.')} />
+        <Stat label="Pages this year" value={stats.pagesThisYear.toLocaleString('en-PH')} />
+        <Stat label="Reading days" value={String(stats.readingDays)} />
+        <Stat label="Day streak" value={String(stats.streak)} />
+      </section>
+
+      <section aria-labelledby="reading-now" className="sk-card rounded-[24px] border bg-[var(--c-card)] p-5">
+        <h3 id="reading-now" className="font-display text-[20px] text-[var(--c-tertiary)]">
+          Reading now
+        </h3>
+        {lib.isLoading ? (
+          <p className="mt-3 text-[13px] font-semibold text-[var(--c-muted)]">Loading your books…</p>
+        ) : reading.length === 0 ? (
+          <p className="mt-3 text-[13px] font-semibold text-[var(--c-muted)]">
+            Nothing open right now. Add a book below and set it to Reading.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-4">
+            <AnimatePresence initial={false}>
+              {reading.map((b) => (
+                <motion.li key={b.id} layout transition={springSoft} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+                  <ReadingCard
+                    book={b}
+                    onPage={async (page) => {
+                      try {
+                        const saved = await setBookPage(b.id, page);
+                        await refresh();
+                        if (saved.status === 'finished') showToast?.(`You finished ${saved.title}!`);
+                      } catch (err) {
+                        showToast?.(err instanceof Error ? err.message : 'Could not save your page.');
+                      }
+                    }}
+                    onQuote={(text, page) => run(() => addQuote(b.id, text, page), 'Could not save the quote.')}
+                    onStatus={(status) => run(() => updateBook(b.id, { status }), 'Could not update the book.')}
+                    onDelete={() => run(() => deleteBook(b.id), 'Could not remove the book.')}
+                  />
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+        )}
+      </section>
+
+      <AddBookForm onAdd={(draft) => run(() => addBook(draft), 'Could not add the book.')} />
+
+      {shelves.map(({ status, books: shelf }) =>
+        shelf.length === 0 ? null : (
+          <section key={status} aria-label={BOOK_STATUS_LABEL[status]} className="sk-card rounded-[24px] border bg-[var(--c-card)] p-5">
+            <h3 className="font-display text-[18px] text-[var(--c-tertiary)]">
+              {BOOK_STATUS_LABEL[status]} <span className="text-[14px] font-bold text-[var(--c-muted)]">({shelf.length})</span>
+            </h3>
+            <ul className="mt-3 divide-y divide-[var(--c-border)]">
+              {shelf.map((b) => (
+                <li key={b.id} className="flex min-h-12 flex-wrap items-center gap-3 py-2">
+                  <span aria-hidden="true" className="h-9 w-2.5 shrink-0 rounded-[3px]" style={{ background: spineFor(b.title) }} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-bold text-[var(--c-tertiary)]">{b.title}</span>
+                    <span className="block truncate text-[12px] font-semibold text-[var(--c-muted)]">
+                      {[b.author, b.finishedOn && status === 'finished' ? `finished ${b.finishedOn}` : null].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  {status === 'finished' && (
+                    <Stars value={b.rating} label={b.title} onChange={(rating) => run(() => updateBook(b.id, { rating }), 'Could not save the rating.')} />
+                  )}
+                  {status !== 'finished' && (
+                    <StitchButton variant="ghost" size="sm" onClick={() => void run(() => updateBook(b.id, { status: 'reading' }), 'Could not update the book.')}>
+                      {status === 'want' ? 'Start reading' : 'Pick up again'}
+                    </StitchButton>
+                  )}
+                  <ConfirmDeleteButton itemLabel={`book: ${b.title}`} onConfirm={() => void run(() => deleteBook(b.id), 'Could not remove the book.')} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      )}
+
+      {(lib.data?.quotes.length ?? 0) > 0 && (
+        <section aria-labelledby="quotes-heading" className="sk-card rounded-[24px] border bg-[var(--c-card)] p-5">
+          <h3 id="quotes-heading" className="font-display text-[18px] text-[var(--c-tertiary)]">
+            Saved quotes
+          </h3>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {lib.data!.quotes.map((q) => {
+              const book = books.find((b) => b.id === q.bookId);
+              return (
+                <li key={q.id} className="relative rounded-[16px] border border-[var(--c-border)] bg-[var(--c-card-pure)] p-4 pr-12">
+                  <Quote aria-hidden="true" className="mb-1 h-4 w-4 text-[var(--c-muted)]" />
+                  <p className="font-display text-[15px] leading-snug text-[var(--c-tertiary)]">{q.quote}</p>
+                  <p className="mt-2 text-[12px] font-bold text-[var(--c-muted)]">
+                    {book?.title ?? 'A book'}
+                    {q.page ? `, page ${q.page}` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void run(() => deleteQuote(q.id), 'Could not remove the quote.')}
+                    aria-label="Remove this quote"
+                    className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-full text-[var(--c-muted)] hover:bg-[var(--c-soft)] cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+};
+
+const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="rounded-[18px] border border-[var(--c-border)] bg-[var(--c-card)] p-4">
+    <p className="text-[12px] font-bold text-[var(--c-muted)]">{label}</p>
+    <p className="font-display text-[26px] tabular-numbers text-[var(--c-tertiary)]">{value}</p>
+  </div>
+);
+
+const GoalTile: React.FC<{ year: number; finished: number; goal: number | null; onSave: (n: number | null) => void }> = ({
+  year,
+  finished,
+  goal,
+  onSave,
+}) => {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  return (
+    <div className="rounded-[18px] border border-[var(--c-border)] bg-[var(--c-card)] p-4">
+      <p className="text-[12px] font-bold text-[var(--c-muted)]">Books in {year}</p>
+      {editing ? (
+        <form
+          className="mt-1 flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const n = Number(text);
+            onSave(text.trim() === '' ? null : Number.isInteger(n) && n >= 1 && n <= 365 ? n : goal);
+            setEditing(false);
+          }}
+        >
+          <input
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            inputMode="numeric"
+            aria-label={`Reading goal for ${year}, in books`}
+            className="chest-input w-16 px-2 py-1 text-[14px] tabular-numbers"
+          />
+          <StitchButton type="submit" size="sm">Save</StitchButton>
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setText(goal ? String(goal) : '');
+            setEditing(true);
+          }}
+          className="text-left cursor-pointer rounded-[8px] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+          aria-label={goal ? `Change your goal of ${goal} books` : 'Set a reading goal'}
+        >
+          <span className="font-display text-[26px] tabular-numbers text-[var(--c-tertiary)]">
+            {finished}
+            {goal ? <span className="text-[16px] text-[var(--c-muted)]"> of {goal}</span> : null}
+          </span>
+          <span className="block text-[12px] font-bold text-[var(--c-secondary-ink)]">{goal ? 'Change goal' : 'Set a goal'}</span>
+        </button>
+      )}
+    </div>
+  );
+};
+
+/** − and + step one page; holding either keeps stepping, faster after a moment. Saves after a pause. */
+const ReadingCard: React.FC<{
+  book: Book;
+  onPage: (page: number) => Promise<void>;
+  onQuote: (text: string, page: number | null) => Promise<void>;
+  onStatus: (status: BookStatus) => Promise<void>;
+  onDelete: () => Promise<void>;
+}> = ({ book, onPage, onQuote, onStatus, onDelete }) => {
+  const [page, setPage] = useState(book.currentPage);
+  const [synced, setSynced] = useState(book.currentPage);
+  if (book.currentPage !== synced) {
+    setSynced(book.currentPage);
+    setPage(book.currentPage);
+  }
+  const max = book.totalPages ?? 5000;
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteText, setQuoteText] = useState('');
+
+  const queueSave = (next: number) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void onPage(next), 700);
+  };
+  const step = (dir: 1 | -1) =>
+    setPage((p) => {
+      const next = Math.max(0, Math.min(max, p + dir));
+      queueSave(next);
+      return next;
+    });
+  const startHold = (dir: 1 | -1) => {
+    step(dir);
+    let delay = 320;
+    const tick = () => {
+      step(dir);
+      delay = Math.max(40, delay * 0.8);
+      holdTimer.current = setTimeout(tick, delay);
+    };
+    holdTimer.current = setTimeout(tick, 420);
+  };
+  const stopHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+  useEffect(
+    () => () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+    },
+    []
+  );
+
+  const pct = bookPercent({ ...book, currentPage: page });
+  const stepBtn =
+    'flex h-11 w-11 items-center justify-center rounded-full sk-raised text-[var(--c-tertiary)] cursor-pointer select-none touch-none outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] active:scale-95 transition-transform';
+
+  return (
+    <div className="flex gap-4 rounded-[18px] border border-[var(--c-border)] bg-[var(--c-card-pure)] p-4">
+      <div
+        aria-hidden="true"
+        className="relative h-28 w-[72px] shrink-0 rounded-[4px_10px_10px_4px] shadow-[inset_6px_0_0_rgba(0,0,0,0.18)]"
+        style={{ background: spineFor(book.title) }}
+      >
+        <span className="absolute inset-x-2 bottom-3 h-[3px] rounded-full bg-[var(--c-card-pure)] opacity-60" />
+      </div>
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-display text-[18px] text-[var(--c-tertiary)]">{book.title}</p>
+            {book.author && <p className="truncate text-[12px] font-semibold text-[var(--c-muted)]">{book.author}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <select
+              value={book.status}
+              onChange={(e) => void onStatus(e.target.value as BookStatus)}
+              aria-label={`Status of ${book.title}`}
+              className="chest-input px-2 py-1 text-[12px] font-bold"
+            >
+              {BOOK_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {BOOK_STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+            <ConfirmDeleteButton itemLabel={`book: ${book.title}`} onConfirm={() => void onDelete()} />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="One page back"
+            className={stepBtn}
+            onPointerDown={() => startHold(-1)}
+            onPointerUp={stopHold}
+            onPointerLeave={stopHold}
+            onPointerCancel={stopHold}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                step(-1);
+              }
+            }}
+          >
+            <Minus className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <label className="flex items-baseline gap-1 text-[13px] font-bold text-[var(--c-muted)]">
+            <span className="sr-only">Page you're on</span>
+            <input
+              value={page}
+              onChange={(e) => {
+                const n = Number(e.target.value.replace(/\D/g, ''));
+                const next = Math.max(0, Math.min(max, Number.isFinite(n) ? n : 0));
+                setPage(next);
+                queueSave(next);
+              }}
+              inputMode="numeric"
+              className="chest-input w-20 px-2 py-1.5 text-center font-display text-[22px] tabular-numbers text-[var(--c-tertiary)]"
+            />
+            {book.totalPages ? <span className="tabular-numbers">of {book.totalPages}</span> : null}
+          </label>
+          <button
+            type="button"
+            aria-label="One page forward"
+            className={stepBtn}
+            onPointerDown={() => startHold(1)}
+            onPointerUp={stopHold}
+            onPointerLeave={stopHold}
+            onPointerCancel={stopHold}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                step(1);
+              }
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        {pct != null && <StitchProgressTrack value={pct} tone="secondary" label={`${book.title}: ${pct}% read`} />}
+
+        {quoteOpen ? (
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = quoteText.trim();
+              if (!t) return;
+              void onQuote(t, page > 0 ? page : null).then(() => {
+                setQuoteText('');
+                setQuoteOpen(false);
+              });
+            }}
+          >
+            <textarea
+              autoFocus
+              value={quoteText}
+              onChange={(e) => setQuoteText(e.target.value)}
+              maxLength={600}
+              rows={3}
+              aria-label={`Quote from ${book.title}`}
+              placeholder="Type the line you want to keep"
+              className="chest-input w-full px-3 py-2 text-[14px]"
+            />
+            <div className="flex gap-2">
+              <StitchButton type="submit" size="sm" disabled={!quoteText.trim()}>
+                Save quote{page > 0 ? ` (page ${page})` : ''}
+              </StitchButton>
+              <StitchButton type="button" variant="ghost" size="sm" onClick={() => setQuoteOpen(false)}>
+                Cancel
+              </StitchButton>
+            </div>
+          </form>
+        ) : (
+          <StitchButton variant="ghost" size="sm" onClick={() => setQuoteOpen(true)}>
+            <Quote className="h-4 w-4" aria-hidden="true" />
+            <span>Save a quote</span>
+          </StitchButton>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const Stars: React.FC<{ value: number | null; label: string; onChange: (n: number | null) => void }> = ({ value, label, onChange }) => (
+  <div role="group" aria-label={`Your rating for ${label}`} className="flex">
+    {[1, 2, 3, 4, 5].map((n) => (
+      <button
+        key={n}
+        type="button"
+        aria-pressed={value != null && n <= value}
+        aria-label={`${n} star${n === 1 ? '' : 's'}`}
+        onClick={() => onChange(value === n ? null : n)}
+        className="flex h-9 w-8 items-center justify-center cursor-pointer rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+      >
+        <Star
+          aria-hidden="true"
+          className={cn('h-4 w-4', value != null && n <= value ? 'fill-[var(--c-primary)] text-[var(--c-primary)]' : 'text-[var(--c-muted)]')}
+        />
+      </button>
+    ))}
+  </div>
+);
+
+const AddBookForm: React.FC<{
+  onAdd: (draft: { title: string; author: string | null; totalPages: number | null; status: BookStatus }) => Promise<void>;
+}> = ({ onAdd }) => {
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [pages, setPages] = useState('');
+  const [status, setStatus] = useState<BookStatus>('reading');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      aria-label="Add a book"
+      className="sk-card flex flex-wrap items-end gap-2 rounded-[24px] border bg-[var(--c-card)] p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const t = title.trim();
+        if (!t || busy) return;
+        const n = Number(pages);
+        setBusy(true);
+        void onAdd({
+          title: t,
+          author: author.trim() || null,
+          totalPages: Number.isInteger(n) && n > 0 ? Math.min(n, 5000) : null,
+          status,
+        }).finally(() => {
+          setBusy(false);
+          setTitle('');
+          setAuthor('');
+          setPages('');
+        });
+      }}
+    >
+      <h3 className="w-full font-display text-[18px] text-[var(--c-tertiary)]">Add a book</h3>
+      <label className="flex min-w-[180px] flex-[2] flex-col gap-1 text-[12px] font-bold text-[var(--c-muted)]">
+        Title
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} autoComplete="off" className="chest-input px-3 py-2 text-[14px]" />
+      </label>
+      <label className="flex min-w-[140px] flex-1 flex-col gap-1 text-[12px] font-bold text-[var(--c-muted)]">
+        Author (optional)
+        <input value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={100} autoComplete="off" className="chest-input px-3 py-2 text-[14px]" />
+      </label>
+      <label className="flex w-[96px] flex-col gap-1 text-[12px] font-bold text-[var(--c-muted)]">
+        Pages
+        <input value={pages} onChange={(e) => setPages(e.target.value)} inputMode="numeric" autoComplete="off" className="chest-input px-3 py-2 text-[14px] tabular-numbers" />
+      </label>
+      <label className="flex w-[150px] flex-col gap-1 text-[12px] font-bold text-[var(--c-muted)]">
+        Shelf
+        <select value={status} onChange={(e) => setStatus(e.target.value as BookStatus)} className="chest-input px-3 py-2 text-[14px]">
+          {BOOK_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {BOOK_STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <StitchButton type="submit" disabled={busy || !title.trim()}>
+        Add book
+      </StitchButton>
+    </form>
+  );
+};

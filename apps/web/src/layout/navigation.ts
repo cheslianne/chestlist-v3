@@ -5,6 +5,8 @@ export interface SpaceNavConfig {
   label: string;
   shortLabel: string;
   tagline: string;
+  /** Shown in the sidebar only; the phone dock keeps the first five (ADR-064). */
+  extra?: boolean;
 }
 
 /**
@@ -43,4 +45,28 @@ export const PRIMARY_SPACES: readonly SpaceNavConfig[] = [
     shortLabel: 'Keepsakes',
     tagline: 'PIN-locked Private Diary & unlocked Monthly Bookshelf',
   },
+  {
+    id: 'library',
+    label: 'Library',
+    shortLabel: 'Library',
+    tagline: 'Books you read, pages per day and quotes',
+    extra: true,
+  },
+  {
+    id: 'learning',
+    label: 'Learning',
+    shortLabel: 'Learning',
+    tagline: 'Courses, modules and study time',
+    extra: true,
+  },
+  {
+    id: 'bucket-list',
+    label: 'Bucket list',
+    shortLabel: 'Bucket list',
+    tagline: 'Things to do someday, with photos when done',
+    extra: true,
+  },
 ];
+
+/** The five spaces the phone dock has room for; the rest show in the sidebar (ADR-064). */
+export const DOCK_SPACES = PRIMARY_SPACES.filter((s) => !s.extra);

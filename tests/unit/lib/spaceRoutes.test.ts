@@ -36,3 +36,13 @@ describe('buildSpacePath', () => {
     expect(buildSpacePath({ space: 'finances' })).toBe('/finances/budget');
   });
 });
+
+describe('spaces without sub-tabs (ADR-064)', () => {
+  it('opens Library, Learning and Bucket list from their own paths', () => {
+    expect(parseSpaceRoute('/library')).toEqual({ space: 'library' });
+    expect(parseSpaceRoute('/bucket-list/anything')).toEqual({ space: 'bucket-list' });
+    for (const path of ['/library', '/learning', '/bucket-list']) {
+      expect(buildSpacePath(parseSpaceRoute(path))).toBe(path);
+    }
+  });
+});

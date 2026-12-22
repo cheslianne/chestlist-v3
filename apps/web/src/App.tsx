@@ -81,6 +81,9 @@ import { PlannerView } from './views/planner/PlannerView';
 import { EnergyCycleView } from './views/energy-cycle/EnergyCycleView';
 import { FinancesView } from './views/finances/FinancesView';
 import { KeepsakesView } from './views/keepsakes/KeepsakesView';
+import { LibraryView } from './views/library/LibraryView';
+import { LearningView } from './views/learning/LearningView';
+import { BucketListView } from './views/bucket-list/BucketListView';
 import { LandingView } from './views/LandingView';
 import { SignUpView } from './views/SignUpView';
 import { LoginView } from './views/LoginView';
@@ -1336,6 +1339,16 @@ function ChestlistApp() {
                 onUpdateBalance={handleUpdateAccountBalance}
                 onImportMessage={handleImportMessage}
                 onLinkGoalBackingAccount={handleLinkGoalBackingAccount}
+                showToast={showToast}
+              />
+            )}
+
+            {activeSpace === 'library' && <LibraryView showToast={showToast} />}
+            {activeSpace === 'learning' && <LearningView showToast={showToast} />}
+            {activeSpace === 'bucket-list' && (
+              <BucketListView
+                savingsGoals={savingsGoals}
+                discreteMode={discreteMode}
                 showToast={showToast}
               />
             )}

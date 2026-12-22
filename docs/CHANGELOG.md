@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Library (ADR-064):** a Library space in the sidebar: books with a page counter that logs pages per day, saved quotes, a yearly goal, pages this year, reading days and streak.
+- **Learning (ADR-064):** a Learning space in the sidebar: courses with modules, study minutes per day, as cards or a sortable table.
+- **Bucket list (ADR-064):** a Bucket list space in the sidebar: things to do someday, linked to a savings jar if they cost money; done items show as polaroids with a photo. Migration `20261222000500_library_learning_bucket.sql`. Tests in `tests/integration/pursuits.test.ts` and `tests/unit/domain/pursuits.test.ts`.
 - **Meals (ADR-063):** Planner › Meals shows breakfast, lunch, merienda, dinner and midnight snack for each day of the week; a meal logged as a Food expense under that name fills its slot with the price; a grocery list logs ticked items as one Groceries expense. Migration `20261222000200_meals.sql` (`meal_plans`, `grocery_items`); `/api/v1/planner/meals` and `/api/v1/planner/groceries` routes. Tests in `tests/integration/planner-meals.test.ts` and `tests/unit/domain/meals.test.ts`.
 - **Achievement proof photos (ADR-063):** upload a photo as proof, not only a link. Migration `20261222000300_achievement_proof_photos.sql`. Tests in `tests/integration/achievement-proof-photos.test.ts`.
 - **Merienda and Midnight snack meal slots, pastel Life Compass, routine Edit buttons, clearer morning check-in summary, affirmation beside Your day (ADR-063).**
