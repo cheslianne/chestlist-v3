@@ -7,6 +7,8 @@ import type { BookshelfStore } from '../services/bookshelfStore.ts';
 import type { CalendarFeedFetcher, GoogleCalendarApiDeps } from '../services/calendarFeed.ts';
 import type { CheckinStore } from '../services/checkinStore.ts';
 import type { ExtrasStore } from '../services/extrasStore.ts';
+import type { PursuitsStore } from '../services/pursuitsStore.ts';
+import { createHonoPursuitsRouter } from './routes/pursuits.ts';
 import type { FinanceStore } from '../services/financeStore.ts';
 import type { GrowthStore } from '../services/growthStore.ts';
 import type { LifeStore } from '../services/lifeStore.ts';
@@ -69,6 +71,7 @@ export interface CreateHonoAppOptions {
   bookshelfStore: BookshelfStore;
   phaseFStore: PhaseFStore;
   extrasStore: ExtrasStore;
+  pursuitsStore: PursuitsStore;
   reminderStore: ReminderStore;
   pushSender: PushSender;
   checkinStore: CheckinStore;
@@ -147,6 +150,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     bookshelfStore,
     phaseFStore,
     extrasStore,
+    pursuitsStore,
     reminderStore,
     pushSender,
     checkinStore,
@@ -186,6 +190,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
   const financesRouter = createHonoFinancesRouter({ store: financeStore, verifyToken });
   const companionRouter = createHonoCompanionRouter({ store: phaseFStore, verifyToken });
   const extrasRouter = createHonoExtrasRouter({ store: extrasStore, verifyToken });
+  const pursuitsRouter = createHonoPursuitsRouter({ store: pursuitsStore, verifyToken });
   const remindersRouter = createHonoRemindersRouter({
     store: reminderStore,
     sender: pushSender,
@@ -321,6 +326,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     .route('/api/v1/integrations/huawei', huaweiRouter)
     .route('/api/v1/ai', aiRouter)
     .route('/api/v1', extrasRouter)
+    .route('/api/v1', pursuitsRouter)
     .route('/api/v1', compassRouter)
     .route('/api/v1', plannerRouter)
     // Backwards-compatible legacy mount for /api/categorize-expense, /api/analyze-note, /api/recommend-songs, etc.
