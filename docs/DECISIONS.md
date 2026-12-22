@@ -554,4 +554,5 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Covers:** only Open Library's cover number is saved. The browser loads the picture from `covers.openlibrary.org` without a referrer; without one, the plain coloured book shows.
   4. **Reviews:** finishing a book asks for a rating and one sentence (up to 300 characters), which can be skipped and edited later.
   5. **Finish estimate:** shown after 3 reading days in the last 14, from the middle day's pages and how often she reads. Same-title, same-author books are pointed out before adding again.
-- **Rollout:** migration `20261222000600_book_genres_cover_review.sql` (adds columns only) must be applied to the live database before the code is deployed.
+  6. **Descriptions:** a book picked from the search keeps its Open Library work key (`work_key`, checked against one fixed shape). The preview asks our server, which fetches the description, strips links and markup, and keeps it in memory for a day. The text is shown as Open Library's and is never saved.
+- **Rollout:** migrations `20261222000600_book_genres_cover_review.sql` and `20261222000700_book_work_key.sql` (add columns only) must be applied to the live database before the code is deployed.

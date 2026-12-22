@@ -54,6 +54,7 @@ export interface BookInput {
   rating: number | null;
   genres: BookGenre[];
   coverId: number | null;
+  workKey: string | null;
   review: string | null;
 }
 export interface CourseInput {
@@ -77,6 +78,7 @@ export interface BucketInput {
 export interface PursuitsStore {
   getLibrary(userId: string, year: number): Promise<LibraryPayload>;
   createBook(userId: string, input: BookInput): Promise<Book>;
+  getBook(userId: string, id: string): Promise<Book | null>;
   updateBook(userId: string, id: string, patch: Partial<BookInput>): Promise<Book | null>;
   deleteBook(userId: string, id: string): Promise<boolean>;
   /** Moves the bookmark and adds the pages gained (or takes back pages lost) to that day's log. */
@@ -163,6 +165,7 @@ export class SupabasePursuitsStore implements PursuitsStore {
       rating: num(r.rating),
       genres: (r.genres as BookGenre[] | null) ?? [],
       coverId: num(r.cover_id),
+      workKey: str(r.work_key),
       review: str(r.review),
       createdAt: String(r.created_at),
     };
@@ -179,6 +182,7 @@ export class SupabasePursuitsStore implements PursuitsStore {
     if (p.rating !== undefined) row.rating = p.rating;
     if (p.genres !== undefined) row.genres = p.genres;
     if (p.coverId !== undefined) row.cover_id = p.coverId;
+    if (p.workKey !== undefined) row.work_key = p.workKey;
     if (p.review !== undefined) row.review = p.review;
     return row;
   }
@@ -233,6 +237,12 @@ export class SupabasePursuitsStore implements PursuitsStore {
       .single();
     if (error) throw error;
     return this.mapBook(data as Row);
+  }
+
+  async getBook(userId: string, id: string): Promise<Book | null> {
+    const { data, error } = await this.admin.from('books').select('*').eq('user_id', userId).eq('id', id).maybeSingle();
+    if (error) throw error;
+    return data ? this.mapBook(data as Row) : null;
   }
 
   async updateBook(userId: string, id: string, patch: Partial<BookInput>): Promise<Book | null> {
@@ -715,6 +725,10 @@ export class InMemoryPursuitsStore implements PursuitsStore {
     };
     this.list(this.books, userId).push(book);
     return { ...book };
+  }
+  async getBook(userId: string, id: string) {
+    const b = this.list(this.books, userId).find((x) => x.id === id);
+    return b ? { ...b } : null;
   }
   async updateBook(userId: string, id: string, patch: Partial<BookInput>) {
     const b = this.list(this.books, userId).find((x) => x.id === id);

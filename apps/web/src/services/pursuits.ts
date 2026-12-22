@@ -79,7 +79,7 @@ export async function fetchLibrary(year: number): Promise<LibraryPayload> {
     return {
       year,
       // Books saved in the demo before ADR-065 have no genres, cover or review.
-      books: s.books.map((b) => ({ ...b, genres: b.genres ?? [], coverId: b.coverId ?? null, review: b.review ?? null })),
+      books: s.books.map((b) => ({ ...b, genres: b.genres ?? [], coverId: b.coverId ?? null, workKey: b.workKey ?? null, review: b.review ?? null })),
       quotes: s.quotes,
       logs: s.logs.filter((l) => l.date.startsWith(`${year}-`)),
       goalBooks: s.goals[String(year)] ?? null,
@@ -103,6 +103,14 @@ export async function searchBooks(query: string, signal?: AbortSignal): Promise<
   return (await api<{ results: BookSearchResult[] }>(`/library/search?q=${encodeURIComponent(query)}`, { signal })).results;
 }
 
+/** What the book is about, or null when Open Library has nothing for it. */
+export async function fetchBookDescription(id: string, signal?: AbortSignal): Promise<string | null> {
+  if (await isDemo()) {
+    return 'A made-up book for trying things out. Two neighbours fix up an old harbor house over one long rainy season, and slowly become friends.';
+  }
+  return (await api<{ description: string | null }>(`/library/books/${encodeURIComponent(id)}/description`, { signal })).description;
+}
+
 /** Adds or removes a genre, keeping to the limit. */
 export const toggleGenre = (genres: BookGenre[], g: BookGenre): BookGenre[] =>
   genres.includes(g) ? genres.filter((x) => x !== g) : genres.length < MAX_BOOK_GENRES ? [...genres, g] : genres;
@@ -114,6 +122,7 @@ export interface BookDraft {
   status: BookStatus;
   genres: BookGenre[];
   coverId: number | null;
+  workKey: string | null;
 }
 
 export async function addBook(draft: BookDraft): Promise<void> {

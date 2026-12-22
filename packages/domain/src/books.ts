@@ -126,6 +126,37 @@ export function parseOpenLibrarySearch(payload: unknown): BookSearchResult[] {
   return out;
 }
 
+/** The only shape a work key may take, so it is safe to put in an address. */
+export const WORK_KEY_RE = /^\/works\/OL\d{1,12}W$/;
+const MAX_DESCRIPTION = 1200;
+
+/**
+ * The description from an Open Library work, as plain text. They are written by volunteers in
+ * loose Markdown, often with source links and lists of other editions after a dashed line.
+ */
+export function parseWorkDescription(payload: unknown): string | null {
+  const raw = (payload as { description?: unknown } | null)?.description;
+  const text = typeof raw === 'string' ? raw : (raw as { value?: unknown } | null | undefined)?.value;
+  if (typeof text !== 'string') return null;
+  const clean = text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n\s*-{4,}/)[0]!
+    .replace(/^\s*\[[^\]]+\]:\s*\S+.*$/gm, '')
+    .replace(/\(?\[(source|description|publisher)[^\]]*\](\[[^\]]*\]|\([^)]*\))\)?/gi, '')
+    .replace(/\[([^\]]+)\](\[[^\]]*\]|\([^)]*\))/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/(\*\*|__|\*)(?=\S)([^*_\n]+?)\1/g, '$2')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (!clean) return null;
+  if (clean.length <= MAX_DESCRIPTION) return clean;
+  const cut = clean.slice(0, MAX_DESCRIPTION);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > MAX_DESCRIPTION / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+}
+
 export function bookCoverUrl(coverId: number | null, size: 'M' | 'L' = 'M'): string | null {
   return posInt(coverId) ? `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg?default=false` : null;
 }

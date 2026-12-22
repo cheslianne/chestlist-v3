@@ -33,7 +33,7 @@ describe('Add a book (ADR-065)', () => {
     fireEvent.keyDown(title, { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
     expect(onAdd).toHaveBeenCalledWith({
-      title: 'Dune', author: 'Frank Herbert', totalPages: 604, status: 'reading', genres: ['sci_fi'], coverId: 7,
+      title: 'Dune', author: 'Frank Herbert', totalPages: 604, status: 'reading', genres: ['sci_fi'], coverId: 7, workKey: '/works/OL1W',
     });
     await waitFor(() => expect(title.value).toBe(''));
   });
