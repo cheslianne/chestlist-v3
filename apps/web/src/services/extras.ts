@@ -100,11 +100,13 @@ export async function listAchievements(): Promise<Achievement[]> {
 export async function saveAchievement(draft: AchievementDraft, id?: string): Promise<Achievement> {
   if (await isDemoMode()) {
     const s = loadDemo();
+    const prev = id ? s.achievements.find((a) => a.id === id) : undefined;
     const saved: Achievement = {
       ...draft,
       title: draft.title.trim(),
+      proofPhotoUrl: prev?.proofPhotoUrl ?? null,
       id: id ?? `demo-ach-${Date.now()}`,
-      createdAt: new Date().toISOString(),
+      createdAt: prev?.createdAt ?? new Date().toISOString(),
     };
     s.achievements = id
       ? s.achievements.map((a) => (a.id === id ? saved : a))
@@ -130,6 +132,71 @@ export async function removeAchievement(id: string): Promise<void> {
   const headers = await getAuthHeaders();
   const res = await rpcClient.api.v1.achievements[':id'].$delete({ param: { id } }, { headers });
   await unwrapRpcEnvelope<{ deleted: boolean }>(res);
+}
+
+/**
+ * Proof photo (ADR-063): asks for a private upload link, sends the already-compressed WebP
+ * straight to private storage, then points the achievement at it.
+ */
+export async function uploadAchievementPhoto(
+  id: string,
+  photo: { blob: Blob; dataUrl: string; byteSize: number }
+): Promise<Achievement> {
+  if (await isDemoMode()) {
+    const s = loadDemo();
+    s.achievements = s.achievements.map((a) =>
+      a.id === id ? { ...a, proofPhotoUrl: photo.dataUrl } : a
+    );
+    saveDemo(s);
+    const found = s.achievements.find((a) => a.id === id);
+    if (!found) throw new Error('That achievement was not found.');
+    return found;
+  }
+  const headers = await getAuthHeaders();
+  const grantRes = await rpcClient.api.v1.achievements[':id'].photo['upload-url'].$post(
+    { param: { id }, json: { mimeType: 'image/webp', byteSize: photo.byteSize } },
+    { headers }
+  );
+  const grant = await unwrapRpcEnvelope<{
+    storageKey: string;
+    mode: 'signed_url' | 'direct';
+    uploadUrl: string | null;
+  }>(grantRes);
+  if (grant.mode === 'signed_url' && grant.uploadUrl) {
+    const put = await fetch(grant.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/webp' },
+      body: photo.blob,
+    });
+    if (!put.ok) throw new Error('Could not upload your photo. Check your connection and try again.');
+  }
+  const res = await rpcClient.api.v1.achievements[':id'].photo.$put(
+    {
+      param: { id },
+      json: {
+        storageKey: grant.storageKey,
+        ...(grant.mode === 'direct' ? { imageBase64: photo.dataUrl } : {}),
+      },
+    },
+    { headers }
+  );
+  const data = await unwrapRpcEnvelope<{ achievement: Achievement }>(res);
+  return data.achievement;
+}
+
+export async function removeAchievementPhoto(id: string): Promise<void> {
+  if (await isDemoMode()) {
+    const s = loadDemo();
+    s.achievements = s.achievements.map((a) => (a.id === id ? { ...a, proofPhotoUrl: null } : a));
+    saveDemo(s);
+    return;
+  }
+  const headers = await getAuthHeaders();
+  const res = await rpcClient.api.v1.achievements[':id'].photo.$delete(
+    { param: { id } },
+    { headers }
+  );
+  await unwrapRpcEnvelope<{ achievement: Achievement }>(res);
 }
 
 // ---------------- Cravings ----------------

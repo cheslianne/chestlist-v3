@@ -9,6 +9,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ### Added
 - **Meals (ADR-063):** Planner › Meals shows breakfast, lunch, merienda, dinner and midnight snack for each day of the week; a meal logged as a Food expense under that name fills its slot with the price; a grocery list logs ticked items as one Groceries expense. Migration `20261222000200_meals.sql` (`meal_plans`, `grocery_items`); `/api/v1/planner/meals` and `/api/v1/planner/groceries` routes. Tests in `tests/integration/planner-meals.test.ts` and `tests/unit/domain/meals.test.ts`.
+- **Achievement proof photos (ADR-063):** upload a photo as proof, not only a link. Migration `20261222000300_achievement_proof_photos.sql`. Tests in `tests/integration/achievement-proof-photos.test.ts`.
+- **Merienda and Midnight snack meal slots, pastel Life Compass, routine Edit buttons, clearer morning check-in summary, affirmation beside Your day (ADR-063).**
 - **Your year by month (ADR-063):** 12 month boxes shaded by monthly goals done. Tests in `tests/unit/domain/monthGoalBoxes.test.ts`.
 - **Planner block moves (ADR-063):** drag a block, or press ↑ ↓ on it, to move it in 15-minute steps. Tests in `tests/unit/components/plannerMove.test.tsx`.
 - **Sunday Reset "Your week, wrapped" (ADR-063).**

@@ -1156,6 +1156,8 @@ export interface Achievement {
   kind: AchievementKind;
   achievedOn: string; // YYYY-MM-DD
   proofUrl: string | null;
+  /** Private, short-lived link to her proof photo, if she added one (ADR-063). */
+  proofPhotoUrl?: string | null;
   note: string;
   createdAt: string;
 }

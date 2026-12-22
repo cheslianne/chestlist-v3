@@ -165,6 +165,10 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 - `PUT /api/v1/vision/:year/photo` — body `{ storageKey }` → `{ visionYear }` with `boardPhotoUrl` (1-hour signed link). 403 for a key outside her folder or year; 409 if the upload didn't finish.
 - `POST /api/v1/finances/debts` accepts optional `installmentCount` (integer 1–120); debt DTOs include `installmentCount` (ADR-053).
 
+### Achievement proof photos (ADR-063)
+- `POST /api/v1/achievements/:id/photo/upload-url` `{ mimeType: 'image/webp', byteSize }` → `{ storageKey, mode, uploadUrl }` (WebP, at most 500 KB).
+- `PUT /api/v1/achievements/:id/photo` `{ storageKey }` points the achievement at the uploaded photo (key must be in her own folder for that achievement); `DELETE /api/v1/achievements/:id/photo` removes it. Achievements carry `proofPhotoUrl`, a one-hour private link.
+
 ### Meals and groceries (ADR-063)
 - `GET /api/v1/planner/meals?date=YYYY-MM-DD` → `{ weekStart, meals: PlannedMeal[], groceries: GroceryItem[] }` for the Monday–Sunday week of `date`.
 - `PUT /api/v1/planner/meals` `{ date, slot: 'breakfast'|'lunch'|'merienda'|'dinner'|'midnight_snack', title }` sets that slot's plan; an empty title clears it.

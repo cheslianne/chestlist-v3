@@ -24,7 +24,11 @@ import {
 } from '@chestlist/domain/achievementsCravings';
 import type { AchievementKind, FutureLetterStatus } from '@chestlist/domain/types';
 import type { TokenVerifier } from '../../middleware/authJwt.ts';
-import type { ExtrasStore } from '../../services/extrasStore.ts';
+import {
+  buildProofPhotoKey,
+  isOwnProofPhotoKey,
+  type ExtrasStore,
+} from '../../services/extrasStore.ts';
 import { createHonoAuthMiddleware, createValidationHook, type HonoAuthEnv } from '../middleware.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,6 +40,18 @@ const achievementSchema = z.object({
   achievedOn: z.string().regex(DATE_RE),
   proofUrl: z.string().max(MAX_PROOF_URL).nullable().optional(),
   note: z.string().max(MAX_ACHIEVEMENT_NOTE).optional().default(''),
+});
+
+/** Same cap as other memory photos: one WebP of at most 500 KB (ADR-063). */
+const PROOF_PHOTO_MAX_BYTES = 524_288;
+const proofPhotoUploadSchema = z.object({
+  mimeType: z.literal('image/webp'),
+  byteSize: z.number().int().positive().max(PROOF_PHOTO_MAX_BYTES),
+});
+const proofPhotoCommitSchema = z.object({
+  storageKey: z.string().min(10).max(200),
+  // Only used by the local in-memory store (no Supabase Storage); capped near 500 KB as base64.
+  imageBase64: z.string().startsWith('data:image/webp;base64,').max(700_000).optional(),
 });
 
 const cravingSchema = z.object({
@@ -216,6 +232,116 @@ export function createHonoExtrasRouter(options: {
           }
         }
       )
+      // Proof photo (ADR-063): private upload link, then point the achievement at it.
+      .post(
+        '/achievements/:id/photo/upload-url',
+        zValidator(
+          'json',
+          proofPhotoUploadSchema,
+          createValidationHook('INVALID_PROOF_PHOTO', 'Use a WebP photo under 500 KB.')
+        ),
+        async (c) => {
+          try {
+            const storageKey = buildProofPhotoKey(
+              c.get('auth').userId,
+              c.req.param('id'),
+              crypto.randomUUID()
+            );
+            const grant = await store.createProofPhotoUpload(storageKey);
+            return c.json({ data: { storageKey, ...grant }, error: null }, 201);
+          } catch {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'PROOF_UPLOAD_ERROR',
+                  message: 'Could not start the upload. Try again.',
+                },
+              },
+              500
+            );
+          }
+        }
+      )
+      .put(
+        '/achievements/:id/photo',
+        zValidator(
+          'json',
+          proofPhotoCommitSchema,
+          createValidationHook('INVALID_PROOF_PHOTO', 'The photo details are incomplete.')
+        ),
+        async (c) => {
+          const userId = c.get('auth').userId;
+          const id = c.req.param('id');
+          const { storageKey, imageBase64 } = c.req.valid('json');
+          if (!isOwnProofPhotoKey(userId, id, storageKey)) {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'INVALID_STORAGE_SCOPE',
+                  message: 'Storage path does not match your private account folder.',
+                },
+              },
+              403
+            );
+          }
+          try {
+            const achievement = await store.setProofPhoto(userId, id, storageKey, imageBase64);
+            if (!achievement) {
+              return c.json(
+                {
+                  data: null,
+                  error: { code: 'NOT_FOUND', message: 'That achievement was not found.' },
+                },
+                404
+              );
+            }
+            return c.json({ data: { achievement }, error: null }, 200);
+          } catch (err) {
+            const missing = (err as { code?: string }).code === 'PROOF_PHOTO_MISSING';
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: missing ? 'PROOF_PHOTO_MISSING' : 'PROOF_PHOTO_ERROR',
+                  message: missing
+                    ? 'The photo did not finish uploading. Try again.'
+                    : 'Could not save the photo.',
+                },
+              },
+              missing ? 400 : 500
+            );
+          }
+        }
+      )
+      .delete('/achievements/:id/photo', async (c) => {
+        try {
+          const achievement = await store.setProofPhoto(
+            c.get('auth').userId,
+            c.req.param('id'),
+            null
+          );
+          if (!achievement) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'NOT_FOUND', message: 'That achievement was not found.' },
+              },
+              404
+            );
+          }
+          return c.json({ data: { achievement }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'PROOF_PHOTO_ERROR', message: 'Could not remove the photo.' },
+            },
+            500
+          );
+        }
+      })
       .delete('/achievements/:id', async (c) => {
         try {
           const deleted = await store.deleteAchievement(c.get('auth').userId, c.req.param('id'));
