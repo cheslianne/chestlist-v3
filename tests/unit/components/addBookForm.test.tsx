@@ -9,7 +9,7 @@ import { AddBookForm } from '@/views/library/AddBookForm';
 const { searchBooks } = vi.hoisted(() => ({ searchBooks: vi.fn() }));
 vi.mock('@/services/pursuits', async (original) => ({ ...(await original<object>()), searchBooks }));
 
-const dune = { key: '/works/OL1W', title: 'Dune', author: 'Frank Herbert', year: 1965, totalPages: 604, coverId: 7, genres: ['sci_fi'] };
+const dune = { key: '/works/OL1W', title: 'Dune', author: 'Frank Herbert', year: 1965, totalPages: 604, coverId: 7, hardcoverId: 3, coverUrl: null, genres: ['sci_fi'] };
 const show = (onAdd = vi.fn(async () => true), books: Book[] = []) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -33,7 +33,7 @@ describe('Add a book (ADR-065)', () => {
     fireEvent.keyDown(title, { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Add book' }));
     expect(onAdd).toHaveBeenCalledWith({
-      title: 'Dune', author: 'Frank Herbert', totalPages: 604, status: 'reading', genres: ['sci_fi'], coverId: 7, workKey: '/works/OL1W',
+      title: 'Dune', author: 'Frank Herbert', totalPages: 604, status: 'reading', genres: ['sci_fi'], coverId: 7, workKey: '/works/OL1W', hardcoverId: 3, coverUrl: null,
     });
     await waitFor(() => expect(title.value).toBe(''));
   });

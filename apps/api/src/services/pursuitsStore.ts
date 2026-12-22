@@ -55,6 +55,8 @@ export interface BookInput {
   genres: BookGenre[];
   coverId: number | null;
   workKey: string | null;
+  hardcoverId: number | null;
+  coverUrl: string | null;
   review: string | null;
 }
 export interface CourseInput {
@@ -166,6 +168,8 @@ export class SupabasePursuitsStore implements PursuitsStore {
       genres: (r.genres as BookGenre[] | null) ?? [],
       coverId: num(r.cover_id),
       workKey: str(r.work_key),
+      hardcoverId: num(r.hardcover_id),
+      coverUrl: str(r.cover_url),
       review: str(r.review),
       createdAt: String(r.created_at),
     };
@@ -183,6 +187,8 @@ export class SupabasePursuitsStore implements PursuitsStore {
     if (p.genres !== undefined) row.genres = p.genres;
     if (p.coverId !== undefined) row.cover_id = p.coverId;
     if (p.workKey !== undefined) row.work_key = p.workKey;
+    if (p.hardcoverId !== undefined) row.hardcover_id = p.hardcoverId;
+    if (p.coverUrl !== undefined) row.cover_url = p.coverUrl;
     if (p.review !== undefined) row.review = p.review;
     return row;
   }

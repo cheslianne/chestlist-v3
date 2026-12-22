@@ -79,7 +79,7 @@ export async function fetchLibrary(year: number): Promise<LibraryPayload> {
     return {
       year,
       // Books saved in the demo before ADR-065 have no genres, cover or review.
-      books: s.books.map((b) => ({ ...b, genres: b.genres ?? [], coverId: b.coverId ?? null, workKey: b.workKey ?? null, review: b.review ?? null })),
+      books: s.books.map((b) => ({ ...b, genres: b.genres ?? [], coverId: b.coverId ?? null, workKey: b.workKey ?? null, hardcoverId: b.hardcoverId ?? null, coverUrl: b.coverUrl ?? null, review: b.review ?? null })),
       quotes: s.quotes,
       logs: s.logs.filter((l) => l.date.startsWith(`${year}-`)),
       goalBooks: s.goals[String(year)] ?? null,
@@ -90,9 +90,9 @@ export async function fetchLibrary(year: number): Promise<LibraryPayload> {
 
 /** A few made-up results so the search can be tried in Demo Mode, which has no server. */
 const DEMO_RESULTS: BookSearchResult[] = [
-  { key: 'demo-1', title: 'The Harbor Lights', author: 'Demo Author', year: 2019, totalPages: 312, coverId: null, genres: ['romance', 'historical'] },
-  { key: 'demo-2', title: 'The Harbor Master', author: 'Sample Writer', year: 2021, totalPages: 268, coverId: null, genres: ['mystery'] },
-  { key: 'demo-3', title: 'Small Steady Habits', author: 'Demo Author', year: 2020, totalPages: null, coverId: null, genres: ['self_help'] },
+  { key: 'demo-1', title: 'The Harbor Lights', author: 'Demo Author', year: 2019, totalPages: 312, coverId: null, hardcoverId: null, coverUrl: null, genres: ['romance', 'historical'] },
+  { key: 'demo-2', title: 'The Harbor Master', author: 'Sample Writer', year: 2021, totalPages: 268, coverId: null, hardcoverId: null, coverUrl: null, genres: ['mystery'] },
+  { key: 'demo-3', title: 'Small Steady Habits', author: 'Demo Author', year: 2020, totalPages: null, coverId: null, hardcoverId: null, coverUrl: null, genres: ['self_help'] },
 ];
 
 export async function searchBooks(query: string, signal?: AbortSignal): Promise<BookSearchResult[]> {
@@ -103,12 +103,22 @@ export async function searchBooks(query: string, signal?: AbortSignal): Promise<
   return (await api<{ results: BookSearchResult[] }>(`/library/search?q=${encodeURIComponent(query)}`, { signal })).results;
 }
 
-/** What the book is about, or null when Open Library has nothing for it. */
-export async function fetchBookDescription(id: string, signal?: AbortSignal): Promise<string | null> {
+export interface BookAbout {
+  description: string | null;
+  /** Who wrote it down: Open Library or Hardcover. */
+  source: string | null;
+}
+
+/** What the book is about; `description` is null when nobody has one. */
+export async function fetchBookDescription(id: string, signal?: AbortSignal): Promise<BookAbout> {
   if (await isDemo()) {
-    return 'A made-up book for trying things out. Two neighbours fix up an old harbor house over one long rainy season, and slowly become friends.';
+    return {
+      description:
+        'A made-up book for trying things out. Two neighbours fix up an old harbor house over one long rainy season, and slowly become friends.',
+      source: 'Open Library',
+    };
   }
-  return (await api<{ description: string | null }>(`/library/books/${encodeURIComponent(id)}/description`, { signal })).description;
+  return api<BookAbout>(`/library/books/${encodeURIComponent(id)}/description`, { signal });
 }
 
 /** Adds or removes a genre, keeping to the limit. */
@@ -123,6 +133,8 @@ export interface BookDraft {
   genres: BookGenre[];
   coverId: number | null;
   workKey: string | null;
+  hardcoverId: number | null;
+  coverUrl: string | null;
 }
 
 export async function addBook(draft: BookDraft): Promise<void> {

@@ -77,7 +77,7 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
     const app = setup({ describe: async () => null, search: async (q) => {
       asked.push(q);
       if (q === 'down') throw new BookSearchUnavailableError();
-      return [{ key: '/works/OL1W', title: 'Dune', author: 'Frank Herbert', year: 1965, totalPages: 604, coverId: 7, genres: ['sci_fi'] }];
+      return [{ key: '/works/OL1W', title: 'Dune', author: 'Frank Herbert', year: 1965, totalPages: 604, coverId: 7, hardcoverId: null, coverUrl: null, genres: ['sci_fi'] }];
     } });
     expect((await request(app).get('/api/v1/library/search?q=dune')).status).toBe(401);
     expect((await request(app).get('/api/v1/library/search?q=d').set(A)).status).toBe(400);
@@ -93,17 +93,19 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
     const asked: string[] = [];
     const app = setup({
       search: async () => [],
-      describe: async (key) => {
-        asked.push(key);
-        if (key === '/works/OL2W') throw new BookSearchUnavailableError();
-        return 'A desert planet and a boy.';
+      describe: async ({ workKey, hardcoverId }) => {
+        if (hardcoverId) return { text: 'Tungkol kay Reina.', source: 'Hardcover' };
+        if (!workKey) return null;
+        asked.push(workKey);
+        if (workKey === '/works/OL2W') throw new BookSearchUnavailableError();
+        return { text: 'A desert planet and a boy.', source: 'Open Library' };
       },
     });
     const add = async (title: string, workKey?: string) =>
       (await request(app).post('/api/v1/library/books').set(A).send({ title, workKey })).body.data.book.id as string;
     const about = (id: string, who = A) => request(app).get(`/api/v1/library/books/${id}/description`).set(who);
     const dune = await add('Dune', '/works/OL1W');
-    expect((await about(dune)).body.data.description).toBe('A desert planet and a boy.');
+    expect((await about(dune)).body.data).toEqual({ description: 'A desert planet and a boy.', source: 'Open Library' });
     expect((await about(dune, B)).status).toBe(404);
     expect((await about(await add('By hand'))).body.data.description).toBeNull();
     expect((await about(await add('Down', '/works/OL2W'))).status).toBe(503);
@@ -114,7 +116,7 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
 
   it('finds the description of a book saved before work keys, once, and never guesses', async () => {
     const asked: string[] = [];
-    const hit = (key: string, title: string, author: string, coverId: number) => ({ key, title, author, year: null, totalPages: null, coverId, genres: [] });
+    const hit = (key: string, title: string, author: string, coverId: number) => ({ key, title, author, year: null, totalPages: null, coverId, hardcoverId: null, coverUrl: null, genres: [] });
     const app = setup({
       search: async (q) => {
         asked.push(q);
@@ -122,7 +124,7 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
           ? [hit('/works/OL9W', 'Twilight', 'Someone Else', 1), hit('/works/OL5W', 'Twilight', 'Stephenie Meyer', 2)]
           : [hit('/works/OL8W', 'Another book', 'Nobody', 3)];
       },
-      describe: async (key) => `About ${key}`,
+      describe: async ({ workKey }) => (workKey ? { text: `About ${workKey}`, source: 'Open Library' as const } : null),
     });
     const add = async (body: object) => (await request(app).post('/api/v1/library/books').set(A).send(body)).body.data.book.id as string;
     const about = async (id: string) => (await request(app).get(`/api/v1/library/books/${id}/description`).set(A)).body.data.description;
@@ -133,6 +135,18 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
     expect(await about(await add({ title: 'Rare find', coverId: 77 }))).toBeNull();
     expect(await about(await add({ title: 'Typed by hand' }))).toBeNull();
     expect(asked).toHaveLength(2);
+  });
+
+  it('keeps a Hardcover book with its cover, and refuses covers from anywhere else', async () => {
+    const app = setup({ search: async () => [], describe: async (b) => (b.hardcoverId === 1414940 ? { text: 'Tungkol kay Reina.', source: 'Hardcover' } : null) });
+    const coverUrl = 'https://assets.hardcover.app/external_data/61043420/dd9f.jpeg';
+    const add = (body: object) => request(app).post('/api/v1/library/books').set(A).send({ title: 'Mapapansin Kaya?', hardcoverId: 1414940, ...body });
+    const made = await add({ coverUrl });
+    expect(made.body.data.book).toMatchObject({ hardcoverId: 1414940, coverUrl, coverId: null, workKey: null });
+    const about = await request(app).get(`/api/v1/library/books/${made.body.data.book.id}/description`).set(A);
+    expect(about.body.data).toEqual({ description: 'Tungkol kay Reina.', source: 'Hardcover' });
+    for (const bad of ['http://assets.hardcover.app/a.jpg', 'https://evil.example/a.jpg', 'https://assets.hardcover.app.evil.example/a.jpg', 'https://assets.hardcover.app/a.jpg?x=1'])
+      expect((await add({ coverUrl: bad })).status).toBe(400);
   });
 
   it('saves genres, a cover and a review, and refuses made-up genres', async () => {

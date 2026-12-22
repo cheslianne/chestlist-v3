@@ -40,7 +40,7 @@ describe('reading Open Library results', () => {
         null,
       ],
     });
-    expect(results[0]).toEqual({ key: '/works/OL1W', title: 'Atomic Habits', author: 'James Clear', year: 2018, totalPages: 319, coverId: 12539702, genres: ['self_help'] });
+    expect(results[0]).toEqual({ key: '/works/OL1W', title: 'Atomic Habits', author: 'James Clear', year: 2018, totalPages: 319, coverId: 12539702, hardcoverId: null, coverUrl: null, genres: ['self_help'] });
     expect(results[1]).toMatchObject({ author: null, totalPages: null, coverId: null, genres: [] });
     expect(results[1]!.title).toHaveLength(140);
     expect(results).toHaveLength(2);

@@ -84,7 +84,7 @@ export const BookShelf: React.FC<{ label: string; books: Book[]; onOpen: (id: st
             title={b.title}
             className="book-shelf__book outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
           >
-            <BookCover title={b.title} coverId={b.coverId} titled className="book-shelf__cover" height={height} />
+            <BookCover title={b.title} coverId={b.coverId} coverUrl={b.coverUrl} titled className="book-shelf__cover" height={height} />
             {pct != null && <span aria-hidden="true" className="book-shelf__ribbon" style={{ height: `${18 + pct * 0.7}px` }} />}
           </button>
         </motion.li>

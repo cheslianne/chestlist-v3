@@ -21,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Docs match the live app (Dec 22):** 8 spaces, 4 themes with Blush & Espresso as default, Fraunces titles, English-only copy, the grocery receipt scan exception, real tables, the single `memories` bucket, current environment variables, real PIN limits, Hono without Express, Render rollback, and roadmap status through PR #19. No code changes.
 
 ### Added
+- **Filipino books in the search (ADR-066):** Library also searches Hardcover when `HARDCOVER_API_TOKEN` is set, which has many Jonaxx, Bob Ong and Lualhati Bautista books. Results are merged into one list. Migration `20261222000800_book_hardcover.sql`.
 - **Bookshelf view (ADR-065):** Library can show books as covers standing on wooden shelves, with a ribbon bookmark for progress; the choice is remembered. The cover preview now has the page counter, quotes and shelf menu.
 - **Book descriptions (ADR-065):** the cover preview says what the book is about, from Open Library, for books added through the search. `GET /api/v1/library/books/:id/description`; migration `20261222000700_book_work_key.sql`.
 - **Book search (ADR-065):** typing a title in Library finds matching books in Open Library and fills in the author, pages, cover and genres. Books can still be typed in by hand. `GET /api/v1/library/search`.
