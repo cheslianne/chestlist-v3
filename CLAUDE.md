@@ -18,9 +18,9 @@ Read the relevant docs before making non-trivial changes; never silently contrad
 
 ## Project-Specific Skills
 
-Use these local skills under `.claude/skills/` when relevant. Where a skill still says 5 spaces, 5 themes, Poppins only or Taglish copy, guardrail 4 below wins:
-- `chestlist-stitch-guard` — enforces 5 Stitch Light + 5 Warm Dark `--c-*` tokens, Bold Poppins, `apps/web/src/components/ui/`, Discrete Mode, and Anti-AI-Slop rules.
-- `chestlist-ux-voice` — enforces calm English + warm Taglish microcopy, non-punitive Sunday Reset & budget copy, RA 10173 disclaimers, and truthful privacy copy.
+Use these local skills under `.claude/skills/` when relevant:
+- `chestlist-stitch-guard` — enforces 4 light + 4 Warm Dark `--c-*` themes, Fraunces titles + Poppins text, 8 spaces, `apps/web/src/components/ui/`, Discrete Mode, and Anti-AI-Slop rules.
+- `chestlist-ux-voice` — enforces calm, warm English-only microcopy, non-punitive Sunday Reset & budget copy, RA 10173 disclaimers, and truthful privacy copy.
 - `tactile-stationery-ui` — physical stationery/analog surfaces (paper diary & checklist, pinned calendar, vinyl, bookshelf, Polaroid, postage stamp, bespoke SVG stats) built from `--c-*` tokens.
 - `accessibility-auditor`, `web-design-guidelines`, `tailwind-patterns`, `react-best-practices`, `supabase-postgres-best-practices`, `vulnerability-scanner`, `systematic-debugging`, `code-reviewer`.
 

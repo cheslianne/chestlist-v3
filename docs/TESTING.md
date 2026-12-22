@@ -61,7 +61,7 @@ tests/
 │   ├── energy-cycle-and-coach.spec.ts
 │   ├── finances-and-wallet.spec.ts
 │   ├── keepsakes-diary-bookshelf.spec.ts
-│   ├── theme-a11y.spec.ts           # ✅ Built: screenshots + @axe-core/playwright, 5 themes × light/Warm Dark × phone/laptop
+│   ├── theme-a11y.spec.ts           # ✅ Built: screenshots + @axe-core/playwright, 4 themes × light/Warm Dark × phone/laptop
 │   └── support/                     # ✅ Demo session seeding, route matrix, dark-mode light-surface probe, REPORT.md writer
 ├── evals/
 │   ├── categorization-eval.ts       # 50+ PH/Taglish expense accuracy eval
@@ -106,12 +106,12 @@ tests/
 
 ### 4.1 Theme × Accessibility Matrix (`tests/e2e/theme-a11y.spec.ts`)
 
-Runs the web app alone on the Vite dev server in local Demo Mode (`ADR-011`: `VITE_ENABLE_DEMO_MODE=true`, Supabase vars blanked), so it needs no secrets and never touches the Render build/start contract. The clock is fixed to Wed 16 Dec 2026 09:00 Asia/Manila and motion is reduced so screenshots are comparable between runs.
+Runs the web app alone on the Vite dev server in local Demo Mode (`ADR-011`: `VITE_ENABLE_DEMO_MODE=true`, Supabase vars blanked), so it needs no secrets and never touches the Render build/start contract. `Date` is fixed to Wed 16 Dec 2026 09:00 Asia/Manila and motion is reduced so screenshots are comparable between runs. Don't use Playwright's `page.clock` here: it also replaces `performance.now()`, which delays the fade-ins by seconds, so axe skips the cards that are still invisible. Each cell waits until fade-ins settle before the screenshot and axe.
 
 | Command | Matrix |
 |---|---|
-| `npm run test:e2e` | 5 original spaces (default tab) × 4 themes × light + Warm Dark × phone (390×844) + laptop (1440×900) = 80 cells |
-| `npm run test:e2e:all-tabs` | Overview + 14 sub-tabs (15 routes) × same matrix = 240 cells. **Gap:** `/planner/meals`, `/library`, `/learning` and `/bucket-list` are not in `tests/e2e/support/matrix.ts` yet |
+| `npm run test:e2e` | 8 spaces (default tab) × 4 themes × light + Warm Dark × phone (390×844) + laptop (1440×900) = 128 cells |
+| `npm run test:e2e:all-tabs` | Every space and sub-tab (19 routes) × same matrix = 304 cells. Routes come from `SPACE_SUB_TABS` in `apps/web/src/lib/spaceRoutes.ts`, so new spaces and tabs are covered automatically |
 | `npm run audit:colors` | Static list of `bg-white`, raw gray and hex colours in `apps/web/src`, marking which the dark-mode bridge in `index.css` already remaps |
 
 Each cell saves a full-page screenshot and runs axe with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`. Critical/serious findings fail the cell (soft assertion, so every cell still runs). In Warm Dark Mode it also lists surfaces that still paint near-white (report only). Output:

@@ -39,15 +39,23 @@ services:
         sync: false
       - key: HEALTH_TOKEN_ENCRYPTION_KEY
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.6-flash
+      - key: GOOGLE_CALENDAR_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CALENDAR_CLIENT_SECRET
+        sync: false
       - key: HUAWEI_CLIENT_ID
         sync: false
       - key: HUAWEI_CLIENT_SECRET
         sync: false
       - key: HUAWEI_REDIRECT_URI
+        sync: false
+      - key: VITE_ENABLED_OAUTH_PROVIDERS
         sync: false
       - key: VITE_SPOTIFY_CLIENT_ID
         sync: false
