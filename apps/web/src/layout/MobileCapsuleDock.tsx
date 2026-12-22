@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Bell,
+  KeyRound,
   LogOut,
   Download,
   Tags,
@@ -46,6 +47,7 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
   onOpenAiTasteModal,
   onOpenReminders,
   onOpenSetup,
+  onChangePassword,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -202,6 +204,19 @@ export const MobileHeaderBar: React.FC<ShellControlsProps> = ({
                 >
                   <Bell className="w-4 h-4 text-[var(--c-primary-ink)]" />
                   <span>Reminders</span>
+                </button>
+              )}
+              {onChangePassword && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onChangePassword();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                >
+                  <KeyRound className="w-4 h-4 text-[var(--c-primary-ink)]" />
+                  <span>Change password</span>
                 </button>
               )}
               {onOpenSetup && (

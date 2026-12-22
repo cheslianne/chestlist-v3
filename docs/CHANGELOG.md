@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Security
+- **Set a new password (ADR-067):** opens from the "Forgot password" email, which had nowhere to type one, and from Settings → Change password. 12 characters minimum; other devices are logged out.
+- **Spotify sign-in** can only be finished and collected by the browser that started it.
+- **Logging out** clears the browser's copy of money and settings, and the Spotify login.
+- **New accounts are closed:** the sign-up buttons are hidden (`VITE_SIGNUPS_OPEN`).
+- **Smaller items:** PIN guesses sent together still count one by one; reminders only go to real notification services; the API docs script has a fixed version and checksum; `@hono/node-server` 2.1; GitHub workflows get read-only or no permissions.
+
 ### Fixed
 - **Huawei sync while access is under review:** after Huawei refuses (403), the automatic sync waits 6 hours instead of trying on every app open. The manual sync button always tries.
 - **Filipino books come first (ADR-066):** the Library search lists them before other matches, so *Worthless* finds the one by Jonaxx. The same book no longer shows twice, and volumes of a series stay separate.

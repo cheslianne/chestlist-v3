@@ -27,8 +27,22 @@ import type { PushSender } from '../../services/pushSender.ts';
 import type { ReminderStore } from '../../services/reminderStore.ts';
 import { createHonoAuthMiddleware, createValidationHook, type HonoAuthEnv } from '../middleware.ts';
 
+/** The browsers' own notification services: Chrome and Android, Firefox, Safari, Edge. */
+const PUSH_HOST_RE =
+  /(^|\.)(googleapis\.com|google\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+
+/** The server posts to this address, so it may only be a real notification service (ADR-067). */
+export function isPushServiceUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOST_RE.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 const subscribeSchema = z.object({
-  endpoint: z.string().url().max(2000).startsWith('https://'),
+  endpoint: z.string().max(2000).refine(isPushServiceUrl),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
   deviceLabel: z.string().max(60).optional(),
 });

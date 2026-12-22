@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Download,
+  KeyRound,
   LogOut,
   Tags,
   Music,
@@ -81,6 +82,7 @@ export interface ShellControlsProps {
   onOpenReminders?: () => void;
   /** Opens the first-use setup again (ADR-040). */
   onOpenSetup?: () => void;
+  onChangePassword?: () => void;
 }
 
 export function getSpaceIcon(space: PrimarySpace) {
@@ -163,6 +165,7 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
   onOpenAiTasteModal,
   onOpenReminders,
   onOpenSetup,
+  onChangePassword,
   collapsed,
   onToggleCollapse,
 }) => {
@@ -539,6 +542,19 @@ export const VerticalSidebar: React.FC<VerticalSidebarProps> = ({
                 >
                   <Bell className="w-4 h-4 text-[var(--c-primary-ink)]" />
                   <span>Reminders</span>
+                </button>
+              )}
+              {onChangePassword && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    onChangePassword();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-bold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] cursor-pointer"
+                >
+                  <KeyRound className="w-4 h-4 text-[var(--c-primary-ink)]" />
+                  <span>Change password</span>
                 </button>
               )}
               {onOpenSetup && (

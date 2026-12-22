@@ -18,7 +18,10 @@ import {
 interface LoginViewProps {
   currentTheme: ThemeName;
   onSuccess: (theme: ThemeName) => void;
-  onGoToSignUp: () => void;
+  /** Missing when new accounts are closed. */
+  onGoToSignUp?: () => void;
+  /** She came from an emailed link that no longer works. */
+  linkExpired?: boolean;
   onBackToLanding: () => void;
   showToast: (msg: string) => void;
 }
@@ -28,6 +31,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onSuccess,
   onGoToSignUp,
   onBackToLanding,
+  linkExpired = false,
   showToast,
 }) => {
   const [email, setEmail] = useState('');
@@ -35,7 +39,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
 
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    linkExpired ? 'That email link has expired. Press "Forgot password?" to get a new one.' : null
+  );
   const [retryAction, setRetryAction] = useState<(() => Promise<void>) | null>(null);
   const [isShaking, setIsShaking] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -419,19 +425,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
           </>
         )}
 
-        {/* Create account button */}
-        <div className="pt-5 mt-5 border-t border-[var(--color-border)] text-center">
-          <p className="text-xs text-[var(--color-muted)]">
-            New to Chestlist?{' '}
-            <button
-              type="button"
-              onClick={onGoToSignUp}
-              className="text-[var(--c-primary-ink)] font-bold hover:underline cursor-pointer focus:outline-none"
-            >
-              Create an account
-            </button>
-          </p>
-        </div>
+        {onGoToSignUp && (
+          <div className="pt-5 mt-5 border-t border-[var(--color-border)] text-center">
+            <p className="text-xs text-[var(--color-muted)]">
+              New to Chestlist?{' '}
+              <button
+                type="button"
+                onClick={onGoToSignUp}
+                className="text-[var(--c-primary-ink)] font-bold hover:underline cursor-pointer focus:outline-none"
+              >
+                Create an account
+              </button>
+            </p>
+          </div>
+        )}
       </div>
 
       {/* FORGOT PASSWORD MODAL */}

@@ -1,3 +1,5 @@
+import { isDevDemoModeEnabled } from './demoMode';
+
 /**
  * Social sign-in providers turned on for this deployment.
  *
@@ -18,3 +20,9 @@ export function parseEnabledOAuthProviders(raw: string | undefined): OAuthProvid
 export const ENABLED_OAUTH_PROVIDERS: OAuthProvider[] = parseEnabledOAuthProviders(
   import.meta.env.VITE_ENABLED_OAUTH_PROVIDERS
 );
+
+/**
+ * New accounts are closed (ADR-067). Supabase enforces it; this only hides the buttons.
+ * To open them again: turn on "Allow new users to sign up" in Supabase and set this to "true".
+ */
+export const SIGNUPS_OPEN = import.meta.env.VITE_SIGNUPS_OPEN === 'true' || isDevDemoModeEnabled();
