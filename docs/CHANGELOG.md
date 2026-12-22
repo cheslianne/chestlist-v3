@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Routine names on phones (Dec 22):** Planner › Today routine cards show the full name on up to two lines, and Edit is a pencil button on small screens.
 - **Accessibility on older screens (Dec 22):** spoken labels now contain the words on the button (Overview week strip and tiles, affirmation "New one", routines, time blocks, book spines, trophies). Energy level buttons, the selected day and the Mood Patterns dates are readable in every theme. The Habits daily progress chart scrolls with the keyboard. The week strip shows three-letter days. Tests in `tests/unit/components/energyCycleUi.test.tsx`.
 - **Accessibility matrix covers every space (Dec 22):** `tests/e2e/support/matrix.ts` now takes its routes from the app's own route list, adding Meals, Library, Learning and Bucket list (19 routes, 304 cells). Only `Date` is fixed during the run, so fade-ins finish and axe sees the cards; Debt & Wallet and Diary no longer time out before being checked.
 - **Library reading goal:** the goal button is read out with the same words it shows.
