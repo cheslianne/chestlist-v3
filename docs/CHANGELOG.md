@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Huawei sync while access is under review:** after Huawei refuses (403), the automatic sync waits 6 hours instead of trying on every app open. The manual sync button always tries.
 - **Filipino books come first (ADR-066):** the Library search lists them before other matches, so *Worthless* finds the one by Jonaxx. The same book no longer shows twice, and volumes of a series stay separate.
 - **Missing book descriptions (ADR-065):** books added from the search before descriptions went live now find theirs by themselves. The preview says so when Open Library has none.
 - **Page counter:** a page typed just before leaving is saved instead of lost.

@@ -151,6 +151,8 @@ const MAX_CATCH_UP_DAYS = 30;
 /** A cloud workout starting within 2 minutes of an existing one is the same walk. */
 const SAME_WORKOUT_WINDOW_MS = 2 * 60 * 1000;
 const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
+/** After a 403 (Health Kit access not approved yet), automatic syncs wait this long. */
+const PENDING_RETRY_MS = 6 * 60 * 60 * 1000;
 
 function manilaDayStartMs(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
@@ -382,6 +384,8 @@ export function createHonoHuaweiRouter(options: {
   verifyToken: TokenVerifier;
   huaweiClient?: HuaweiCloudClient;
 }) {
+  /** When Huawei last refused each user. In memory only: a restart just means one extra try. */
+  const refusedAt = new Map<string, number>();
   const { config, phaseFStore, lifeStore, verifyToken } = options;
   const huaweiClient = options.huaweiClient ?? createLiveHuaweiCloudClient();
   const auth = createHonoAuthMiddleware(verifyToken);
@@ -599,6 +603,7 @@ export function createHonoHuaweiRouter(options: {
             Date.now() + Math.max(60, exchanged.expiresInSeconds - 60) * 1000
           ).toISOString();
 
+          refusedAt.delete(userId);
           await phaseFStore.saveHuaweiTokens(userId, {
             accessToken: exchanged.accessToken,
             refreshToken: exchanged.refreshToken,
@@ -660,8 +665,9 @@ export function createHonoHuaweiRouter(options: {
 
           if (
             parsed.data.auto &&
-            stored.lastSyncedAt &&
-            Date.now() - new Date(stored.lastSyncedAt).getTime() < AUTO_SYNC_COOLDOWN_MS
+            (Date.now() - (refusedAt.get(userId) ?? 0) < PENDING_RETRY_MS ||
+              (stored.lastSyncedAt &&
+                Date.now() - new Date(stored.lastSyncedAt).getTime() < AUTO_SYNC_COOLDOWN_MS))
           ) {
             return c.json(
               {
@@ -859,6 +865,7 @@ export function createHonoHuaweiRouter(options: {
           );
 
           await phaseFStore.touchHuaweiLastSynced(userId);
+          refusedAt.delete(userId);
 
           // Counts only — never raw biometric values or tokens (SECURITY.md §7)
           const syncedDates = days.map((d) => d.logDate).sort();
@@ -894,6 +901,7 @@ export function createHonoHuaweiRouter(options: {
             );
           }
           if (err instanceof HuaweiCloudForbiddenError) {
+            refusedAt.set(userId, Date.now());
             return c.json(
               {
                 data: null,
