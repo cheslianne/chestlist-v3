@@ -3,6 +3,7 @@
  *   /api/v1/library                    GET ?year=
  *   /api/v1/library/search             GET ?q= (Open Library, ADR-065)
  *   /api/v1/library/books              POST · PATCH|DELETE /:id · POST /:id/page
+ *   /api/v1/library/books/:id/description   GET (Open Library, ADR-065)
  *   /api/v1/library/quotes             POST · DELETE /:id
  *   /api/v1/library/goal               PUT
  *   /api/v1/learning/courses           GET · POST · PATCH|DELETE /:id · POST /:id/modules · POST /:id/log
@@ -12,7 +13,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { getManilaDateString } from '@chestlist/domain/dates';
-import { BOOK_GENRES, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, type BookGenre } from '@chestlist/domain/books';
+import { BOOK_GENRES, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, WORK_KEY_RE, type BookGenre } from '@chestlist/domain/books';
 import {
   BOOK_STATUSES,
   BUCKET_CATEGORIES,
@@ -27,7 +28,7 @@ import {
   PursuitLinkNotFoundError,
   type PursuitsStore,
 } from '../../services/pursuitsStore.ts';
-import { BookSearchUnavailableError, type BookSearcher } from '../../services/bookSearch.ts';
+import { BookSearchUnavailableError, type BookCatalog } from '../../services/bookSearch.ts';
 import { createHonoAuthMiddleware, readJsonBodySafe, type HonoAuthEnv } from '../middleware.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,6 +56,7 @@ const bookSchema = z.object({
     .transform((g) => [...new Set(g)])
     .optional(),
   coverId: z.number().int().positive().max(2_147_483_647).nullable().optional(),
+  workKey: z.string().regex(WORK_KEY_RE).nullable().optional(),
   review: optText(MAX_REVIEW_LENGTH),
 });
 const pageSchema = z.object({ page: z.number().int().min(0).max(MAX_PAGES), date: date.optional() });
@@ -115,7 +117,7 @@ async function parse<T extends z.ZodTypeAny>(c: Ctx, schema: T): Promise<z.infer
 export function createHonoPursuitsRouter(options: {
   store: PursuitsStore;
   verifyToken: TokenVerifier;
-  searchBooks: BookSearcher;
+  bookCatalog: BookCatalog;
 }) {
   const { store } = options;
   const auth = createHonoAuthMiddleware(options.verifyToken);
@@ -153,7 +155,7 @@ export function createHonoPursuitsRouter(options: {
           const q = (c.req.query('q') ?? '').trim();
           if (q.length < 2 || q.length > 100) return fail(c, 400, 'INVALID_QUERY', 'Type at least 2 letters.');
           try {
-            return c.json({ data: { results: await options.searchBooks(q) }, error: null }, 200);
+            return c.json({ data: { results: await options.bookCatalog.search(q) }, error: null }, 200);
           } catch (err) {
             if (err instanceof BookSearchUnavailableError) return fail(c, 503, 'BOOK_SEARCH_UNAVAILABLE', err.message);
             throw err;
@@ -177,6 +179,7 @@ export function createHonoPursuitsRouter(options: {
             rating: b.rating ?? null,
             genres: b.genres ?? [],
             coverId: b.coverId ?? null,
+            workKey: b.workKey ?? null,
             review: b.review ?? null,
           });
           return c.json({ data: { book }, error: null }, 201);
@@ -202,6 +205,22 @@ export function createHonoPursuitsRouter(options: {
             ? c.json({ data: { deleted: true }, error: null }, 200)
             : fail(c, 404, 'NOT_FOUND', 'That book was not found.')
         )
+      )
+      .get(
+        '/library/books/:id/description',
+        auth,
+        safely('Could not load the description.', async (c) => {
+          const book = await store.getBook(uid(c), pid(c));
+          if (!book) return fail(c, 404, 'NOT_FOUND', 'That book was not found.');
+          if (!book.workKey) return c.json({ data: { description: null }, error: null }, 200);
+          try {
+            return c.json({ data: { description: await options.bookCatalog.describe(book.workKey) }, error: null }, 200);
+          } catch (err) {
+            if (err instanceof BookSearchUnavailableError)
+              return fail(c, 503, 'BOOK_SEARCH_UNAVAILABLE', 'The description could not be loaded right now.');
+            throw err;
+          }
+        })
       )
       .post(
         '/library/books/:id/page',

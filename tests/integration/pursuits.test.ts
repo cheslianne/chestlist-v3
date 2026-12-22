@@ -3,7 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app';
 import { loadServerConfig } from '../../apps/api/src/config';
-import { BookSearchUnavailableError, type BookSearcher } from '../../apps/api/src/services/bookSearch';
+import { BookSearchUnavailableError, type BookCatalog } from '../../apps/api/src/services/bookSearch';
 import { InMemoryPursuitsStore } from '../../apps/api/src/services/pursuitsStore';
 
 const USERS: Record<string, { id: string; email: string }> = {
@@ -11,7 +11,7 @@ const USERS: Record<string, { id: string; email: string }> = {
   'token-b': { id: 'user-b', email: 'friend@example.com' },
 };
 
-function setup(searchBooks?: BookSearcher) {
+function setup(bookCatalog?: BookCatalog) {
   const key = crypto.randomBytes(32).toString('hex');
   const { app } = createApp({
     config: loadServerConfig({
@@ -20,7 +20,7 @@ function setup(searchBooks?: BookSearcher) {
       DIARY_ENCRYPTION_KEY: key,
     }),
     pursuitsStore: new InMemoryPursuitsStore(),
-    searchBooks,
+    bookCatalog,
     enableRateLimits: false,
     verifyToken: async (token) => USERS[token] ?? null,
   });
@@ -74,11 +74,11 @@ describe('Integration: Library (ADR-064)', () => {
 describe('Integration: book search, genres, covers and reviews (ADR-065)', () => {
   it('searches for signed-in users only and says so when it is down', async () => {
     const asked: string[] = [];
-    const app = setup(async (q) => {
+    const app = setup({ describe: async () => null, search: async (q) => {
       asked.push(q);
       if (q === 'down') throw new BookSearchUnavailableError();
       return [{ key: '/works/OL1W', title: 'Dune', author: 'Frank Herbert', year: 1965, totalPages: 604, coverId: 7, genres: ['sci_fi'] }];
-    });
+    } });
     expect((await request(app).get('/api/v1/library/search?q=dune')).status).toBe(401);
     expect((await request(app).get('/api/v1/library/search?q=d').set(A)).status).toBe(400);
     expect(asked).toEqual([]);
@@ -87,6 +87,29 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
     const down = await request(app).get('/api/v1/library/search?q=down').set(A);
     expect(down.status).toBe(503);
     expect(down.body.error.code).toBe('BOOK_SEARCH_UNAVAILABLE');
+  });
+
+  it('describes only her own books that came from the search', async () => {
+    const asked: string[] = [];
+    const app = setup({
+      search: async () => [],
+      describe: async (key) => {
+        asked.push(key);
+        if (key === '/works/OL2W') throw new BookSearchUnavailableError();
+        return 'A desert planet and a boy.';
+      },
+    });
+    const add = async (title: string, workKey?: string) =>
+      (await request(app).post('/api/v1/library/books').set(A).send({ title, workKey })).body.data.book.id as string;
+    const about = (id: string, who = A) => request(app).get(`/api/v1/library/books/${id}/description`).set(who);
+    const dune = await add('Dune', '/works/OL1W');
+    expect((await about(dune)).body.data.description).toBe('A desert planet and a boy.');
+    expect((await about(dune, B)).status).toBe(404);
+    expect((await about(await add('By hand'))).body.data.description).toBeNull();
+    expect((await about(await add('Down', '/works/OL2W'))).status).toBe(503);
+    expect(asked).toEqual(['/works/OL1W', '/works/OL2W']);
+    const odd = await request(app).post('/api/v1/library/books').set(A).send({ title: 'x', workKey: '/works/OL1W/../../admin' });
+    expect(odd.status).toBe(400);
   });
 
   it('saves genres, a cover and a review, and refuses made-up genres', async () => {

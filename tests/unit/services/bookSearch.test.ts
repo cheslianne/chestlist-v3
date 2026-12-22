@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BookSearchUnavailableError, createOpenLibrarySearcher } from '../../../apps/api/src/services/bookSearch';
+import { BookSearchUnavailableError, createOpenLibrary } from '../../../apps/api/src/services/bookSearch';
 
 const ok = () => new Response(JSON.stringify({ docs: [{ key: '/works/OL1W', title: 'Dune', subject: ['Science fiction'] }] }));
 const make = (fetchImpl: typeof fetch, extra = {}) =>
-  createOpenLibrarySearcher({ appUrl: 'https://chestlist.example', fetchImpl, spacingMs: 0, ...extra });
+  createOpenLibrary({ appUrl: 'https://chestlist.example', fetchImpl, spacingMs: 0, ...extra }).search;
 
 describe('Open Library search (ADR-065)', () => {
   it('sends only the words, names the app, and remembers the answer', async () => {
@@ -41,5 +41,14 @@ describe('Open Library search (ADR-065)', () => {
     const all = await Promise.allSettled([search('a1'), search('b2'), search('c3'), search('d4')]);
     expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(50);
     expect(all.at(-1)!.status).toBe('rejected');
+  });
+
+  it('asks for a description once and never with an odd key', async () => {
+    const fetchImpl = vi.fn(async (_url: string | URL | Request) => new Response(JSON.stringify({ description: { value: 'Spice.' } })));
+    const books = createOpenLibrary({ appUrl: 'https://chestlist.example', fetchImpl: fetchImpl as typeof fetch, spacingMs: 0 });
+    expect(await books.describe('/works/OL1W')).toBe('Spice.');
+    await books.describe('/works/OL1W');
+    expect(await books.describe('/../secret')).toBeNull();
+    expect(fetchImpl.mock.calls.map((c) => String(c[0]))).toEqual(['https://openlibrary.org/works/OL1W.json']);
   });
 });

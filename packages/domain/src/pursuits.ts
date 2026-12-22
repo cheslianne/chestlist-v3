@@ -55,6 +55,8 @@ export interface Book {
   genres: BookGenre[];
   /** Open Library cover number; the picture itself stays with them. */
   coverId: number | null;
+  /** Open Library work, e.g. "/works/OL45804W"; null for books typed in by hand. */
+  workKey: string | null;
   /** One sentence on what she thought. */
   review: string | null;
   createdAt: string;

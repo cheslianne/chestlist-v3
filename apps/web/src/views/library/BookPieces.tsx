@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Check, Star } from 'lucide-react';
 import {
   BOOK_GENRES,
@@ -10,7 +11,7 @@ import {
 } from '@chestlist/domain/books';
 import { BOOK_STATUS_LABEL, type Book, type BookQuote } from '@chestlist/domain/pursuits';
 import { StitchButton, StitchDialog, StitchDialogContent, StitchDialogDescription, StitchDialogTitle } from '../../components/ui';
-import { toggleGenre } from '../../services/pursuits';
+import { fetchBookDescription, toggleGenre } from '../../services/pursuits';
 import { cn } from '../../lib/cn';
 
 /** Book spines take one of the app's own colours, picked from the title so it stays the same. */
@@ -265,6 +266,41 @@ export const BookDetailsDialog: React.FC<{
   );
 };
 
+/** What the book is about, cut to a few lines until she asks for the rest. Quiet when there is none. */
+const BookAbout: React.FC<{ bookId: string }> = ({ bookId }) => {
+  const about = useQuery({
+    queryKey: ['book-description', bookId],
+    queryFn: ({ signal }) => fetchBookDescription(bookId, signal),
+    staleTime: 24 * 60 * 60 * 1000,
+    retry: false,
+  });
+  const [open, setOpen] = useState(false);
+  if (about.isPending) return <p role="status" className="text-[13px] font-semibold text-[var(--c-muted)]">Loading what it's about…</p>;
+  if (about.isError) return <p role="status" className="text-[13px] font-semibold text-[var(--c-muted)]">{about.error.message}</p>;
+  if (!about.data) return null;
+  const long = about.data.length > 260;
+  return (
+    <section aria-label="About this book" className="w-full text-left">
+      <p className={cn('whitespace-pre-line text-[14px] leading-relaxed text-[var(--c-tertiary)] [overflow-wrap:anywhere]', long && !open && 'line-clamp-5')}>
+        {about.data}
+      </p>
+      <p className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold text-[var(--c-muted)]">
+        {long && (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="min-h-9 cursor-pointer rounded-[8px] text-[13px] font-bold text-[var(--c-secondary-ink)] underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+          >
+            {open ? 'Show less' : 'Read more'}
+          </button>
+        )}
+        <span>From Open Library</span>
+      </p>
+    </section>
+  );
+};
+
 /** The book up close: a large cover with everything saved about it. */
 export const BookPreviewDialog: React.FC<{
   book: Book;
@@ -299,6 +335,7 @@ export const BookPreviewDialog: React.FC<{
             <StitchDialogDescription className="mt-1 text-[13px] font-semibold text-[var(--c-muted)]">{facts.join(' · ')}</StitchDialogDescription>
           </div>
           <GenreTags genres={book.genres} className="justify-center" />
+          {book.workKey && <BookAbout bookId={book.id} />}
           {book.review && <p className="text-[14px] text-[var(--c-tertiary)] [overflow-wrap:anywhere]">{book.review}</p>}
           {quotes.length > 0 && (
             <ul aria-label="Quotes you saved" className="w-full space-y-2 border-t border-[var(--c-border)] pt-4">

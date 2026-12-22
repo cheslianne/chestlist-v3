@@ -32,6 +32,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
   const [status, setStatus] = useState<BookStatus>('reading');
   const [genres, setGenres] = useState<BookGenre[]>([]);
   const [coverId, setCoverId] = useState<number | null>(null);
+  const [workKey, setWorkKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Results show while she types, and close once she picks one or presses Escape. */
   const [open, setOpen] = useState(false);
@@ -69,6 +70,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
     setPages(r.totalPages ? String(r.totalPages) : '');
     setGenres(r.genres);
     setCoverId(r.coverId);
+    setWorkKey(r.key);
     setOpen(false);
     setActive(-1);
   };
@@ -78,6 +80,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
     setPages('');
     setGenres([]);
     setCoverId(null);
+    setWorkKey(null);
     setOpen(false);
     setActive(-1);
   };
@@ -99,6 +102,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
           status,
           genres,
           coverId,
+          workKey,
         }).then((ok) => {
           setBusy(false);
           if (ok) clear();
@@ -125,6 +129,7 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
                 setOpen(true);
                 if (!e.target.value.trim()) {
                   setCoverId(null);
+                  setWorkKey(null);
                   setGenres([]);
                 }
               }}

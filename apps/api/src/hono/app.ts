@@ -21,7 +21,7 @@ import {
   createHonoAuthMiddleware,
   createNormalizeEmptyJsonMiddleware,
 } from './middleware.ts';
-import { createOpenLibrarySearcher, type BookSearcher } from '../services/bookSearch.ts';
+import { createOpenLibrary, type BookCatalog } from '../services/bookSearch.ts';
 import { AI_DAILY_LIMIT_PER_ACCOUNT, createAiDailyQuota, createHonoRateLimiters } from './rateLimit.ts';
 import { InMemoryUsageStore, SupabaseUsageStore, type UsageStore } from '../services/usageStore.ts';
 import { getManilaDateString } from '@chestlist/domain/dates';
@@ -73,8 +73,8 @@ export interface CreateHonoAppOptions {
   phaseFStore: PhaseFStore;
   extrasStore: ExtrasStore;
   pursuitsStore: PursuitsStore;
-  /** Book search (ADR-065); injected in tests, Open Library otherwise. */
-  searchBooks?: BookSearcher;
+  /** Book search and descriptions (ADR-065); injected in tests, Open Library otherwise. */
+  bookCatalog?: BookCatalog;
   reminderStore: ReminderStore;
   pushSender: PushSender;
   checkinStore: CheckinStore;
@@ -196,7 +196,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
   const pursuitsRouter = createHonoPursuitsRouter({
     store: pursuitsStore,
     verifyToken,
-    searchBooks: options.searchBooks ?? createOpenLibrarySearcher({ appUrl: config.appUrl }),
+    bookCatalog: options.bookCatalog ?? createOpenLibrary({ appUrl: config.appUrl }),
   });
   const remindersRouter = createHonoRemindersRouter({
     store: reminderStore,

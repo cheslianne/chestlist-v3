@@ -6,6 +6,7 @@ import {
   finishEstimate,
   genresFromSubjects,
   parseOpenLibrarySearch,
+  parseWorkDescription,
 } from '../../../packages/domain/src/books';
 import fs from 'node:fs';
 
@@ -48,6 +49,26 @@ describe('reading Open Library results', () => {
   it('builds cover links only from a real number', () => {
     expect(bookCoverUrl(12)).toBe('https://covers.openlibrary.org/b/id/12-M.jpg?default=false');
     expect(bookCoverUrl(null)).toBeNull();
+  });
+});
+
+describe('book descriptions', () => {
+  it('reads both shapes and removes links, markup and edition lists', () => {
+    expect(parseWorkDescription({ description: 'Plain text.' })).toBe('Plain text.');
+    expect(
+      parseWorkDescription({
+        description: {
+          type: '/type/text',
+          value: 'A **bold** tale of [Arrakis](https://x.y).\r\n\r\nIt has *sand*. ([source][1])\r\n\r\n[1]: https://x.y/z\r\n----------\r\nAlso contained in:\r\n- Box set',
+        },
+      })
+    ).toBe('A bold tale of Arrakis.\n\nIt has sand.');
+  });
+  it('is null without one, and ends long ones at a sentence', () => {
+    for (const bad of [null, {}, { description: '  ' }, { description: { value: 3 } }]) expect(parseWorkDescription(bad)).toBeNull();
+    const long = parseWorkDescription({ description: 'This is a sentence. '.repeat(100) })!;
+    expect(long.length).toBeLessThanOrEqual(1200);
+    expect(long.endsWith('sentence.')).toBe(true);
   });
 });
 
