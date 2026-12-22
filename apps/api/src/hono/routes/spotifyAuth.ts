@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 import type { ServerConfig } from '../../config.ts';
 
 export interface SpotifyBridgeSession {
@@ -17,6 +18,8 @@ interface PendingSpotifyAuth {
   redirectUri: string;
   returnOrigin: string;
   handoffId: string;
+  /** Cookie value of the browser that started; only that browser may finish and collect (ADR-067). */
+  browserKey: string;
   expiresAt: number;
 }
 
@@ -24,7 +27,17 @@ interface CompletedSpotifyHandoff {
   ok: boolean;
   session: SpotifyBridgeSession | null;
   error: string | null;
+  /** Null only for local development, where the popup (127.0.0.1) and the app (localhost) differ. */
+  browserKey: string | null;
   expiresAt: number;
+}
+
+const BROWSER_COOKIE = 'chestlist_spotify_auth';
+
+function isSameBrowser(c: Context, browserKey: string): boolean {
+  const a = Buffer.from(getCookie(c, BROWSER_COOKIE) ?? '');
+  const b = Buffer.from(browserKey);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 const SPOTIFY_SCOPES = [
@@ -238,12 +251,22 @@ export function createHonoSpotifyAuthRouter(config: ServerConfig) {
         const challenge = base64Url(crypto.createHash('sha256').update(verifier).digest());
         const state = base64Url(crypto.randomBytes(18));
 
+        const browserKey = base64Url(crypto.randomBytes(24));
+        setCookie(c, BROWSER_COOKIE, browserKey, {
+          httpOnly: true,
+          secure: config.isProd,
+          sameSite: 'Lax',
+          path: '/',
+          maxAge: 10 * 60,
+        });
+
         pendingStates.set(state, {
           verifier,
           clientId: rawClientId,
           redirectUri,
           returnOrigin,
           handoffId: rawHandoffId,
+          browserKey,
           expiresAt: Date.now() + 10 * 60_000,
         });
 
@@ -269,6 +292,10 @@ export function createHonoSpotifyAuthRouter(config: ServerConfig) {
         }
 
         const result = completedHandoffs.get(handoffId)!;
+        // Knowing the handoff id is not enough: someone else could have chosen it in a link.
+        if (result.browserKey && !isSameBrowser(c, result.browserKey)) {
+          return c.json({ ready: false }, 200);
+        }
         completedHandoffs.delete(handoffId); // single-use delivery
         return c.json(
           {
@@ -292,6 +319,7 @@ export function createHonoSpotifyAuthRouter(config: ServerConfig) {
         }
 
         const pending = pendingStates.get(state)!;
+        if (!isSameBrowser(c, pending.browserKey)) return next();
         pendingStates.delete(state);
 
         const recordAndSend = (params: Parameters<typeof renderPopupResultPage>[0]) => {
@@ -299,6 +327,7 @@ export function createHonoSpotifyAuthRouter(config: ServerConfig) {
             ok: params.ok,
             session: params.session ?? null,
             error: params.error ?? null,
+            browserKey: pending.redirectUri.startsWith(`${pending.returnOrigin}/`) ? pending.browserKey : null,
             expiresAt: Date.now() + 5 * 60_000,
           });
 

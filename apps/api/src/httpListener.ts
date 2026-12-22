@@ -253,7 +253,10 @@ export function createHttpRequestHandler(options: CreateHttpRequestHandlerOption
         void (async () => {
           try {
             const response = await honoApp.fetch(
-              new Request(parsedUrl.toString(), { method: req.method })
+              new Request(parsedUrl.toString(), {
+                method: req.method,
+                headers: { cookie: req.headers.cookie ?? '' },
+              })
             );
             if (response.status !== 404) {
               res.statusCode = response.status;

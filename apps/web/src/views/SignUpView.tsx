@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PASSWORD_HINT, newPasswordProblem } from '@chestlist/domain/password';
 import { ENABLED_OAUTH_PROVIDERS } from '../lib/authProviders';
 import { ThemeName, SpendingStyle, AccountType, SignUpInput } from '@chestlist/domain/types';
 import { ChestIcon } from '../components/Navbar';
@@ -93,16 +94,8 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
     } else if (!emailRegex.test(email.trim())) {
       errors.email = 'Please enter a valid email address.';
     }
-    // Password rules: at least 8 characters, one letter and one number
-    const hasMinLength = password.length >= 8;
-    const hasLetter = /[a-zA-Z]/.test(password);
-    const hasNumber = /[0-9]/.test(password);
-
-    if (!password) {
-      errors.password = 'Please create a password.';
-    } else if (!hasMinLength || !hasLetter || !hasNumber) {
-      errors.password = 'Password must be at least 8 characters with at least one letter and one number.';
-    }
+    const passwordProblem = newPasswordProblem(password);
+    if (passwordProblem) errors.password = passwordProblem;
 
     setStep1Errors(errors);
     return Object.keys(errors).length === 0;
@@ -471,7 +464,7 @@ export const SignUpView: React.FC<SignUpViewProps> = ({
                   </button>
                 </div>
                 <p className="mt-1 text-[12px] text-[var(--color-muted)]">
-                  At least 8 characters, with at least one letter and one number.
+                  {PASSWORD_HINT}
                 </p>
                 {step1Errors.password && (
                   <p className="mt-1 text-xs text-[var(--c-alert)] font-semibold flex items-center gap-1">

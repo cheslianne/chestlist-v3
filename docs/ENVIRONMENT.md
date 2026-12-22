@@ -16,6 +16,7 @@ Every environment variable MUST be documented here and mirrored (with safe place
 | `VITE_SUPABASE_URL` | Staging/Prod | — | Supabase project URL (`https://<ref>.supabase.co`) |
 | `VITE_SUPABASE_ANON_KEY` | Staging/Prod | — | Supabase publishable anon key (strict RLS enforced on all tables & buckets) |
 | `VITE_ENABLE_DEMO_MODE` | Dev ONLY | `false` | Enables `localStorage` demo fallback when `NODE_ENV !== 'production'` (`ADR-011`) |
+| `VITE_SIGNUPS_OPEN` | Optional | `false` | Shows the sign-up buttons. Supabase must also allow new users (`ADR-067`) |
 | `VITE_SPOTIFY_CLIENT_ID` | Optional | — | Public Spotify Developer App Client ID for PKCE OAuth & full-song Web Playback SDK (`http://127.0.0.1:3000/spotify-callback` locally) |
 | `VITE_ENABLED_OAUTH_PROVIDERS` | Optional | — | Social sign-in buttons to show, comma-separated (`google`). Each must also be enabled in Supabase |
 

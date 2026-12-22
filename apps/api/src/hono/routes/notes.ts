@@ -103,6 +103,24 @@ export function createHonoNotesRouter(options: {
   const auth = createHonoAuthMiddleware(verifyToken);
   const requireNotesUnlock = createHonoNotesUnlockMiddleware(store, nowFn);
 
+  // PIN tries for one account wait their turn, so guesses sent all at once are still counted
+  // one by one and cannot get past the lockout (ADR-067). One server runs Chestlist.
+  const pinTurns = new Map<string, Promise<void>>();
+  const onePinTryAtATime: MiddlewareHandler<HonoAuthEnv> = async (c, next) => {
+    const userId = c.get('auth').userId;
+    const before = pinTurns.get(userId) ?? Promise.resolve();
+    let finish = () => {};
+    const mine = before.then(() => new Promise<void>((resolve) => (finish = resolve)));
+    pinTurns.set(userId, mine);
+    await before;
+    try {
+      await next();
+    } finally {
+      finish();
+      if (pinTurns.get(userId) === mine) pinTurns.delete(userId);
+    }
+  };
+
   return (
     new Hono<HonoAuthEnv>()
       .use('*', auth)
@@ -186,7 +204,7 @@ export function createHonoNotesRouter(options: {
 
         return c.json({ data: { isConfigured: true, isUnlocked: true }, error: null }, 200);
       })
-      .post('/unlock', pinLimiter, async (c) => {
+      .post('/unlock', pinLimiter, onePinTryAtATime, async (c) => {
         const rawBody = await readJsonBodySafe(c);
         const parsed = pinSchema.safeParse(rawBody);
         if (!parsed.success) {

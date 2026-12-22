@@ -32,7 +32,7 @@ Public Landing (4 Light Themes) ────────┬─► 3-Step Sign Up
 
 ### Flow 1 — Public Landing, Sign-Up Onboarding & Sign-In
 1. Visitor previews the **4 light themes** (`Blush & Espresso` default, `Pistachio Cream`, `Honeybee Amber`, `Sakura Blossom`) on Landing (truthful copy only — zero fake testimonials/ratings).
-2. **Sign-Up (3 Steps):**
+2. **Sign-Up (3 Steps, hidden while new accounts are closed, `ADR-067`):**
    - Step 1: Name, Email, Password (or Google/Apple OAuth).
    - Step 2: Spending style, starter Alkansya (`cash_stash`) name, optional starter bank/e-wallet, optional **Menstrual Cycle Tracking opt-in** (with cycle length default `28` days).
    - Step 3: Pick a theme (`Blush & Espresso` default) + optional 4-digit Diary PIN.

@@ -569,3 +569,15 @@ This log is the permanent record of every product and technical decision. Do not
   5. **Order:** books with every typed word come first; among those, Filipino books, then exact titles. A book counts as Filipino when either catalogue has a Tagalog edition, or its author is on a short list in `packages/domain/src/books.ts`, because many Filipino books have English titles and no language set. Adding an author to that list is a one-line change.
 - **Limits:** Hardcover's API is in beta and may change; its tokens expire and must then be replaced in Render.
 - **Rollout:** migration `20261222000800_book_hardcover.sql` (adds columns only) before the code is deployed.
+
+### ADR-067 — Account safety before daily use
+- **Status:** Accepted (2026-12-22)
+- **Context:** A read-only security check before January 1 found no way for a stranger to read her data, and a few gaps worth closing. Ches approved closing sign-ups and a 12-character minimum.
+- **Decision:**
+  1. **New accounts are closed** in Supabase (Authentication → Sign In / Providers). The app hides the sign-up buttons unless `VITE_SIGNUPS_OPEN="true"`. To reopen, change both.
+  2. **Passwords** need 12 characters, a letter and a number (`packages/domain/src/password.ts`; the length is also set in Supabase). "Set a new password" opens from the "Forgot password" email and from Settings, where the current password is asked first. Saving one logs out other devices. An expired email link says so on the login page.
+  3. **Spotify sign-in** is tied to the browser that started it with a 10-minute `HttpOnly` cookie. Knowing the handoff id is not enough to finish or collect a sign-in. Local development skips the last check because the popup and the app use different hosts.
+  4. **Logging out** removes the browser's copy of money and settings, unsent check-ins, song picks and the Spotify login (`apps/web/src/lib/clearDeviceData.ts`). All of it is also in the account, except the Spotify login and check-ins not yet sent.
+  5. **PIN tries** for one account run one at a time, so guesses sent together still count toward the lockout. This lives in memory and assumes one server.
+  6. **Reminders** may only be sent to the browsers' own notification services.
+  7. **API docs** load one fixed version of the Scalar script with a checksum. When updating it, update both.

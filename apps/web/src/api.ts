@@ -5,7 +5,8 @@
  */
 
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { supabase, isCurrentPassword, isSupabaseConfigured } from './lib/supabase';
+import { clearDeviceData } from './lib/clearDeviceData';
 import { fallbackHadPrivate, stripPrivateForFallback } from './lib/fallbackPrivacy';
 import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
 import { isDevDemoModeEnabled } from './lib/demoMode';
@@ -8830,6 +8831,34 @@ export async function sendPasswordReset(email: string): Promise<void> {
   }
 }
 
+/** Saves a new password and logs out every other device. `current` is asked for in Settings only. */
+export async function setNewPassword(password: string, current?: string): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new UserSafeError('Passwords can only be changed on a real account.');
+  }
+  if (current !== undefined) {
+    const { data } = await supabase.auth.getUser();
+    const ok = data.user?.email ? await isCurrentPassword(data.user.email, current) : null;
+    if (ok === null) throw new UserSafeError('Could not check your current password. Please try again in a minute.');
+    if (!ok) throw new UserSafeError('Your current password is not correct.');
+  }
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (error.code === 'same_password') {
+      throw new UserSafeError('That is already your password. Please choose a different one.');
+    }
+    if (error.code === 'weak_password') {
+      throw new UserSafeError('That password is too easy to guess. Please choose a longer one.');
+    }
+    if (error.name === 'AuthSessionMissingError') {
+      throw new UserSafeError('This link has expired. Please ask for a new one from the login page.');
+    }
+    throwUserSafeError('setNewPassword', error);
+  }
+  // The password is saved either way, so a problem here must not look like a failure.
+  await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+}
+
 export async function updateUserTheme(theme: ThemeName): Promise<void> {
   if (!isSupabaseConfigured) {
     const localUid = activeUserId || readLocalSessionUserId();
@@ -8867,12 +8896,6 @@ export async function updateUserTheme(theme: ThemeName): Promise<void> {
 
 export async function logOut(): Promise<void> {
   await lockNotesSession();
-  // Offline check-in copies stay on a device only while signed in (ADR-037).
-  try {
-    localStorage.removeItem('chestlist_checkin_offline_v1');
-  } catch {
-    // ignore
-  }
   if (isSupabaseConfigured) {
     try {
       const { error } = await supabase.auth.signOut();
@@ -8889,4 +8912,7 @@ export async function logOut(): Promise<void> {
   }
   activeUserId = null;
   state = createEmptyState();
+  // Copies stay on a device only while signed in (ADR-037, ADR-067). In local demo mode the
+  // browser is the only store, so there is nothing to fall back to.
+  if (isSupabaseConfigured) clearDeviceData();
 }

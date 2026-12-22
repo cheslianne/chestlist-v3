@@ -100,7 +100,7 @@ Ches starts using Chestlist daily on **January 1, 2027**; everything below "Need
 | Dec 19 | Ches's bunny mood stickers in the check-in and Energy & Cycle (ADR-060) | **Done** — the Diary still uses its separate 10-emoji set |
 | Dec 22 | Web completion fixes (pop-ups as real dialogs, saved messages read aloud, confirm before deleting tasks and goals, button names, all-caps labels, battery gap) and savings withdraw (ADR-062) | **Done** — live Dec 22 (PR #17), migration applied |
 | Dec 24 | Full check (desktop + phone, 5 themes light + Warm Dark, accessibility) with `npm run test:e2e:all-tabs` | To do |
-| Dec 26 | Final security pass; demo account off on the live site; decide on sign-ups and minimum password length | To do (needs Ches's go-ahead) |
+| Dec 22 | Security check; demo off on the live site, new accounts closed, 12-character passwords (ADR-067) | Done |
 | Dec 27–28 | Add Meals, receipt scan, withdraw limits, Library, Learning and Bucket list to `docs/UAT.md` | To do |
 | Dec 29–30 | UAT on the web version with a real account (include a money test: budget, savings deposit and withdrawal, debt payment, account balance) | To do |
 | Dec 31 | Phone pass 2 (including how phones reach the three new spaces), then backup and launch check | To do |

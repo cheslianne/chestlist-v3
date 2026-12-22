@@ -18,7 +18,8 @@ interface LandingViewProps {
   currentTheme: ThemeName;
   onThemeChange: (theme: ThemeName) => void;
   onGoToLogin: () => void;
-  onGoToSignUp: () => void;
+  /** Missing when new accounts are closed. */
+  onGoToSignUp?: () => void;
 }
 
 export const LandingView: React.FC<LandingViewProps> = ({
@@ -100,15 +101,16 @@ export const LandingView: React.FC<LandingViewProps> = ({
               Log in
             </button>
 
-            {/* Sign up Primary button */}
-            <button
-              type="button"
-              onClick={onGoToSignUp}
-              className="min-h-[44px] px-4 sm:px-5 py-2 chest-button-primary text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
-            >
-              <span>Sign up</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            {onGoToSignUp && (
+              <button
+                type="button"
+                onClick={onGoToSignUp}
+                className="min-h-[44px] px-4 sm:px-5 py-2 chest-button-primary text-xs font-semibold cursor-pointer shadow-xs inline-flex items-center gap-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
+              >
+                <span>Sign up</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -134,20 +136,22 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
               <button
                 type="button"
-                onClick={onGoToSignUp}
+                onClick={onGoToSignUp ?? onGoToLogin}
                 className="w-full sm:w-auto min-h-[44px] chest-button-primary px-7 py-3 text-sm font-semibold cursor-pointer shadow-md inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2"
               >
-                <span>Get started</span>
+                <span>{onGoToSignUp ? 'Get started' : 'Log in to your chest'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={onGoToLogin}
-                className="w-full sm:w-auto min-h-[44px] chest-button-secondary px-6 py-3 text-sm font-semibold cursor-pointer border border-[var(--color-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
-              >
-                I already have an account
-              </button>
+              {onGoToSignUp && (
+                <button
+                  type="button"
+                  onClick={onGoToLogin}
+                  className="w-full sm:w-auto min-h-[44px] chest-button-secondary px-6 py-3 text-sm font-semibold cursor-pointer border border-[var(--color-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                >
+                  I already have an account
+                </button>
+              )}
             </div>
           </div>
 

@@ -29,7 +29,10 @@ import {
   UserProfile,
 } from '@chestlist/domain/types';
 import * as api from './api';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { supabase, isSupabaseConfigured, openedAuthLink } from './lib/supabase';
+import { SIGNUPS_OPEN } from './lib/authProviders';
+import { SetPasswordDialog } from './components/SetPasswordDialog';
+import { disconnectSpotify } from './services/spotify';
 import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
 import { getManilaDateString } from '@chestlist/domain/dates';
 import { PRIORITY_META } from '@chestlist/domain/planner';
@@ -167,6 +170,9 @@ function ChestlistApp() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [authView, setAuthView] = useState<'landing' | 'signup' | 'login'>('landing');
+  const [passwordMode, setPasswordMode] = useState<'recovery' | 'change' | null>(
+    openedAuthLink === 'recovery' ? 'recovery' : null
+  );
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const { discreteMode, toggleDiscreteMode } = useDiscreteMode(
@@ -570,7 +576,7 @@ function ChestlistApp() {
           await openSetupIfNeeded();
         } else {
           setIsAuthenticated(false);
-          setAuthView('landing');
+          setAuthView(openedAuthLink === 'expired' ? 'login' : 'landing');
           setIsLoading(false);
         }
       } catch (err) {
@@ -599,6 +605,8 @@ function ChestlistApp() {
             setActionError(null);
             setAuthView('landing');
             setIsLoading(false);
+          } else if (event === 'PASSWORD_RECOVERY') {
+            setPasswordMode('recovery');
           } else if (event === 'SIGNED_IN') {
             setTimeout(() => {
               if (mounted) void initSession();
@@ -632,7 +640,9 @@ function ChestlistApp() {
 
   const handleConfirmLogout = async () => {
     try {
+      disconnectSpotify();
       await api.logOut();
+      setPasswordMode(null);
       queryClient.clear();
       setIsAuthenticated(false);
       setCurrentUser(null);
@@ -1060,11 +1070,11 @@ function ChestlistApp() {
             currentTheme={currentTheme}
             onThemeChange={setCurrentTheme}
             onGoToLogin={() => setAuthView('login')}
-            onGoToSignUp={() => setAuthView('signup')}
+            onGoToSignUp={SIGNUPS_OPEN ? () => setAuthView('signup') : undefined}
           />
         )}
 
-        {authView === 'signup' && (
+        {SIGNUPS_OPEN && authView === 'signup' && (
           <SignUpView
             currentTheme={currentTheme}
             onThemeChange={setCurrentTheme}
@@ -1079,8 +1089,9 @@ function ChestlistApp() {
           <LoginView
             currentTheme={currentTheme}
             onSuccess={handleAuthSuccess}
-            onGoToSignUp={() => setAuthView('signup')}
+            onGoToSignUp={SIGNUPS_OPEN ? () => setAuthView('signup') : undefined}
             onBackToLanding={() => setAuthView('landing')}
+            linkExpired={openedAuthLink === 'expired'}
             showToast={showToast}
           />
         )}
@@ -1129,6 +1140,7 @@ function ChestlistApp() {
         onOpenAiTasteModal={() => setIsAiTasteModalOpen(true)}
         onOpenReminders={() => setIsRemindersOpen(true)}
         onOpenSetup={() => setIsSetupOpen(true)}
+        onChangePassword={isSupabaseConfigured ? () => setPasswordMode('change') : undefined}
         dockAction={
           currentUser && financialHealth ? (
             <QuickActionsButton placement="dock" onSelect={runQuickAction} />
@@ -1472,6 +1484,7 @@ function ChestlistApp() {
         onSaved={() => showToast('Chestlist AI taste profile saved!')}
       />
 
+      <SetPasswordDialog mode={passwordMode} onClose={() => setPasswordMode(null)} showToast={showToast} />
       <LogoutModal
         isOpen={isLogoutModalOpen}
         onClose={() => setIsLogoutModalOpen(false)}
