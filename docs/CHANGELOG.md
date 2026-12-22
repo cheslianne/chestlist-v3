@@ -8,6 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Fixed
+- **Missing book descriptions (ADR-065):** books added from the search before descriptions went live now find theirs by themselves. The preview says so when Open Library has none.
+- **Page counter:** a page typed just before leaving is saved instead of lost.
 - **Routine names on phones (Dec 22):** Planner › Today routine cards show the full name on up to two lines, and Edit is a pencil button on small screens.
 - **Accessibility on older screens (Dec 22):** spoken labels now contain the words on the button (Overview week strip and tiles, affirmation "New one", routines, time blocks, book spines, trophies). Energy level buttons, the selected day and the Mood Patterns dates are readable in every theme. The Habits daily progress chart scrolls with the keyboard. The week strip shows three-letter days. Tests in `tests/unit/components/energyCycleUi.test.tsx`.
 - **Accessibility matrix covers every space (Dec 22):** `tests/e2e/support/matrix.ts` now takes its routes from the app's own route list, adding Meals, Library, Learning and Bucket list (19 routes, 304 cells). Only `Date` is fixed during the run, so fade-ins finish and axe sees the cards; Debt & Wallet and Diary no longer time out before being checked.
@@ -19,6 +21,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Docs match the live app (Dec 22):** 8 spaces, 4 themes with Blush & Espresso as default, Fraunces titles, English-only copy, the grocery receipt scan exception, real tables, the single `memories` bucket, current environment variables, real PIN limits, Hono without Express, Render rollback, and roadmap status through PR #19. No code changes.
 
 ### Added
+- **Bookshelf view (ADR-065):** Library can show books as covers standing on wooden shelves, with a ribbon bookmark for progress; the choice is remembered. The cover preview now has the page counter, quotes and shelf menu.
 - **Book descriptions (ADR-065):** the cover preview says what the book is about, from Open Library, for books added through the search. `GET /api/v1/library/books/:id/description`; migration `20261222000700_book_work_key.sql`.
 - **Book search (ADR-065):** typing a title in Library finds matching books in Open Library and fills in the author, pages, cover and genres. Books can still be typed in by hand. `GET /api/v1/library/search`.
 - **Genres, covers and reviews (ADR-065):** up to 5 genres per book, shown as pastel paper tags, with a filter for the shelves, covers on every shelf that open a larger preview of the book, and a rating plus one sentence when a book is finished. Migration `20261222000600_book_genres_cover_review.sql`.

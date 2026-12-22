@@ -13,7 +13,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { getManilaDateString } from '@chestlist/domain/dates';
-import { BOOK_GENRES, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, WORK_KEY_RE, type BookGenre } from '@chestlist/domain/books';
+import { BOOK_GENRES, MAX_BOOK_GENRES, MAX_REVIEW_LENGTH, WORK_KEY_RE, findSameBook, type BookGenre } from '@chestlist/domain/books';
 import {
   BOOK_STATUSES,
   BUCKET_CATEGORIES,
@@ -212,9 +212,21 @@ export function createHonoPursuitsRouter(options: {
         safely('Could not load the description.', async (c) => {
           const book = await store.getBook(uid(c), pid(c));
           if (!book) return fail(c, 404, 'NOT_FOUND', 'That book was not found.');
-          if (!book.workKey) return c.json({ data: { description: null }, error: null }, 200);
           try {
-            return c.json({ data: { description: await options.bookCatalog.describe(book.workKey) }, error: null }, 200);
+            let { workKey } = book;
+            if (!workKey && book.coverId) {
+              // Picked from the search before work keys were saved: look it up once and remember it.
+              const found = await options.bookCatalog.search([book.title, book.author].filter(Boolean).join(' ').slice(0, 100));
+              const match =
+                found.find((f) => f.coverId === book.coverId) ??
+                found.find((f) => f.author && findSameBook([book], f.title, f.author));
+              if (match && WORK_KEY_RE.test(match.key)) {
+                workKey = match.key;
+                await store.updateBook(uid(c), book.id, { workKey });
+              }
+            }
+            const description = workKey ? await options.bookCatalog.describe(workKey) : null;
+            return c.json({ data: { description }, error: null }, 200);
           } catch (err) {
             if (err instanceof BookSearchUnavailableError)
               return fail(c, 503, 'BOOK_SEARCH_UNAVAILABLE', 'The description could not be loaded right now.');

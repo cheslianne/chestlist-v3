@@ -112,6 +112,29 @@ describe('Integration: book search, genres, covers and reviews (ADR-065)', () =>
     expect(odd.status).toBe(400);
   });
 
+  it('finds the description of a book saved before work keys, once, and never guesses', async () => {
+    const asked: string[] = [];
+    const hit = (key: string, title: string, author: string, coverId: number) => ({ key, title, author, year: null, totalPages: null, coverId, genres: [] });
+    const app = setup({
+      search: async (q) => {
+        asked.push(q);
+        return q.startsWith('Twilight')
+          ? [hit('/works/OL9W', 'Twilight', 'Someone Else', 1), hit('/works/OL5W', 'Twilight', 'Stephenie Meyer', 2)]
+          : [hit('/works/OL8W', 'Another book', 'Nobody', 3)];
+      },
+      describe: async (key) => `About ${key}`,
+    });
+    const add = async (body: object) => (await request(app).post('/api/v1/library/books').set(A).send(body)).body.data.book.id as string;
+    const about = async (id: string) => (await request(app).get(`/api/v1/library/books/${id}/description`).set(A)).body.data.description;
+    const twilight = await add({ title: 'Twilight', author: 'Stephenie Meyer', coverId: 2 });
+    expect(await about(twilight)).toBe('About /works/OL5W');
+    expect(await about(twilight)).toBe('About /works/OL5W');
+    expect(asked).toEqual(['Twilight Stephenie Meyer']);
+    expect(await about(await add({ title: 'Rare find', coverId: 77 }))).toBeNull();
+    expect(await about(await add({ title: 'Typed by hand' }))).toBeNull();
+    expect(asked).toHaveLength(2);
+  });
+
   it('saves genres, a cover and a review, and refuses made-up genres', async () => {
     const app = setup();
     const made = await request(app).post('/api/v1/library/books').set(A).send({ title: 'Dune', genres: ['sci_fi', 'sci_fi'], coverId: 7 });
