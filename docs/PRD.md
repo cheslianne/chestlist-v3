@@ -88,7 +88,7 @@ Chestlist uses a **collapsible Left Vertical Sidebar** on desktop and a **Stitch
 | 3 | **Energy & Cycle** | `Dashboard` *(Sleep + Huawei Health screenshot OCR / MacroDroid / Cloud REST API + Energy Arc Scrubber + opt-in 4-phase Cycle strip)* · `Mood & Patterns` *(10 Moods & Weather with one-way Diary pre-fill + 14–60 day AI Patterns)* · `Trackers` *(year in pixels, `ADR-030`)* | Unlocked (SPI-protected) |
 | 4 | **Finances** | `Budget` *(Weekly PHP centavos budget, Sunday 23:59 Manila cutoff, 80%/100% alerts, Ledger + Record Expense)* · `Savings` *(Alkansya jars)* · `Debt & Wallet` *(Combined Obligations + Manual Wallets, `last4` max)* · `Cravings` *(wanted items → resisted or bought, `ADR-031`)* | Unlocked |
 | 5 | **Keepsakes** | `Diary 🔒` *(Server PIN-locked AES-256-GCM Journal + Emotional Weather + spinning vinyl visual tag)* · `Bookshelf` *(Phase E Unlocked 3D Monthly Photo Bookshelf + Calendar frames, up to 5 WebP photos/day)* · `Achievements` *(trophies with a proof link or photo)* | Split (`Diary 🔒` Locked / `Bookshelf` Unlocked) |
-| 6 | **Library** | No sub-tabs: reading now, add a book, pages per day, quotes, yearly goal (`ADR-064`) | Unlocked |
+| 6 | **Library** | No sub-tabs: reading now, book search, genres, pages per day, quotes, reviews, yearly goal (`ADR-064`, `ADR-065`) | Unlocked |
 | 7 | **Learning** | No sub-tabs: courses as cards or a table, modules, study minutes (`ADR-064`) | Unlocked |
 | 8 | **Bucket list** | No sub-tabs: category, year, cost, optional savings jar, photo when done (`ADR-064`) | Unlocked |
 

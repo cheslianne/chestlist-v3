@@ -79,6 +79,7 @@ Existing v3 profiles map seamlessly without breaking user accounts:
   - `Follicular`: Theme Secondary Soft / Sage (`#6EA37D`)
   - `Ovulatory`: Warm Honey (`#D99B52`)
   - `Luteal`: Calm Soft Neutral / Lavender (`#9B86D6`)
+- **Book genre tags (`ADR-065`):** `.paper-tag`, a small paper tag with cut corners and a punched hole. Six pastel tokens (`--c-tag-rose`, `-lilac`, `-sky`, `-sage`, `-butter`, `-peach`) with deeper versions in Warm Dark; related genres share one. Unchosen tags are plain paper, chosen ones get the colour and a tick, so colour is never the only sign.
 - **13 Finance Category Pastels (Always Paired with Dark `#2B211E` / `#3A2E33` Text):**
   `Food #F4B6A6`, `Social Life #F7C99B`, `Pets #D7E8BA`, `Transport #A9CDE8`, `Culture #BFE3E0`, `Household #E7D8C9`, `Apparel #B8DDB5`, `Beauty #FAD2E1`, `Health #F0A9C0`, `Education #C9B8EA`, `Bills #F2D48F`, `Gift #E8C5DF`, `Others #D3D3D8`.
 - **10 Canonical Mood Pill Colors:**

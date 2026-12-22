@@ -57,6 +57,7 @@ import {
 } from './services/googleCalendarApi.ts';
 import { createHonoApp, type DatabaseReadinessCheck, type HonoAppType } from './hono/app.ts';
 import type { HuaweiScreenshotExtractor } from './hono/routes/energyCycle.ts';
+import type { BookSearcher } from './services/bookSearch.ts';
 import type { ReceiptReader } from './services/receiptReader.ts';
 import type { HuaweiCloudClient } from './hono/routes/huawei.ts';
 import type { PasswordVerifier } from './hono/routes/notes.ts';
@@ -76,6 +77,7 @@ export interface CreateAppOptions {
   checkinStore?: CheckinStore;
   extrasStore?: ExtrasStore;
   pursuitsStore?: PursuitsStore;
+  searchBooks?: BookSearcher;
   reminderStore?: ReminderStore;
   pushSender?: PushSender;
   /** For tests: the reminders clock. */
@@ -191,6 +193,7 @@ export function createApp(options: CreateAppOptions = {}): {
     phaseFStore,
     extrasStore,
     pursuitsStore,
+    searchBooks: options.searchBooks,
     reminderStore,
     pushSender,
     checkinStore,

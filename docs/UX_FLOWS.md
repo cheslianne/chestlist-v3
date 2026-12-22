@@ -113,7 +113,7 @@ All existing Chestlist Finance flows live cleanly inside **Finances**:
 - **Loading / Failure:** Upload progress bar per photo; clear inline message if >5 photos selected for a day or upload fails (with per-photo Retry).
 
 ### Flow 8 — Library, Learning & Bucket list (`ADR-064`)
-1. **Library:** add a book (title, optional author and pages, shelf) → it shows under Reading now → move the bookmark with − / + or type the page. The pages gained are logged to that day; the last page finishes the book. Save quotes and set a yearly goal.
+1. **Library:** type a title to search Open Library and pick a match, or fill in the details by hand (author, pages, genres, shelf; `ADR-065`) → it shows under Reading now → move the bookmark with − / + or type the page. The pages gained are logged to that day; the last page finishes the book and asks for a rating and one sentence. Shelves can be filtered by genre. Pressing a cover opens a larger preview with the book's details and saved quotes. Save quotes and set a yearly goal.
 2. **Learning:** add a course (link must be `https://`) → tick modules → log study time (+15m / +30m / +1h). Switch between cards and a sortable table.
 3. **Bucket list:** add an item (category, year, optional cost and savings jar) → tick it off → add a photo; done items show as polaroids.
 - **Empty States:** one short line and the add form or button.

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../apps/api/src/app';
 import { loadServerConfig } from '../../apps/api/src/config';
+import { BookSearchUnavailableError, type BookSearcher } from '../../apps/api/src/services/bookSearch';
 import { InMemoryPursuitsStore } from '../../apps/api/src/services/pursuitsStore';
 
 const USERS: Record<string, { id: string; email: string }> = {
@@ -10,7 +11,7 @@ const USERS: Record<string, { id: string; email: string }> = {
   'token-b': { id: 'user-b', email: 'friend@example.com' },
 };
 
-function setup() {
+function setup(searchBooks?: BookSearcher) {
   const key = crypto.randomBytes(32).toString('hex');
   const { app } = createApp({
     config: loadServerConfig({
@@ -19,6 +20,7 @@ function setup() {
       DIARY_ENCRYPTION_KEY: key,
     }),
     pursuitsStore: new InMemoryPursuitsStore(),
+    searchBooks,
     enableRateLimits: false,
     verifyToken: async (token) => USERS[token] ?? null,
   });
@@ -66,6 +68,38 @@ describe('Integration: Library (ADR-064)', () => {
     expect((await request(app).post(`/api/v1/library/books/${id}/page`).set(B).send({ page: 1 })).status).toBe(404);
     expect((await request(app).post('/api/v1/library/quotes').set(B).send({ bookId: id, quote: 'x' })).status).toBe(404);
     expect((await request(app).get('/api/v1/library')).status).toBe(401);
+  });
+});
+
+describe('Integration: book search, genres, covers and reviews (ADR-065)', () => {
+  it('searches for signed-in users only and says so when it is down', async () => {
+    const asked: string[] = [];
+    const app = setup(async (q) => {
+      asked.push(q);
+      if (q === 'down') throw new BookSearchUnavailableError();
+      return [{ key: '/works/OL1W', title: 'Dune', author: 'Frank Herbert', year: 1965, totalPages: 604, coverId: 7, genres: ['sci_fi'] }];
+    });
+    expect((await request(app).get('/api/v1/library/search?q=dune')).status).toBe(401);
+    expect((await request(app).get('/api/v1/library/search?q=d').set(A)).status).toBe(400);
+    expect(asked).toEqual([]);
+    const found = await request(app).get('/api/v1/library/search?q=dune').set(A);
+    expect(found.body.data.results[0]).toMatchObject({ title: 'Dune', genres: ['sci_fi'] });
+    const down = await request(app).get('/api/v1/library/search?q=down').set(A);
+    expect(down.status).toBe(503);
+    expect(down.body.error.code).toBe('BOOK_SEARCH_UNAVAILABLE');
+  });
+
+  it('saves genres, a cover and a review, and refuses made-up genres', async () => {
+    const app = setup();
+    const made = await request(app).post('/api/v1/library/books').set(A).send({ title: 'Dune', genres: ['sci_fi', 'sci_fi'], coverId: 7 });
+    expect(made.body.data.book).toMatchObject({ genres: ['sci_fi'], coverId: 7, review: null });
+    const url = `/api/v1/library/books/${made.body.data.book.id}`;
+    const edited = await request(app).patch(url).set(A).send({ rating: 5, review: '  Slow start, great end. ', genres: ['classics'] });
+    expect(edited.body.data.book).toMatchObject({ rating: 5, review: 'Slow start, great end.', genres: ['classics'], coverId: 7 });
+    expect((await request(app).patch(url).set(A).send({ genres: ['spicy'] })).status).toBe(400);
+    expect((await request(app).patch(url).set(A).send({ review: 'x'.repeat(301) })).status).toBe(400);
+    const plain = await request(app).post('/api/v1/library/books').set(A).send({ title: 'Typed by hand' });
+    expect(plain.body.data.book).toMatchObject({ genres: [], coverId: null });
   });
 });
 
