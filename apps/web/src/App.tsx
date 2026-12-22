@@ -1364,6 +1364,8 @@ function ChestlistApp() {
                 autoReadMoodOnSave={autoReadMoodOnSave}
                 energyMoodPrefill={energyData?.dailyLog?.mood ?? null}
                 showToast={showToast}
+                savingsGoals={savingsGoals}
+                discreteMode={discreteMode}
               />
             )}
           </div>

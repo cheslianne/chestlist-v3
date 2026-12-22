@@ -86,6 +86,7 @@ import type {
 import { HabitsSubView } from './HabitsSubView';
 import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
+import { LearningView } from './LearningView';
 import type { ReceiptLogInput } from './ReceiptScan';
 import { TimeGrid } from './TimeGrid';
 import { MealsView } from './MealsView';
@@ -695,6 +696,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             { value: 'habits', label: 'Habits' },
             { value: 'goals', label: 'Goals' },
             { value: 'meals', label: 'Meals' },
+            { value: 'learning', label: 'Learning' },
           ]}
         />
       </div>
@@ -2184,6 +2186,8 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         )}
 
         {/* SUB-TAB 4: GOALS (6 Areas of Life Compass, Goals & Sub-Goals, Word of the Year) */}
+        {activeSubTab === 'learning' && <LearningView showToast={showToast} />}
+
         {activeSubTab === 'meals' && (
           <MealsView
             selectedDate={selectedDate}

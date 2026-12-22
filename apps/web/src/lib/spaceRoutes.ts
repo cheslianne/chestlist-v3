@@ -9,10 +9,10 @@ import type {
 /** Each space's sub-tabs, first one is the default. */
 export const SPACE_SUB_TABS = {
   overview: [],
-  planner: ['today', 'calendar', 'habits', 'goals', 'meals'],
+  planner: ['today', 'calendar', 'habits', 'goals', 'meals', 'learning'],
   'energy-cycle': ['dashboard', 'mood-patterns', 'trackers'],
   finances: ['budget', 'savings', 'debt-wallet', 'cravings'],
-  keepsakes: ['diary', 'bookshelf', 'achievements'],
+  keepsakes: ['diary', 'bookshelf', 'achievements', 'library', 'bucket-list'],
 } as const satisfies Record<PrimarySpace, readonly string[]>;
 
 export interface SpaceRoute {
