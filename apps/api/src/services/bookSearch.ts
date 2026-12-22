@@ -4,6 +4,7 @@
  * a book she added, are sent. Answers are kept for a day.
  */
 import {
+  FILIPINO_LANGUAGE_CODES,
   WORK_KEY_RE,
   mergeBookResults,
   parseHardcoverSearch,
@@ -31,8 +32,8 @@ export class BookSearchUnavailableError extends Error {
 }
 
 const BASE_URL = 'https://openlibrary.org';
-const FIELDS = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject';
-const MAX_RESULTS = 8;
+const FIELDS = 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,subject,language';
+const MAX_RESULTS = 15;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_MAX = 300;
 
@@ -103,7 +104,13 @@ export function createOpenLibrary(options: {
 }
 
 const HARDCOVER_URL = 'https://api.hardcover.app/v1/graphql';
-const SEARCH_QUERY = 'query Search($q: String!) { search(query: $q, query_type: "Book", per_page: 10, page: 1) { results } }';
+const SEARCH_QUERY = 'query Search($q: String!) { search(query: $q, query_type: "Book", per_page: 25, page: 1) { results } }';
+const TAGALOG_QUERY = `query Tagalog($ids: [Int!]!, $codes: [String!]!) {
+  editions(
+    where: { book_id: { _in: $ids }, language: { _or: [{ code2: { _in: $codes } }, { code3: { _in: $codes } }] } }
+    limit: 200
+  ) { book_id }
+}`;
 const DESCRIPTION_QUERY = 'query About($id: Int!) { books(where: { id: { _eq: $id } }, limit: 1) { description } }';
 
 /** Hardcover (ADR-066). The token needs only the `read:catalog` permission. */
@@ -115,7 +122,7 @@ export function createHardcover(options: {
 }): Source<number> {
   // Hardcover's page copies the key with "Bearer " in front; accept it either way.
   const token = options.token.trim().replace(/^bearer\s+/i, '');
-  const ask = async (query: string, variables: Record<string, unknown>): Promise<unknown> => {
+  const ask = async (query: string, variables: Record<string, unknown>, timeoutMs = options.timeoutMs ?? 6000): Promise<unknown> => {
     try {
       const res = await (options.fetchImpl ?? fetch)(HARDCOVER_URL, {
         method: 'POST',
@@ -127,7 +134,7 @@ export function createHardcover(options: {
         },
         body: JSON.stringify({ query, variables }),
         redirect: 'error',
-        signal: AbortSignal.timeout(options.timeoutMs ?? 6000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
         // 401 or 403 means the key expired or lacks read:catalog; the status alone is safe to log.
@@ -144,7 +151,21 @@ export function createHardcover(options: {
       throw new BookSearchUnavailableError();
     }
   };
-  const search = remembered(async (q) => parseHardcoverSearch(await ask(SEARCH_QUERY, { q })));
+  /** Marks books with a Tagalog edition. Only a hint for the order, so any problem is ignored. */
+  const markTagalog = async (books: BookSearchResult[]): Promise<BookSearchResult[]> => {
+    const ids = books.filter((b) => !b.filipino).map((b) => b.hardcoverId);
+    if (ids.length === 0) return books;
+    try {
+      const body = (await ask(TAGALOG_QUERY, { ids, codes: FILIPINO_LANGUAGE_CODES }, 2000)) as {
+        data?: { editions?: { book_id?: unknown }[] };
+      };
+      const tagalog = new Set((body.data?.editions ?? []).map((e) => e.book_id));
+      return books.map((b) => (tagalog.has(b.hardcoverId) ? { ...b, filipino: true } : b));
+    } catch {
+      return books;
+    }
+  };
+  const search = remembered(async (q) => markTagalog(parseHardcoverSearch(await ask(SEARCH_QUERY, { q }))));
   const describe = remembered(async (id) => {
     const body = (await ask(DESCRIPTION_QUERY, { id: Number(id) })) as { data?: { books?: unknown[] } };
     return parseWorkDescription(body.data?.books?.[0]);

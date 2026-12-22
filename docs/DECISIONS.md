@@ -566,5 +566,6 @@ This log is the permanent record of every product and technical decision. Do not
   2. The token stays on the server and needs only `read:catalog`. Failures log the status only.
   3. A book keeps its Hardcover number and cover address. Covers may only point at Hardcover's own picture hosts, checked in the API and the database. Descriptions come from Open Library first, then Hardcover, and are not saved.
   4. Piracy sites such as Z-Library are not connected.
+  5. **Order:** books with every typed word come first; among those, Filipino books, then exact titles. A book counts as Filipino when either catalogue has a Tagalog edition, or its author is on a short list in `packages/domain/src/books.ts`, because many Filipino books have English titles and no language set. Adding an author to that list is a one-line change.
 - **Limits:** Hardcover's API is in beta and may change; its tokens expire and must then be replaced in Render.
 - **Rollout:** migration `20261222000800_book_hardcover.sql` (adds columns only) before the code is deployed.

@@ -65,7 +65,7 @@ describe('Hardcover and both catalogues together (ADR-066)', () => {
     const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => answer([hit(1414940, 'Mapapansin Kaya?')]));
     const found = await createBookCatalog(openLibrary([]), hardcover(fetchImpl)).search('Mapapansin kaya');
     expect(found).toEqual([
-      { key: 'hardcover:1414940', title: 'Mapapansin Kaya?', author: 'Jonaxx', year: null, totalPages: 297, coverId: null, hardcoverId: 1414940, coverUrl: 'https://assets.hardcover.app/x/1.jpeg', genres: ['young_adult'] },
+      { key: 'hardcover:1414940', title: 'Mapapansin Kaya?', author: 'Jonaxx', year: null, totalPages: 297, coverId: null, hardcoverId: 1414940, coverUrl: 'https://assets.hardcover.app/x/1.jpeg', genres: ['young_adult'], filipino: true },
     ]);
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe('https://api.hardcover.app/v1/graphql');
@@ -80,6 +80,43 @@ describe('Hardcover and both catalogues together (ADR-066)', () => {
     ).search('heartless');
     expect(found.map((b) => b.title)).toEqual(['Heartless', 'Something else']);
     expect(found[0]).toMatchObject({ key: '/works/OL2W', coverId: 9, totalPages: 297, hardcoverId: 5, genres: ['young_adult'] });
+  });
+
+  it('lists Filipino books first, even with an English title far down both lists', async () => {
+    const other = (id: number, title: string, author: string) => hit(id, title, { author_names: [author] });
+    const calls: string[] = [];
+    const found = await createBookCatalog(
+      openLibrary(Array.from({ length: 12 }, (_, i) => ({ key: `/works/OL${i + 1}W`, title: `Worthless ${'abcdefghijkl'[i]}`, author_name: ['Someone'] }))),
+      hardcover(async (_url: string, init: RequestInit) => {
+        const { query, variables } = JSON.parse(String(init.body));
+        calls.push(query.includes('editions') ? `editions ${variables.ids}` : 'search');
+        return query.includes('editions')
+          ? new Response(JSON.stringify({ data: { editions: [{ book_id: 3 }] } }))
+          : answer([other(1, 'Tell Me I Am Worthless', 'A'), other(2, 'Worthless', 'B'), other(3, 'Worthless Days', 'New Writer'), hit(4, 'Worthless')]);
+      })
+    ).search('worthless');
+    // An exact title by Jonaxx, a Tagalog edition by someone not on the list, then the exact English title.
+    expect(found.slice(0, 3).map((b) => [b.title, b.author])).toEqual([['Worthless', 'Jonaxx'], ['Worthless Days', 'New Writer'], ['Worthless', 'B']]);
+    expect(found).toHaveLength(10);
+    expect(calls).toEqual(['search', 'editions 1,2,3']);
+  });
+
+  it('still lists results when the language check fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let n = 0;
+    const found = await hardcover(async () => (n++ ? new Response('{}', { status: 500 }) : answer([hit(1, 'Dune', { author_names: ['Frank Herbert'] })]))).search('dune');
+    expect(found).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('shows one copy of a book, keeps volumes apart, and drops authorless copies', async () => {
+    const ol = (n: number, title: string, author_name?: string[]) => ({ key: `/works/OL${n}W`, title, author_name });
+    const found = await createBookCatalog(
+      openLibrary([ol(1, 'You Are Worthless', ['Scott Dikkers', 'Oswald T. Pratt']), ol(2, 'You are worthless', ['Oswald T. Pratt']), ol(3, 'Saga: Volume 1', ['X Y']), ol(4, 'Saga: Volume 2', ['X Y'])]),
+      hardcover(async () => answer([hit(9, 'You Are Worthless', { author_names: [], image: { url: 'https://assets.hardcover.app/wrong.jpg' } })]))
+    ).search('worthless');
+    expect(found.map((b) => b.title)).toEqual(['You Are Worthless', 'Saga: Volume 1', 'Saga: Volume 2']);
+    expect(found[0]!.coverUrl).toBeNull();
   });
 
   it('works when one is down, and only fails when both are', async () => {
