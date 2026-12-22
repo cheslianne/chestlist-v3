@@ -1,6 +1,6 @@
 # Chestlist
 
-**A calm, warm matte minimalist Personal Finance & Life Operating System** built for Filipino students and young professionals—uniting integer-centavo PHP budgeting, Alkansya savings goals, debt reminders, and manual wallets with an energy- & cycle-aware planner, growing habit forest, 6-area life compass, PIN-locked AES-256-GCM diary, and monthly photo bookshelf across **5 cohesive UI spaces**.
+**A calm, warm matte minimalist Personal Finance & Life Operating System** built for Filipino students and young professionals—uniting integer-centavo PHP budgeting, Alkansya savings goals, debt reminders, and manual wallets with an energy- & cycle-aware planner, growing habit forest, 6-area life compass, PIN-locked AES-256-GCM diary, monthly photo bookshelf, reading, courses and a bucket list across **8 spaces**.
 
 ---
 
@@ -12,15 +12,18 @@ Chestlist brings **money, time, habits, energy/sleep/cycle rhythm, long-term goa
 
 ---
 
-## The 5 Cohesive UI Spaces
+## The 8 Spaces
 
 | Space | Sub-Tabs / Modules | Highlights |
 |---|---|---|
 | **Overview** | Unified Home Dashboard | Interactive 7-day Week Strip, **Sunday Reset** ritual with immutable unaccomplished task history, Energy & Cycle check-in, Top Priorities, 1-tap Habit Tree bloom, Money Pulse chart, **Chesty Companion** Stars ledger, and 1-click **Discrete Mode** (`₱••••` & neutral cycle copy). |
-| **Planner** | `Today` · `Calendar` · `Habits` · `Goals` | Unlocked daily Checklist & 5-state Companion, color-coded Time Blocks, Hydration cups, pinned Sticky-Note Affirmation, optional Focus Timer, `.ics` timetable import, quiet Finance deadline markers, 12-month Habit Grid + 5-Stage Growing Habit Tree & Daily Forest, and 6-Area Life Compass. |
-| **Energy & Cycle** | `Dashboard` · `Mood & Patterns` | Sleep log + Energy Arc Scrubber (`Rest / 30% / 50% / 100%`), opt-in Menstrual Cycle phases (RA 10173 SPI-protected, non-medical), 3-tier Huawei Smartwatch sync (Gemini Vision screenshot → MacroDroid/Tasker webhook → Huawei Health Kit Cloud OAuth), and Gemini Day Coach & 14–60 day pattern insights. |
-| **Finances** | `Budget` · `Savings` · `Debt & Wallet` | Weekly PHP centavo (`BIGINT`) budgeting with Sunday 23:59 `Asia/Manila` cutoff, 13 customizable categories + 60+ subcategories + learned categorization rules, unified 80%/100% alerts, Alkansya savings jars with dynamic daily/weekly pace, manual wallets (`last4` max), and debt overpayment protection. |
-| **Keepsakes** | `Diary 🔒` · `Bookshelf` | **Server PIN-locked Diary** (scrypt PIN + 5-attempt escalating lockout + 10m sliding HttpOnly cookie + AES-256-GCM encryption + one-way mood isolation + real multilingual song discovery & synced lyric clip scrubber) alongside an unlocked **Monthly Photo Bookshelf** (up to 5 EXIF-stripped WebP photos/day via signed private Storage URLs). |
+| **Planner** | `Today` · `Calendar` · `Habits` · `Goals` · `Meals` | Unlocked daily Checklist & 5-state Companion, color-coded Time Blocks, Hydration cups, pinned Sticky-Note Affirmation, optional Focus Timer, `.ics` timetable import, quiet Finance deadline markers, 12-month Habit Grid + 5-Stage Growing Habit Tree & Daily Forest, and 6-Area Life Compass. |
+| **Energy & Cycle** | `Dashboard` · `Mood & Patterns` · `Trackers` | Sleep log + Energy Arc Scrubber (`Rest / 30% / 50% / 100%`), opt-in Menstrual Cycle phases (RA 10173 SPI-protected, non-medical), 3-tier Huawei Smartwatch sync (Gemini Vision screenshot → MacroDroid/Tasker webhook → Huawei Health Kit Cloud OAuth), and Gemini Day Coach & 14–60 day pattern insights. |
+| **Finances** | `Budget` · `Savings` · `Debt & Wallet` · `Cravings` | Weekly PHP centavo (`BIGINT`) budgeting with Sunday 23:59 `Asia/Manila` cutoff, 13 customizable categories + 60+ subcategories + learned categorization rules, unified 80%/100% alerts, Alkansya savings jars with dynamic daily/weekly pace, manual wallets (`last4` max), and debt overpayment protection. |
+| **Keepsakes** | `Diary 🔒` · `Bookshelf` · `Achievements` | **Server PIN-locked Diary** (scrypt PIN + 5-attempt escalating lockout + 10m sliding HttpOnly cookie + AES-256-GCM encryption + one-way mood isolation + real multilingual song discovery & synced lyric clip scrubber) alongside an unlocked **Monthly Photo Bookshelf** (up to 5 EXIF-stripped WebP photos/day via signed private Storage URLs). |
+| **Library** | – | Books, pages per day, reading streak, quotes and a yearly goal. |
+| **Learning** | – | Courses, modules and study time, as cards or a sortable table. |
+| **Bucket list** | – | Things to do someday, with an optional savings jar and a photo when done. |
 
 ---
 
@@ -29,21 +32,21 @@ Chestlist brings **money, time, habits, energy/sleep/cycle rhythm, long-term goa
 ```text
 chestlist-v3/
 ├── packages/domain/   # @chestlist/domain — Pure zero-I/O TS calculators, types & shared Zod contracts (strict: true)
-├── apps/api/          # @chestlist/api    — 100% Hono v4 + Zod typed RPC server (all 14 domains, /api/docs, /api/health/ready) -> dist/server.mjs
+├── apps/api/          # @chestlist/api    — 100% Hono v4 + Zod typed RPC server (all 15 domains, /api/docs, /api/health/ready) -> dist/server.mjs
 ├── apps/web/          # @chestlist/web    — React 19 + Vite 8 + Tailwind v4 + TanStack Query + Hono hc<AppType> SPA
 ├── supabase/          # Versioned PostgreSQL 15+ migrations, strict RLS policies & SECURITY INVOKER PL/pgSQL ACID RPCs
-└── tests/             # 43 unit suites + 26 integration suites (Hono app.request & Supertest)
+└── tests/             # 68 unit files + 38 integration files (Hono app.request & Supertest)
 ```
 
 ```mermaid
 flowchart TD
     User["User (Desktop 1440 / Tablet 834 / Mobile 390)"]
-    SPA["@chestlist/web — React 19 + Vite 8 + Tailwind v4 + TanStack Query\n(5 Stitch Themes · Light + Warm Dark · Typed Hono hc<AppType> RPC)"]
+    SPA["@chestlist/web — React 19 + Vite 8 + Tailwind v4 + TanStack Query\n(4 Themes · Light + Warm Dark · Typed Hono hc<AppType> RPC)"]
     API["@chestlist/api — Node.js 22 100% Native Hono v4 Server (apps/api/dist/server.mjs)\n(JWT Verify · Zod · Rate Limits · Security/CSP · OpenAPI 3.1 · Scalar /api/docs)"]
     Domain["@chestlist/domain — Pure Zero-I/O TypeScript Core\nInteger Centavos · Cycle · Energy · Habits · ICS · Songs · Zod Contracts"]
     SupaAuth["Supabase Auth (Email, Google, Apple)"]
     SupaDB["Supabase PostgreSQL 15+\nStrict Per-User RLS · SECURITY INVOKER PL/pgSQL ACID RPCs"]
-    SupaStore["Supabase Private Storage\n(memories / exports / vision · Expiring Signed URLs)"]
+    SupaStore["Supabase Private Storage\n(memories · Expiring Signed URLs)"]
     Gemini["AI Providers (Groq / Google Gemini)\n(Categorize · Mood · Huawei Vision · Day Coach · Songs)"]
     Huawei["Huawei Health Kit & Google Calendar APIs"]
     Music["Music Catalog Adapters\n(iTunes · Deezer · LRCLIB · Spotify PKCE)"]
@@ -67,11 +70,11 @@ flowchart TD
 | Layer | Technologies | Engineering Purpose |
 |---|---|---|
 | **Monorepo** | `npm workspaces` (`@chestlist/domain`, `@chestlist/api`, `@chestlist/web`), Strict TypeScript (`tsconfig.strict.json`, repo-wide `strictNullChecks`) | Physical dependency boundaries between pure domain logic, backend secrets, and browser UI |
-| **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, **TanStack Query**, **Hono Typed RPC (`hc<AppType>`)**, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 5-space SPA with 5 Stitch Light + 5 Warm Dark themes, WCAG 2.1 AA contrast tokens, PWA support, and EXIF-stripping WebP compression |
+| **Frontend** | React 19, Vite 8, TypeScript, Tailwind CSS v4, **TanStack Query**, **Hono Typed RPC (`hc<AppType>`)**, `@fontsource/poppins`, Radix UI (`shadcn/ui`), `motion` v12, `lucide-react` | Responsive 8-space SPA with 4 themes in light and Warm Dark, WCAG 2.1 AA contrast tokens, PWA support, and EXIF-stripping WebP compression |
 | **Domain Core** | Pure TypeScript (`packages/domain/src/*`), Zod 4 schemas, ESLint import boundary guard | 100% pure zero-I/O calculators for PHP integer centavos, weekly rollovers (`Asia/Manila`), cycle phases, habit streaks, `.ics` parsing, and shared API contracts |
 | **Backend / BFF** | Node.js 22, **100% Hono v4** (`@hono/node-server`, `@hono/zod-validator`, `hono/cookie`, `hono/body-limit`), native Node HTTP SPA server, `esbuild` bundle (`apps/api/dist/server.mjs`), native CSP/CORS & proxy-aware draft-7 rate limiting, OpenAPI 3.1 (`/api/openapi.json`), Scalar (`/api/docs`) | Zero-Express same-origin BFF isolating all server-only secrets, JWT verification, ACID `/api/v1/finances` RPCs, Diary PIN & AES-256-GCM encryption, AI/Vision pipelines, OAuth bridges (Spotify PKCE, Huawei, Google Calendar), Web Push, and `/api/health/ready` |
-| **Database & Storage** | Supabase PostgreSQL 15+, 24 versioned SQL migrations, `SECURITY INVOKER` PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic ledger transfers & overpayment-guarded debt payments (`FOR UPDATE` locks) |
-| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 69 test suites (326+ automated tests), strict core typecheck, production build gate |
+| **Database & Storage** | Supabase PostgreSQL 15+, 36 versioned SQL migrations, `SECURITY INVOKER` PL/pgSQL ACID RPCs, Private Storage Buckets | Strict `auth.uid() = user_id` RLS on every user table, service-role-only credential tables, atomic ledger transfers & overpayment-guarded debt payments (`FOR UPDATE` locks) |
+| **Quality & Ops** | Vitest 5, Supertest, ESLint 10, Prettier, GitHub Actions CI, Multi-stage Docker, Render Blueprint (`render.yaml`) | 106 test files (488 automated tests), strict core typecheck, production build gate |
 
 ---
 
@@ -106,8 +109,8 @@ The server listens on `http://localhost:3000` (serving both the Vite SPA and `/a
 npm run typecheck          # Full repository TypeScript check (strictNullChecks: true)
 npm run typecheck:strict   # Strict mode (strict: true) across packages/domain, apps/api, web services, tests
 npm run lint               # ESLint + pure domain boundary enforcement
-npm run test               # 43 unit test suites (domain math, SMS parser, crypto, PIN)
-npm run test:integration   # 26 integration suites (Hono app.request, Supertest, auth, PIN lockout, encryption, CORS & rate limits)
+npm run test               # 68 unit test files (domain math, SMS parser, crypto, PIN)
+npm run test:integration   # 38 integration test files (Hono app.request, Supertest, auth, PIN lockout, encryption, CORS & rate limits)
 npm run build              # Production Vite SPA (dist/) + compiled Node server (apps/api/dist/server.mjs)
 ```
 

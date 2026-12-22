@@ -1,7 +1,7 @@
 # Security & Privacy Guidelines
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-22
 
 Security and privacy are foundational product requirements — especially because Chestlist handles **personal finances, private diary entries, menstrual cycle data, smartwatch sleep biometrics, and personal photos**.
 
@@ -10,17 +10,17 @@ Security and privacy are foundational product requirements — especially becaus
 ## 1. Authentication & Sessions
 
 - **Provider:** Supabase Auth (Email/Password, Google & Apple OAuth, Passkeys Phase 6).
-- **Rules:** Short-lived access tokens (`<= 1h`) with refresh rotation; breach-safe login errors (`"Hindi tugma ang email o password. Try again."` — never reveal email existence); 5-failure server-enforced login lockout; fresh password re-verification required before Diary PIN reset, JSON export containing Diary/Cycle SPI, or account deletion.
+- **Rules:** Short-lived access tokens (`<= 1h`) with refresh rotation; breach-safe login errors (`"Email or password is incorrect. Try again."` — never reveal email existence); 5-failure server-enforced login lockout; fresh password re-verification required before Diary PIN reset, JSON export containing Diary/Cycle SPI, or account deletion.
 - **Production Local-Auth Ban (`ADR-011`):** `localStorage` auth and sensitive state caching MUST be disabled in `NODE_ENV=production`.
 
 ---
 
 ## 2. Authorization & Defense in Depth
 
-1. **PostgreSQL Row-Level Security (RLS):** Enabled on EVERY `public.*` table (`auth.uid() = user_id`) AND private Supabase Storage buckets (`exports`, `memories`, `vision` scoped to `(storage.foldername(name))[1] = auth.uid()::text`).
-2. **Express JWT Verification:** Every protected `/api/*` route validates the Supabase JWT signature and derives `req.user.id` strictly from the verified token.
-3. **Service-Role-Only Tables (Zero Client RLS):** `notes_security`, `notes_unlock_sessions`, `health_integrations`, `audit_log`, and `ai_usage_log` are readable/writable **exclusively** by the Express backend.
-4. **Diary Unlock Gate (`ADR-006`, `R-23`):** Diary entries (strictly separate from unlocked Checklist/Planner and unlocked Bookshelf) require a server-verified Argon2id/scrypt 4-digit PIN, 5-attempt escalating lockout (`60s` → `300s` → `900s`), and 10-minute sliding HttpOnly unlock token.
+1. **PostgreSQL Row-Level Security (RLS):** Enabled on EVERY `public.*` table (`auth.uid() = user_id`) AND the private Supabase Storage bucket (`memories`, scoped to `(storage.foldername(name))[1] = auth.uid()::text`).
+2. **API JWT Verification (Hono):** Every protected `/api/*` route validates the Supabase JWT signature and derives the user id strictly from the verified token.
+3. **Service-Role-Only Tables (Zero Client RLS):** `notes_security`, `notes_unlock_sessions`, `diary_entries`, `health_integrations`, `health_sync_tokens`, `calendar_feeds`, `app_secrets` and `usage_counters` are readable/writable **exclusively** by the API server. There is no `audit_log` or `ai_usage_log` table yet.
+4. **Diary Unlock Gate (`ADR-006`, `R-23`):** Diary entries (strictly separate from unlocked Checklist/Planner and unlocked Bookshelf) require a server-verified scrypt 4-digit PIN, 5-attempt escalating lockout (`60s` → `300s` → `900s`), and 10-minute sliding HttpOnly unlock token.
 
 ---
 
@@ -41,15 +41,15 @@ Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle
 ## 4. Secrets & Environment Boundary
 
 - **NEVER** commit real secrets, hardcode keys, or prefix private keys with `VITE_`.
-- **Public (`VITE_*`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_APP_URL` ONLY.
-- **Private (Server-Only):** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `GEMINI_API_KEY`, `DIARY_ENCRYPTION_KEY`, `NOTES_SESSION_SECRET`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `HUAWEI_CLIENT_SECRET`, `JOBS_SECRET`, `SPOTIFY_CLIENT_SECRET`, `EMAIL_PROVIDER_API_KEY`.
+- **Public (`VITE_*`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SPOTIFY_CLIENT_ID`, `VITE_ENABLED_OAUTH_PROVIDERS`, `VITE_ENABLE_DEMO_MODE` ONLY.
+- **Private (Server-Only):** `SUPABASE_SERVICE_ROLE_KEY`, `DIARY_ENCRYPTION_KEY`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `FALLBACK_LLM_API_KEY`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `HUAWEI_CLIENT_SECRET`, `LASTFM_API_KEY`. The cron token and push (VAPID) keys are stored in `app_secrets`.
 
 ---
 
 ## 5. API, Web & File Upload Security
 
-- **Validation & Headers:** Zod validation on 100% of inputs; `helmet` with strict CSP (allowing Google Fonts, Supabase URL, Deezer preview `media-src`, and `open.spotify.com` `frame-src` only); explicit `ALLOWED_ORIGINS` CORS allowlist; HSTS; `X-Frame-Options: DENY`.
-- **Rate Limits:** General API `120 req/min`; AI endpoints `20 req/min` per IP + daily per-account cap (`100` AI helps, counted by signed-in user id; ADR-059); Diary PIN unlock `10 req/min` + 5-attempt DB lockout; Vision screenshot upload `10 req/min`; Exports `5 req/hr`.
+- **Validation & Headers:** Zod validation on 100% of inputs; native Hono security headers with strict CSP (allowing Google Fonts, Supabase URL, Deezer preview `media-src`, and `open.spotify.com` `frame-src` only); explicit `ALLOWED_ORIGINS` CORS allowlist; HSTS; `X-Frame-Options: DENY`.
+- **Rate Limits:** General API `120 req/min`; AI endpoints `20 req/min` per IP + daily per-account cap (`100` AI helps, counted by signed-in user id; ADR-059); Diary PIN routes `30 per 15 min` + 5-attempt DB lockout (`60s/300s/900s`). Values live in `apps/api/src/hono/rateLimit.ts`.
 - **File Uploads & Media Protection:**
   - **Bookshelf & Vision Board Photos (`R-47`):** Allowed formats `image/webp` (compressed client-side from JPEG/PNG/HEIC), max `500 KB` stored (`<= 3 MB` raw pre-compression), max **5 photos/day** on Bookshelf. **EXIF GPS/camera metadata MUST be stripped** prior to upload. Served via private Supabase Storage signed URLs (`1h` expiry) — never public URLs.
   - **Huawei Sleep Screenshots:** Allowed MIME `image/jpeg`, `image/png`, `image/webp`, magic-byte verified, max `3 MB`, processed in RAM only.

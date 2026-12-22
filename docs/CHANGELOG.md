@@ -7,6 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Fixed
+- **Accessibility matrix covers every space (Dec 22):** `tests/e2e/support/matrix.ts` now takes its routes from the app's own route list, adding Meals, Library, Learning and Bucket list (19 routes, 304 cells). Only `Date` is fixed during the run, so fade-ins finish and axe sees the cards; Debt & Wallet and Diary no longer time out before being checked.
+- **Library reading goal:** the goal button is read out with the same words it shows.
+- **`render.yaml` and `.env.example`:** list the Google Calendar keys; `render.yaml` also lists `GROQ_API_KEY` and `VITE_ENABLED_OAUTH_PROVIDERS` (all `sync: false`, no values).
+- **Claude skills and `ui-designer`:** 4 themes, 8 spaces, Fraunces + Poppins, English only.
+
+### Documentation
+- **Docs match the live app (Dec 22):** 8 spaces, 4 themes with Blush & Espresso as default, Fraunces titles, English-only copy, the grocery receipt scan exception, real tables, the single `memories` bucket, current environment variables, real PIN limits, Hono without Express, Render rollback, and roadmap status through PR #19. No code changes.
+
 ### Added
 - **Library (ADR-064):** a Library space in the sidebar: books with a page counter that logs pages per day, saved quotes, a yearly goal, pages this year, reading days and streak.
 - **Learning (ADR-064):** a Learning space in the sidebar: courses with modules, study minutes per day, as cards or a sortable table.

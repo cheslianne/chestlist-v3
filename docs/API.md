@@ -1,7 +1,7 @@
 # API Contracts
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-22
 
 Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and atomic database operations.
 
@@ -132,7 +132,7 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
   - `POST /api/v1/companion/reward` — Idempotent milestone Stars (`habit_bloom`, `sunday_reset`, `savings_deposit`).
   - `PATCH /api/v1/companion/profile` — Renames Chesty (`1..32` chars) or equips owned Closet items (`403 CLOSET_ITEM_LOCKED` otherwise).
   - `POST /api/v1/companion/closet/:itemId/unlock` — Verifies balance (`409 INSUFFICIENT_STARS`), appends negative `closet_unlock` ledger row, unlocks item, and auto-equips it.
-- **Data Ownership & Jobs:** `POST/GET /api/v1/exports`, `POST /api/v1/reset/calm`, `DELETE /api/v1/me`, and `X-Jobs-Secret`-protected `/api/v1/jobs/weekly-rollover`, `/api/v1/jobs/debt-reminders`, `/api/v1/jobs/huawei-sync`, `/api/v1/jobs/cleanup`.
+- **Data Ownership *(planned, not built)*:** server-side `/api/v1/exports`, `/api/v1/reset/calm` and `DELETE /api/v1/me`. Today the JSON export runs in the app. The planned `/api/v1/jobs/*` routes were dropped; the only cron route is `POST /api/v1/reminders/run` (`X-Cron-Token`).
 
 ## Daily check-ins (ADR-030)
 - `GET /api/v1/checkins/day?date=YYYY-MM-DD` → `{ checkin, auto: { sleepMinutes, deepSleepMinutes, steps }, streak: { current, best } }`

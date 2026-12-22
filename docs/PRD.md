@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD)
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Version:** 4.0 (Unified 5-UI Finance + Planner/Habits/Goals + Energy & Cycle/Huawei + Keepsakes Blueprint)
-**Last Updated:** 2026-12-09
-**Status:** Approved Visual & Product Blueprint — Ready for Phase A Implementation Plan Approval
+**Version:** 4.0 (Finance + Planner + Energy & Cycle + Keepsakes + Library + Learning + Bucket list)
+**Last Updated:** 2026-12-22
+**Status:** Phases A–F live; launch January 1, 2027
 
 ---
 
@@ -13,7 +13,7 @@
 Chestlist
 
 **One-Line Description:**
-A calm, modern minimalist personal finance and life operating system for Filipino students and young professionals — uniting weekly budgeting, savings goals, debt reminders, and manual wallet tracking with an energy- & cycle-aware planner, growing habit forest, 6-area life goals & compass, PIN-locked private diary, and monthly photo bookshelf across 5 cohesive UI spaces.
+A calm, modern minimalist personal finance and life operating system for Filipino students and young professionals — uniting weekly budgeting, savings goals, debt reminders, and manual wallet tracking with an energy- & cycle-aware planner, growing habit forest, 6-area life goals & compass, PIN-locked private diary, monthly photo bookshelf, reading, courses and a bucket list across 8 spaces.
 
 **Name Meaning:**
 "Chest" (a quiet keepsake vault for your money, thoughts, and memories) + "list" (everything structured cleanly without clutter).
@@ -27,7 +27,7 @@ Responsive Web Application — Desktop-first (`1440px`) with collapsible left ve
 **Currency, Timezone & Voice:**
 - **Currency:** Philippine Pesos (`₱` / `PHP`) only — stored strictly as **integer centavos** (`BIGINT`), never floating point.
 - **Timezone:** Default `Asia/Manila` (UTC+8, no DST). **Sunday** is official Reset & Reflection Day (`ADR-014`).
-- **Voice:** Clean, modern English UI paired with warm, non-punitive Taglish microcopy in toasts, nudges, empty states, and celebrations.
+- **Voice:** Clear, warm, non-punitive **English only** in the app.
 
 ---
 
@@ -77,21 +77,24 @@ Deliver one quiet, warm matte minimalist workspace where **money, time, habits, 
 
 ---
 
-## 5. Navigation Architecture — 5 Cohesive UI Spaces (`ADR-025`, Supersedes `ADR-013`)
+## 5. Navigation Architecture — 8 Spaces (`ADR-025`, extended by `ADR-064`)
 
-Chestlist uses a **collapsible Left Vertical Sidebar** on desktop and a **Stitch Floating 5-Icon Capsule Dock** on mobile separating **5 self-explanatory Chestlist Spaces** (zero mobile overflow drawer, zero Global Quick Capture bar). Inside each Space, a **horizontal sub-tab bar** sits directly above the workspace:
+Chestlist uses a **collapsible Left Vertical Sidebar** on desktop and a **Stitch Floating 5-Icon Capsule Dock** on mobile. The sidebar has **8 spaces**; the dock keeps the first five for now (zero mobile overflow drawer, zero Global Quick Capture bar). Inside each Space, a **horizontal sub-tab bar** sits directly above the workspace:
 
 | # | Vertical Space | Horizontal Sub-Tabs Inside Space | Lock Status |
 |---|---|---|---|
 | 1 | **Overview** | Unified Home Dashboard (7-day interactive Week Strip, Sunday Reset modal, Energy & Cycle check-in + Daily Guidance, Top Priorities with inline add, Habit Tree 1-tap bloom, Money Pulse hover chart + Alkansya deposit) | Unlocked |
-| 2 | **Planner** | `Today` *(Unlocked Checklist + 5-State Companion + Hydration + Phase D compact optional Focus Timer)* · `Calendar` *(Weekly/Monthly + toggleable Finance due dates + Tasks/Projects + Phase D `.ics` import)* · `Habits` *(12 Monthly Grids + 5-Stage Growing Habit Tree + Daily Forest + W/M/Y + Yearly)* · `Goals` *(6 Areas of Life Compass + Monthly/Yearly Goals + Word of the Year)* | Unlocked |
-| 3 | **Energy & Cycle** | `Dashboard` *(Sleep + Huawei Health screenshot OCR / MacroDroid / Cloud REST API + Energy Arc Scrubber + opt-in 4-phase Cycle strip)* · `Mood & Patterns` *(10 Moods & Weather with one-way Diary pre-fill + 14–60 day AI Patterns)* | Unlocked (SPI-protected) |
-| 4 | **Finances** | `Budget` *(Weekly PHP centavos budget, Sunday 23:59 Manila cutoff, 80%/100% alerts, Ledger + Record Expense)* · `Savings` *(Alkansya jars)* · `Debt & Wallet` *(Combined Obligations + Manual Wallets, `last4` max)* | Unlocked |
-| 5 | **Keepsakes** | `Diary 🔒` *(Server PIN-locked AES-256-GCM Journal + Emotional Weather + spinning vinyl visual tag)* · `Bookshelf` *(Phase E Unlocked 3D Monthly Photo Bookshelf + Calendar frames, up to 5 WebP photos/day)* | Split (`Diary 🔒` Locked / `Bookshelf` Unlocked) |
+| 2 | **Planner** | `Today` *(Unlocked Checklist + 5-State Companion + Hydration + Phase D compact optional Focus Timer)* · `Calendar` *(Weekly/Monthly + toggleable Finance due dates + Tasks/Projects + Phase D `.ics` import)* · `Habits` *(12 Monthly Grids + 5-Stage Growing Habit Tree + Daily Forest + W/M/Y + Yearly)* · `Goals` *(6 Areas of Life Compass + Monthly/Yearly Goals + Word of the Year)* · `Meals` *(weekly meals + grocery list + receipt scan, `ADR-063`)* | Unlocked |
+| 3 | **Energy & Cycle** | `Dashboard` *(Sleep + Huawei Health screenshot OCR / MacroDroid / Cloud REST API + Energy Arc Scrubber + opt-in 4-phase Cycle strip)* · `Mood & Patterns` *(10 Moods & Weather with one-way Diary pre-fill + 14–60 day AI Patterns)* · `Trackers` *(year in pixels, `ADR-030`)* | Unlocked (SPI-protected) |
+| 4 | **Finances** | `Budget` *(Weekly PHP centavos budget, Sunday 23:59 Manila cutoff, 80%/100% alerts, Ledger + Record Expense)* · `Savings` *(Alkansya jars)* · `Debt & Wallet` *(Combined Obligations + Manual Wallets, `last4` max)* · `Cravings` *(wanted items → resisted or bought, `ADR-031`)* | Unlocked |
+| 5 | **Keepsakes** | `Diary 🔒` *(Server PIN-locked AES-256-GCM Journal + Emotional Weather + spinning vinyl visual tag)* · `Bookshelf` *(Phase E Unlocked 3D Monthly Photo Bookshelf + Calendar frames, up to 5 WebP photos/day)* · `Achievements` *(trophies with a proof link or photo)* | Split (`Diary 🔒` Locked / `Bookshelf` Unlocked) |
+| 6 | **Library** | No sub-tabs: reading now, add a book, pages per day, quotes, yearly goal (`ADR-064`) | Unlocked |
+| 7 | **Learning** | No sub-tabs: courses as cards or a table, modules, study minutes (`ADR-064`) | Unlocked |
+| 8 | **Bucket list** | No sub-tabs: category, year, cost, optional savings jar, photo when done (`ADR-064`) | Unlocked |
 
 **Global Utility Controls:**
 - **Discrete Mode (`ADR-023`):** One-click eye toggle in the sidebar footer (and mobile header) masking exact `₱` balances (`₱••••`) and showing `"Rest day · Gentle pace"` instead of explicit cycle phase text on `Overview` for public/school screens.
-- **5 Stitch Light Themes (`ADR-025`):** `Sand & Terracotta` *(Default)*, `Blush & Espresso`, `Pistachio Cream`, `Honeybee Amber`, and `Sakura Blossom`, styled with **Bold/ExtraBold Poppins** across all themes. *(Warm Dark Mode deferred to Phase D; Global Quick Capture explicitly removed.)*
+- **Themes (`ADR-049`, `ADR-063`):** **4 light themes** (`Blush & Espresso` default, `Pistachio Cream`, `Honeybee Amber`, `Sakura Blossom`; `ADR-049`), each with Warm Dark. Titles use Fraunces, everything else Poppins, and her own words Patrick Hand. *(Sand & Terracotta retired; Global Quick Capture explicitly removed.)*
 
 ---
 
@@ -100,7 +103,7 @@ Chestlist uses a **collapsible Left Vertical Sidebar** on desktop and a **Stitch
 > **Authoritative Business Rules:** Rules `R-1`–`R-50` govern all domain math, APIs, and UI views. Never contradict them.
 
 ### Module 1 — Identity, Onboarding & Overview Dashboard
-- **Auth & Onboarding:** Real Supabase Auth (email/password, Google/Apple OAuth, password reset) + guided onboarding (account, spending style + starter Alkansya `cash_stash` account, optional starter bank/e-wallet, 5 Stitch Light theme picker defaulting to **Sand & Terracotta**, optional Diary PIN, optional Cycle tracking opt-in). Built for **personal use first + close-friends beta (`1–20` users)** with multi-tenant RLS ready for optional future growth (`ADR-024`).
+- **Auth & Onboarding:** Real Supabase Auth (email/password, Google/Apple OAuth, password reset) + guided onboarding (account, spending style + starter Alkansya `cash_stash` account, optional starter bank/e-wallet, theme picker with 4 themes defaulting to **Blush & Espresso**, optional Diary PIN, optional Cycle tracking opt-in). Built for **personal use first + close-friends beta (`1–20` users)** with multi-tenant RLS ready for optional future growth (`ADR-024`).
 - **Overview Dashboard:** Single calm page uniting:
   - Greeting, `Asia/Manila` date, interactive 7-day Week Strip, and conditional **Sunday Reset** prompt (`R-38`).
   - Quick **Energy & Cycle strip** (last night's sleep, today's Energy slider, current Cycle phase caption or Discrete Mode copy, 1-tap `"Plan my day"` AI suggestion).
@@ -146,7 +149,7 @@ All existing v3 Finance features preserved cleanly across 3 sub-tabs:
 
 ### Module 6 — Keepsakes: Private Diary 🔒 & Unlocked Bookshelf (`R-23`–`R-26`, `R-47`, `R-48`)
 Unified under **Keepsakes** with two clearly separated sub-tabs:
-- **`Diary 🔒` (Server PIN-Locked, Separate from Checklist):** Server-verified 4-digit PIN (Argon2id/scrypt, 5-attempt escalating lockout, 10m inactivity auto-lock), AES-256-GCM encrypted entries, draggable stickers, 10 moods (strictly one-way private `R-50`), Weekly Emotional Weather, and 6 verified song suggestions (Gemini → Deezer → Spotify Search) with visual spinning vinyl & 30s preview (zero background audio `C6`).
+- **`Diary 🔒` (Server PIN-Locked, Separate from Checklist):** Server-verified 4-digit PIN (scrypt, 5-attempt escalating lockout, 10m inactivity auto-lock), AES-256-GCM encrypted entries, draggable stickers, 10 moods (strictly one-way private `R-50`), Weekly Emotional Weather, and 6 verified song suggestions (Gemini → Deezer → Spotify Search) with visual spinning vinyl & 30s preview (zero background audio `C6`).
 - **`Bookshelf` (Phase E — Unlocked):** Unlocked monthly calendar where tapping any day saves up to **5 client-compressed WebP photos** (`<= 500 KB`, EXIF GPS stripped, private Storage signed URLs) with selectable frame style (`Instant Print`, `Postage Stamp`, `Clean Minimal`), accent color, sticker, and caption — compiling automatically into customizable **Monthly Book Spines** on the visual **Shelf of Years**, plus Favorites & Quotes.
 
 ### Module 7 — Calm Reset, Data Ownership & Companion (`R-29`–`R-34`)
@@ -156,11 +159,13 @@ Calm Reset with server snapshot (`R-29`), re-auth gated JSON & ledger CSV export
 
 ## 7. Non-Goals (Explicitly Out of Scope)
 
-Live bank syncing / Open Finance / bank credentials / OTP storage; on-device SMS reading; wallet passes; receipt OCR; background audio/radio; Spotify OAuth library sync; Global Quick Capture (`Cmd+K`); separate Vision Board tab; Overview Focus Timer; medical diagnosis or contraception claims; verbatim copying of third-party layouts; fake social proof. **Deferred (`ADR-019`):** Detailed Workout sets/reps & Meal calorie logs.
+Live bank syncing / Open Finance / bank credentials / OTP storage; on-device SMS reading; wallet passes; storing receipt photos or receipt scanning outside the grocery list (the grocery receipt scan is allowed, `ADR-063`); background audio/radio; writing to her Spotify library; Global Quick Capture (`Cmd+K`); separate Vision Board tab; Overview Focus Timer; medical diagnosis or contraception claims; verbatim copying of third-party layouts; fake social proof. **Deferred (`ADR-019`):** Detailed Workout sets/reps & Meal calorie logs.
 
 ---
 
 ## 8. Phased Scope Summary (See [`ROADMAP.md`](ROADMAP.md))
+
+> History: phases A–F are complete. The descriptions below record the plan at the time; themes, fonts and the number of spaces changed later (`ADR-049`, `ADR-063`, `ADR-064`).
 
 - **Phase A (NOW):** P0 Security, Schema Drift (including `profiles.theme` migration to 5 Stitch slugs), Testing Foundation, Modularization (`src/api.ts`), Separate Checklist from Diary, and installing the approved Stitch Design System foundation (`@fontsource/poppins`, `shadcn/ui`, `Animate UI`, 5 Stitch Light themes defaulting to **Sand & Terracotta**). *(Visual Approval Gate PASSED per `ADR-025`.)*
 - **Phase B:** Life Core — **5-UI App Shell** (`Overview`, `Planner`, `Energy & Cycle`, `Finances`, `Keepsakes` + Stitch Mobile Floating 5-Icon Capsule Dock + **Discrete Mode**), Unified `Overview`, `Energy & Cycle` (`Dashboard` + `Mood & Patterns` + Tier 1 Huawei Screenshot Vision + Gemini Day Coach), `Planner` (`Today` + `Calendar` with quiet Finance deadline markers), and **Sunday Reset + Unaccomplished History**.
@@ -190,6 +195,6 @@ Live bank syncing / Open Finance / bank credentials / OTP storage; on-device SMS
 ## 11. Definition of Done
 
 - [ ] Requirements and business rules (`R-1`–`R-50`) implemented with zero `/docs` contradictions.
-- [ ] Verified across Desktop (`1440px`), Tablet (`834px`), and Mobile (`390px`) across all **5 Stitch Light Themes** and Discrete Mode (plus Warm Dark Mode in Phase D).
+- [ ] Verified across Desktop (`1440px`), Tablet (`834px`), and Mobile (`390px`) across all **4 themes** in light and Warm Dark, and Discrete Mode.
 - [ ] Unit, integration, RLS isolation, and E2E tests pass; typecheck, lint, and build succeed.
 - [ ] Security & RA 10173 SPI checklist passes; affected `/docs/*.md` and [`CHANGELOG.md`](CHANGELOG.md) updated.

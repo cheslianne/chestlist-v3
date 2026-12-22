@@ -12,7 +12,42 @@ export const FIXED_NOW = new Date('2026-12-16T09:00:00+08:00');
 
 async function waitForShell(page: Page): Promise<void> {
   await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('main [role="status"][aria-live="polite"]')).toHaveCount(0, { timeout: 20_000 });
+  // By its text, not role="status": some pages keep a status region open (the Diary PIN pad, Debt & Wallet).
+  await expect(page.locator('main').getByText('Loading Chestlist')).toHaveCount(0, { timeout: 20_000 });
+}
+
+/**
+ * Fixes only `Date`. Playwright's `page.clock` also replaces `performance.now()`, which makes the
+ * fade-ins start seconds late, so screenshots miss the cards and axe skips their contrast.
+ */
+async function fixDate(page: Page): Promise<void> {
+  await page.addInitScript((now) => {
+    const RealDate = Date;
+    class FixedDate extends RealDate {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [now]) as [number]));
+      }
+      static now() {
+        return now;
+      }
+    }
+    window.Date = FixedDate as DateConstructor;
+  }, FIXED_NOW.getTime());
+}
+
+/** Waits until no element in the page has changed opacity for ~0.6 s, so staggered fade-ins are fully drawn. */
+async function waitForFadesToSettle(page: Page): Promise<void> {
+  const opacities = () =>
+    page.evaluate(() => Array.from(document.querySelectorAll('main *'), (el) => getComputedStyle(el).opacity).join());
+  let previous = await opacities();
+  let unchanged = 0;
+  for (let i = 0; i < 40 && unchanged < 3; i++) {
+    await page.waitForTimeout(200);
+    const current = await opacities();
+    unchanged = current === previous ? unchanged + 1 : 0;
+    previous = current;
+  }
+  expect(unchanged, 'entry animations should settle within 8 s').toBe(3);
 }
 
 /**
@@ -21,7 +56,7 @@ async function waitForShell(page: Page): Promise<void> {
  * written onto that user record and the target page is loaded fresh.
  */
 export async function openDemoApp(page: Page, path: string, theme: ThemeName, mode: ColorMode): Promise<void> {
-  await page.clock.setFixedTime(FIXED_NOW);
+  await fixDate(page);
   await page.addInitScript(
     ({ sessionKey, modeKey, id, mode }) => {
       localStorage.setItem(sessionKey, id);
@@ -49,4 +84,5 @@ export async function openDemoApp(page: Page, path: string, theme: ThemeName, mo
   await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
+  await waitForFadesToSettle(page);
 }

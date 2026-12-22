@@ -1,4 +1,5 @@
-import type { ColorMode, ThemeName } from '@chestlist/domain/types';
+import type { ColorMode, PrimarySpace, ThemeName } from '@chestlist/domain/types';
+import { SPACE_SUB_TABS, buildSpacePath } from '../../../apps/web/src/lib/spaceRoutes';
 
 export const THEMES: readonly ThemeName[] = [
   'blush-espresso',
@@ -14,27 +15,18 @@ export interface MatrixRoute {
   path: string;
 }
 
-/** The default tab of each of the 5 spaces (ADR-025). */
-const SPACE_ROUTES: readonly MatrixRoute[] = [
-  { space: 'overview', path: '/' },
-  { space: 'planner', path: '/planner/today' },
-  { space: 'energy-cycle', path: '/energy-cycle/dashboard' },
-  { space: 'finances', path: '/finances/budget' },
-  { space: 'keepsakes', path: '/keepsakes/diary' },
-];
+const SPACES = Object.keys(SPACE_SUB_TABS) as PrimarySpace[];
 
-/** Every sub-tab, for the full pass (`E2E_ALL_TABS=1`). Mirrors SPACE_SUB_TABS in lib/spaceRoutes.ts. */
-const ALL_TAB_ROUTES: readonly MatrixRoute[] = [
-  { space: 'overview', path: '/' },
-  ...(
-    [
-      ['planner', ['today', 'calendar', 'habits', 'goals']],
-      ['energy-cycle', ['dashboard', 'mood-patterns', 'trackers']],
-      ['finances', ['budget', 'savings', 'debt-wallet', 'cravings']],
-      ['keepsakes', ['diary', 'bookshelf', 'achievements']],
-    ] as const
-  ).flatMap(([space, tabs]) => tabs.map((tab) => ({ space, path: `/${space}/${tab}` }))),
-];
+/** The default tab of every space. Built from the app's own routes, so new spaces are covered automatically. */
+const SPACE_ROUTES: readonly MatrixRoute[] = SPACES.map((space) => ({ space, path: buildSpacePath({ space }) }));
+
+/** Every sub-tab, for the full pass (`E2E_ALL_TABS=1`). */
+const ALL_TAB_ROUTES: readonly MatrixRoute[] = SPACES.flatMap((space): MatrixRoute[] => {
+  const tabs: readonly string[] = SPACE_SUB_TABS[space];
+  return tabs.length === 0
+    ? [{ space, path: buildSpacePath({ space }) }]
+    : tabs.map((tab) => ({ space, path: `/${space}/${tab}` }));
+});
 
 export const ROUTES: readonly MatrixRoute[] = process.env.E2E_ALL_TABS ? ALL_TAB_ROUTES : SPACE_ROUTES;
 

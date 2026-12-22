@@ -1,7 +1,7 @@
 # Architecture & Product Decisions (DECISIONS.md)
 
 **Product:** Chestlist (`chestlist-v3` → Life + Finance OS Blueprint v4.0)
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-22
 
 This log is the permanent record of every product and technical decision. Do not re-debate or silently contradict accepted decisions — propose a new superseding ADR if circumstances change.
 
@@ -22,7 +22,7 @@ This log is the permanent record of every product and technical decision. Do not
 | **C9** | Accepted | Two independent mascot systems: (a) daily checklist progress (computed, never stored) and (b) long-term Chesty level from Stars/streaks (stored) | `ChecklistMascot`, `companion` |
 | **C10** | Refined | Weekly budget rollover uses Monday–Sunday (`Asia/Manila`); **Refined by ADR-014** designating **Sunday** as official Reset & Reflection Day with unaccomplished history | See `ADR-014` |
 | **C11** | Accepted | Paste-to-import only (no on-device SMS reading). Strip OTP-like codes before parsing and reject OTP-only messages. Never store raw pasted text | `PasteImportModal`, `/api/v1/import/parse` |
-| **C12** | Accepted | No receipt OCR / receipt scanner | Permanently out of scope |
+| **C12** | Amended by ADR-063 | No receipt OCR / receipt scanner, except the grocery list scan in Planner › Meals | The photo is read in memory and never stored |
 | **C13** | Superseded | Originally fixed 8 categories → **Superseded by ADR-002** (13 customizable default categories + subcategories + legacy alias mapping) | See `ADR-002` |
 | **C14** | Accepted | Financial totals are always computed from real ledger records (Rule `R-36`) | Overview, Finances |
 | **C15** | Accepted | Savings daily/weekly pace figures (Rule `R-12`) are always computed dynamically — never hardcoded copy like "₱120/day" | Savings views |

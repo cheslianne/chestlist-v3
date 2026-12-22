@@ -1,11 +1,11 @@
 # Testing Strategy
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-22
 
 Every financial rule, Sunday Reset carry-over, cycle phase calculation, habit tree progression, security boundary, RLS policy, and critical user journey MUST be verified automatically.
 
-> **Current v3 Status:** `package.json` currently runs `tsc --noEmit` (`npm run lint`) and `vite build` (`npm run build`). Installing Vitest, React Testing Library, Supertest, and Playwright is a **Phase A (P0)** milestone.
+> **Current Status (Dec 22, 2026):** 68 unit files (340 tests) and 38 integration files (148 tests) pass. The tree in §2 is the original target; see `tests/` for the real file names.
 
 ---
 
@@ -15,8 +15,8 @@ Every financial rule, Sunday Reset carry-over, cycle phase calculation, habit tr
 - **Sunday Reset & Weekly History (`R-38`, `R-39`):** Accurate detection of unaccomplished tasks, atomic disposition (`moved_next_week` / `inbox` / `archived`), immutable `weekly_reviews` snapshot creation, and idempotent re-runs.
 - **Energy & Cycle Math (`R-43`–`R-46`, `R-50`):** Accurate cycle day & phase computation (`Menstrual`, `Follicular`, `Ovulatory`, `Luteal`) across custom cycle lengths (`20–45` days), deterministic daily capacity minutes from Sleep + Energy + Cycle, safe Gemini Day Coach JSON validation, Huawei screenshot Vision parsing, and one-way Diary mood isolation (Diary moods never appear in `Energy & Cycle`).
 - **Habits & Growing Tree (`R-40`–`R-42`):** Exact 5-stage Habit Tree mapping (`0%`, `1–39%`, `40–69%`, `70–99%`, `100%`), weekly goal-based streaks (never breaking unfairly on planned rest days), Daily Forest data, and Yearly Dashboard aggregates.
-- **Security, SPI & Isolation (`ADR-006`, `ADR-017`, `ADR-020`, `ADR-023`):** `100%` cross-user RLS isolation on every Postgres table & private Storage bucket (`exports`, `memories`, `vision`), Diary PIN Argon2id/scrypt + escalating lockout (`60s/300s/900s`) + 10m timeout, AES-256-GCM diary & cycle note encryption, Bookshelf `<= 5` photos/day cap & EXIF GPS stripping, Discrete Mode masking (`₱••••` & neutral cycle copy), OTP stripping on SMS paste, and `.ics` parser safety.
-- **Accessibility & Multi-Theme:** Zero critical/serious axe violations across all **5 Stitch Light Themes** (`Sand & Terracotta` default, `Blush & Espresso`, `Pistachio Cream`, `Honeybee Amber`, `Sakura Blossom`) on Desktop (`1440px`) and Mobile (`390px`), plus Warm Dark Mode once added in Phase D.
+- **Security, SPI & Isolation (`ADR-006`, `ADR-017`, `ADR-020`, `ADR-023`):** `100%` cross-user RLS isolation on every Postgres table & the private Storage bucket (`memories`), Diary PIN scrypt + escalating lockout (`60s/300s/900s`) + 10m timeout, AES-256-GCM diary & cycle note encryption, Bookshelf `<= 5` photos/day cap & EXIF GPS stripping, Discrete Mode masking (`₱••••` & neutral cycle copy), OTP stripping on SMS paste, and `.ics` parser safety.
+- **Accessibility & Multi-Theme:** Zero critical/serious axe violations across all **4 themes** (`Blush & Espresso` default, `Pistachio Cream`, `Honeybee Amber`, `Sakura Blossom`), light and Warm Dark, on Desktop (`1440px`) and Mobile (`390px`).
 
 ---
 
@@ -38,10 +38,10 @@ tests/
 │   ├── services/
 │   │   ├── sms-parser.test.ts       # OTP stripping, debit/credit, dedupe
 │   │   ├── ics-parser.test.ts       # .ics VEVENT/RRULE timetable import & size/safety checks
-│   │   ├── crypto-pin.test.ts       # AES-256-GCM roundtrip & Argon2id/scrypt verify
+│   │   ├── crypto-pin.test.ts       # AES-256-GCM roundtrip & scrypt verify
 │   │   └── image-compression.test.ts# WebP resize, <= 500KB & EXIF GPS strip R-47
 │   └── components/
-│       ├── VerticalSidebar.test.tsx # 5-UI navigation, Mobile capsule dock, Discrete Mode toggle
+│       ├── VerticalSidebar.test.tsx # Space navigation, Mobile capsule dock, Discrete Mode toggle
 │       ├── CategoryLimitsGrid.test.tsx
 │       ├── EnergyArcSelector.test.tsx
 │       └── NotesPinGate.test.tsx
@@ -61,7 +61,7 @@ tests/
 │   ├── energy-cycle-and-coach.spec.ts
 │   ├── finances-and-wallet.spec.ts
 │   ├── keepsakes-diary-bookshelf.spec.ts
-│   ├── theme-a11y.spec.ts           # ✅ Built: screenshots + @axe-core/playwright, 5 themes × light/Warm Dark × phone/laptop
+│   ├── theme-a11y.spec.ts           # ✅ Built: screenshots + @axe-core/playwright, 4 themes × light/Warm Dark × phone/laptop
 │   └── support/                     # ✅ Demo session seeding, route matrix, dark-mode light-surface probe, REPORT.md writer
 ├── evals/
 │   ├── categorization-eval.ts       # 50+ PH/Taglish expense accuracy eval
@@ -78,7 +78,7 @@ tests/
 
 ## 3. Critical Flow Verification Specs
 
-1. **Cross-User RLS & SPI Isolation (Mandatory CI Gate):** Seed `userA` and `userB` across Finances, Planner (`tasks`, `habits`, `goals`), Energy & Cycle (`daily_energy_logs`, `cycle_logs`), and Keepsakes (`diary_entries`, `memories` bucket). Assert `userA` receives zero rows/access to `userB` AND zero direct access to `notes_security`, `health_integrations`, or `audit_log`.
+1. **Cross-User RLS & SPI Isolation (Mandatory CI Gate):** Seed `userA` and `userB` across Finances, Planner (`tasks`, `habits`, `goals`), Energy & Cycle (`daily_energy_logs`, `cycle_logs`), and Keepsakes (`diary_entries`, `memories` bucket). Assert `userA` receives zero rows/access to `userB` AND zero direct access to `notes_security` or `health_integrations`.
 2. **Sunday Reset Unaccomplished Preservation & Timing Safety:** Seed 5 tasks (3 Done, 2 Incomplete). Run `POST /api/v1/reviews/sunday-reset/complete` at Sunday 15:00 PHT moving 1 to next week and archiving 1, then log a Sunday 20:00 PHT expense. Assert `weekly_reviews.unaccomplished_items` records both tasks with dispositions AND Sunday evening's expense still counts in the ending week before Monday `00:00` rollover.
 3. **Diary Separation & One-Way Mood Isolation:** Verify `Planner → Today` and `Keepsakes → Bookshelf` require NO Diary PIN, `Keepsakes → Diary 🔒` enforces `NotesPinGate` (`423` on bypass), and logging a Diary mood NEVER appears in `Energy & Cycle → Mood & Patterns` or `Overview`.
 4. **Bookshelf 5-Photo Cap & EXIF Strip:** Upload 5 WebP photos for `2026-10-12` → succeed; attempt 6th photo for same date → server rejects `422 DAILY_PHOTO_LIMIT_REACHED`; verify stored WebP contains zero EXIF GPS bytes.
@@ -106,12 +106,12 @@ tests/
 
 ### 4.1 Theme × Accessibility Matrix (`tests/e2e/theme-a11y.spec.ts`)
 
-Runs the web app alone on the Vite dev server in local Demo Mode (`ADR-011`: `VITE_ENABLE_DEMO_MODE=true`, Supabase vars blanked), so it needs no secrets and never touches the Render build/start contract. The clock is fixed to Wed 16 Dec 2026 09:00 Asia/Manila and motion is reduced so screenshots are comparable between runs.
+Runs the web app alone on the Vite dev server in local Demo Mode (`ADR-011`: `VITE_ENABLE_DEMO_MODE=true`, Supabase vars blanked), so it needs no secrets and never touches the Render build/start contract. `Date` is fixed to Wed 16 Dec 2026 09:00 Asia/Manila and motion is reduced so screenshots are comparable between runs. Don't use Playwright's `page.clock` here: it also replaces `performance.now()`, which delays the fade-ins by seconds, so axe skips the cards that are still invisible. Each cell waits until fade-ins settle before the screenshot and axe.
 
 | Command | Matrix |
 |---|---|
-| `npm run test:e2e` | 5 spaces (default tab) × 5 Stitch themes × light + Warm Dark × phone (390×844) + laptop (1440×900) = 100 cells, ~2.5 min |
-| `npm run test:e2e:all-tabs` | Overview + all 14 sub-tabs (15 routes) × same matrix = 300 cells, ~7 min |
+| `npm run test:e2e` | 8 spaces (default tab) × 4 themes × light + Warm Dark × phone (390×844) + laptop (1440×900) = 128 cells |
+| `npm run test:e2e:all-tabs` | Every space and sub-tab (19 routes) × same matrix = 304 cells. Routes come from `SPACE_SUB_TABS` in `apps/web/src/lib/spaceRoutes.ts`, so new spaces and tabs are covered automatically |
 | `npm run audit:colors` | Static list of `bg-white`, raw gray and hex colours in `apps/web/src`, marking which the dark-mode bridge in `index.css` already remaps |
 
 Each cell saves a full-page screenshot and runs axe with `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`. Critical/serious findings fail the cell (soft assertion, so every cell still runs). In Warm Dark Mode it also lists surfaces that still paint near-white (report only). Output:

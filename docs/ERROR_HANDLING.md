@@ -1,7 +1,7 @@
 # Error Handling
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-22
 
 Chestlist handles every failure calmly and safely — never exposing stack traces, SQL errors, or tokens, never losing user input, and never letting an optional AI/sync outage block core manual workflows.
 
@@ -68,20 +68,19 @@ Chestlist handles every failure calmly and safely — never exposing stack trace
 
 ---
 
-## 5. Approved User-Facing Microcopy Bank
+## 5. User-Facing Microcopy
 
-| Situation | Approved Copy |
+**English only.** Say what happened and what to do next, in one or two short sentences. Never blame the user. The code is the source of truth for exact wording; these are the patterns:
+
+| Situation | Pattern |
 |---|---|
-| Generic error | `"May nangyaring mali. Subukan ulit."` (paired with `"Retry"`) |
-| Wrong login | `"Hindi tugma ang email o password. Try again."` |
-| Wrong Diary PIN | `"Hindi tugma. Try again."` |
-| Low energy / Period day (Normal vs. Discrete) | `"Resting is enough today. Keep your list light."` / Discrete Overview: `"Rest day · Gentle pace"` |
-| Sunday Reset prompt | `"Sunday Reset — review what got done, carry over what still matters, and start fresh."` |
-| Unaccomplished carry-over | `"Hindi pa natapos — move to next week, send to Inbox, or let it go."` |
-| Unreadable Huawei screenshot | `"Couldn't read the sleep hours clearly. You can type them in below."` |
-| Huawei reconnect needed | `"Huawei Health sync paused. Reconnect anytime in Energy & Cycle settings."` |
-| Bookshelf 5-photo limit | `"You've tucked 5 memories for this day — remove one to add another."` |
-| Expense / Deposit / Payment | `"Naidagdag na ang gastos mo."` / `"Okay, nakapaghulog ka na!"` / `"Successfully inputted!"` |
-| Debt / Goal / Checklist done | `"Bayad na lahat! Successfully paid."` / `"Naabot mo na ang [Goal] goal mo!"` / `"Congratulations, you completed your tasks!"` |
-| Category 80% / 100% (`R-10`) | `"Malapit na sa limit ang [Category]."` / `"Lampas na sa budget ang [Category]."` |
-| Empty states | `"Wala pang gastos ngayong linggo."` · `"Wala kang utang. Ang galing!"` · `"Plant your first habit today."` · `"Tap any day to tuck a memory into this month's book."` |
+| Generic error | "Something went wrong. Please try again." (paired with Retry; typed text stays) |
+| Wrong login | "Email or password is incorrect. Try again." (never reveals which) |
+| Wrong Diary PIN | "Incorrect PIN. Try again." |
+| Too many requests | "Too many requests. Please wait a moment and try again." |
+| Low energy / period day (normal vs. Discrete) | "Resting is enough today. Keep your list light." / "Rest day · Gentle pace" |
+| Weekly budget status | "On pace" · "Getting tight" · "Over budget" |
+| Unreadable Huawei screenshot | "Couldn't read the sleep hours clearly. You can type them in below." |
+| Bookshelf 5-photo limit | "You've tucked 5 memories for this day — remove one to add another." |
+| Deleting | "Yes, remove" / "Keep" |
+| Empty states | One short line and the next step, e.g. "Start with one thing you want to do someday." |

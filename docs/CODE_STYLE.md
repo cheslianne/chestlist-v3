@@ -1,7 +1,7 @@
 # Code Style & Conventions
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-22
 
 Defines coding standards across `packages/domain/`, `apps/web/`, `apps/api/`, and `supabase/` aligned with `.claude/skills/clean-code` and `.claude/skills/react-best-practices`.
 
@@ -35,12 +35,12 @@ Defines coding standards across `packages/domain/`, `apps/web/`, `apps/api/`, an
 
 ## 3. Folder Structure Rules
 
-- **`packages/domain/src/` (`@chestlist/domain`):** Pure TypeScript calculators, shared types, and Zod contracts (zero React/DOM/fetch/localStorage/Supabase/Hono/Express imports — enforced by ESLint).
+- **`packages/domain/src/` (`@chestlist/domain`):** Pure TypeScript calculators, shared types, and Zod contracts (zero React/DOM/fetch/localStorage/Supabase/Hono imports — enforced by ESLint).
 - **`apps/web/src/layout/`:** Shell components (`AppShell.tsx`, `VerticalSidebar.tsx`, `ModuleTabs.tsx`, `MobileCapsuleDock.tsx`).
-- **`apps/web/src/views/<space>/`:** Organized by the **5 cohesive UI spaces** (`overview`, `planner`, `energy-cycle`, `finances`, `keepsakes`, plus `auth`). Each space renders its horizontal sub-tabs cleanly above the workspace (`ADR-025`).
+- **`apps/web/src/views/<space>/`:** One folder per space (`overview`, `planner`, `energy-cycle`, `finances`, `keepsakes`, `library`, `learning`, `bucket-list`). A space with sub-tabs renders its horizontal sub-tabs cleanly above the workspace (`ADR-025`).
 - **`apps/web/src/components/ui/` & `apps/web/src/components/`:** `shadcn/ui` (Radix) + `Animate UI` Stitch-styled primitives, shared charts, modals, circular medallions, and original SVG illustrations (`DailyCompanion`, `HabitTree`, `ContainerIllustration`).
 - **`apps/web/src/services/` & `apps/web/src/hooks/`:** Focused typed Hono RPC clients (`hc<AppType>`) and TanStack Query hooks replacing the legacy `apps/web/src/api.ts` monolith (`ADR-012`, `ADR-043`).
-- **`apps/api/src/` (`@chestlist/api`):** Hono v4 core (`hono/`), Express strangler routes (`routes/`), middleware, Zod validators, crypto/PIN service, Gemini client, music adapter, `.ics` parser, Huawei Health client, and type-only RPC entrypoint (`rpc.ts`).
+- **`apps/api/src/` (`@chestlist/api`):** Hono v4 core and routes (`hono/`), the OpenAPI contract (`routes/openapi.ts`), middleware, Zod validators, crypto/PIN service, Gemini client, music adapter, `.ics` parser, Huawei Health client, and type-only RPC entrypoint (`rpc.ts`).
 
 ---
 
@@ -48,7 +48,7 @@ Defines coding standards across `packages/domain/`, `apps/web/`, `apps/api/`, an
 
 Order imports with a blank line between groups:
 1. Node built-ins (`node:crypto`, `node:path`) — server only
-2. External packages (`react`, `hono`, `express`, `zod`, `@tanstack/react-query`, `lucide-react`, `@google/genai`)
+2. External packages (`react`, `hono`, `zod`, `@tanstack/react-query`, `lucide-react`, `@google/genai`)
 3. Shared workspace domain & RPC types (`@chestlist/domain/*`, `type { AppType } from '@chestlist/api/rpc'`)
 4. Services / hooks / lib (`../services/finances`, `../lib/rpc`)
 5. Relative UI components (`./EnergySlider`, `./ModuleTabs`)
@@ -56,7 +56,7 @@ Order imports with a blank line between groups:
 
 **Banned Imports:**
 - `apps/web/src/views/*` and `apps/web/src/components/*` MUST NOT import `supabase` directly.
-- `packages/domain/src/*` MUST NOT import React, browser globals, `supabase`, `hono`, `express`, `apps/api`, or `fetch`.
+- `packages/domain/src/*` MUST NOT import React, browser globals, `supabase`, `hono`, `apps/api`, or `fetch`.
 - `apps/web/*` MUST ONLY import **types** from `@chestlist/api/rpc` — never runtime code from `apps/api/src/*` or server-only secrets.
 
 ---
@@ -64,7 +64,7 @@ Order imports with a blank line between groups:
 ## 5. React Component & Function Conventions
 
 - **Single Responsibility:** Split components exceeding ~300 lines into clean sub-components.
-- **Theme Token Discipline (`ADR-025`):** Always use Stitch CSS custom properties (`var(--c-canvas)`, `var(--c-card)`, `var(--c-primary)`, `var(--c-primary-btn)`, `var(--c-secondary)`, `var(--c-tertiary)`, `var(--c-border)`, `.tabular-numbers`) so all **5 Stitch Light Themes** (and Phase D Warm Dark Mode) work automatically with zero hardcoded hexes.
+- **Theme Token Discipline (`ADR-025`):** Always use Stitch CSS custom properties (`var(--c-canvas)`, `var(--c-card)`, `var(--c-primary)`, `var(--c-primary-btn)`, `var(--c-secondary)`, `var(--c-tertiary)`, `var(--c-border)`, `.tabular-numbers`) so all **4 themes** and Warm Dark work automatically with zero hardcoded hexes.
 - **Accessible Interactive Controls:** Modals (`role="dialog"`, `aria-modal="true"`, Escape close, focus return), Tabs (`role="tablist"`, `role="tab"`, `aria-selected`), Energy selector (`role="radiogroup"`), Progress bars (`role="progressbar"`).
 - **No Double-Writes:** Disable mutation buttons while pending and send `Idempotency-Key` on money-creating calls.
 - **Focused Functions:** Aim for `<= 40–50` lines; annotate non-obvious business rules with rule IDs (`// R-43: cycle phase day calculation`).
@@ -76,7 +76,7 @@ Order imports with a blank line between groups:
 - **Errors:** Use `UserSafeError` / `FinanceRpcError` (frontend) and `AppError` / `FinanceDomainError` (backend). Never leak stack traces, Postgres errors, or secrets; never swallow exceptions silently.
 - **Comments:** Explain *why* (invariants, Manila timezone edges, RA 10173 privacy boundaries), never *what*.
 - **Logging:** Structured `[Chestlist][Module]` objects. Never log secrets, PINs, diary text, cycle dates/notes, sleep biometrics, or photo captions.
-- **Tooling:** TypeScript (`npm run typecheck` + `npm run typecheck:strict` enforcing `"strict": true` on `packages/domain`, `apps/api`, `apps/web/src/services`, and `tests`), ESLint 9 (`react-hooks`), Prettier (`2` spaces, single quotes, trailing commas ES5, `100` char width).
+- **Tooling:** TypeScript (`npm run typecheck` + `npm run typecheck:strict` enforcing `"strict": true` on `packages/domain`, `apps/api`, `apps/web/src/services`, and `tests`), ESLint 10 (`react-hooks`), Prettier (`2` spaces, single quotes, trailing commas ES5, `100` char width).
 
 ---
 

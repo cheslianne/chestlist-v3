@@ -1,12 +1,12 @@
 ---
 name: tactile-stationery-ui
-description: Craft physical, non-AI-looking stationery and analog UI surfaces for Chestlist (paper diary/checklist, pinned calendar, retro vinyl, 3D flip bookshelf, Polaroid instant prints, serrated postage stamps, and bespoke SVG analytics) while strictly respecting Chestlist's 5 Stitch themes and Warm Dark Mode.
+description: Craft physical, non-AI-looking stationery and analog UI surfaces for Chestlist (paper diary/checklist, pinned calendar, retro vinyl, 3D flip bookshelf, Polaroid instant prints, serrated postage stamps, and bespoke SVG analytics) while strictly respecting Chestlist's 4 themes and Warm Dark Mode.
 ---
 
 # Tactile Stationery Craft Rules
 
 1. **Zero Vibecoded Patterns:** Never output plain flat white cards with uniform gray borders, neon glow blobs, generic gradient pills, or default chart library styling. Use layered contact + ambient shadows (`box-shadow` with 2–3 tight + soft layers), subtle organic grain, and physical micro-details.
-2. **Theme-Aware Materials:** Derive all paper, wood, ink, and cardstock tints from Chestlist `--c-*` variables (`color-mix(in srgb, var(--c-card-pure) ...)`) so all 5 Stitch Light Themes and `[data-mode="dark"]` stay harmonious and WCAG AA readable.
+2. **Theme-Aware Materials:** Derive all paper, wood, ink, and cardstock tints from Chestlist `--c-*` variables (`color-mix(in srgb, var(--c-card-pure) ...)`) so all 4 light themes and `[data-mode="dark"]` stay harmonious and WCAG AA readable.
 3. **Physical Component Specs:**
    - **Paper (Diary, Checklist, Notes):** Inline SVG `feTurbulence` subtle paper fiber overlay (`opacity: 0.03–0.05`, `pointer-events: none`), crisp `1px` horizontal ruled lines (`repeating-linear-gradient`) or dot grid aligned strictly to `line-height` (baseline-locked text), subtle vertical red/terracotta margin rule on diary/notes, soft top-edge binding or stacked-page edge (`::before`/`::after` offset paper sheets), and hand-drawn SVG checkbox stroke-draw animation on Checklist.
    - **Pinned Calendar:** Physical wall/desk tear-off calendar header (subtle perforated top strip or two brass/matte pushpins with cast radial shadows at top-left and top-right), crisp day cells with tactile date corner numbers, and colored pushpin dots or mini masking-tape strips anchoring pinned events/deadlines.

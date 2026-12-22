@@ -234,7 +234,6 @@ const GoalTile: React.FC<{ year: number; finished: number; goal: number | null; 
             setEditing(true);
           }}
           className="text-left cursor-pointer rounded-[8px] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
-          aria-label={goal ? `Change your goal of ${goal} books` : 'Set a reading goal'}
         >
           <span className="font-display text-[26px] tabular-numbers text-[var(--c-tertiary)]">
             {finished}

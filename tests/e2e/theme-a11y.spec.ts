@@ -8,7 +8,7 @@ import { MODES, ROUTES, THEMES, routeSlug } from './support/matrix';
 import { RESULTS_DIR, SCREENSHOT_DIR, type MatrixResult } from './support/reportPaths';
 
 /**
- * Screenshot + axe (WCAG 2.1 A/AA) pass over every space, in all 5 Stitch themes,
+ * Screenshot + axe (WCAG 2.1 A/AA) pass over every space, in all 4 themes,
  * light and Warm Dark, at phone and laptop width. Critical/serious axe findings fail the cell;
  * everything is also written to test-results/theme-a11y/REPORT.md.
  */

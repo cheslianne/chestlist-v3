@@ -1,7 +1,7 @@
 # Database Design
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-22
 
 Single source of truth for the Supabase PostgreSQL schema, RLS policies, constraints, indexes, sensitive-data classification, and migrations.
 
@@ -16,20 +16,19 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 
 ---
 
-## 2. Schema Drift Audit (Current `supabase/schema.sql` Fixes Required in P0)
+## 2. Status of the Schema
 
-1. **Add Missing Queried Tables:** `categories`, `subcategories`, `learned_category_rules` (already queried by `src/api.ts`, missing from `schema.sql`).
-2. **Remove Deprecated / Prohibited Elements (`ADR-007`):** Drop unused duplicate `public.expenses` table and drop `accounts.account_number` (`last4` max 4 digits only).
-3. **Isolate Diary Security (`ADR-006`):** Move `notes_pin_*` off client-readable `profiles` into server-only `notes_security` + `notes_unlock_sessions`; encrypt diary body into `body_ciphertext`.
+The P0 drift items are fixed (categories tables added, `expenses` and `accounts.account_number` dropped, diary security isolated and encrypted). `supabase/migrations/` is the source of truth. Applied files are never edited.
+
+**Planned in earlier drafts but never created** (no table, no code): `user_preferences`, `import_events`, `budgets`, `budget_category_limits`, `notifications`, `export_jobs`, `idempotency_keys`, `audit_log`, `ai_usage_log`, `vision_board_images`, `song_suggestion_runs`, `song_feedback`. Don't query them; add a migration first if a feature needs one.
 
 ---
 
 ## 3. Complete Table Catalog
 
 ### 3.1 Identity, Preferences & Security
-- **`public.profiles`** *(Exists — Harden in P0)*: `id uuid PK`, `email`, `display_name`, `avatar_key`, `theme` (`sand-terracotta` default / `blush-espresso` / `pistachio-cream` / `honeybee-amber` / `sakura-blossom`; P0 migration remaps legacy v3 values `blush→blush-espresso`, `sage→pistachio-cream`, `sky→sand-terracotta`, `lavender→sakura-blossom`), `color_mode` (`light` default; `dark` enabled in Phase D per `ADR-025`), `discrete_mode` (`boolean DEFAULT false` — masks `₱` balances & uses neutral cycle copy on Overview per `ADR-023`), `show_finance_on_calendar` (`boolean DEFAULT true` — quiet cross-space markers per `ADR-022`), `week_start_day` (`monday` default; Sunday always Reset Day), `icon_pack_mood`, `icon_pack_weather`, `icon_pack_tree`, `spending_style`, `song_language` (`OPM`/`Western`/`Mixed`), `timezone` (`Asia/Manila`), `locale` (`en`/`fil`), `use_subcategories`, `auto_read_mood_on_save`, `onboarding_completed_at`, `created_at`, `deleted_at` (30-day purge grace).
-- **`public.user_preferences`**: `user_id PK`, `quiet_hours_start`, `quiet_hours_end`, `notify_email`, `notify_push`, `overdue_nudge_enabled` (`false`), `notification_toggles jsonb`.
-- **`public.notes_security`** *(Service-Role ONLY — Zero Client RLS)*: `user_id PK`, `pin_hash` (Argon2id/scrypt), `failed_attempts`, `lockout_level`, `locked_until`, `pin_updated_at`, `passkey_unlock_enabled`.
+- **`public.profiles`** *(Exists — Harden in P0)*: `id uuid PK`, `email`, `display_name`, `avatar_key`, `weekly_budget_centavos` (the weekly budget lives here), `theme` (`blush-espresso` / `pistachio-cream` / `honeybee-amber` / `sakura-blossom`; a stored `sand-terracotta` shows as `blush-espresso`, `ADR-049`; an early migration remaps legacy v3 values `blush→blush-espresso`, `sage→pistachio-cream`, `sky→sand-terracotta`, `lavender→sakura-blossom`), `color_mode` (`light` default; `dark` enabled in Phase D per `ADR-025`), `discrete_mode` (`boolean DEFAULT false` — masks `₱` balances & uses neutral cycle copy on Overview per `ADR-023`), `show_finance_on_calendar` (`boolean DEFAULT true` — quiet cross-space markers per `ADR-022`), `week_start_day` (`monday` default; Sunday always Reset Day), `icon_pack_mood`, `icon_pack_weather`, `icon_pack_tree`, `spending_style`, `song_language` (`OPM`/`Western`/`Mixed`), `timezone` (`Asia/Manila`), `locale` (`en`/`fil`), `use_subcategories`, `auto_read_mood_on_save`, `onboarding_completed_at`, `created_at`, `deleted_at` (30-day purge grace).
+- **`public.notes_security`** *(Service-Role ONLY — Zero Client RLS)*: `user_id PK`, `pin_hash` (scrypt), `failed_attempts`, `lockout_level`, `locked_until`, `pin_updated_at`, `passkey_unlock_enabled`.
 - **`public.notes_unlock_sessions`** *(Service-Role ONLY)*: `id PK`, `user_id FK`, `token_hash UNIQUE`, `last_activity_at`, `expires_at` (10m sliding), `revoked_at`, `created_at`.
 
 ### 3.2 Finances (Unified Ledger, Wallet, Budgets, Savings, Debt)
@@ -38,8 +37,7 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 - **`public.subcategories`** *(Add Migration `0002`)*: `id PK`, `category_id FK`, `user_id` (`NULL` = system default), `key`, `label`, `sort_order`, `is_archived`, `created_at`.
 - **`public.learned_category_rules`** *(Add Migration `0002`)*: `id PK`, `user_id FK`, `keyword`, `category_id FK`, `subcategory_id FK`, `created_at`, `updated_at`. Unique `(user_id, keyword)`.
 - **`public.transactions`** *(Exists — Unified Ledger Source of Truth)*: `id PK`, `user_id FK`, `account_id FK`, `to_account_id FK`, `type` (`expense`/`income`/`transfer`/`savings_deposit`/`debt_payment`/`adjustment`), `direction` (`in`/`out` for `adjustment` rows only, `NULL` for every other type; `income` is money in, other types are money out of `account_id`, and transfers also credit `to_account_id`. The API's `inflow`/`outflow` is mapped at the boundary by `toDbTransactionDirection` / `fromDbTransactionDirection` in `packages/domain/src/financeMappers.ts`), `amount_centavos bigint CHECK (> 0)`, `description`, `merchant`, `category`, `category_id FK`, `subcategory_id FK`, `category_confidence`, `subcategory_confidence`, `category_user_confirmed`, `goal_id FK`, `debt_id FK`, `split_parent_id FK`, `external_ref`, `source` (`manual`/`sms_paste`/`csv`/`system`), `tags text[]`, `note`, `occurred_at timestamptz`, `created_at`, `deleted_at`. Partial unique index `(user_id, external_ref) WHERE external_ref IS NOT NULL AND deleted_at IS NULL`.
-- **`public.import_events`**: `id PK`, `user_id FK`, `source`, `parsed jsonb`, `status`, `raw_text_hash` (never raw SMS text), `created_at`.
-- **`public.budgets`** & **`public.budget_category_limits`**: Weekly Monday–Sunday budgets (`UNIQUE (user_id, week_start)`), closed recap snapshots (`total_spent_centavos`, `closing_total_balance_centavos`, `recap_seen_at`), and per-category centavo limits.
+- **Weekly budget:** `profiles.weekly_budget_centavos`. The Monday–Sunday week is computed from the date; past weeks come from `transactions`.
 - **`public.savings_goals`** & **`public.goal_deposits`**: Required `deadline >= start_date`, required `backing_account_id FK`, `container_skin` (`glass_jar`/`piggy_bank`/`treasure_chest`/`tin_can`), `target_centavos > 0`, `status`, `completed_at`, and atomic deposit rows (`transaction_id` optional link). `goal_deposits.kind` is `deposit` or `withdrawal` (ADR-062, migration `20261222000100`); amounts stay positive and a goal's saved total is deposits minus withdrawals.
 - **`public.debts`** & **`public.debt_payments`**: `type` (`paylater`/`personal`/`loan`/`other`), `total_centavos > 0`, `due_date`, `due_time`, `reminders_enabled`, `paid_at`, `is_archived`, and payment history with overpayment check (`R-17`).
 
@@ -73,11 +71,10 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 ### 3.6 Compass: Life Compass, 6-Area Goals & Vision Board *(Phase C)*
 - **`public.life_compass_items`**: `id PK`, `user_id FK`, `life_area` (`finances`/`career`/`growth`/`health`/`relationships`/`home`), `dimension` (`current_reality`/`ideal_vision`/`non_negotiable`/`challenge`/`opportunity`), `title NOT NULL`, `description text`, `icon text`, `sort_order integer`, `created_at`, `updated_at`.
 - **`public.life_goals`** & **`public.life_subgoals`**: `life_goals` (`id PK`, `user_id FK`, `title`, `life_area`, `year int`, `month int` nullable for annual goals, `status` (`not_started`/`in_progress`/`achieved`), `target_date`, `created_at`); `life_subgoals` (`id PK`, `goal_id FK`, `user_id FK`, `title`, `completed boolean`, `sort_order`).
-- **`public.vision_board_years`** & **`public.vision_board_images`**: `vision_board_years` (`user_id`, `year`, `word_of_year`, `yearly_focus`, `big_vision jsonb`, `non_negotiables jsonb`, `gratitude_intentions jsonb`, unique `(user_id, year)`); `vision_board_images` (`id PK`, `user_id FK`, `year int`, `month int` nullable for yearly board or `1..12` for monthly 2-image slots, `storage_key`, `caption`, `sort_order`).
+- **`public.vision_board_years`**: (`user_id`, `year`, `word_of_year`, `yearly_focus`, `big_vision jsonb`, `non_negotiables jsonb`, `gratitude_intentions jsonb`, unique `(user_id, year)`). The board is one photo: `board_photo_key` (`ADR-051`).
 
 ### 3.7 Private Diary & Music *(PIN-Locked)*
 - **`public.diary_entries`** *(Exists — Encrypt Body in P0)*: `id PK`, `user_id FK`, `title`, `date`, `body_ciphertext` (**AES-256-GCM**), `word_count`, `mood`, `mood_source`, `detected_language`, `ai_energy`, `ai_themes text[]`, `ai_summary`, `analyzed_hash`, `location` (off by default), `stickers jsonb`, `attached_song jsonb`, `created_at`, `updated_at`, `deleted_at`.
-- **`public.song_suggestion_runs`** & **`public.song_feedback`**: Per-note cached song recommendation runs and user `picked`/`skipped` preference signals.
 
 ### 3.8 Bookshelf & Monthly Photo Calendar *(Phase E — Unlocked)*
 - **`public.memory_books`**: `id PK`, `user_id FK`, `year int NOT NULL`, `month int CHECK (1..12)`, `title text` (default `"October 2026"`), `spine_color text`, `spine_pattern text`, `favorite_quote text`, `created_at`. Unique `(user_id, year, month)`.
@@ -85,7 +82,7 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 - **`public.memory_photos`**: `id PK`, `user_id FK`, `day_id FK ON DELETE CASCADE`, `storage_key text NOT NULL`, `thumb_key text NOT NULL`, `width int`, `height int`, `byte_size int CHECK (<= 512000)`, `sort_order int CHECK (sort_order BETWEEN 0 AND 4)` *(enforces max 5 photos/day — `R-47`)*, `created_at`.
 
 ### 3.9 Operations & Companion
-- `notifications` (`UNIQUE dedupe_key`), `export_jobs`, `calm_reset_snapshots`, `idempotency_keys`, `audit_log` *(Service-Role only)*, `ai_usage_log` *(Service-Role only — zero user content)*, and Phase F Companion tables (`companion`, `reward_events`, `closet_items`, `user_inventory`).
+- `calm_reset_snapshots`, and Phase F Companion tables (`companion`, `reward_events`, `closet_items`, `user_inventory`).
 
 ---
 
@@ -95,15 +92,15 @@ Single source of truth for the Supabase PostgreSQL schema, RLS policies, constra
 |---|---|---|
 | Diary text (`diary_entries.body_ciphertext`) | Highly Confidential | AES-256-GCM at rest (`DIARY_ENCRYPTION_KEY`) + 10m PIN unlock session; strictly one-way mood isolation (`ADR-021`) |
 | Menstrual cycle (`cycle_logs`, `cycle_settings`) & Sleep biometrics (`daily_energy_logs`) | **RA 10173 Sensitive Personal Information (SPI)** | Explicit opt-in consent, strict RLS, encrypted cycle notes, zero logging, export/delete rights |
-| Notes PIN (`notes_security`) & Huawei OAuth tokens (`health_integrations`) | Secret Credentials | Server-only tables (zero client RLS); Argon2id/scrypt & AES-256-GCM encrypted |
-| Bookshelf / Vision photos (`memories`, `vision` buckets) | Personal Media | Client EXIF GPS strip, WebP compressed, private bucket RLS, short-lived signed URLs |
+| Notes PIN (`notes_security`) & Huawei OAuth tokens (`health_integrations`) | Secret Credentials | Server-only tables (zero client RLS); scrypt & AES-256-GCM encrypted |
+| Bookshelf, vision board, proof and bucket-list photos (`memories` bucket) | Personal Media | Client EXIF GPS strip, WebP compressed, private bucket RLS, short-lived signed URLs |
 | Bank logins, MPINs, OTPs, full account/card numbers, raw SMS | **Prohibited** | Never collected, accepted, or stored |
 
 ---
 
 ## 5. Key Indexes & Migration Rules
 
-- **Core Indexes:** `(user_id, occurred_at DESC)` on `transactions`, partial unique `(user_id, external_ref)` on `transactions`, `(user_id, scheduled_date)` & `(user_id, status)` on `tasks`, `(user_id, plan_date)` on `time_blocks`, `(habit_id, log_date)` on `habit_logs`, `(user_id, log_date DESC)` on `daily_energy_logs`, `(user_id, period_start_date DESC)` on `cycle_logs`, `(user_id, memory_date)` on `memory_days`, `(user_id, week_start)` on `weekly_reviews` and `budgets`.
+- **Core Indexes:** `(user_id, occurred_at DESC)` on `transactions`, partial unique `(user_id, external_ref)` on `transactions`, `(user_id, scheduled_date)` & `(user_id, status)` on `tasks`, `(user_id, plan_date)` on `time_blocks`, `(habit_id, log_date)` on `habit_logs`, `(user_id, log_date DESC)` on `daily_energy_logs`, `(user_id, period_start_date DESC)` on `cycle_logs`, `(user_id, memory_date)` on `memory_days`, `(user_id, week_start)` on `weekly_reviews`.
 - **Atomic PL/pgSQL Finance RPCs (`20261215000200_atomic_finance_rpcs.sql`):** `SECURITY INVOKER` + locked `search_path` + `FOR UPDATE` row-locked ACID functions (`compute_account_balance_centavos`, `record_goal_deposit_atomic`, `record_debt_payment_atomic` enforcing `R-17` overpayment prevention, `adjust_account_balance_atomic`) preserving strict PostgreSQL RLS. Also adds `accounts.last_confirmed_date text` (set together with `balance_confirmed_at` on adjustment). Checked against the live schema and exercised on a local Postgres 16 copy of it on 2026-12-16.
 - **Migration Rules:** Forward-only timestamped SQL under `supabase/migrations/`; every new table enables RLS in the same file; expand-first before dropping columns; verified against CI Postgres + RLS isolation test suite before merge.
 
