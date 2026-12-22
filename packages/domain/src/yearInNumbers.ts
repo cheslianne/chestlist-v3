@@ -2,7 +2,7 @@
  * Overview › "2026 in numbers" (ADR-054). Pure: turns the year's check-in days and tasks
  * into tiles, weekly series and a day-by-day heat grid. No I/O, no diary text.
  */
-import type { CheckinGridDay, PlannerTask } from './types';
+import type { CheckinGridDay, LifeGoal, PlannerTask } from './types';
 
 const dayNum = (d: string) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
 const fromDayNum = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
@@ -136,4 +136,25 @@ export function yearHeat(year: number, today: string, days: readonly CheckinGrid
     out.push({ date, level: Math.min(4, score) as HeatDay['level'], future: n > t });
   }
   return out;
+}
+
+export interface MonthGoalBox {
+  month: number; // 1-12
+  done: number;
+  total: number;
+  /** 0 = no goals, 1 = under 30%, 2 = under 60%, 3 = under 100%, 4 = all done. */
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+/** Your year (Dec 22 redesign): each month shaded by how many of that month's goals are achieved. */
+export function monthGoalBoxes(year: number, goals: readonly LifeGoal[]): MonthGoalBox[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const mine = goals.filter((g) => g.year === year && g.month === i + 1);
+    const done = mine.filter((g) => g.status === 'achieved').length;
+    const total = mine.length;
+    const r = total ? done / total : 0;
+    const level: MonthGoalBox['level'] =
+      total === 0 ? 0 : r === 1 ? 4 : r >= 0.6 ? 3 : r >= 0.3 ? 2 : 1;
+    return { month: i + 1, done, total, level };
+  });
 }

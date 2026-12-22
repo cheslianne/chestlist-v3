@@ -129,6 +129,12 @@ const KEYWORD_RULES: readonly KeywordRule[] = [
   },
   {
     categoryKey: 'food',
+    subcategoryKey: 'midnight_snack',
+    confidence: 0.88,
+    patterns: [/\b(midnight\s*snack|late[\s-]*night\s*snack|midnight\s*(food|kain|merienda))\b/i],
+  },
+  {
+    categoryKey: 'food',
     subcategoryKey: 'merienda',
     confidence: 0.88,
     patterns: [

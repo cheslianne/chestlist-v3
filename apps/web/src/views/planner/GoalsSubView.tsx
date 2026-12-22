@@ -9,7 +9,9 @@ import {
   Sparkles,
   LayoutGrid,
   Table as TableIcon,
+  FolderKanban,
 } from 'lucide-react';
+import type { ProjectWithProgress } from '../../services/planner';
 import {
   StitchButton,
   StitchCard,
@@ -46,6 +48,8 @@ interface GoalsSubViewProps {
   data: CompassGoalsPayload | null;
   onRefresh: () => Promise<void>;
   showToast?: (message: string) => void;
+  /** Planner projects, so each goal can show the projects that serve it (ADR-063). */
+  projects?: ProjectWithProgress[];
 }
 
 export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
@@ -54,6 +58,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
   data,
   onRefresh,
   showToast,
+  projects = [],
 }) => {
   // Word of the Year & Yearly Focus (render-synced by year revision)
   const visionSyncKey = data?.visionYear
@@ -194,7 +199,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
       {/* Year Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
+          <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">
             {year} Goals, Word of the Year &amp; Life Compass
           </h2>
           <p className="text-xs font-semibold text-[var(--c-muted)]">
@@ -536,6 +541,27 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                     />
                   </div>
 
+                  {projects.some((p) => p.goalId === goal.id) && (
+                    <ul className="space-y-1.5" aria-label={`Projects for ${goal.title}`}>
+                      {projects
+                        .filter((p) => p.goalId === goal.id)
+                        .map((p) => (
+                          <li
+                            key={p.id}
+                            className="flex items-center gap-2 text-xs rounded-[10px] px-2.5 py-1.5 bg-[var(--c-soft)]"
+                          >
+                            <FolderKanban className="w-3.5 h-3.5 text-[var(--c-muted)] shrink-0" aria-hidden />
+                            <span className="font-bold truncate flex-1 text-[var(--c-tertiary)]">
+                              {p.title}
+                            </span>
+                            <span className="font-extrabold tabular-numbers text-[var(--c-muted)]">
+                              {p.progress.doneTasks}/{p.progress.totalTasks} tasks
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+
                   {/* Sub-goals list */}
                   <ul className="space-y-1.5">
                     {goal.subgoals.map((sub) => (
@@ -719,12 +745,18 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
               return (
                 <div
                   key={area}
-                  className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3.5 space-y-2.5"
+                  className="rounded-[16px] border border-[var(--c-border)] p-3.5 space-y-2.5"
+                  style={{
+                    // Pastel area wash (Dec 22): a light tint of the area colour.
+                    backgroundColor: `color-mix(in srgb, ${meta.color} 10%, var(--c-card-pure))`,
+                  }}
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full text-white"
-                      style={{ backgroundColor: inkSafeFill(meta.color) }}
+                      className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full text-[var(--c-tertiary)]"
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${meta.color} 26%, var(--c-card-pure))`,
+                      }}
                     >
                       {meta.label}
                     </span>
@@ -745,7 +777,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                         return (
                           <div
                             key={item.id}
-                            className="rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] p-2.5 space-y-1"
+                            className="rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-2.5 space-y-1"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <span className="text-[12px] font-extrabold text-[var(--c-primary-ink)]">

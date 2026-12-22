@@ -165,6 +165,21 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 - `PUT /api/v1/vision/:year/photo` — body `{ storageKey }` → `{ visionYear }` with `boardPhotoUrl` (1-hour signed link). 403 for a key outside her folder or year; 409 if the upload didn't finish.
 - `POST /api/v1/finances/debts` accepts optional `installmentCount` (integer 1–120); debt DTOs include `installmentCount` (ADR-053).
 
+### Achievement proof photos (ADR-063)
+- `POST /api/v1/achievements/:id/photo/upload-url` `{ mimeType: 'image/webp', byteSize }` → `{ storageKey, mode, uploadUrl }` (WebP, at most 500 KB).
+- `PUT /api/v1/achievements/:id/photo` `{ storageKey }` points the achievement at the uploaded photo (key must be in her own folder for that achievement); `DELETE /api/v1/achievements/:id/photo` removes it. Achievements carry `proofPhotoUrl`, a one-hour private link.
+
+### Meals and groceries (ADR-063)
+- `GET /api/v1/planner/meals?date=YYYY-MM-DD` → `{ weekStart, meals: PlannedMeal[], groceries: GroceryItem[] }` for the Monday–Sunday week of `date`.
+- `PUT /api/v1/planner/meals` `{ date, slot: 'breakfast'|'lunch'|'merienda'|'dinner'|'midnight_snack', title }` sets that slot's plan; an empty title clears it.
+- `POST /api/v1/planner/groceries` `{ name, priceCentavos? }` · `PATCH /api/v1/planner/groceries/:id` `{ name?, priceCentavos?, bought? }` · `DELETE /api/v1/planner/groceries/:id` · `POST /api/v1/planner/groceries/clear-bought`.
+
+### Projects serve goals (ADR-063)
+- `POST /api/v1/projects` and `PATCH /api/v1/projects/:id` accept `goalId` (uuid or null). Projects carry `goalId`. 400 `INVALID_PROJECT_GOAL` when the goal isn't hers.
+
+### Receipt scan (ADR-063)
+- `POST /api/v1/planner/groceries/scan-receipt` `{ imageBase64 }` (JPEG, PNG or WebP, at most 3 MB) → `{ scan: { store, date, items: [{ name, priceCentavos }], totalCentavos } }`. Counts toward the daily AI limit. 400 not an image · 413 too large · 422 not a readable receipt · 503 no reader configured. Logs nothing and stores nothing.
+
 ### Planner routines (ADR-056)
 - `GET /api/v1/planner/routines?date=YYYY-MM-DD` → `{ routines: Routine[] }` (seeds empty Morning and Night on first call).
 - `POST /api/v1/planner/routines` `{ name, icon }` · `PATCH /api/v1/planner/routines/:id` `{ name?, icon? }` · `DELETE /api/v1/planner/routines/:id`.

@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@chestlist/domain/dates';
 import { computePersonalPatternStats } from '@chestlist/domain/energy';
@@ -34,7 +34,9 @@ import {
   GoogleCalendarApiError,
   GoogleCalendarAuthError,
 } from '../../services/googleCalendarApi.ts';
-import type { LifeStore } from '../../services/lifeStore.ts';
+import { ProjectGoalNotFoundError, type LifeStore } from '../../services/lifeStore.ts';
+import type { ReceiptReader } from '../../services/receiptReader.ts';
+import { detectVerifiedImageMime } from './energyCycle.ts';
 import { signOAuthState, verifyOAuthState } from '../../services/oauthState.ts';
 import { createHonoAuthMiddleware, readJsonBodySafe, type HonoAuthEnv } from '../middleware.ts';
 
@@ -50,6 +52,7 @@ const createProjectSchema = z.object({
   color: z.string().trim().min(3).max(24).optional().default('#B85D43'),
   targetDate: z.string().regex(DATE_RE).nullable().optional().default(null),
   status: z.enum(['active', 'completed', 'archived']).optional().default('active'),
+  goalId: z.string().uuid().nullable().optional().default(null),
 });
 
 const updateProjectSchema = z.object({
@@ -59,6 +62,12 @@ const updateProjectSchema = z.object({
   targetDate: z.string().regex(DATE_RE).nullable().optional(),
   status: z.enum(['active', 'completed', 'archived']).optional(),
   sortOrder: z.number().int().min(0).optional(),
+  goalId: z.string().uuid().nullable().optional(),
+});
+
+const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
+const receiptBodySchema = z.object({
+  imageBase64: z.string().min(16).max(5_200_000),
 });
 
 const createTaskSchema = z.object({
@@ -107,9 +116,30 @@ const routineSchema = z.object({
   icon: z.enum(ROUTINE_ICONS).default('sun'),
 });
 const routinePatchSchema = z
-  .object({ name: z.string().trim().min(1).max(40).optional(), icon: z.enum(ROUTINE_ICONS).optional() })
+  .object({
+    name: z.string().trim().min(1).max(40).optional(),
+    icon: z.enum(ROUTINE_ICONS).optional(),
+  })
   .refine((v) => v.name !== undefined || v.icon !== undefined);
 const routineItemSchema = z.object({ title: z.string().trim().min(1).max(80) });
+// ADR-063: meals and groceries
+const mealPlanSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slot: z.enum(['breakfast', 'lunch', 'merienda', 'dinner', 'midnight_snack']),
+  title: z.string().trim().max(80),
+});
+const groceryCentavos = z.number().int().min(0).max(100_000_000);
+const grocerySchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  priceCentavos: groceryCentavos.default(0),
+});
+const groceryPatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60).optional(),
+    priceCentavos: groceryCentavos.optional(),
+    bought: z.boolean().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.priceCentavos !== undefined || v.bought !== undefined);
 const routineCheckSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   done: z.boolean(),
@@ -213,8 +243,17 @@ export function createHonoPlannerRouter(options: {
   oauthStateSecret?: string;
   /** Where the browser returns after Google sign-in. */
   appUrl?: string;
+  /** Reads a grocery receipt photo (ADR-063); null when no AI is configured. */
+  receiptReader?: ReceiptReader | null;
+  /** AI rate limit and per-account daily AI limit (ADR-059) for the receipt reader. */
+  aiLimiter?: MiddlewareHandler;
+  aiQuota?: MiddlewareHandler;
 }) {
   const { store, verifyToken } = options;
+  const receiptReader = options.receiptReader ?? null;
+  const passThrough: MiddlewareHandler = async (_c, next) => next();
+  const aiLimiter = options.aiLimiter ?? passThrough;
+  const aiQuota = options.aiQuota ?? passThrough;
   const calendarFetcher = options.calendarFetcher ?? fetchGoogleCalendarFeed;
   const api = options.googleCalendarApi ?? null;
   const apiConfigured = Boolean(api && options.oauthStateSecret);
@@ -454,6 +493,224 @@ export function createHonoPlannerRouter(options: {
               },
             },
             500
+          );
+        }
+      })
+      // ADR-063: meals (planned per day and slot) and the grocery list.
+      .get('/planner/meals', auth, async (c) => {
+        const raw = (c.req.query('date') ?? '').trim();
+        const date = DATE_RE.test(raw) ? raw : getManilaDateString();
+        const { weekStart, weekEnd } = getManilaWeekBounds(date);
+        try {
+          const userId = c.get('auth').userId;
+          const [meals, groceries] = await Promise.all([
+            store.listMealPlans(userId, weekStart, weekEnd),
+            store.listGroceries(userId),
+          ]);
+          return c.json({ data: { weekStart, meals, groceries }, error: null }, 200);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'MEALS_ERROR', message: 'Could not load your meals.' } },
+            500
+          );
+        }
+      })
+      .put('/planner/meals', auth, async (c) => {
+        const parsed = mealPlanSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Pick a day and a meal, up to 80 characters.',
+              },
+            },
+            400
+          );
+        }
+        try {
+          const { date, slot, title } = parsed.data;
+          const meal = await store.setMealPlan(c.get('auth').userId, date, slot, title);
+          return c.json({ data: { meal }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'MEAL_SAVE_ERROR', message: 'Could not save that meal.' },
+            },
+            500
+          );
+        }
+      })
+      .post('/planner/groceries', auth, async (c) => {
+        const parsed = grocerySchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Give the item a name (up to 60 characters).',
+              },
+            },
+            400
+          );
+        }
+        try {
+          const item = await store.addGrocery(c.get('auth').userId, parsed.data);
+          return c.json({ data: { item }, error: null }, 201);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'GROCERY_ERROR', message: 'Could not add that item.' } },
+            500
+          );
+        }
+      })
+      .patch('/planner/groceries/:id', auth, async (c) => {
+        const parsed = groceryPatchSchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            { data: null, error: { code: 'VALIDATION_ERROR', message: 'Nothing to change.' } },
+            400
+          );
+        }
+        try {
+          const item = await store.updateGrocery(
+            c.get('auth').userId,
+            c.req.param('id'),
+            parsed.data
+          );
+          if (!item) {
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'That item is gone.' } },
+              404
+            );
+          }
+          return c.json({ data: { item }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'GROCERY_ERROR', message: 'Could not update that item.' },
+            },
+            500
+          );
+        }
+      })
+      .delete('/planner/groceries/:id', auth, async (c) => {
+        try {
+          const ok = await store.deleteGrocery(c.get('auth').userId, c.req.param('id'));
+          if (!ok) {
+            return c.json(
+              { data: null, error: { code: 'NOT_FOUND', message: 'That item is gone.' } },
+              404
+            );
+          }
+          return c.json({ data: { deleted: true }, error: null }, 200);
+        } catch {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'GROCERY_ERROR', message: 'Could not remove that item.' },
+            },
+            500
+          );
+        }
+      })
+      .post('/planner/groceries/clear-bought', auth, async (c) => {
+        try {
+          const cleared = await store.clearBoughtGroceries(c.get('auth').userId);
+          return c.json({ data: { cleared }, error: null }, 200);
+        } catch {
+          return c.json(
+            { data: null, error: { code: 'GROCERY_ERROR', message: 'Could not clear the list.' } },
+            500
+          );
+        }
+      })
+      // ADR-063: read a grocery receipt photo into items and prices. In memory only, never stored;
+      // nothing is logged here, she checks the list and logs it herself.
+      .post('/planner/groceries/scan-receipt', auth, aiQuota, aiLimiter, async (c) => {
+        const parsed = receiptBodySchema.safeParse(await readJsonBodySafe(c));
+        if (!parsed.success) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'INVALID_RECEIPT',
+                message: 'Please choose a JPEG, PNG or WebP photo of the receipt, up to 3 MB.',
+              },
+            },
+            400
+          );
+        }
+        const raw = parsed.data.imageBase64.trim();
+        const comma = raw.indexOf(',');
+        const buf = Buffer.from(raw.startsWith('data:') && comma > 0 ? raw.slice(comma + 1) : raw, 'base64');
+        if (buf.length < 16 || buf.length > MAX_RECEIPT_BYTES) {
+          return c.json(
+            {
+              data: null,
+              error: { code: 'RECEIPT_TOO_LARGE', message: 'Please use a photo smaller than 3 MB.' },
+            },
+            413
+          );
+        }
+        const mime = detectVerifiedImageMime(buf);
+        if (!mime) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'INVALID_IMAGE_FORMAT',
+                message: 'Only real JPEG, PNG or WebP photos can be read.',
+              },
+            },
+            400
+          );
+        }
+        if (!receiptReader) {
+          return c.json(
+            {
+              data: null,
+              error: {
+                code: 'AI_UNAVAILABLE',
+                message: 'The receipt reader is not connected right now. You can type the items in.',
+              },
+            },
+            503
+          );
+        }
+        try {
+          const scan = await receiptReader(buf, mime);
+          if (!scan) {
+            return c.json(
+              {
+                data: null,
+                error: {
+                  code: 'UNREADABLE_RECEIPT',
+                  message:
+                    'I could not read items from that photo. Try a flat, well-lit photo of the whole receipt.',
+                },
+              },
+              422
+            );
+          }
+          return c.json({ data: { scan }, error: null }, 200);
+        } catch (err) {
+          const missing = err instanceof Error && err.name === 'MissingApiKeyError';
+          return c.json(
+            {
+              data: null,
+              error: missing
+                ? {
+                    code: 'AI_UNAVAILABLE',
+                    message: 'The receipt reader is not connected right now. You can type the items in.',
+                  }
+                : { code: 'RECEIPT_READ_ERROR', message: 'Could not read the receipt. Please try again.' },
+            },
+            missing ? 503 : 502
           );
         }
       })
@@ -1228,7 +1485,16 @@ export function createHonoPlannerRouter(options: {
         try {
           const project = await store.createProject(c.get('auth').userId, parsed.data);
           return c.json({ data: { project }, error: null }, 201);
-        } catch {
+        } catch (err) {
+          if (err instanceof ProjectGoalNotFoundError) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'INVALID_PROJECT_GOAL', message: 'That goal was not found.' },
+              },
+              400
+            );
+          }
           return c.json(
             {
               data: null,
@@ -1267,7 +1533,16 @@ export function createHonoPlannerRouter(options: {
             );
           }
           return c.json({ data: { project }, error: null }, 200);
-        } catch {
+        } catch (err) {
+          if (err instanceof ProjectGoalNotFoundError) {
+            return c.json(
+              {
+                data: null,
+                error: { code: 'INVALID_PROJECT_GOAL', message: 'That goal was not found.' },
+              },
+              400
+            );
+          }
           return c.json(
             {
               data: null,

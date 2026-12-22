@@ -18,7 +18,7 @@ import type {
 } from '@chestlist/domain/types';
 import { DEFAULT_WATER_GOAL, normalizeWaterGoal } from '@chestlist/domain/firstUse';
 import type { HuaweiMovementDay } from '@chestlist/domain/huaweiMovement';
-import type { Routine } from '@chestlist/domain/types';
+import type { GroceryItem, MealSlot, PlannedMeal, Routine } from '@chestlist/domain/types';
 import {
   DEFAULT_ACTIVITY_CATEGORIES,
   isCategoryColor,
@@ -103,6 +103,14 @@ function mapActivityCategoryRow(row: Record<string, unknown>): ActivityCategory 
   };
 }
 
+/** Thrown when a project names a goal that isn't the user's (ADR-063). */
+export class ProjectGoalNotFoundError extends Error {
+  constructor() {
+    super('That goal was not found.');
+    this.name = 'ProjectGoalNotFoundError';
+  }
+}
+
 export interface LifeStore {
   // Energy & Cycle (RA 10173 SPI)
   getDailyEnergyLog(userId: string, logDate: string): Promise<DailyEnergyLog | null>;
@@ -178,6 +186,26 @@ export interface LifeStore {
     date: string,
     done: boolean
   ): Promise<boolean>;
+
+  // Meals (ADR-063). Every method is scoped to userId.
+  listMealPlans(userId: string, fromDate: string, toDate: string): Promise<PlannedMeal[]>;
+  /** Set or clear (empty title) the planned meal for a day and slot. */
+  setMealPlan(
+    userId: string,
+    date: string,
+    slot: MealSlot,
+    title: string
+  ): Promise<PlannedMeal | null>;
+  listGroceries(userId: string): Promise<GroceryItem[]>;
+  addGrocery(userId: string, input: { name: string; priceCentavos: number }): Promise<GroceryItem>;
+  updateGrocery(
+    userId: string,
+    id: string,
+    patch: { name?: string; priceCentavos?: number; bought?: boolean }
+  ): Promise<GroceryItem | null>;
+  deleteGrocery(userId: string, id: string): Promise<boolean>;
+  /** Remove every bought item (after she logs them as one expense). */
+  clearBoughtGroceries(userId: string): Promise<number>;
 
   // Huawei daily movement & goals (ADR-047) — server-only table
   listMovementDays(userId: string, fromDate: string, toDate: string): Promise<HuaweiMovementDay[]>;
@@ -726,6 +754,143 @@ export class SupabaseLifeStore implements LifeStore {
   }
 
   // ---------------------------------------------------------------------------
+  // Meals (ADR-063)
+  // ---------------------------------------------------------------------------
+  private static mapMeal(row: Record<string, unknown>): PlannedMeal {
+    return {
+      id: String(row.id),
+      date: String(row.meal_date),
+      slot: String(row.slot) as MealSlot,
+      title: String(row.title),
+    };
+  }
+
+  private static mapGrocery(row: Record<string, unknown>): GroceryItem {
+    return {
+      id: String(row.id),
+      name: String(row.name),
+      priceCentavos: Number(row.price_centavos ?? 0),
+      bought: Boolean(row.bought),
+      sortOrder: Number(row.sort_order ?? 0),
+    };
+  }
+
+  async listMealPlans(userId: string, fromDate: string, toDate: string): Promise<PlannedMeal[]> {
+    const { data, error } = await this.admin
+      .from('meal_plans')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('meal_date', fromDate)
+      .lte('meal_date', toDate)
+      .order('meal_date');
+    if (error) throw error;
+    return (data ?? []).map((r) => SupabaseLifeStore.mapMeal(r));
+  }
+
+  async setMealPlan(
+    userId: string,
+    date: string,
+    slot: MealSlot,
+    title: string
+  ): Promise<PlannedMeal | null> {
+    if (!title) {
+      const { error } = await this.admin
+        .from('meal_plans')
+        .delete()
+        .eq('user_id', userId)
+        .eq('meal_date', date)
+        .eq('slot', slot);
+      if (error) throw error;
+      return null;
+    }
+    const { data, error } = await this.admin
+      .from('meal_plans')
+      .upsert(
+        { user_id: userId, meal_date: date, slot, title, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id,meal_date,slot' }
+      )
+      .select('*')
+      .single();
+    if (error) throw error;
+    return SupabaseLifeStore.mapMeal(data);
+  }
+
+  async listGroceries(userId: string): Promise<GroceryItem[]> {
+    const { data, error } = await this.admin
+      .from('grocery_items')
+      .select('*')
+      .eq('user_id', userId)
+      .order('sort_order')
+      .order('created_at');
+    if (error) throw error;
+    return (data ?? []).map((r) => SupabaseLifeStore.mapGrocery(r));
+  }
+
+  async addGrocery(
+    userId: string,
+    input: { name: string; priceCentavos: number }
+  ): Promise<GroceryItem> {
+    const { count } = await this.admin
+      .from('grocery_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId);
+    const { data, error } = await this.admin
+      .from('grocery_items')
+      .insert({
+        user_id: userId,
+        name: input.name,
+        price_centavos: input.priceCentavos,
+        sort_order: count ?? 0,
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return SupabaseLifeStore.mapGrocery(data);
+  }
+
+  async updateGrocery(
+    userId: string,
+    id: string,
+    patch: { name?: string; priceCentavos?: number; bought?: boolean }
+  ): Promise<GroceryItem | null> {
+    const row: Record<string, unknown> = {};
+    if (patch.name !== undefined) row.name = patch.name;
+    if (patch.priceCentavos !== undefined) row.price_centavos = patch.priceCentavos;
+    if (patch.bought !== undefined) row.bought = patch.bought;
+    const { data, error } = await this.admin
+      .from('grocery_items')
+      .update(row)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    return data ? SupabaseLifeStore.mapGrocery(data) : null;
+  }
+
+  async deleteGrocery(userId: string, id: string): Promise<boolean> {
+    const { data, error } = await this.admin
+      .from('grocery_items')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  }
+
+  async clearBoughtGroceries(userId: string): Promise<number> {
+    const { data, error } = await this.admin
+      .from('grocery_items')
+      .delete()
+      .eq('user_id', userId)
+      .eq('bought', true)
+      .select('id');
+    if (error) throw error;
+    return (data ?? []).length;
+  }
+
+  // ---------------------------------------------------------------------------
   // Planner routines (ADR-056)
   // ---------------------------------------------------------------------------
   async listRoutines(userId: string, date: string): Promise<Routine[]> {
@@ -1120,7 +1285,21 @@ export class SupabaseLifeStore implements LifeStore {
       status: (row.status as PlannerProject['status']) ?? 'active',
       sortOrder: Number(row.sort_order || 0),
       createdAt: String(row.created_at),
+      goalId: row.goal_id ? String(row.goal_id) : null,
     };
+  }
+
+  /** A project may only link to one of the same user's goals (ADR-063). */
+  private async assertOwnGoal(userId: string, goalId: string | null | undefined): Promise<void> {
+    if (!goalId) return;
+    const { data, error } = await this.admin
+      .from('life_goals')
+      .select('id')
+      .eq('id', goalId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ProjectGoalNotFoundError();
   }
 
   async listProjects(userId: string): Promise<PlannerProject[]> {
@@ -1138,6 +1317,7 @@ export class SupabaseLifeStore implements LifeStore {
     userId: string,
     input: Omit<PlannerProject, 'id' | 'createdAt' | 'sortOrder'>
   ): Promise<PlannerProject> {
+    await this.assertOwnGoal(userId, input.goalId);
     const { data, error } = await this.admin
       .from('projects')
       .insert({
@@ -1147,6 +1327,7 @@ export class SupabaseLifeStore implements LifeStore {
         color: input.color,
         target_date: input.targetDate,
         status: input.status,
+        goal_id: input.goalId ?? null,
       })
       .select('*')
       .single();
@@ -1166,6 +1347,10 @@ export class SupabaseLifeStore implements LifeStore {
     if (patch.targetDate !== undefined) updatePayload.target_date = patch.targetDate;
     if (patch.status !== undefined) updatePayload.status = patch.status;
     if (patch.sortOrder !== undefined) updatePayload.sort_order = patch.sortOrder;
+    if (patch.goalId !== undefined) {
+      await this.assertOwnGoal(userId, patch.goalId);
+      updatePayload.goal_id = patch.goalId;
+    }
 
     const { data, error } = await this.admin
       .from('projects')
@@ -1987,6 +2172,85 @@ export class InMemoryLifeStore implements LifeStore {
   }
 
   // Planner routines (ADR-056)
+  // Meals (ADR-063)
+  private readonly mealPlans = new Map<string, PlannedMeal[]>();
+  private readonly groceries = new Map<string, GroceryItem[]>();
+
+  async listMealPlans(userId: string, fromDate: string, toDate: string): Promise<PlannedMeal[]> {
+    return (this.mealPlans.get(userId) ?? [])
+      .filter((m) => m.date >= fromDate && m.date <= toDate)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((m) => ({ ...m }));
+  }
+
+  async setMealPlan(
+    userId: string,
+    date: string,
+    slot: MealSlot,
+    title: string
+  ): Promise<PlannedMeal | null> {
+    const list = (this.mealPlans.get(userId) ?? []).filter(
+      (m) => !(m.date === date && m.slot === slot)
+    );
+    let row: PlannedMeal | null = null;
+    if (title) {
+      row = { id: crypto.randomUUID(), date, slot, title };
+      list.push(row);
+    }
+    this.mealPlans.set(userId, list);
+    return row ? { ...row } : null;
+  }
+
+  async listGroceries(userId: string): Promise<GroceryItem[]> {
+    return [...(this.groceries.get(userId) ?? [])]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((g) => ({ ...g }));
+  }
+
+  async addGrocery(
+    userId: string,
+    input: { name: string; priceCentavos: number }
+  ): Promise<GroceryItem> {
+    const list = this.groceries.get(userId) ?? [];
+    const row: GroceryItem = {
+      id: crypto.randomUUID(),
+      ...input,
+      bought: false,
+      sortOrder: list.length,
+    };
+    list.push(row);
+    this.groceries.set(userId, list);
+    return { ...row };
+  }
+
+  async updateGrocery(
+    userId: string,
+    id: string,
+    patch: { name?: string; priceCentavos?: number; bought?: boolean }
+  ): Promise<GroceryItem | null> {
+    const row = (this.groceries.get(userId) ?? []).find((g) => g.id === id);
+    if (!row) return null;
+    Object.assign(
+      row,
+      Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined))
+    );
+    return { ...row };
+  }
+
+  async deleteGrocery(userId: string, id: string): Promise<boolean> {
+    const list = this.groceries.get(userId) ?? [];
+    const next = list.filter((g) => g.id !== id);
+    this.groceries.set(userId, next);
+    return next.length !== list.length;
+  }
+
+  async clearBoughtGroceries(userId: string): Promise<number> {
+    const list = this.groceries.get(userId) ?? [];
+    const next = list.filter((g) => !g.bought);
+    this.groceries.set(userId, next);
+    return list.length - next.length;
+  }
+
   private readonly routines = new Map<string, Array<Omit<Routine, 'items'>>>();
   private readonly routineItems = new Map<
     string,

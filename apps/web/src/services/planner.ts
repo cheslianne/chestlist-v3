@@ -18,6 +18,10 @@ import {
 } from '@chestlist/domain/planner';
 import type {
   Routine,
+  GroceryItem,
+  MealSlot,
+  MealWeekPayload,
+  PlannedMeal,
   DailyPlan,
   ExternalCalendarEvent,
   FocusCategory,
@@ -27,6 +31,7 @@ import type {
   PlannedVsActualReport,
   PlannerProject,
   PlannerTask,
+  ReceiptScan,
   TaskPriority,
   TaskStatus,
   TimeBlock,
@@ -537,6 +542,7 @@ export async function createPlannerProject(input: {
   lifeArea?: PlannerProject['lifeArea'];
   color?: string;
   targetDate?: string | null;
+  goalId?: string | null;
 }): Promise<PlannerProject> {
   if (await shouldUseDevDemoStore()) {
     const state = loadDemoPlannerState();
@@ -549,6 +555,7 @@ export async function createPlannerProject(input: {
       status: 'active',
       sortOrder: state.projects.length,
       createdAt: new Date().toISOString(),
+      goalId: input.goalId ?? null,
     };
     state.projects.push(project);
     saveDemoPlannerState(state);
@@ -560,6 +567,21 @@ export async function createPlannerProject(input: {
     body: JSON.stringify(input),
   });
   return res.project;
+}
+
+/** Links a project to the goal it serves, or unlinks it with null (ADR-063). */
+export async function setPlannerProjectGoal(id: string, goalId: string | null): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const state = loadDemoPlannerState();
+    state.projects = state.projects.map((p) => (p.id === id ? { ...p, goalId } : p));
+    saveDemoPlannerState(state);
+    return;
+  }
+
+  await apiRequest<{ project: PlannerProject }>(`/projects/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ goalId }),
+  });
 }
 
 export async function deletePlannerProject(id: string): Promise<boolean> {
@@ -1117,4 +1139,137 @@ export async function setRoutineItemDone(
     method: 'PUT',
     body: JSON.stringify({ date, done }),
   });
+}
+
+// ---------------------------------------------------------------------------
+// Meals and groceries (ADR-063)
+// ---------------------------------------------------------------------------
+const DEMO_MEALS_KEY = 'chestlist_dev_demo_meals_v1';
+
+interface DemoMealsState {
+  meals: PlannedMeal[];
+  groceries: GroceryItem[];
+}
+
+function demoMeals(): DemoMealsState {
+  try {
+    const raw = localStorage.getItem(DEMO_MEALS_KEY);
+    if (raw) return JSON.parse(raw) as DemoMealsState;
+  } catch {
+    /* fall through to empty */
+  }
+  return { meals: [], groceries: [] };
+}
+
+function saveDemoMeals(s: DemoMealsState): void {
+  localStorage.setItem(DEMO_MEALS_KEY, JSON.stringify(s));
+}
+
+export async function fetchMealWeek(date: string): Promise<MealWeekPayload> {
+  if (await shouldUseDevDemoStore()) {
+    const { weekStart, weekEnd } = getManilaWeekBounds(date);
+    const s = demoMeals();
+    return {
+      weekStart,
+      meals: s.meals.filter((m) => m.date >= weekStart && m.date <= weekEnd),
+      groceries: s.groceries,
+    };
+  }
+  return apiRequest<MealWeekPayload>(`/planner/meals?date=${encodeURIComponent(date)}`);
+}
+
+export async function saveMealPlan(date: string, slot: MealSlot, title: string): Promise<void> {
+  const clean = title.trim();
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.meals = s.meals.filter((m) => !(m.date === date && m.slot === slot));
+    if (clean) s.meals.push({ id: `demo-meal-${Date.now()}`, date, slot, title: clean });
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest('/planner/meals', {
+    method: 'PUT',
+    body: JSON.stringify({ date, slot, title: clean }),
+  });
+}
+
+export async function addGroceryItem(name: string, priceCentavos: number): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.groceries.push({
+      id: `demo-g-${Date.now()}`,
+      name,
+      priceCentavos,
+      bought: false,
+      sortOrder: s.groceries.length,
+    });
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest('/planner/groceries', {
+    method: 'POST',
+    body: JSON.stringify({ name, priceCentavos }),
+  });
+}
+
+export async function updateGroceryItem(
+  id: string,
+  patch: { name?: string; priceCentavos?: number; bought?: boolean }
+): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    const g = s.groceries.find((x) => x.id === id);
+    if (g) Object.assign(g, patch);
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest(`/planner/groceries/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function deleteGroceryItem(id: string): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.groceries = s.groceries.filter((x) => x.id !== id);
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest(`/planner/groceries/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function clearBoughtGroceries(): Promise<void> {
+  if (await shouldUseDevDemoStore()) {
+    const s = demoMeals();
+    s.groceries = s.groceries.filter((x) => !x.bought);
+    saveDemoMeals(s);
+    return;
+  }
+  await apiRequest('/planner/groceries/clear-bought', { method: 'POST' });
+}
+
+/**
+ * Reads a receipt photo into items and prices (ADR-063). The photo is read on the server in
+ * memory and never stored; nothing is logged until she checks the list and taps Log.
+ */
+export async function scanGroceryReceipt(imageDataUrl: string): Promise<ReceiptScan> {
+  if (await shouldUseDevDemoStore()) {
+    return {
+      store: 'Sample grocery',
+      date: null,
+      items: [
+        { name: 'Eggs, 1 tray', priceCentavos: 23500 },
+        { name: 'Rice 5kg', priceCentavos: 29000 },
+        { name: 'Bear Brand 300g', priceCentavos: 8900 },
+      ],
+      totalCentavos: 61400,
+    };
+  }
+
+  const res = await apiRequest<{ scan: ReceiptScan }>('/planner/groceries/scan-receipt', {
+    method: 'POST',
+    body: JSON.stringify({ imageBase64: imageDataUrl }),
+  });
+  return res.scan;
 }

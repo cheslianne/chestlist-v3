@@ -335,7 +335,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-border)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
+            <h1 className="font-display text-[28px] sm:text-[34px] text-[var(--color-text)]">
               Weekly budget
             </h1>
           </div>

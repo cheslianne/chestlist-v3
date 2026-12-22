@@ -31,6 +31,11 @@ import {
   createHonoEnergyCycleRouter,
   type HuaweiScreenshotExtractor,
 } from './routes/energyCycle.ts';
+import {
+  createDefaultReceiptReader,
+  isReceiptReaderConfigured,
+  type ReceiptReader,
+} from '../services/receiptReader.ts';
 import { createHonoExtrasRouter } from './routes/extras.ts';
 import { createHonoFinancesRouter } from './routes/finances.ts';
 import { createHonoHabitsRouter } from './routes/habits.ts';
@@ -75,6 +80,8 @@ export interface CreateHonoAppOptions {
   calendarFeedFetcher?: CalendarFeedFetcher;
   googleCalendarApi?: GoogleCalendarApiDeps | null;
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
+  /** Grocery receipt reader (ADR-063); injected in tests. */
+  receiptReader?: ReceiptReader;
   huaweiCloudClient?: HuaweiCloudClient;
   remindersNow?: () => Date;
   nowFn?: () => number;
@@ -230,6 +237,11 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     googleCalendarApi: options.googleCalendarApi,
     oauthStateSecret: config.healthTokenEncryptionKey,
     appUrl: config.appUrl,
+    receiptReader:
+      options.receiptReader ??
+      (isReceiptReaderConfigured(config) ? createDefaultReceiptReader(config) : null),
+    aiLimiter,
+    aiQuota,
   });
   const aiRouter = createHonoAiRouter({
     config,

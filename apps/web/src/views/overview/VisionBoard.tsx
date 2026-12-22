@@ -80,7 +80,7 @@ export const VisionBoard: React.FC<{ year: number; showToast?: (m: string) => vo
       <div className="mb-2 sm:mb-3 flex items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-2.5">
           <Icon3D name="framed-picture" size={26} />
-          <h2 id="vision-heading" className="text-[16px] font-extrabold text-[var(--c-tertiary)]">
+          <h2 id="vision-heading" className="font-display text-[19px] text-[var(--c-tertiary)]">
             {year} vision
           </h2>
         </div>

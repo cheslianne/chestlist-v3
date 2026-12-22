@@ -90,7 +90,7 @@ export const FutureLetterCard: React.FC<{ year: number; showToast?: (m: string) 
           <Mail className="w-5 h-5 text-[var(--c-primary-ink)] shrink-0" aria-hidden="true" />
         )}
         <div className="min-w-0">
-          <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+          <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
             Letter to future me · {year}
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">

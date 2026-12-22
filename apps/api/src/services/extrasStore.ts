@@ -9,7 +9,30 @@ import type { ServerConfig } from '../config.ts';
 import { decryptText, encryptText } from './crypto.ts';
 import type { Achievement, AchievementKind, Craving, CravingStatus } from '@chestlist/domain/types';
 
-export type AchievementInput = Omit<Achievement, 'id' | 'createdAt'>;
+export type AchievementInput = Omit<Achievement, 'id' | 'createdAt' | 'proofPhotoUrl'>;
+
+/** Proof photos live in the private `memories` bucket, in her own folder (ADR-063). */
+const PROOF_PHOTO_BUCKET = 'memories';
+const PROOF_SIGNED_URL_TTL_SECONDS = 3600;
+
+/** `<userId>/achievements/<achievementId>-<uuid>.webp` — the only shape a proof photo key may take. */
+export function buildProofPhotoKey(userId: string, achievementId: string, id: string): string {
+  return `${userId}/achievements/${achievementId}-${id}.webp`;
+}
+
+export function isOwnProofPhotoKey(userId: string, achievementId: string, key: string): boolean {
+  return (
+    key.startsWith(`${userId}/achievements/${achievementId}-`) &&
+    key.endsWith('.webp') &&
+    !key.includes('..') &&
+    key.split('/').length === 3
+  );
+}
+
+export interface ProofPhotoUploadGrant {
+  mode: 'signed_url' | 'direct';
+  uploadUrl: string | null;
+}
 export interface CravingInput {
   item: string;
   price: number;
@@ -25,6 +48,14 @@ export interface ExtrasStore {
     input: AchievementInput
   ): Promise<Achievement | null>;
   deleteAchievement(userId: string, id: string): Promise<boolean>;
+  createProofPhotoUpload(storageKey: string): Promise<ProofPhotoUploadGrant>;
+  /** Point the achievement at its proof photo (null removes it). Returns null if not hers. */
+  setProofPhoto(
+    userId: string,
+    id: string,
+    storageKey: string | null,
+    imageBase64?: string
+  ): Promise<Achievement | null>;
 
   listCravings(userId: string): Promise<Craving[]>;
   createCraving(userId: string, input: CravingInput): Promise<Craving>;
@@ -79,9 +110,31 @@ export class SupabaseExtrasStore implements ExtrasStore {
       kind: row.kind as AchievementKind,
       achievedOn: String(row.achieved_on),
       proofUrl: (row.proof_url as string | null) ?? null,
+      proofPhotoUrl: null,
       note,
       createdAt: String(row.created_at),
     };
+  }
+
+  /** Adds a fresh private link for each proof photo. */
+  private async withPhotos(rows: Record<string, unknown>[]): Promise<Achievement[]> {
+    const keys = rows
+      .map((r) => (typeof r.proof_photo_key === 'string' ? r.proof_photo_key : null))
+      .filter((k): k is string => Boolean(k));
+    const signed = new Map<string, string>();
+    if (keys.length) {
+      const { data } = await this.admin.storage
+        .from(PROOF_PHOTO_BUCKET)
+        .createSignedUrls(keys, PROOF_SIGNED_URL_TTL_SECONDS);
+      for (const d of data ?? []) {
+        if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+      }
+    }
+    return rows.map((r) => ({
+      ...this.mapAchievement(r),
+      proofPhotoUrl:
+        typeof r.proof_photo_key === 'string' ? (signed.get(r.proof_photo_key) ?? null) : null,
+    }));
   }
 
   private achievementRow(input: AchievementInput) {
@@ -114,7 +167,7 @@ export class SupabaseExtrasStore implements ExtrasStore {
       .eq('user_id', userId)
       .order('achieved_on', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map((r) => this.mapAchievement(r));
+    return this.withPhotos(data ?? []);
   }
 
   async createAchievement(userId: string, input: AchievementInput) {
@@ -124,7 +177,7 @@ export class SupabaseExtrasStore implements ExtrasStore {
       .select('*')
       .single();
     if (error) throw error;
-    return this.mapAchievement(data);
+    return { ...this.mapAchievement(data), proofPhotoUrl: null };
   }
 
   async updateAchievement(userId: string, id: string, input: AchievementInput) {
@@ -136,17 +189,69 @@ export class SupabaseExtrasStore implements ExtrasStore {
       .select('*')
       .maybeSingle();
     if (error) throw error;
-    return data ? this.mapAchievement(data) : null;
+    return data ? (await this.withPhotos([data]))[0] : null;
   }
 
   async deleteAchievement(userId: string, id: string) {
+    const { data: prev } = await this.admin
+      .from('achievements')
+      .select('proof_photo_key')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .maybeSingle();
     const { error, count } = await this.admin
       .from('achievements')
       .delete({ count: 'exact' })
       .eq('id', id)
       .eq('user_id', userId);
     if (error) throw error;
+    const key = (prev as { proof_photo_key?: string | null } | null)?.proof_photo_key;
+    if (key) await this.admin.storage.from(PROOF_PHOTO_BUCKET).remove([key]);
     return (count ?? 0) > 0;
+  }
+
+  async createProofPhotoUpload(storageKey: string): Promise<ProofPhotoUploadGrant> {
+    const { data, error } = await this.admin.storage
+      .from(PROOF_PHOTO_BUCKET)
+      .createSignedUploadUrl(storageKey);
+    if (error || !data?.signedUrl) throw new Error('Could not create a private upload link.');
+    return { mode: 'signed_url', uploadUrl: data.signedUrl };
+  }
+
+  async setProofPhoto(userId: string, id: string, storageKey: string | null) {
+    if (storageKey) {
+      // The object must exist in her own folder before the row points at it.
+      const folder = storageKey.slice(0, storageKey.lastIndexOf('/'));
+      const name = storageKey.slice(storageKey.lastIndexOf('/') + 1);
+      const { data: listed, error: listErr } = await this.admin.storage
+        .from(PROOF_PHOTO_BUCKET)
+        .list(folder, { search: name, limit: 1 });
+      if (listErr || !listed?.some((o) => o.name === name)) {
+        throw Object.assign(new Error('Uploaded photo not found.'), {
+          code: 'PROOF_PHOTO_MISSING',
+        });
+      }
+    }
+    const { data: prev } = await this.admin
+      .from('achievements')
+      .select('proof_photo_key')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!prev) return null;
+    const { data, error } = await this.admin
+      .from('achievements')
+      .update({ proof_photo_key: storageKey, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    const prevKey = (prev as { proof_photo_key?: string | null }).proof_photo_key ?? null;
+    if (prevKey && prevKey !== storageKey) {
+      await this.admin.storage.from(PROOF_PHOTO_BUCKET).remove([prevKey]);
+    }
+    return data ? (await this.withPhotos([data]))[0] : null;
   }
 
   async listCravings(userId: string) {
@@ -235,6 +340,7 @@ export class InMemoryExtrasStore implements ExtrasStore {
   async createAchievement(userId: string, input: AchievementInput) {
     const saved: Achievement = {
       ...input,
+      proofPhotoUrl: null,
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
     };
@@ -247,6 +353,15 @@ export class InMemoryExtrasStore implements ExtrasStore {
     if (i < 0) return null;
     list[i] = { ...list[i], ...input };
     return list[i];
+  }
+  async createProofPhotoUpload(): Promise<ProofPhotoUploadGrant> {
+    return { mode: 'direct', uploadUrl: null };
+  }
+  async setProofPhoto(userId: string, id: string, storageKey: string | null, imageBase64?: string) {
+    const a = (this.achievements.get(userId) ?? []).find((x) => x.id === id);
+    if (!a) return null;
+    a.proofPhotoUrl = storageKey ? (imageBase64 ?? `https://signed.local/${storageKey}`) : null;
+    return { ...a };
   }
   async deleteAchievement(userId: string, id: string) {
     const list = this.achievements.get(userId) ?? [];

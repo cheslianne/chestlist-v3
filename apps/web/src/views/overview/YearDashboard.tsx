@@ -13,6 +13,7 @@ import { fetchCheckinYear } from '../../services/checkins';
 import { fetchCompassAndGoals } from '../../services/compass';
 import {
   energyByMonth,
+  monthGoalBoxes,
   habitTicksByWeek,
   tasksThisWeek,
   yearHeat,
@@ -41,6 +42,15 @@ const MONTHS_LONG = [
 ];
 const DAYS = ['M', 'T', 'W', 'Th', 'F', 'Sa', 'Su'];
 
+/** Month box shades, light to dark (Your year by month). Text stays AA on each. */
+const MONTH_LEVEL_CLASS: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: 'border-[var(--c-border)] bg-[var(--c-card-pure)] text-[var(--c-muted)]',
+  1: 'border-transparent bg-[var(--c-soft)] text-[var(--c-tertiary)]',
+  2: 'border-transparent bg-[var(--c-primary-soft)] text-[var(--c-tertiary)]',
+  3: 'border-transparent bg-[var(--c-primary-btn)] text-white',
+  4: 'border-transparent bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)]',
+};
+
 const Card: React.FC<{
   title: string;
   index: number;
@@ -56,7 +66,7 @@ const Card: React.FC<{
     aria-label={title}
   >
     <header className="mb-5 flex items-center justify-between gap-2">
-      <h2 className="text-[15px] font-extrabold text-[var(--c-tertiary)]">{title}</h2>
+      <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">{title}</h2>
       {action}
     </header>
     {children}
@@ -126,6 +136,10 @@ export const YearDashboard: React.FC<YearDashboardProps> = ({
   const habitWeeks = useMemo(() => habitTicksByWeek(today, days, 16), [today, days]);
   const energy = useMemo(() => energyByMonth(year, days), [year, days]);
   const heat = useMemo(() => yearHeat(year, today, days), [year, today, days]);
+  const monthBoxes = useMemo(
+    () => monthGoalBoxes(year, goals.data?.goals ?? []),
+    [year, goals.data]
+  );
 
   const weekDone = week.reduce((s, d) => s + d.done, 0);
   const weekAll = weekDone + week.reduce((s, d) => s + d.open, 0);
@@ -340,6 +354,40 @@ export const YearDashboard: React.FC<YearDashboardProps> = ({
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card
+        index={6}
+        title="Your year by month"
+        className="lg:col-span-12"
+        action={
+          <span className="text-[12px] font-semibold text-[var(--c-muted)]">
+            Darker means more of that month&rsquo;s goals done
+          </span>
+        }
+      >
+        <ol className="grid grid-cols-3 gap-2.5 sm:grid-cols-6 lg:grid-cols-12">
+          {monthBoxes.map((b, i) => (
+            <motion.li
+              key={b.month}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ ...springSoft, delay: stagger(i, 0.03) }}
+              aria-label={`${MONTHS_LONG[i]}: ${
+                b.total ? `${b.done} of ${b.total} monthly goals done` : 'no monthly goals yet'
+              }`}
+              className={cn(
+                'flex min-h-[84px] flex-col justify-between rounded-[14px] border p-2.5',
+                MONTH_LEVEL_CLASS[b.level]
+              )}
+            >
+              <span className="text-[12px] font-bold">{MONTHS_LONG[i]}</span>
+              <span className="font-display text-[22px] leading-none tabular">
+                {b.total ? `${b.done}/${b.total}` : '–'}
+              </span>
+            </motion.li>
+          ))}
+        </ol>
       </Card>
 
       <Card index={6} title="Energy by month" className="lg:col-span-4">

@@ -11,6 +11,7 @@ import {
   Droplets,
   Sparkles,
   FolderKanban,
+  Target,
   Wallet,
   Upload,
   X,
@@ -42,7 +43,7 @@ import {
   splitTaskList,
   taskDay,
 } from '@chestlist/domain/taskList';
-import type { PlannerTask } from '@chestlist/domain/types';
+import type { AccountWallet, Expense, PlannerTask } from '@chestlist/domain/types';
 import { CompactFocusTimer } from '../../components/CompactFocusTimer';
 import { addCalendarDays, getManilaDateString, getManilaWeekBounds } from '@chestlist/domain/dates';
 import { formatPHP } from '@chestlist/domain/money';
@@ -60,6 +61,7 @@ import {
   createPlannerTask,
   createTimeBlock,
   deletePlannerProject,
+  setPlannerProjectGoal,
   deletePlannerTask,
   deleteTimeBlock,
   previewIcsImport,
@@ -84,7 +86,9 @@ import type {
 import { HabitsSubView } from './HabitsSubView';
 import { GoogleCalendarCard } from './GoogleCalendarCard';
 import { GoalsSubView } from './GoalsSubView';
+import type { ReceiptLogInput } from './ReceiptScan';
 import { TimeGrid } from './TimeGrid';
+import { MealsView } from './MealsView';
 import { RoutinesCard } from './RoutinesCard';
 import { cn } from '../../lib/cn';
 import { inkSafeFill } from '@chestlist/domain/colorContrast';
@@ -158,6 +162,12 @@ interface PlannerViewProps {
   onRefreshChecklist: () => Promise<void>;
   onJumpToFinances: (subTab: 'savings' | 'debt-wallet') => void;
   showToast?: (message: string) => void;
+  /** Meals tab (ADR-063): Food expenses fill the meal slots; bought groceries log as one expense. */
+  expenses?: Expense[];
+  onLogGroceries?: (input: { title: string; amountCentavos: number }) => Promise<void>;
+  /** Wallets for the receipt scan, and how a checked receipt is logged (ADR-063). */
+  accounts?: AccountWallet[];
+  onLogReceipt?: (input: ReceiptLogInput) => Promise<void>;
 }
 
 const PLANNER_PANEL_ID = 'planner-subtab-panel';
@@ -203,6 +213,10 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   onRefreshPlanner,
   onJumpToFinances,
   showToast,
+  expenses,
+  onLogGroceries,
+  accounts,
+  onLogReceipt,
 }) => {
   // Add Task form state
   const [taskTitle, setTaskTitle] = useState('');
@@ -268,6 +282,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
   const [projectTitle, setProjectTitle] = useState('');
   const [projectArea, setProjectArea] = useState<LifeArea>('career');
   const [projectTargetDate, setProjectTargetDate] = useState('');
+  const [projectGoalId, setProjectGoalId] = useState('');
   const [addingProject, setAddingProject] = useState(false);
 
   const handleIcsFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -609,9 +624,11 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         lifeArea: projectArea,
         color: LIFE_AREA_META[projectArea].color,
         targetDate: projectTargetDate || null,
+        goalId: projectGoalId || null,
       });
       setProjectTitle('');
       setProjectTargetDate('');
+      setProjectGoalId('');
       await onRefreshPlanner();
       showToast?.('Project created.');
     } catch (err) {
@@ -620,6 +637,12 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
       setAddingProject(false);
     }
   };
+
+  // Goals a project can serve: this year's goals that aren't finished yet, plus any already linked.
+  const linkedGoalIds = new Set((data?.projects ?? []).map((p) => p.goalId).filter(Boolean));
+  const goalOptions = (compassData?.goals ?? []).filter(
+    (g) => g.status !== 'achieved' || linkedGoalIds.has(g.id)
+  );
 
   const realToday = getManilaDateString();
   const { day: todayTasks, overdue: overdueTasks } = useMemo(
@@ -654,7 +677,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <CalendarDays className="w-5 h-5" strokeWidth={2.2} />
           </StitchMedallion>
           <div>
-            <h1 className="text-[22px] leading-tight sm:text-3xl font-extrabold text-[var(--c-tertiary)] tracking-tight">
+            <h1 className="font-display text-[26px] leading-tight sm:text-[34px] text-[var(--c-tertiary)]">
               Planner
             </h1>
           </div>
@@ -671,6 +694,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             { value: 'calendar', label: 'Calendar' },
             { value: 'habits', label: 'Habits' },
             { value: 'goals', label: 'Goals' },
+            { value: 'meals', label: 'Meals' },
           ]}
         />
       </div>
@@ -788,7 +812,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 {/* Top 3 Priorities & Daily Tasks */}
                 <StitchCard className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Today&rsquo;s tasks
                     </h2>
                     <span
@@ -978,7 +1002,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-[var(--c-primary-ink)]" />
-                      <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                      <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                         Time Blocks
                       </h2>
                     </div>
@@ -1128,6 +1152,19 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       onEditBlock={(b) => {
                         setBlockView('list');
                         startEditBlock(b);
+                      }}
+                      onMoveBlock={(b, startMinute, endMinute) => {
+                        void (async () => {
+                          try {
+                            await updateTimeBlock(b.id, { startMinute, endMinute });
+                            await onRefreshPlanner();
+                            showToast?.(
+                              `Moved ${b.title} to ${formatMinuteOfDay(startMinute)}.`
+                            );
+                          } catch {
+                            showToast?.('Could not move that block. Try again.');
+                          }
+                        })();
                       }}
                     />
                   ) : (data?.todayBlocks ?? []).length === 0 ? (
@@ -1325,7 +1362,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                 <StitchCard className="space-y-3">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[var(--c-primary-ink)]" />
-                    <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                    <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                       Daily Notes &amp; End of Day
                     </h2>
                   </div>
@@ -1393,7 +1430,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <StitchCard className="space-y-3">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--c-border)] pb-2.5">
                 <div>
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                  <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                     Daily Companion
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -1619,7 +1656,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                       <ChevronRight className="w-4 h-4" />
                     </button>
                     <h2
-                      className="ml-1.5 text-lg font-extrabold text-[var(--c-tertiary)]"
+                      className="ml-1.5 font-display text-[21px] text-[var(--c-tertiary)]"
                       aria-live="polite"
                     >
                       {label}
@@ -1737,7 +1774,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             ) : (
               <StitchCard className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">Month View</h2>
+                  <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">Month View</h2>
                   <span className="text-xs font-bold text-[var(--c-muted)]">
                     Click any day to open it in Today
                   </span>
@@ -1863,7 +1900,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Smart Queues */}
               <StitchCard className="lg:col-span-5 space-y-4">
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                   Smart Task Queues
                 </h2>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -1933,7 +1970,7 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
 
               {/* 4 Color-Coded Priority Levels */}
               <StitchCard className="lg:col-span-7 space-y-4">
-                <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                   4 Priority Levels
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1977,18 +2014,18 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
               </StitchCard>
             </div>
 
-            {/* Project Manager */}
+            {/* Projects: short pushes with tasks and a deadline, each serving a goal (ADR-063) */}
             <StitchCard className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <StitchMedallion tone="secondary" size="sm">
                   <FolderKanban className="w-4 h-4" />
                 </StitchMedallion>
                 <div>
-                  <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
-                    Project Manager
+                  <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
+                    Projects
                   </h2>
                   <p className="text-[12px] font-semibold text-[var(--c-muted)]">
-                    Link tasks to projects and track done, remaining, and days left
+                    Short pushes with tasks and a deadline. Pick the goal each one serves.
                   </p>
                 </div>
               </div>
@@ -2000,13 +2037,31 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                   onChange={(e) => setProjectTitle(e.target.value)}
                   placeholder="New project name (e.g., Thesis Chapter 2)"
                   aria-label="New project name"
-                  className="sm:col-span-5 chest-input px-3.5 py-2 text-xs"
+                  className="sm:col-span-4 chest-input px-3.5 py-2 text-xs"
                 />
+                <select
+                  value={projectGoalId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setProjectGoalId(id);
+                    const goal = goalOptions.find((g) => g.id === id);
+                    if (goal) setProjectArea(goal.lifeArea);
+                  }}
+                  aria-label="Goal this project serves"
+                  className="sm:col-span-3 chest-input px-3 py-2 text-xs"
+                >
+                  <option value="">No goal</option>
+                  {goalOptions.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.title}
+                    </option>
+                  ))}
+                </select>
                 <select
                   value={projectArea}
                   onChange={(e) => setProjectArea(e.target.value as LifeArea)}
                   aria-label="Project life area"
-                  className="sm:col-span-3 chest-input px-3 py-2 text-xs"
+                  className="sm:col-span-1 chest-input px-2 py-2 text-xs"
                 >
                   {Object.entries(LIFE_AREA_META).map(([key, meta]) => (
                     <option key={key} value={key}>
@@ -2061,6 +2116,31 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
                         />
                       </div>
 
+                      <label className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--c-muted)]">
+                        <Target className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                        <span className="sr-only">Goal for {proj.title}</span>
+                        <select
+                          value={proj.goalId ?? ''}
+                          onChange={(e) =>
+                            void setPlannerProjectGoal(proj.id, e.target.value || null)
+                              .then(onRefreshPlanner)
+                              .catch((err: unknown) =>
+                                showToast?.(
+                                  err instanceof Error ? err.message : 'Could not link the goal.'
+                                )
+                              )
+                          }
+                          className="min-w-0 flex-1 bg-transparent truncate cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] rounded-[6px]"
+                        >
+                          <option value="">No goal</option>
+                          {goalOptions.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              For: {g.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
                       <StitchProgressTrack
                         value={proj.progress.percent}
                         tone="secondary"
@@ -2104,11 +2184,29 @@ export const PlannerView: React.FC<PlannerViewProps> = ({
         )}
 
         {/* SUB-TAB 4: GOALS (6 Areas of Life Compass, Goals & Sub-Goals, Word of the Year) */}
+        {activeSubTab === 'meals' && (
+          <MealsView
+            selectedDate={selectedDate}
+            expenses={expenses ?? []}
+            discreteMode={discreteMode}
+            onLogGroceries={
+              onLogGroceries ??
+              (async () => {
+                showToast?.('Logging groceries is not available here.');
+              })
+            }
+            accounts={accounts ?? []}
+            onLogReceipt={onLogReceipt}
+            showToast={showToast}
+          />
+        )}
+
         {activeSubTab === 'goals' && (
           <GoalsSubView
             year={goalsYear}
             onChangeYear={onChangeGoalsYear}
             data={compassData}
+            projects={data?.projects ?? []}
             onRefresh={onRefreshCompass}
             showToast={showToast}
           />

@@ -53,7 +53,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
   if (!fitness) {
     return (
       <StitchCard className="space-y-2">
-        <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Walking Streak</h2>
+        <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">Walking Streak</h2>
         <p className="text-xs font-semibold text-[var(--c-muted)]">
           Your walking streak could not load right now. Your other Energy &amp; Cycle data is safe.
         </p>
@@ -102,7 +102,7 @@ export const FitnessStreakCard: React.FC<FitnessStreakCardProps> = ({
             <Flame className="w-4 h-4" />
           </StitchMedallion>
           <div>
-            <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">Walking Streak</h2>
+            <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">Walking Streak</h2>
             <p className="text-[12px] font-semibold text-[var(--c-muted)]">
               A day counts at {goal.toLocaleString('en-US')} steps or any recorded walk
             </p>

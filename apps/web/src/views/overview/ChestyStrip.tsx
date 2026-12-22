@@ -51,7 +51,7 @@ export const ChestyStrip: React.FC<ChestyStripProps> = ({
         <div className="min-w-0 flex-1">
           <h2
             id="chesty-heading"
-            className="text-[16px] font-extrabold text-[var(--c-tertiary)] truncate"
+            className="font-display text-[19px] text-[var(--c-tertiary)] truncate"
           >
             {data.companion.name}
           </h2>

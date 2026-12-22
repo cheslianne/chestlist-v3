@@ -8,6 +8,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 ## [Unreleased]
 
 ### Added
+- **Meals (ADR-063):** Planner › Meals shows breakfast, lunch, merienda, dinner and midnight snack for each day of the week; a meal logged as a Food expense under that name fills its slot with the price; a grocery list logs ticked items as one Groceries expense. Migration `20261222000200_meals.sql` (`meal_plans`, `grocery_items`); `/api/v1/planner/meals` and `/api/v1/planner/groceries` routes. Tests in `tests/integration/planner-meals.test.ts` and `tests/unit/domain/meals.test.ts`.
+- **Achievement proof photos (ADR-063):** upload a photo as proof, not only a link. Migration `20261222000300_achievement_proof_photos.sql`. Tests in `tests/integration/achievement-proof-photos.test.ts`.
+- **Merienda and Midnight snack meal slots, pastel Life Compass, routine Edit buttons, clearer morning check-in summary, affirmation beside Your day (ADR-063).**
+- **Your year by month (ADR-063):** 12 month boxes shaded by monthly goals done. Tests in `tests/unit/domain/monthGoalBoxes.test.ts`.
+- **Planner block moves (ADR-063):** drag a block, or press ↑ ↓ on it, to move it in 15-minute steps. Tests in `tests/unit/components/plannerMove.test.tsx`.
+- **Sunday Reset "Your week, wrapped" (ADR-063).**
+- **Suggested routine steps (ADR-063):** Morning and Night routines offer steps to add, including a 4 AM walk, vitamins, Study and "Read a book: N pages". Tests in `tests/unit/domain/routineSuggestions.test.ts`.
+- **Receipt scan (ADR-063):** scan a grocery receipt, check the items and prices, pick the wallet, and log one Groceries expense. The photo is never stored. Tests in `tests/unit/services/receiptReader.test.ts` and `tests/integration/receipt-scan.test.ts`.
+- **Projects serve goals (ADR-063):** a project can pick the goal it serves, and each goal lists its projects. Migration `20261222000400_project_goal_link.sql`. Tests in `tests/integration/planner-project-goal.test.ts`.
+
+### Changed
+- **Serif titles (ADR-063):** page and card titles in every space use Fraunces.
+- **One habits card (ADR-063):** "Your habits" and the month grid are one card with a This week / Whole month switch. "Project Manager" is now "Projects".
+- **Overview, first redesign pass (Dec 22):** the daily check-in now sits right under the greeting, above the week strip and the day; the greeting follows the time of day (morning, afternoon, evening); ticked "Anytime today" tasks fold into "Done (n)" so the next open one moves up; the Top 3 boxes no longer show the browser's old suggestions; the water glass no longer waves all the time and only ripples once when a cup is added. Overview titles (greeting, vision board, daily check-in, Your day) use the Fraunces serif (`@fontsource/fraunces`, `.font-display`).
+
+### Added
 - **Savings withdraw (ADR-062):** "Take money out" on each goal's page, with the amount, the account it goes to, and one confirm step. Migration `20261222000100_goal_withdrawals.sql` (`goal_deposits.kind`, `record_goal_withdrawal_atomic`); `POST /api/v1/finances/goals/:id/withdrawals`; history shows withdrawals with a minus. Tests in `tests/integration/savings-withdrawals.test.ts` and `tests/unit/domain/goalWithdrawals.test.ts`.
 - **Web completion fixes (ADR-062):** 14 pop-ups act as real dialogs (`hooks/useDialogA11y.ts`: named, focus kept inside, Esc closes, labels read out, focus returns; theme card colour instead of white); saved messages are read aloud (`components/ui/SavedToast.tsx`); deleting a task, time block, project, life goal or compass item asks first (`components/ui/ConfirmDeleteButton.tsx`); year arrows, Deposit, Details, Resisted and Bought name their item; all-caps labels removed app-wide; no gap under the Energy battery. Tests in `tests/unit/components/dialogsAndConfirms.test.tsx`.
 

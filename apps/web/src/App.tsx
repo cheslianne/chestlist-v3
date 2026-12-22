@@ -1242,6 +1242,37 @@ function ChestlistApp() {
                 onRefreshChecklist={reloadData}
                 onJumpToFinances={(sub) => handleOpenSpace('finances', sub)}
                 showToast={showToast}
+                expenses={expenses}
+                onLogGroceries={async ({ title, amountCentavos }) => {
+                  await api.addExpense({
+                    title,
+                    amountCentavos,
+                    category: 'Food',
+                    subcategoryLabel: 'Groceries',
+                    date: getManilaDateString(),
+                  });
+                  await reloadData();
+                  showToast(`Logged ${api.formatPHP(amountCentavos)} as Groceries.`);
+                }}
+                accounts={accounts}
+                onLogReceipt={async ({ title, amountCentavos, accountId, date, merchant, note }) => {
+                  await api.addExpense({
+                    title,
+                    amountCentavos,
+                    category: 'Food',
+                    subcategoryLabel: 'Groceries',
+                    date,
+                    account: accountId,
+                    merchant,
+                    note,
+                    categoryUserConfirmed: true,
+                  });
+                  await reloadData();
+                  const wallet = accounts.find((a) => a.id === accountId);
+                  showToast(
+                    `Logged ${api.formatPHP(amountCentavos)} as Groceries${wallet ? ` from ${wallet.nickname || wallet.name}` : ''}.`
+                  );
+                }}
               />
             )}
 

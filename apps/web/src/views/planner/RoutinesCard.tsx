@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { Icon3D, StitchButton, TactileCheckButton, type Icon3DName } from '../../components/ui';
 import {
   addRoutineItem,
@@ -13,6 +13,12 @@ import {
   updateRoutine,
 } from '../../services/planner';
 import type { Routine } from '@chestlist/domain/types';
+import {
+  DEFAULT_READING_PAGES,
+  MAX_READING_PAGES,
+  missingSuggestedSteps,
+  routineKindOf,
+} from '@chestlist/domain/routineSuggestions';
 import { springSoft, stagger } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 
@@ -46,6 +52,23 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
   const q = useQuery({ queryKey: key, queryFn: () => fetchRoutines(date) });
   const [openId, setOpenId] = useState<string | null>(null);
   const [newStep, setNewStep] = useState('');
+  const [pages, setPages] = useState(String(DEFAULT_READING_PAGES));
+  const addSuggested = useMutation({
+    mutationFn: async (v: { routineId: string; steps: string[] }) => {
+      // One at a time keeps them in this order.
+      for (const title of v.steps) await addRoutineItem(v.routineId, title);
+    },
+    onSuccess: (_d, v) => {
+      showToast?.(
+        `Added ${v.steps.length} step${v.steps.length === 1 ? '' : 's'}. Edit any of them anytime.`
+      );
+      void refresh();
+    },
+    onError: () => {
+      showToast?.('Some steps did not save. Try again.');
+      void refresh();
+    },
+  });
   const [renaming, setRenaming] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
   const [adding, setAdding] = useState(false);
@@ -121,7 +144,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
 
   return (
     <section aria-labelledby="routines-heading" className="space-y-3">
-      <h2 id="routines-heading" className="text-base font-extrabold text-[var(--c-tertiary)]">
+      <h2 id="routines-heading" className="font-display text-[19px] text-[var(--c-tertiary)]">
         Routines
       </h2>
 
@@ -155,6 +178,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
               initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ ...springSoft, delay: stagger(i, 0.06) }}
+              className="relative"
             >
               <button
                 type="button"
@@ -175,7 +199,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                     {total ? `${done}/${total}` : '0'}
                   </span>
                 </span>
-                <span className="flex items-center gap-1.5 truncate text-[15px] font-extrabold text-[var(--c-tertiary)]">
+                <span className="flex items-center gap-1.5 truncate pr-16 text-[15px] font-extrabold text-[var(--c-tertiary)]">
                   {r.name}
                   {complete && (
                     <motion.span
@@ -189,6 +213,16 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                     </motion.span>
                   )}
                 </span>
+              </button>
+              {/* A visible way in to change the steps (Dec 22); the card itself also opens. */}
+              <button
+                type="button"
+                onClick={() => setOpenId(r.id)}
+                aria-label={`Edit ${r.name}`}
+                className="absolute bottom-3 right-3 inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-[12px] font-extrabold text-[var(--c-tertiary)] cursor-pointer hover:bg-[var(--c-soft)] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
               </button>
             </motion.li>
           );
@@ -339,6 +373,62 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                 </StitchButton>
               </div>
             )}
+
+            {(() => {
+              const kind = routineKindOf(open);
+              if (!kind) return null;
+              const pageCount = Number(pages) || DEFAULT_READING_PAGES;
+              const missing = missingSuggestedSteps(
+                kind,
+                open.items.map((i) => i.title),
+                pageCount
+              );
+              if (missing.length === 0) return null;
+              return (
+                <div className="mb-4 rounded-[16px] border border-dashed border-[var(--c-border-strong)] bg-[var(--c-card-pure)] p-3.5">
+                  <p className="flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--c-tertiary)]">
+                    <Sparkles className="h-4 w-4 text-[var(--c-primary-ink)]" aria-hidden="true" />
+                    Suggested steps
+                  </p>
+                  <ul className="mt-2 space-y-1 text-[13px] font-semibold text-[var(--c-tertiary)]">
+                    {missing.map((m) => (
+                      <li key={m} className="flex items-start gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--c-primary)]"
+                        />
+                        {m}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    {missing.some((m) => m.startsWith('Read a book')) && (
+                      <label className="flex flex-col gap-1 text-[12px] font-bold text-[var(--c-muted)]">
+                        Pages to read
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={MAX_READING_PAGES}
+                          value={pages}
+                          onChange={(e) => setPages(e.target.value)}
+                          className="chest-input w-24 px-3 py-2 text-[14px] tabular-numbers"
+                        />
+                      </label>
+                    )}
+                    <StitchButton
+                      type="button"
+                      size="sm"
+                      disabled={addSuggested.isPending}
+                      onClick={() => addSuggested.mutate({ routineId: open.id, steps: missing })}
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Add {missing.length === 1 ? 'this step' : `these ${missing.length} steps`}
+                    </StitchButton>
+                  </div>
+                </div>
+              );
+            })()}
 
             {open.items.length === 0 ? (
               <p className="mb-3 text-[13px] font-semibold text-[var(--c-muted)]">

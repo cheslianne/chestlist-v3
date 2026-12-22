@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy } from 'lucide-react';
+import {
+  ExternalLink,
+  ImageUp,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Trophy,
+  X,
+} from 'lucide-react';
 
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon3D, StitchButton, StitchCard, type Icon3DName } from '../../components/ui';
@@ -16,9 +26,18 @@ import {
 import {
   listAchievements,
   removeAchievement,
+  removeAchievementPhoto,
   saveAchievement,
+  uploadAchievementPhoto,
   type AchievementDraft,
 } from '../../services/extras';
+import { compressMemoryPhotoFile } from '../../lib/photoCompress';
+
+/** What the form decided about the proof photo. */
+type PhotoChange =
+  | { kind: 'keep' }
+  | { kind: 'remove' }
+  | { kind: 'set'; blob: Blob; dataUrl: string; byteSize: number };
 import type { Achievement, AchievementKind } from '@chestlist/domain/types';
 
 /** 3D object that stands on the shelf for each kind (ADR-058). */
@@ -99,11 +118,30 @@ function formatDate(iso: string) {
 /** Add / edit form. Top-level so it keeps its state while typing. */
 const AchievementForm: React.FC<{
   initial: AchievementDraft;
+  initialPhotoUrl?: string | null;
   submitLabel: string;
-  onSubmit: (draft: AchievementDraft) => Promise<void>;
+  onSubmit: (draft: AchievementDraft, photo: PhotoChange) => Promise<void>;
   onCancel: () => void;
-}> = ({ initial, submitLabel, onSubmit, onCancel }) => {
+}> = ({ initial, initialPhotoUrl = null, submitLabel, onSubmit, onCancel }) => {
   const [draft, setDraft] = useState<AchievementDraft>(initial);
+  const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const previewUrl =
+    photo.kind === 'set' ? photo.dataUrl : photo.kind === 'remove' ? null : initialPhotoUrl;
+
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const c = await compressMemoryPhotoFile(file);
+      setPhoto({ kind: 'set', blob: c.fullBlob, dataUrl: c.fullDataUrl, byteSize: c.byteSize });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read that photo.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const today = getManilaDateString();
@@ -116,11 +154,14 @@ const AchievementForm: React.FC<{
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({
-        ...draft,
-        title: draft.title.trim(),
-        proofUrl: draft.proofUrl?.trim() || null,
-      });
+      await onSubmit(
+        {
+          ...draft,
+          title: draft.title.trim(),
+          proofUrl: draft.proofUrl?.trim() || null,
+        },
+        photo
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
       setSaving(false);
@@ -207,13 +248,59 @@ const AchievementForm: React.FC<{
           onChange={(e) => setDraft({ ...draft, note: e.target.value })}
         />
       </div>
+      <div className="space-y-1.5">
+        <p id="ach-photo-label" className="text-xs font-extrabold text-[var(--c-tertiary)]">
+          Proof photo (optional)
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {previewUrl && (
+            <span className="relative inline-block">
+              <img
+                src={previewUrl}
+                alt="Proof photo preview"
+                className="h-20 w-20 rounded-[10px] border border-[var(--c-border)] object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setPhoto({ kind: 'remove' })}
+                aria-label="Remove proof photo"
+                className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] text-[var(--c-tertiary)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[11px] border border-[var(--c-border-strong)] bg-[var(--c-card-pure)] px-3 text-xs font-extrabold text-[var(--c-tertiary)] hover:bg-[var(--c-soft)] focus-within:ring-[3px] focus-within:ring-[var(--ring-focus)]">
+            {photoBusy ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ImageUp className="h-4 w-4" aria-hidden="true" />
+            )}
+            {previewUrl ? 'Change photo' : 'Upload a photo'}
+            <input
+              type="file"
+              accept="image/*"
+              aria-labelledby="ach-photo-label"
+              className="sr-only"
+              disabled={photoBusy}
+              onChange={(e) => {
+                void pickPhoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <span className="text-[12px] font-semibold text-[var(--c-muted)]">
+            A certificate, medal or moment. Only you can see it.
+          </span>
+        </div>
+      </div>
       {error && (
         <p role="alert" className="text-xs font-bold text-[var(--c-alert)]">
           {error}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <StitchButton type="submit" disabled={saving}>
+        <StitchButton type="submit" disabled={saving || photoBusy}>
           {saving ? (
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
           ) : (
@@ -271,9 +358,23 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
     return [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [list]);
 
-  const handleSave = async (draft: AchievementDraft) => {
+  const handleSave = async (draft: AchievementDraft, photo: PhotoChange) => {
     const editing = mode?.kind === 'edit' ? mode.item.id : undefined;
-    await saveAchievement(draft, editing);
+    const saved = await saveAchievement(draft, editing);
+    try {
+      if (photo.kind === 'set') await uploadAchievementPhoto(saved.id, photo);
+      else if (photo.kind === 'remove' && editing) await removeAchievementPhoto(saved.id);
+    } catch (err) {
+      // The achievement itself is saved; only the photo failed.
+      setMode(null);
+      setReloadKey((k) => k + 1);
+      showToast?.(
+        err instanceof Error
+          ? `Saved, but the photo didn't upload: ${err.message}`
+          : "Saved, but the photo didn't upload. Try adding it again."
+      );
+      return;
+    }
     setMode(null);
     setReloadKey((k) => k + 1);
     showToast?.(
@@ -297,7 +398,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
       <StitchCard className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-[var(--c-tertiary)] flex items-center gap-2">
+            <h2 className="font-display text-[21px] text-[var(--c-tertiary)] flex items-center gap-2">
               <Icon3D name="trophy" size={30} />
               Achievements
             </h2>
@@ -327,6 +428,7 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
                     }
                   : emptyDraft()
               }
+              initialPhotoUrl={mode.kind === 'edit' ? (mode.item.proofPhotoUrl ?? null) : null}
               submitLabel={mode.kind === 'edit' ? 'Save changes' : 'Add to my shelf'}
               onSubmit={handleSave}
               onCancel={() => setMode(null)}
@@ -404,6 +506,22 @@ export const AchievementsView: React.FC<{ showToast?: (m: string) => void }> = (
                         <p className="text-xs font-semibold text-[var(--c-tertiary)] break-words">
                           {a.note}
                         </p>
+                      )}
+                      {a.proofPhotoUrl && (
+                        <a
+                          href={a.proofPhotoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open the proof photo for ${a.title}`}
+                          className="block w-fit"
+                        >
+                          <img
+                            src={a.proofPhotoUrl}
+                            alt=""
+                            loading="lazy"
+                            className="h-24 w-auto max-w-full rounded-[10px] border border-[var(--c-border)] object-cover"
+                          />
+                        </a>
                       )}
                       <div className="flex flex-wrap items-center gap-1.5">
                         {a.proofUrl && (

@@ -181,6 +181,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   }, [cycleStatus, discreteMode]);
 
   const todayStr = getManilaDateString();
+  const manilaHour = getManilaHour();
+  const greeting =
+    manilaHour < 12 ? 'Good morning' : manilaHour < 18 ? 'Good afternoon' : 'Good evening';
   const dailyHabits = (habitsData?.habits ?? []).filter(
     (h) =>
       h.cadence === 'daily' &&
@@ -228,8 +231,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             })}
             {isSunday ? ' · Reset day' : ''}
           </p>
-          <h1 className="mt-0.5 text-[22px] leading-tight sm:text-3xl font-extrabold tracking-tight text-[var(--c-tertiary)]">
-            Good day{userName ? `, ${userName.split(' ')[0]}` : ''}
+          <h1 className="font-display mt-0.5 text-[26px] leading-tight sm:text-[36px] text-[var(--c-tertiary)]">
+            {greeting}
+            {userName ? `, ${userName.split(' ')[0]}` : ''}
           </h1>
         </div>
         <StitchButton
@@ -312,7 +316,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <section className="sk-card flex items-center gap-3 rounded-[24px] border bg-[var(--c-primary-soft)] p-4">
               <Icon3D name="bubbles" size={44} />
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[19px] text-[var(--c-tertiary)]">
                   Sunday Reset
                 </h2>
                 <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -328,6 +332,40 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </StitchButton>
             </section>
           )}
+
+          {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030). Sits above the day (Dec 22 redesign). */}
+          <div
+            ref={checkinRef}
+            id="daily-checkin"
+            tabIndex={-1}
+            onFocus={(e) => {
+              if (e.target === e.currentTarget) setCheckinExpandSignal((n) => n + 1);
+            }}
+            className="scroll-mt-4 outline-none"
+          >
+            <DailyCheckinCard
+              date={selectedDate}
+              openNightSignal={nightSignal}
+              expandSignal={checkinExpandSignal}
+              habits={dailyHabits.map((h) => ({
+                id: h.id,
+                title: h.title,
+                color: h.color,
+                done: habitDone(h.id),
+              }))}
+              onToggleHabit={onQuickTickHabit}
+              onAddHabit={onQuickAddHabit}
+              showToast={showToast}
+              onStarsAwarded={() => {
+                void refreshCompanion();
+              }}
+              onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
+              syncKey={checkinSyncKey}
+              onSaved={() => {
+                void onRefreshAll();
+              }}
+            />
+          </div>
 
           {/* Week strip: raised day pills, dots for open tasks */}
           <nav
@@ -418,39 +456,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 />
               </div>
 
-              {/* Daily check-in (morning + night) — Trackers & Wrapped (ADR-030) */}
-              <div
-                ref={checkinRef}
-                id="daily-checkin"
-                tabIndex={-1}
-                onFocus={(e) => {
-                  if (e.target === e.currentTarget) setCheckinExpandSignal((n) => n + 1);
-                }}
-                className="max-lg:order-3 scroll-mt-4 outline-none"
-              >
-                <DailyCheckinCard
-                  date={selectedDate}
-                  openNightSignal={nightSignal}
-                  expandSignal={checkinExpandSignal}
-                  habits={dailyHabits.map((h) => ({
-                    id: h.id,
-                    title: h.title,
-                    color: h.color,
-                    done: habitDone(h.id),
-                  }))}
-                  onToggleHabit={onQuickTickHabit}
-                  onAddHabit={onQuickAddHabit}
-                  showToast={showToast}
-                  onStarsAwarded={() => {
-                    void refreshCompanion();
-                  }}
-                  onOpenTrackers={() => onOpenSpace('energy-cycle', 'trackers')}
-                  syncKey={checkinSyncKey}
-                  onSaved={() => {
-                    void onRefreshAll();
-                  }}
-                />
-              </div>
               {/* Everything else for today, folded so the phone page stays short */}
               <details className="group max-lg:order-5 sk-card rounded-[24px] border bg-[var(--c-card)]">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
@@ -464,14 +469,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   />
                 </summary>
                 <div className="space-y-4 px-4 pb-4">
-                  <AffirmationStickyNote
-                    selectedDate={selectedDate}
-                    affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
-                    onSaved={onRefreshAll}
-                    showToast={showToast}
-                    compact
-                  />
-
                   <div className="rounded-[18px] sk-well p-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -520,6 +517,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
 
             <div className="contents lg:block lg:col-span-5 lg:space-y-5">
+              {/* Daily affirmation sits beside Your day (Dec 22); on phones it follows it. */}
+              <div className="max-lg:order-1">
+                <AffirmationStickyNote
+                  selectedDate={selectedDate}
+                  affirmation={plannerData?.dailyPlan?.affirmation ?? ''}
+                  onSaved={onRefreshAll}
+                  showToast={showToast}
+                />
+              </div>
               <div className="max-lg:order-2">
                 <TodayTiles
                   financialHealth={financialHealth}

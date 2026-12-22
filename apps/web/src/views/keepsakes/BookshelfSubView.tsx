@@ -536,7 +536,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
             </StitchMedallion>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-extrabold text-[var(--c-tertiary)]">
+                <h2 className="font-display text-[21px] text-[var(--c-tertiary)]">
                   Shelf of {shelfYear}
                 </h2>
                 <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-[var(--c-secondary-soft)] text-[var(--c-secondary-ink)]">
@@ -691,7 +691,7 @@ export const BookshelfSubView: React.FC<BookshelfSubViewProps> = ({ showToast })
                 className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/15"
                 style={{ backgroundColor: bookDetail?.book.spineColor || '#B85D43' }}
               />
-              <h2 className="text-xl font-extrabold text-[var(--c-tertiary)] truncate">
+              <h2 className="font-display text-[23px] text-[var(--c-tertiary)] truncate">
                 {bookDetail?.book.title || `${MONTH_FULL_NAMES[openMonth - 1]} ${shelfYear}`}
               </h2>
               <span className="text-xs font-bold text-[var(--c-muted)] tabular-numbers">

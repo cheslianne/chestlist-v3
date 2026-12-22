@@ -489,7 +489,7 @@ export interface SignUpResult {
 // =============================================================================
 
 export type PrimarySpace = 'overview' | 'planner' | 'energy-cycle' | 'finances' | 'keepsakes';
-export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals';
+export type PlannerSubTab = 'today' | 'calendar' | 'habits' | 'goals' | 'meals';
 export type EnergyCycleSubTab = 'dashboard' | 'mood-patterns' | 'trackers';
 export type FinancesSubTab = 'budget' | 'savings' | 'debt-wallet' | 'cravings';
 export type KeepsakesSubTab = 'diary' | 'bookshelf' | 'achievements';
@@ -657,6 +657,22 @@ export interface PlannerProject {
   status: 'active' | 'completed' | 'archived';
   sortOrder: number;
   createdAt: string;
+  /** The goal this project serves (ADR-063); null when it stands alone. */
+  goalId?: string | null;
+}
+
+/** One line read off a grocery receipt (ADR-063). Prices are whole centavos. */
+export interface ReceiptLine {
+  name: string;
+  priceCentavos: number;
+}
+
+/** What the receipt reader found; she checks and edits it before anything is logged. */
+export interface ReceiptScan {
+  store: string | null;
+  date: string | null; // YYYY-MM-DD when printed, else null
+  items: ReceiptLine[];
+  totalCentavos: number | null;
 }
 
 export interface PlannerTask {
@@ -1156,6 +1172,8 @@ export interface Achievement {
   kind: AchievementKind;
   achievedOn: string; // YYYY-MM-DD
   proofUrl: string | null;
+  /** Private, short-lived link to her proof photo, if she added one (ADR-063). */
+  proofPhotoUrl?: string | null;
   note: string;
   createdAt: string;
 }
@@ -1214,3 +1232,27 @@ export interface Routine {
   items: RoutineItem[];
 }
 
+
+// Meals (ADR-063): planned meals per day and slot, plus a grocery list.
+export type MealSlot = 'breakfast' | 'lunch' | 'merienda' | 'dinner' | 'midnight_snack';
+
+export interface PlannedMeal {
+  id: string;
+  date: string; // YYYY-MM-DD
+  slot: MealSlot;
+  title: string;
+}
+
+export interface GroceryItem {
+  id: string;
+  name: string;
+  priceCentavos: number;
+  bought: boolean;
+  sortOrder: number;
+}
+
+export interface MealWeekPayload {
+  weekStart: string;
+  meals: PlannedMeal[];
+  groceries: GroceryItem[];
+}

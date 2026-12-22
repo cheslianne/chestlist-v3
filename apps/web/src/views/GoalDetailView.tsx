@@ -199,7 +199,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">{goal.emoji || '✨'}</span>
-                  <h1 className="text-2xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
+                  <h1 className="font-display text-[28px] text-[var(--color-text)]">
                     {goal.title}
                   </h1>
                   <button

@@ -95,6 +95,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
   const [title, setTitle] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAllTasks, setShowAllTasks] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const rows = useMemo(
@@ -105,7 +106,10 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
   // Tasks already shown as a block (linked by taskId) are not repeated in "Anytime".
   const blockTaskIds = new Set((blocks ?? []).map((b) => b.taskId).filter(Boolean));
   const anytime = dayTasks.filter((t) => !blockTaskIds.has(t.id));
-  const visibleAnytime = showAllTasks ? anytime : anytime.slice(0, 4);
+  // Ticked tasks fold away into "Done (n)" so the next open one moves up (Dec 22 redesign).
+  const anytimeOpen = anytime.filter((t) => t.status !== 'done');
+  const anytimeDone = anytime.filter((t) => t.status === 'done');
+  const visibleAnytime = showAllTasks ? anytimeOpen : anytimeOpen.slice(0, 4);
   const doneCount =
     dayTasks.filter((t) => t.status === 'done').length +
     (blocks ?? []).filter((b) => b.isCompleted && !b.taskId).length;
@@ -154,7 +158,7 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
           <div className="min-w-0">
             <h2
               id="your-day-heading"
-              className="text-[17px] font-extrabold text-[var(--c-tertiary)] leading-tight"
+              className="font-display text-[22px] text-[var(--c-tertiary)] leading-tight"
             >
               Your day
             </h2>
@@ -333,14 +337,46 @@ export const DayTimeline: React.FC<DayTimelineProps> = ({
                   ))}
                 </AnimatePresence>
               </ul>
-              {anytime.length > 4 && (
+              {anytimeOpen.length === 0 && (
+                <p className="text-[13px] font-semibold text-[var(--c-muted)]">All done here.</p>
+              )}
+              {anytimeOpen.length > 4 && (
                 <button
                   type="button"
                   onClick={() => setShowAllTasks((v) => !v)}
                   className="mt-2 min-h-10 px-1 text-[13px] font-extrabold text-[var(--c-primary-ink)] cursor-pointer"
                 >
-                  {showAllTasks ? 'Show less' : `Show ${anytime.length - 4} more`}
+                  {showAllTasks ? 'Show less' : `Show ${anytimeOpen.length - 4} more`}
                 </button>
+              )}
+              {anytimeDone.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    aria-expanded={showDone}
+                    onClick={() => setShowDone((v) => !v)}
+                    className="mt-2 flex min-h-10 items-center gap-1 px-1 text-[13px] font-extrabold text-[var(--c-muted)] cursor-pointer"
+                  >
+                    {showDone ? 'Hide done' : `Done (${anytimeDone.length})`}
+                  </button>
+                  {showDone && (
+                    <ul className="space-y-2">
+                      <AnimatePresence initial={false}>
+                        {anytimeDone.map((t, i) => (
+                          <TaskRowCompact
+                            key={t.id}
+                            task={t}
+                            index={i}
+                            busy={busy !== null}
+                            onToggle={() =>
+                              void run(t.id, () => onToggleTask(t.id, t.status === 'done'))
+                            }
+                          />
+                        ))}
+                      </AnimatePresence>
+                    </ul>
+                  )}
+                </>
               )}
             </>
           )}

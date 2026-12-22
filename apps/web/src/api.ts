@@ -169,6 +169,7 @@ const DEFAULT_CATEGORY_SEEDS: DefaultCategorySeed[] = [
       { id: '00000000-0000-4000-8000-000000010106', key: 'beverages', label: 'Beverages' },
       { id: '00000000-0000-4000-8000-000000010107', key: 'cravings', label: 'Cravings' },
       { id: '00000000-0000-4000-8000-000000010108', key: 'groceries', label: 'Groceries' },
+      { id: '00000000-0000-4000-8000-000000010109', key: 'midnight_snack', label: 'Midnight snack' },
     ],
   },
   {

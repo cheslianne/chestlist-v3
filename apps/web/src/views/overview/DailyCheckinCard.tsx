@@ -196,17 +196,27 @@ const MoodTile: React.FC<{
         'disabled:opacity-40 disabled:cursor-not-allowed',
         ticked ? 'sk-well' : 'sk-raised hover:-translate-y-0.5 transition-transform'
       )}
-      style={ticked ? { backgroundColor: `color-mix(in srgb, ${color} 55%, var(--c-card-pure))` } : undefined}
+      style={
+        ticked
+          ? { backgroundColor: `color-mix(in srgb, ${color} 55%, var(--c-card-pure))` }
+          : undefined
+      }
     >
       <motion.span
         aria-hidden="true"
         className="block"
-        animate={ticked && !reduce ? { y: [0, -7, 0], rotate: [0, -6, 4, 0], scale: [1, 1.08, 1] } : { y: 0, rotate: 0, scale: 1 }}
+        animate={
+          ticked && !reduce
+            ? { y: [0, -7, 0], rotate: [0, -6, 4, 0], scale: [1, 1.08, 1] }
+            : { y: 0, rotate: 0, scale: 1 }
+        }
         transition={{ duration: 0.45, ease: 'easeOut' }}
       >
         <MoodSticker moodKey={moodKey} size={52} />
       </motion.span>
-      <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">{label}</span>
+      <span className="text-[12px] font-extrabold leading-tight text-[var(--c-tertiary)] text-center">
+        {label}
+      </span>
       <AnimatePresence>
         {ticked && (
           <motion.span
@@ -619,7 +629,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     <StitchCard className="space-y-4" aria-busy={!data && !loadError}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-extrabold text-[var(--c-tertiary)]">
+          <h2 className="font-display text-[20px] text-[var(--c-tertiary)]">
             {isToday ? 'Daily check-in' : `Check-in for ${date}`}
           </h2>
           <p className="text-[12px] font-semibold text-[var(--c-muted)]">
@@ -635,7 +645,10 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {data && data.streak.current > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--c-primary-soft)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--c-tertiary)] whitespace-nowrap">
-              <CalendarCheck className="w-3.5 h-3.5 text-[var(--c-primary-ink)]" aria-hidden="true" />
+              <CalendarCheck
+                className="w-3.5 h-3.5 text-[var(--c-primary-ink)]"
+                aria-hidden="true"
+              />
               {data.streak.current}-day streak
               <span className="sr-only"> of check-ins</span>
             </span>
@@ -700,7 +713,10 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                   )}
                   {p === 'morning' ? 'Morning' : 'Night'}
                   {done && (
-                    <Check className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]" aria-label="done" />
+                    <Check
+                      className="w-3.5 h-3.5 text-[var(--c-secondary-ink)]"
+                      aria-label="done"
+                    />
                   )}
                 </button>
               );
@@ -726,18 +742,50 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
           ) : !showForm ? (
             <div className="space-y-3">
               {part === 'morning' ? (
-                <ul className="text-sm font-semibold text-[var(--c-tertiary)] space-y-1">
-                  <li>
-                    Sleep quality: {checkin.sleepQuality ?? '—'}/5 · Energy: {checkin.energy ?? '—'}
-                    /5
-                  </li>
-                  {checkin.priorities.length > 0 && (
-                    <li className="break-words">
-                      Priorities:{' '}
-                      {checkin.priorities.map((p) => `${p.done ? '✓ ' : ''}${p.text}`).join(' · ')}
-                    </li>
-                  )}
-                </ul>
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
+                  {/* Morning summary (Dec 22): dots for the scales, a short list for priorities */}
+                  <div className="space-y-2.5 rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3.5">
+                    <DotMeter label="Sleep quality" value={checkin.sleepQuality} />
+                    <DotMeter label="Energy" value={checkin.energy} />
+                  </div>
+                  <div className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3.5">
+                    <p className="text-[12px] font-bold text-[var(--c-muted)]">Top priorities today</p>
+                    {checkin.priorities.length === 0 ? (
+                      <p className="mt-1.5 text-[13px] font-semibold text-[var(--c-muted)]">
+                        None written yet.
+                      </p>
+                    ) : (
+                      <ol className="mt-1.5 space-y-1.5">
+                        {checkin.priorities.map((p, i) => (
+                          <li key={`${i}-${p.text}`} className="flex items-start gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold',
+                                p.done
+                                  ? 'bg-[var(--c-secondary)] text-[var(--c-on-secondary)]'
+                                  : 'bg-[var(--c-primary-soft)] text-[var(--c-primary-ink)]'
+                              )}
+                            >
+                              {p.done ? '✓' : i + 1}
+                            </span>
+                            <span
+                              className={cn(
+                                'text-[14px] font-semibold break-words',
+                                p.done
+                                  ? 'text-[var(--c-muted)] line-through'
+                                  : 'text-[var(--c-tertiary)]'
+                              )}
+                            >
+                              {p.text}
+                              {p.done && <span className="sr-only"> (done)</span>}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                </div>
               ) : (
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-1.5">
@@ -821,6 +869,7 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
                     </label>
                     <input
                       id={`priority-${i}`}
+                      autoComplete="off"
                       className={inputClass}
                       maxLength={MAX_PRIORITY_LENGTH}
                       placeholder={
@@ -1105,3 +1154,27 @@ export const DailyCheckinCard: React.FC<DailyCheckinCardProps> = ({
     </StitchCard>
   );
 };
+
+/** Five dots for a 1–5 answer in the morning summary; the number is also written out. */
+const DotMeter: React.FC<{ label: string; value: number | null | undefined }> = ({
+  label,
+  value,
+}) => (
+  <div>
+    <p className="flex items-baseline justify-between text-[12px] font-bold text-[var(--c-muted)]">
+      <span>{label}</span>
+      <span className="text-[var(--c-tertiary)] tabular">{value != null ? `${value}/5` : 'Not set'}</span>
+    </p>
+    <span className="mt-1 flex gap-1.5" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span
+          key={n}
+          className={cn(
+            'h-2.5 flex-1 rounded-full',
+            value != null && n <= value ? 'bg-[var(--c-primary)]' : 'bg-[var(--c-soft)]'
+          )}
+        />
+      ))}
+    </span>
+  </div>
+);

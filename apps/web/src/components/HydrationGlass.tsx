@@ -10,8 +10,8 @@ interface HydrationGlassProps {
 }
 
 /**
- * A matte drinking glass that fills as she logs cups. The water surface moves with two slow
- * waves and ripples briefly on each new cup; motion stops under prefers-reduced-motion.
+ * A matte drinking glass that fills as she logs cups. The water surface stays still and ripples
+ * once on each new cup; motion stops under prefers-reduced-motion.
  * Colours come from the theme tokens, so it follows all 4 themes and Warm Dark Mode.
  */
 export const HydrationGlass: React.FC<HydrationGlassProps> = ({ cups, target, onChange }) => {

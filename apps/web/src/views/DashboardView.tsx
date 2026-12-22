@@ -153,7 +153,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         style={staggerStyle(0)}
       >
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--color-text)] tracking-tight font-['Plus_Jakarta_Sans']">
+          <h1 className="font-display text-[28px] sm:text-[34px] text-[var(--color-text)]">
             Good day, {firstName}.
           </h1>
           <p className="text-xs sm:text-sm text-[var(--color-muted)] mt-0.5">
@@ -226,7 +226,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="flex items-center justify-between mb-5 pb-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-primary)] shadow-xs" />
-            <h2 className="text-base sm:text-lg font-bold text-[var(--color-text)]">
+            <h2 className="font-display text-[19px] sm:text-[21px] text-[var(--color-text)]">
               Financial Health Overview
             </h2>
           </div>
