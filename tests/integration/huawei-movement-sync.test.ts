@@ -171,4 +171,40 @@ describe('Integration: Huawei Health Kit access not approved yet', () => {
     expect(res.body.error.code).toBe('HUAWEI_ACCESS_PENDING');
     expect(res.body.error.message).toMatch(/hasn't approved/);
   });
+
+  it('waits 6 hours before trying again by itself, but a manual sync always tries', async () => {
+    const { app, client } = await setup();
+    const { HuaweiCloudForbiddenError } = await import('../../apps/api/src/hono/routes/huawei');
+    const fetchSamples = client.fetchSamples as ReturnType<typeof vi.fn>;
+    fetchSamples.mockRejectedValue(new HuaweiCloudForbiddenError());
+    const sync = (body: object) =>
+      request(app).post('/api/v1/integrations/huawei/sync').set(auth).send(body);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      expect((await sync({ auto: true })).status).toBe(403);
+      const skipped = await sync({ auto: true });
+      expect(skipped.status).toBe(200);
+      expect(skipped.body.data.skipped).toBe(true);
+      expect(fetchSamples).toHaveBeenCalledTimes(1);
+
+      expect((await sync({ days: 1 })).status).toBe(403);
+      expect(fetchSamples).toHaveBeenCalledTimes(2);
+
+      // Approved: the next automatic try goes through once the wait is over.
+      fetchSamples.mockResolvedValue({ group: [] });
+      clock.mockImplementation(() => now + 6 * 3600_000 + 60_000);
+      (client.refreshAccessToken as ReturnType<typeof vi.fn>).mockResolvedValue({
+        accessToken: 'new',
+        refreshToken: 'new',
+        expiresInSeconds: 3600,
+        scopes: [],
+      });
+      const later = await sync({ auto: true });
+      expect(later.status).toBe(200);
+      expect(later.body.data.synced).toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });
