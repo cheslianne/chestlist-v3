@@ -77,7 +77,7 @@ describe('Integration: Meals and groceries (ADR-063)', () => {
     const res = await request(app)
       .put('/api/v1/planner/meals')
       .set(A)
-      .send({ date: '2026-12-22', slot: 'merienda', title: 'Turon' });
+      .send({ date: '2026-12-22', slot: 'brunch', title: 'Turon' });
     expect(res.status).toBe(400);
   });
 

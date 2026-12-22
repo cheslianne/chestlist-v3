@@ -719,12 +719,18 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
               return (
                 <div
                   key={area}
-                  className="rounded-[16px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-3.5 space-y-2.5"
+                  className="rounded-[16px] border border-[var(--c-border)] p-3.5 space-y-2.5"
+                  style={{
+                    // Pastel area wash (Dec 22): a light tint of the area colour.
+                    backgroundColor: `color-mix(in srgb, ${meta.color} 10%, var(--c-card-pure))`,
+                  }}
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full text-white"
-                      style={{ backgroundColor: inkSafeFill(meta.color) }}
+                      className="text-[12px] font-extrabold px-2.5 py-0.5 rounded-full text-[var(--c-tertiary)]"
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${meta.color} 26%, var(--c-card-pure))`,
+                      }}
                     >
                       {meta.label}
                     </span>
@@ -745,7 +751,7 @@ export const GoalsSubView: React.FC<GoalsSubViewProps> = ({
                         return (
                           <div
                             key={item.id}
-                            className="rounded-[12px] bg-[var(--c-card)] border border-[var(--c-border)] p-2.5 space-y-1"
+                            className="rounded-[12px] bg-[var(--c-card-pure)] border border-[var(--c-border)] p-2.5 space-y-1"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <span className="text-[12px] font-extrabold text-[var(--c-primary-ink)]">

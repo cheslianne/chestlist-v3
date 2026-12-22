@@ -132,7 +132,7 @@ Server-only tables (RLS on, `anon`/`authenticated` revoked): `reminder_settings`
 
 - **`vision_board_years.board_photo_key`** *(ADR-051)*: `text`, nullable, must match `<user_id>/vision/<year>-<uuid>.webp`; the photo lives in the private `memories` bucket. `savings_goals.container_skin` also accepts `bamboo` (ADR-052).
 - **`debts.installment_count`** *(ADR-053)*: `smallint`, nullable, 1–120; drives exact installment cups.
-- **`meal_plans`, `grocery_items`** *(ADR-063)*: owner-only RLS on both; one plan per user, day and slot (`unique (user_id, meal_date, slot)`, slot is breakfast, lunch or dinner); grocery prices are whole centavos, 0 to ₱1,000,000. Eaten meals are not stored here; they come from Food › Breakfast / Lunch / Dinner expenses.
+- **`meal_plans`, `grocery_items`** *(ADR-063)*: owner-only RLS on both; one plan per user, day and slot (`unique (user_id, meal_date, slot)`, slot is breakfast, lunch, merienda, dinner or midnight_snack); grocery prices are whole centavos, 0 to ₱1,000,000. Eaten meals are not stored here; they come from Food › Breakfast / Lunch / Dinner expenses.
 - **`routines`, `routine_items`, `routine_item_checks`** *(ADR-056)*: owner-only RLS on all three; items cascade with their routine, ticks cascade with their item; one tick row per item per day (`primary key (item_id, check_date)`).
 
 ### `usage_counters` (ADR-059, migration `20261218000500_usage_counters.sql`)

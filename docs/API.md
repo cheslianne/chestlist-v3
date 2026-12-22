@@ -167,7 +167,7 @@ Single source of truth for Chestlist's 100% native Hono v4 HTTP endpoints and at
 
 ### Meals and groceries (ADR-063)
 - `GET /api/v1/planner/meals?date=YYYY-MM-DD` → `{ weekStart, meals: PlannedMeal[], groceries: GroceryItem[] }` for the Monday–Sunday week of `date`.
-- `PUT /api/v1/planner/meals` `{ date, slot: 'breakfast'|'lunch'|'dinner', title }` sets that slot's plan; an empty title clears it.
+- `PUT /api/v1/planner/meals` `{ date, slot: 'breakfast'|'lunch'|'merienda'|'dinner'|'midnight_snack', title }` sets that slot's plan; an empty title clears it.
 - `POST /api/v1/planner/groceries` `{ name, priceCentavos? }` · `PATCH /api/v1/planner/groceries/:id` `{ name?, priceCentavos?, bought? }` · `DELETE /api/v1/planner/groceries/:id` · `POST /api/v1/planner/groceries/clear-bought`.
 
 ### Planner routines (ADR-056)

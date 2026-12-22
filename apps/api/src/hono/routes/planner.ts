@@ -116,7 +116,7 @@ const routineItemSchema = z.object({ title: z.string().trim().min(1).max(80) });
 // ADR-063: meals and groceries
 const mealPlanSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  slot: z.enum(['breakfast', 'lunch', 'dinner']),
+  slot: z.enum(['breakfast', 'lunch', 'merienda', 'dinner', 'midnight_snack']),
   title: z.string().trim().max(80),
 });
 const groceryCentavos = z.number().int().min(0).max(100_000_000);

@@ -1,16 +1,27 @@
 import { addCalendarDays } from './dates';
 import type { Expense, MealSlot, PlannedMeal } from './types';
 
-export const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner'];
+export const MEAL_SLOTS: readonly MealSlot[] = [
+  'breakfast',
+  'lunch',
+  'merienda',
+  'dinner',
+  'midnight_snack',
+];
 export const MEAL_SLOT_LABEL: Record<MealSlot, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
+  merienda: 'Merienda',
   dinner: 'Dinner',
+  midnight_snack: 'Midnight snack',
 };
 
-/** A Food expense logged under Breakfast, Lunch or Dinner belongs to that meal slot. */
+/**
+ * A Food expense logged under Breakfast, Lunch, Merienda, Dinner or Midnight snack belongs to
+ * that meal slot. Spaces, dashes and underscores in the subcategory name don't matter.
+ */
 export function mealSlotFromExpense(e: Pick<Expense, 'subcategoryLabel'>): MealSlot | null {
-  const key = (e.subcategoryLabel ?? '').trim().toLowerCase();
+  const key = (e.subcategoryLabel ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   return (MEAL_SLOTS as readonly string[]).includes(key) ? (key as MealSlot) : null;
 }
 
@@ -24,8 +35,8 @@ export interface MealCell {
 }
 
 /**
- * Meals week (ADR-063): 7 days × 3 slots. Planned meals come from the meal plan; eaten meals
- * come straight from her Food › Breakfast / Lunch / Dinner expenses, so nothing is typed twice.
+ * Meals week (ADR-063): 7 days × 5 slots. Planned meals come from the meal plan; eaten meals
+ * come straight from her Food › meal-named expenses, so nothing is typed twice.
  */
 export function buildMealWeek(
   weekStart: string,

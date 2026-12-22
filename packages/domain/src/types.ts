@@ -1216,7 +1216,7 @@ export interface Routine {
 
 
 // Meals (ADR-063): planned meals per day and slot, plus a grocery list.
-export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
+export type MealSlot = 'breakfast' | 'lunch' | 'merienda' | 'dinner' | 'midnight_snack';
 
 export interface PlannedMeal {
   id: string;

@@ -30,8 +30,8 @@ const dayLabel = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
 
 /**
- * Planner › Meals (ADR-063): breakfast, lunch and dinner for each day of the week. A meal she
- * logs as a Food › Breakfast / Lunch / Dinner expense shows up here by itself, with its price.
+ * Planner › Meals (ADR-063): breakfast, lunch, merienda, dinner and midnight snack for each day of
+ * the week. A meal she logs as a Food expense under that name shows up here by itself, with its price.
  * Below it, a grocery list whose bought items she can log as one Groceries expense.
  */
 export const MealsView: React.FC<{
@@ -87,7 +87,7 @@ export const MealsView: React.FC<{
               This week&rsquo;s meals
             </h2>
             <p className="text-[13px] font-semibold text-[var(--c-muted)]">
-              Log a meal as a Food expense under Breakfast, Lunch or Dinner and it shows up here.
+              Log a meal as a Food expense under Breakfast, Lunch, Merienda, Dinner or Midnight snack and it shows up here.
             </p>
           </div>
           <p className="text-[13px] font-semibold text-[var(--c-muted)]">

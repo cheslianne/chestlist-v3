@@ -16,7 +16,9 @@ describe('meals', () => {
   it('reads the meal slot from the expense subcategory', () => {
     expect(mealSlotFromExpense({ subcategoryLabel: 'Lunch' })).toBe('lunch');
     expect(mealSlotFromExpense({ subcategoryLabel: ' breakfast ' })).toBe('breakfast');
-    expect(mealSlotFromExpense({ subcategoryLabel: 'Merienda' })).toBeNull();
+    expect(mealSlotFromExpense({ subcategoryLabel: 'Merienda' })).toBe('merienda');
+    expect(mealSlotFromExpense({ subcategoryLabel: 'Midnight snack' })).toBe('midnight_snack');
+    expect(mealSlotFromExpense({ subcategoryLabel: 'Groceries' })).toBeNull();
     expect(mealSlotFromExpense({ subcategoryLabel: null })).toBeNull();
   });
 
@@ -36,7 +38,7 @@ describe('meals', () => {
       ]
     );
     expect(week).toHaveLength(7);
-    expect(week[0][2].planned?.title).toBe('Tinola');
+    expect(week[0][3].planned?.title).toBe('Tinola');
     expect(week[1][1].eaten).toEqual([{ title: 'Kare-kare', amountCentavos: 18000 }]);
     expect(week[1][0].eaten).toEqual([]);
     expect(mealWeekSpent(week)).toBe(18000);
