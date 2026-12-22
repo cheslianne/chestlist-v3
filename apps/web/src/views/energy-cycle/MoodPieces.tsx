@@ -68,7 +68,7 @@ export const MoodMonth: React.FC<{ date: string; moodsByDate: Record<string, rea
                   <MoodFace moodKey={k} size={32} />
                 </motion.span>
               ) : (
-                <span className="text-[12px] font-bold text-[var(--c-muted)] opacity-70 tabular">{i + 1}</span>
+                <span className="text-[12px] font-bold text-[var(--c-muted)] tabular">{i + 1}</span>
               )}
             </li>
           );

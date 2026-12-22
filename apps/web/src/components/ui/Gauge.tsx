@@ -7,7 +7,7 @@ export interface HalfGaugeProps {
   value: number;
   /** Value that fills the whole arc (usually the daily goal). */
   max: number;
-  /** Screen-reader sentence, e.g. "19,538 steps of an 8,000 goal". */
+  /** Screen-reader sentence, e.g. "19,538 steps of an 8,000 goal". Empty when the parent already says it. */
   label: string;
   tone?: string;
   ticks?: number;
@@ -44,8 +44,7 @@ export const HalfGauge: React.FC<HalfGaugeProps> = ({
 
   return (
     <div
-      role="img"
-      aria-label={label}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
       className={cn('relative mx-auto w-full max-w-[300px]', className)}
     >
       <svg viewBox="0 0 200 116" className="block w-full" aria-hidden="true">

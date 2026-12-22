@@ -184,7 +184,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                 type="button"
                 onClick={() => setOpenId((cur) => (cur === r.id ? null : r.id))}
                 aria-expanded={openId === r.id}
-                aria-label={`${r.name}: ${total ? `${done} of ${total} done` : 'no steps yet'}`}
+                aria-label={total ? `${done}/${total} ${r.name}, steps done` : `0 ${r.name}, no steps yet`}
                 className={cn(
                   'sk-card sk-press relative flex h-[112px] w-full flex-col justify-between overflow-hidden rounded-[22px] border p-4 text-left cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]',
                   openId === r.id && 'ring-2 ring-[var(--c-primary)]/50'
@@ -198,7 +198,7 @@ export const RoutinesCard: React.FC<{ date: string; showToast?: (m: string) => v
                   <span className="text-[30px] font-extrabold leading-none text-[var(--c-tertiary)] tabular">
                     {total ? `${done}/${total}` : '0'}
                   </span>
-                </span>
+                </span>{' '}
                 <span className="flex items-center gap-1.5 truncate pr-16 text-[15px] font-extrabold text-[var(--c-tertiary)]">
                   {r.name}
                   {complete && (

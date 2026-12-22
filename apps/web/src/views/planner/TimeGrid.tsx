@@ -121,7 +121,7 @@ export const TimeGrid: React.FC<{
               const shownEnd = it.endMinute + offset;
               const h = Math.max(26, (it.endMinute - it.startMinute) * PX_PER_MIN - 3);
               const short = h < 46;
-              const label = `${it.title}, ${formatMinuteOfDay(shownStart)} to ${formatMinuteOfDay(shownEnd)}${
+              const label = `${it.title}, ${formatMinuteOfDay(shownStart)} – ${formatMinuteOfDay(shownEnd)}${
                 it.google ? ', from Google Calendar' : ''
               }${it.done ? ', done' : ''}`;
               const body = (
@@ -136,7 +136,7 @@ export const TimeGrid: React.FC<{
                     >
                       {it.title}
                     </span>
-                  </span>
+                  </span>{' '}
                   {!short && (
                     <span className="block truncate text-[11px] font-semibold opacity-80 tabular">
                       {formatMinuteOfDay(shownStart)} – {formatMinuteOfDay(shownEnd)}

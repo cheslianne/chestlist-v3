@@ -49,6 +49,9 @@ const KIND_ICON: Record<AchievementKind, Icon3DName> = {
   other: 'sports-medal',
 };
 
+const shortDay = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
 /** One year's shelf: items stand on the wood with a paper tag; tapping jumps to the card. */
 const TrophyShelf: React.FC<{ items: Achievement[]; onPick: (id: string) => void }> = ({ items, onPick }) => {
   const reduce = useReducedMotion();
@@ -61,7 +64,7 @@ const TrophyShelf: React.FC<{ items: Achievement[]; onPick: (id: string) => void
             <motion.button
               type="button"
               onClick={() => onPick(a.id)}
-              aria-label={`${a.title}, ${achievementKindInfo(a.kind).label}`}
+              aria-label={`${a.title}, ${shortDay(a.achievedOn)}, ${achievementKindInfo(a.kind).label}`}
               initial={reduce ? false : { y: -26, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ ...springPop, delay: 0.06 * i }}
@@ -81,9 +84,9 @@ const TrophyShelf: React.FC<{ items: Achievement[]; onPick: (id: string) => void
               <span className="w-full rounded-[4px] bg-[var(--sk-paper)] px-1.5 py-1 shadow-xs rotate-[-1.5deg] origin-top">
                 <span className="block text-[11px] font-extrabold text-[var(--c-tertiary)] leading-tight line-clamp-2">
                   {a.title}
-                </span>
+                </span>{' '}
                 <span className="block font-hand text-[14px] leading-none text-[var(--c-muted)] mt-0.5">
-                  {new Date(`${a.achievedOn}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  {shortDay(a.achievedOn)}
                 </span>
               </span>
             </motion.button>
