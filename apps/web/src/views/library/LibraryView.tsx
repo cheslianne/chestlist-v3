@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { Minus, Pencil, Plus, Quote, Trash2 } from 'lucide-react';
 import { StitchButton, StitchProgressTrack, ConfirmDeleteButton } from '../../components/ui';
-import { BOOK_GENRES, BOOK_GENRE_LABEL, finishEstimate, type BookGenre } from '@chestlist/domain/books';
+import { BOOK_GENRES, finishEstimate, type BookGenre } from '@chestlist/domain/books';
 import { getManilaDateString } from '@chestlist/domain/dates';
 import {
   BOOK_STATUSES,
@@ -25,7 +25,7 @@ import {
 } from '../../services/pursuits';
 import { springSoft } from '../../lib/motion';
 import { AddBookForm } from './AddBookForm';
-import { BookCover, BookDetailsDialog, Stars, chipClass, genreText } from './BookPieces';
+import { BookCover, BookDetailsDialog, GenreButton, GenreTags, Stars } from './BookPieces';
 
 const longDate = (date: string, thisYear: number) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -137,9 +137,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
       {usedGenres.length > 0 && (
         <div role="group" aria-label="Show one genre" className="flex flex-wrap gap-2">
           {[null, ...usedGenres].map((g) => (
-            <button key={g ?? 'all'} type="button" aria-pressed={genre === g} onClick={() => setGenreFilter(g)} className={chipClass(genre === g)}>
-              {g ? BOOK_GENRE_LABEL[g] : 'All genres'}
-            </button>
+            <GenreButton key={g ?? 'all'} genre={g} on={genre === g} tinted={!genre || genre === g} onClick={() => setGenreFilter(g)} />
           ))}
         </div>
       )}
@@ -159,9 +157,7 @@ export const LibraryView: React.FC<{ showToast?: (message: string) => void }> = 
                     <span className="block truncate text-[12px] font-semibold text-[var(--c-muted)]">
                       {[b.author, b.finishedOn && status === 'finished' ? `finished ${b.finishedOn}` : null].filter(Boolean).join(' · ')}
                     </span>
-                    {b.genres.length > 0 && (
-                      <span className="block text-[12px] font-semibold text-[var(--c-secondary-ink)]">{genreText(b.genres)}</span>
-                    )}
+                    <GenreTags genres={b.genres} className="mt-1.5" />
                     {b.review && status === 'finished' && (
                       <span className="mt-1 block text-[13px] text-[var(--c-tertiary)] [overflow-wrap:anywhere]">{b.review}</span>
                     )}
@@ -355,11 +351,11 @@ const ReadingCard: React.FC<{
     <div className="flex gap-4 rounded-[18px] border border-[var(--c-border)] bg-[var(--c-card-pure)] p-4">
       <BookCover title={book.title} coverId={book.coverId} className="h-28 w-[72px]" />
       <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate font-display text-[18px] text-[var(--c-tertiary)]">{book.title}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-[1_1_200px]">
+            <p className="line-clamp-2 font-display text-[18px] leading-tight text-[var(--c-tertiary)]">{book.title}</p>
             {book.author && <p className="truncate text-[12px] font-semibold text-[var(--c-muted)]">{book.author}</p>}
-            {book.genres.length > 0 && <p className="text-[12px] font-semibold text-[var(--c-secondary-ink)]">{genreText(book.genres)}</p>}
+            <GenreTags genres={book.genres} className="mt-1.5" />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <select

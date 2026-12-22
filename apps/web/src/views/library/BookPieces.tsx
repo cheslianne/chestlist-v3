@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Star } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import {
   BOOK_GENRES,
   BOOK_GENRE_LABEL,
@@ -42,12 +42,81 @@ export const BookCover: React.FC<{ title: string; coverId: number | null; classN
   );
 };
 
-export const genreText = (genres: BookGenre[]) => genres.map((g) => BOOK_GENRE_LABEL[g]).join(' · ');
+/** Six pastel papers (tokens in index.css); related genres share one so shelves stay calm. */
+const ROSE = 'var(--c-tag-rose)';
+const LILAC = 'var(--c-tag-lilac)';
+const SKY = 'var(--c-tag-sky)';
+const SAGE = 'var(--c-tag-sage)';
+const BUTTER = 'var(--c-tag-butter)';
+const PEACH = 'var(--c-tag-peach)';
+const GENRE_PAPER: Record<BookGenre, string> = {
+  romance: ROSE,
+  young_adult: ROSE,
+  fantasy: LILAC,
+  poetry: LILAC,
+  horror: LILAC,
+  sci_fi: SKY,
+  study: SKY,
+  other_nonfiction: SKY,
+  self_help: SAGE,
+  faith: SAGE,
+  biography: SAGE,
+  classics: BUTTER,
+  historical: BUTTER,
+  business: BUTTER,
+  mystery: PEACH,
+  comics: PEACH,
+  other_fiction: PEACH,
+};
 
-const chip =
-  'min-h-9 rounded-full px-3 text-[12px] font-extrabold cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50';
-export const chipClass = (on: boolean) =>
-  cn(chip, on ? 'bg-[var(--c-tertiary)] text-[var(--c-on-tertiary)]' : 'bg-[var(--c-soft)] text-[var(--c-tertiary)]');
+/** A small paper tag with cut corners and a punched hole. Without a genre it is plain paper. */
+const PaperTag: React.FC<{ genre?: BookGenre; plain?: boolean; ticked?: boolean; big?: boolean; children: React.ReactNode }> = ({
+  genre,
+  plain = false,
+  ticked = false,
+  big = false,
+  children,
+}) => (
+  <span className={cn('paper-tag', big && 'paper-tag--big')}>
+    <span className="paper-tag__face" style={genre && !plain ? { background: GENRE_PAPER[genre] } : undefined}>
+      {children}
+      {ticked && <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.6} />}
+    </span>
+  </span>
+);
+
+/** A book's genres as paper tags. */
+export const GenreTags: React.FC<{ genres: BookGenre[]; className?: string }> = ({ genres, className }) =>
+  genres.length === 0 ? null : (
+    <span className={cn('flex flex-wrap gap-1.5', className)}>
+      {genres.map((g) => (
+        <React.Fragment key={g}>
+          <PaperTag genre={g}>{BOOK_GENRE_LABEL[g]}</PaperTag>{' '}
+        </React.Fragment>
+      ))}
+    </span>
+  );
+
+/** A tag she can press: plain paper until chosen, then pastel with a tick. `null` means every genre. */
+export const GenreButton: React.FC<{ genre: BookGenre | null; on: boolean; tinted?: boolean; disabled?: boolean; onClick: () => void }> = ({
+  genre,
+  on,
+  tinted = on,
+  disabled,
+  onClick,
+}) => (
+  <button
+    type="button"
+    aria-pressed={on}
+    disabled={disabled}
+    onClick={onClick}
+    className="min-h-9 cursor-pointer rounded-[8px] outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)] disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    <PaperTag big genre={genre ?? undefined} plain={!tinted} ticked={on}>
+      {genre ? BOOK_GENRE_LABEL[genre] : 'All genres'}
+    </PaperTag>
+  </button>
+);
 
 /** Shows the chosen genres; the full list opens on request so the form stays short. */
 export const GenrePicker: React.FC<{ value: BookGenre[]; onChange: (g: BookGenre[]) => void; startOpen?: boolean }> = ({
@@ -66,13 +135,9 @@ export const GenrePicker: React.FC<{ value: BookGenre[]; onChange: (g: BookGenre
       <div className="flex flex-wrap gap-2">
         {shown.map((g) => {
           const on = value.includes(g);
-          return (
-            <button key={g} type="button" aria-pressed={on} disabled={!on && full} onClick={() => onChange(toggleGenre(value, g))} className={chipClass(on)}>
-              {BOOK_GENRE_LABEL[g]}
-            </button>
-          );
+          return <GenreButton key={g} genre={g} on={on} disabled={!on && full} onClick={() => onChange(toggleGenre(value, g))} />;
         })}
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn(chip, 'border border-dashed border-[var(--c-border-strong)] text-[var(--c-tertiary)]')}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="min-h-9 cursor-pointer rounded-[8px] px-2 text-[13px] font-bold text-[var(--c-secondary-ink)] underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--ring-focus)]">
           {open ? 'Done' : value.length ? 'Change genres' : 'Choose genres'}
         </button>
       </div>

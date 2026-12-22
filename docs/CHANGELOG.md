@@ -20,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ### Added
 - **Book search (ADR-065):** typing a title in Library finds matching books in Open Library and fills in the author, pages, cover and genres. Books can still be typed in by hand. `GET /api/v1/library/search`.
-- **Genres, covers and reviews (ADR-065):** up to 5 genres per book with a filter for the shelves, covers on every shelf, and a rating plus one sentence when a book is finished. Migration `20261222000600_book_genres_cover_review.sql`.
+- **Genres, covers and reviews (ADR-065):** up to 5 genres per book, shown as pastel paper tags, with a filter for the shelves, covers on every shelf, and a rating plus one sentence when a book is finished. Migration `20261222000600_book_genres_cover_review.sql`.
 - **Reading helpers (ADR-065):** a finish date at your recent pace, and a note when a book is already on a shelf. Tests in `tests/unit/domain/books.test.ts`, `tests/unit/services/bookSearch.test.ts`, `tests/unit/components/addBookForm.test.tsx` and `tests/integration/pursuits.test.ts`.
 - **Library (ADR-064):** a Library space in the sidebar: books with a page counter that logs pages per day, saved quotes, a yearly goal, pages this year, reading days and streak.
 - **Learning (ADR-064):** a Learning space in the sidebar: courses with modules, study minutes per day, as cards or a sortable table.

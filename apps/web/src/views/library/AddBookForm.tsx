@@ -6,7 +6,7 @@ import { BOOK_STATUSES, BOOK_STATUS_LABEL, type Book, type BookStatus } from '@c
 import { StitchButton } from '../../components/ui';
 import { searchBooks, type BookDraft } from '../../services/pursuits';
 import { cn } from '../../lib/cn';
-import { BookCover, GenrePicker, genreText } from './BookPieces';
+import { BookCover, GenrePicker, GenreTags } from './BookPieces';
 
 const MIN_QUERY = 3;
 const PAUSE_MS = 400;
@@ -179,10 +179,10 @@ export const AddBookForm: React.FC<{ books: Book[]; onAdd: (draft: BookDraft) =>
                   <span className="block truncate text-[12px] font-semibold text-[var(--c-muted)]">
                     {[r.author, r.year, r.totalPages ? `${r.totalPages} pages` : null].filter(Boolean).join(' · ')}
                   </span>{' '}
-                  {(mine || r.genres.length > 0) && (
-                    <span className="block truncate text-[12px] font-semibold text-[var(--c-secondary-ink)]">
-                      {mine ? `On your ${BOOK_STATUS_LABEL[mine.status]} shelf` : genreText(r.genres)}
-                    </span>
+                  {mine ? (
+                    <span className="block text-[12px] font-semibold text-[var(--c-secondary-ink)]">On your {BOOK_STATUS_LABEL[mine.status]} shelf</span>
+                  ) : (
+                    <GenreTags genres={r.genres} className="mt-1" />
                   )}
                 </span>
               </li>
