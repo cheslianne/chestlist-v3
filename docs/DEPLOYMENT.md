@@ -1,7 +1,7 @@
 # Deployment & Operations
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance Operating System)
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-22
 
 ---
 
@@ -17,10 +17,7 @@
 
 ## 2. Private Supabase Storage Provisioning
 
-Provision **three private buckets** (never public!) with strict per-user `storage.objects` RLS (`(storage.foldername(name))[1] = auth.uid()::text`):
-1. `exports` — JSON/CSV exports & Calm Reset snapshots (purged hourly after 15-min TTL).
-2. `vision` *(Phase C)* — Vision Board & optional Habit images (`image/webp`, `<= 500 KB`).
-3. `memories` *(Phase E)* — Bookshelf full WebP photos (`<= 500 KB`) and `320px` thumbnails (`<= 80 KB`).
+One private bucket, **`memories`** (never public), with strict per-user `storage.objects` RLS (`(storage.foldername(name))[1] = auth.uid()::text`), created by migration `20261209000600`. It holds WebP photos (`<= 500 KB`) and thumbnails for the Bookshelf, the vision board, achievement proofs and the bucket list. The `exports` and `vision` buckets from earlier drafts were never created.
 
 ---
 
@@ -53,16 +50,16 @@ Add a job only when a feature needs background work (e.g. push reminders or self
 ## 4. Deploy & Rollback Runbook
 
 1. **Deploy:** Verify green CI → apply forward-only `supabase/migrations/` on Staging then Production → verify `rowsecurity = true` on every `public.*` table → build & deploy container (`npm ci && npm run build`) → run smoke tests (`/api/health/ready`, `401` on unauth `/api/*`, login, Overview, Diary PIN lock, Finance write).
-2. **Rollback:** Instant container revision rollback (`< 2 min`) on Railway / Cloud Run; prefer expand-first forward-fix SQL migrations over destructive `DROP` rollbacks; use Supabase PITR/backup restore for catastrophic corruption; rotate compromised secrets immediately and invalidate sessions.
+2. **Rollback:** In the Render dashboard, open the `chestlist` service and roll back to the last good deploy; prefer expand-first forward-fix SQL migrations over destructive `DROP` rollbacks; use Supabase PITR/backup restore for catastrophic corruption; rotate compromised secrets immediately and invalidate sessions.
 
 ---
 
 ## 5. Production Launch Checklist
 
 - [ ] All Phase A P0/P1 security items resolved and passing `rls-isolation.test.ts`.
-- [ ] All 3 private Supabase Storage buckets provisioned with per-user RLS.
+- [x] Private `memories` bucket provisioned with per-user RLS.
 - [ ] Production env vars validated in secret manager (`VITE_ENABLE_DEMO_MODE` disabled).
 - [ ] Automated DB backup or scheduled export verified on Staging.
 - [ ] Privacy Policy & Terms live before inviting friends beyond personal use (RA 10173).
 - [ ] External provider settings verified (Gemini, Deezer/Spotify, and Huawei AppGallery Connect Developer Sandbox/Personal Mode before enabling Phase F OAuth).
-- [ ] Uptime monitor, PII-scrubbed Sentry, and cron failure alerts active.
+- [ ] Render errors and Supabase advisors checked weekly (error tracking and alerts are planned, not set up).

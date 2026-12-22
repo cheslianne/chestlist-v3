@@ -1,17 +1,17 @@
 # Design System
 
 **Product:** Chestlist (`chestlist-v3` — Life & Finance OS)
-**Status:** Approved Visual Specification — Stitch UI Kit + Bold Poppins + 5-UI Layout (`ADR-008`, `ADR-016`, `ADR-025`)
-**Last Updated:** 2026-12-15
+**Status:** Approved Visual Specification — Stitch UI Kit + Fraunces titles + Poppins (`ADR-008`, `ADR-016`, `ADR-025`, `ADR-049`, `ADR-063`, `ADR-064`)
+**Last Updated:** 2026-12-22
 
-> **Visual Approval Gate (`ADR-016`, `ADR-025`) — PASSED:** The Stitch UI Kit 5-theme matte visual system, **ExtraBold/Bold Poppins** typography across all themes, **`shadcn/ui` + `Animate UI`** interactive primitives, and streamlined **5-UI Navigation Architecture** (`Overview · Planner · Energy & Cycle · Finances · Keepsakes`) are approved and locked as the single visual source of truth.
+> **Visual Approval Gate — PASSED:** first approved in `ADR-025`, updated by `ADR-049` (4 themes, tactile kit), `ADR-063` (Fraunces titles, calmer layout; mockups approved Dec 22) and `ADR-064` (8 spaces in the sidebar). This document describes the current state.
 
 ---
 
 ## 1. Design Direction — Warm Matte Minimalism ("Anti-AI-Slop")
 
 **Style:**
-Warm, matte, tactile minimalism powered by the **5-Theme Stitch UI Kit** — crisp rounded cards (`22px`), solid circular icon medallions, clear color-contrasting accent pairs, generous whitespace, and bold geometric typography (`Poppins`).
+Warm, matte, tactile minimalism powered by the **4-theme Stitch UI Kit** — crisp rounded cards (`22px`), solid circular icon medallions, clear color-contrasting accent pairs, generous whitespace, with Fraunces serif titles over bold geometric `Poppins`.
 
 **Mood:**
 Grounded, expressive yet calm, modern, and deeply human — inspired by tactile stationery and bespoke craft tools, **never generic AI-generated SaaS templates**.
@@ -20,7 +20,7 @@ Grounded, expressive yet calm, modern, and deeply human — inspired by tactile 
 - **NEVER** use neon purple/cyan/indigo gradients, glowing glassmorphic blobs, dark-navy SaaS cards, or animated gradient borders.
 - **NEVER** sprinkle sparkle emojis (`✨`) or decorative AI badges on buttons and headings.
 - **NEVER** add Global Quick Capture bars (`Cmd+K`) or cluttered icon rows that crowd the header (`ADR-025`).
-- **USE** the exact **5 Stitch warm matte canvases** where Primary, Secondary, and Tertiary tones carry deliberate semantic hierarchy.
+- **USE** the exact **4 warm matte canvases** where Primary, Secondary, and Tertiary tones carry deliberate semantic hierarchy.
 - **KEEP** density calm: generous card padding (`18–22px`), crisp hairline borders (`1px`), max 1 primary CTA per card, and clear visual contrast (`>= 4.5:1`).
 
 ---
@@ -29,7 +29,7 @@ Grounded, expressive yet calm, modern, and deeply human — inspired by tactile 
 
 - **Brand Name:** Chestlist
 - **Logo:** Minimalist keepsake chest line icon (`ChestIcon`, `1.85px` stroke, `24x24` grid) housed in a `Primary` rounded badge paired with the `Chestlist` wordmark in **Poppins ExtraBold (`800`)**, tight `-0.03em` tracking.
-- **Brand Voice:** Clean, calm English interface copy paired with gentle, encouraging Taglish microcopy in toasts, empty states, budget threshold badges (`"Malapit na"`, `"Lampas na"`), Sunday Reset prompts, and milestone celebrations.
+- **Brand Voice:** Clean, calm, encouraging **English only**: "On pace", "Getting tight", "Over budget". No Taglish in the app.
 - **Truthful Copy:** Strict adherence to `SECURITY.md` §6 (no fake social proof, no bank-sync claims, `last4` max wallet digits, explicit non-medical disclaimer on Cycle/Sleep/AI coaching, zero background audio in Diary).
 
 ---
@@ -65,7 +65,7 @@ All themes are controlled via `[data-theme="<slug>"]` on `<html>` with **Warm Da
 Existing v3 profiles map seamlessly without breaking user accounts:
 - `blush` → `blush-espresso`
 - `sage` → `pistachio-cream`
-- `sky` → `sand-terracotta` *(new default)*
+- `sky` → `sand-terracotta` *(retired; shows as `blush-espresso`)*
 - `lavender` → `sakura-blossom`
 
 ### 3.3 Semantic, Priority, Cycle, Sleep & Category Colors
@@ -85,7 +85,7 @@ Existing v3 profiles map seamlessly without breaking user accounts:
   `Happy (#FEF3CF/#5A450F)`, `Calm (#D9F3E5/#134D31)`, `Excited (#FCE3D0/#5C3110)`, `Grateful (#F7DFE2/#531D28)`, `Inspired (#EAE3F7/#3D275E)`, `Tired (#EFECE6/#423C35)`, `Anxious (#D9E8FA/#153C66)`, `Sad (#E0E7FF/#2A3568)`, `Frustrated (#FEE2E2/#7F1D1D)`, `Yearning (#F2DCEB/#3A2E33)`.
 
 ### 3.4 Warm Dark Mode (Shipped — Phase D)
-Warm dark variants for all 5 Stitch themes (never pure `#000000`) live under `[data-mode="dark"]`. Always build with CSS custom properties (`var(--c-*)`), never hardcoded light hexes.
+Warm dark variants for all 4 themes (never pure `#000000`) live under `[data-mode="dark"]`. Always build with CSS custom properties (`var(--c-*)`), never hardcoded light hexes.
 - **Status tints:** use `--c-secondary-soft` / `--color-success` (on pace), `--c-warning-soft` / `--color-warning` (getting tight), `--c-alert-soft` / `--color-danger` (over). `--c-warning-soft` is `#FCEFD9` light and `#3A2A14` dark.
 - **Legacy Tailwind tints:** in dark mode, `bg-emerald|green-50/100`, `bg-amber|yellow-50/100` and `bg-rose|red-50/100` (with any `/opacity`) map to those soft tokens, and `text-emerald|amber|rose-600…900` map to the matching ink, so light chips such as "On pace" stay readable. Prefer the tokens in new code.
 - **Focus ring:** `2px` outline, offset `2px`; `--c-primary-btn` in light mode, the brighter `--c-primary` in dark mode.
@@ -118,11 +118,12 @@ Classes live in `@layer components`, so Tailwind utilities can still override th
 
 ---
 
-## 4. Typography — Bold / ExtraBold Poppins + Patrick Hand for her own words
+## 4. Typography — Fraunces titles + Poppins + Patrick Hand for her own words
 
-- **Single Unified Font Family:** **`Poppins`** bundled self-hosted via **`@fontsource/poppins`** (`500`, `600`, `700`, `800`) — no serif switching or per-theme font overrides in MVP (`ADR-025`).
+- **Titles (`.font-display`, ADR-063):** **Fraunces** serif, self-hosted via `@fontsource/fraunces`, for page and card titles in every space.
+- **Everything else:** **Poppins** self-hosted via `@fontsource/poppins` (`500`, `600`, `700`, `800`). No per-theme fonts.
 - **Weight Hierarchy (Bold-Forward Readability):**
-  - **Brand Wordmark, Page H1, Hero KPI Figures, Card Titles, Active Nav/Tabs & Pills:** `font-weight: 800` (`ExtraBold`), tight display tracking (`-0.025em` to `-0.03em`).
+  - **Brand Wordmark, Hero KPI Figures, Active Nav/Tabs & Pills:** `font-weight: 800` (`ExtraBold`), tight display tracking (`-0.025em` to `-0.03em`).
   - **Buttons, Inactive Nav/Sub-Tabs, Sub-Headings, Labels & Badges:** `font-weight: 700` (`Bold`).
   - **Body Copy, Descriptions, Inputs & Checklist Rows:** `font-weight: 600` (`SemiBold`, `13.5–15px`, `line-height: 1.55–1.65`; Diary reading prose `15–16px`, `line-height: 1.8`).
   - **Numeric Alignment (Mandatory):** Apply `.tabular-numbers` (`font-variant-numeric: tabular-nums lining-nums; font-weight: 800;`) on every `₱` amount, hour counter, percentage, timer, and streak.
@@ -146,24 +147,27 @@ Classes live in `@layer components`, so Tailwind utilities can still override th
 
 ---
 
-## 6. 5-UI Navigation Architecture (`ADR-025`, Supersedes `ADR-013`)
+## 6. Navigation Architecture (`ADR-025`, extended by `ADR-064`)
 
-Every space fits directly into **5 clean, self-explanatory top-level UIs** — eliminating the Mobile "More" overflow drawer and removing Global Quick Capture (`Cmd+K`) completely:
+The sidebar lists **8 spaces**. There is no Mobile "More" drawer and no Global Quick Capture (`Cmd+K`):
 
 ### Desktop (`>= 1024px`) — Collapsible Left Vertical Sidebar + Horizontal Sub-Tabs
 - **Left Vertical Sidebar (`236px` expanded / `72px` collapsed):**
   - Top: Chestlist medallion + `Chestlist` ExtraBold wordmark + collapse toggle.
-  - **5 Vertical Spaces** (with smooth gliding spring pill indicator):
+  - **8 Vertical Spaces** (with smooth gliding spring pill indicator):
     1. **`Overview`** — Unified Home (7-day interactive Week Strip, Sunday Reset modal, Energy & Cycle check-in + Daily Guidance, Top Priorities with inline add, Habit Tree 1-tap bloom, Money Pulse hover chart + Alkansya deposit & 3-track pulse).
-    2. **`Planner`** → Horizontal Sub-Tabs: `Today` *(Unlocked Checklist + 5-State Companion + Hydration + compact optional Focus Timer in Phase D)* · `Calendar` *(Weekly/Monthly + toggleable Finance due dates + Phase D `.ics` timetable import)* · `Habits` *(Monthly interactive grid + 5-Stage Growing Habit Tree + Daily Forest + W/M/Y)* · `Goals` *(6 Areas of Life Compass + Word of the Year + Monthly/Yearly Goals)*.
+    2. **`Planner`** → Horizontal Sub-Tabs: `Today` *(Unlocked Checklist + 5-State Companion + Hydration + compact optional Focus Timer in Phase D)* · `Calendar` *(Weekly/Monthly + toggleable Finance due dates + Phase D `.ics` timetable import)* · `Habits` *(Monthly interactive grid + 5-Stage Growing Habit Tree + Daily Forest + W/M/Y)* · `Goals` *(6 Areas of Life Compass + Word of the Year + Monthly/Yearly Goals)* · `Meals` *(weekly meals + grocery list)*.
     3. **`Energy & Cycle`** → Horizontal Sub-Tabs: `Dashboard` *(Sleep + Huawei Health screenshot OCR / MacroDroid / Cloud REST API + Energy Arc Scrubber + opt-in 4-phase Cycle strip)* · `Mood & Patterns` *(10 Moods & Weather with one-way Diary pre-fill + 14–60 day AI Patterns)*.
     4. **`Finances`** → Horizontal Sub-Tabs: `Budget` *(Weekly PHP centavos budget, Sunday 23:59 Manila cutoff, 80%/100% category alerts, Ledger + Record Expense)* · `Savings` *(Alkansya jars)* · `Debt & Wallet` *(Combined Obligations + Manual Wallets, `last4` max)*.
-    5. **`Keepsakes`** → Horizontal Sub-Tabs: `Diary 🔒` *(Server PIN-locked AES-256-GCM Journal + spinning vinyl visual tag, zero background audio)* · `Bookshelf` *(Unlocked Phase E 3D Monthly Photo Bookshelf + calendar frames, up to 5 EXIF-stripped WebP photos/day)*.
-  - Bottom Footer: **Discrete Mode** eye toggle (`₱••••` & neutral `"Rest Day · Gentle"` cycle copy on Overview), Theme picker (5 Stitch Light Themes), Notification Bell, and Profile/Settings menu.
+    5. **`Keepsakes`** → Horizontal Sub-Tabs: `Diary 🔒` *(Server PIN-locked AES-256-GCM Journal + spinning vinyl visual tag, zero background audio)* · `Bookshelf` *(Unlocked Phase E 3D Monthly Photo Bookshelf + calendar frames, up to 5 EXIF-stripped WebP photos/day)* · `Achievements`.
+    6. **`Library`** — Books, pages per day, quotes and a yearly goal.
+    7. **`Learning`** — Courses, modules and study time, as cards or a table.
+    8. **`Bucket list`** — Things to do someday; done items become polaroids.
+  - Bottom Footer: **Discrete Mode** eye toggle (`₱••••` & neutral `"Rest Day · Gentle"` cycle copy on Overview), Theme picker (4 themes), Notification Bell, and Profile/Settings menu.
 
 ### Tablet (`768px–1023px`) & Mobile (`< 768px`)
 - **Tablet:** Auto-collapsed icon sidebar (`72px`) + horizontal sub-tabs.
-- **Mobile (`< 768px`):** Compact top header (Space title + Discrete eye + Bell/Profile), horizontally scrollable sub-tabs, and the **Stitch Floating 5-Icon Capsule Dock** pinned cleanly at the bottom (`Overview`, `Planner`, `Energy`, `Finances`, `Keepsakes`; `11px` labels, §4) — **zero "More" drawer needed**.
+- **Mobile (`< 768px`):** Compact top header (Space title + Discrete eye + Bell/Profile), horizontally scrollable sub-tabs, and the **Stitch Floating 5-Icon Capsule Dock** pinned cleanly at the bottom (`Overview`, `Planner`, `Energy`, `Finances`, `Keepsakes`; `11px` labels, §4) — **zero "More" drawer needed**. `Library`, `Learning` and `Bucket list` have no dock entry yet (`ADR-064`).
 
 ---
 
