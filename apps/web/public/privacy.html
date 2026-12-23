@@ -24,7 +24,7 @@
 <header><a href="/">Chestlist</a></header>
 
 <h1>Privacy Policy</h1>
-<p class="muted">Last updated: December 22, 2026</p>
+<p class="muted">Last updated: December 24, 2026</p>
 
 <p>Chestlist (<a href="https://chestlist.onrender.com">chestlist.onrender.com</a>) is a personal life and finance app: a budget, expense, savings and debt tracker, a planner, a password-protected diary, and an energy and fitness log. This policy explains what data Chestlist collects, why, how it is protected, and how you can delete it. Chestlist follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
 
@@ -69,11 +69,11 @@
 <p><strong>Removing access:</strong> choose <strong>Disconnect</strong> in Energy &amp; Cycle. Chestlist deletes the token, stops syncing and lets you delete the imported data. You can also turn off HUAWEI Health Kit for Chestlist in the Huawei Health app (Me › Privacy management).</p>
 
 <h2>4. AI features</h2>
-<p>Some features send what you choose to an AI service to create a reply: a diary mood reading, song suggestions, Plan My Day and pattern insights (only summarised numbers, such as average sleep), and reading a Huawei sleep screenshot you upload (read in memory and never stored):</p>
+<p>Some features send what you choose to an AI service to create a reply: a diary mood reading, song suggestions, Plan My Day and pattern insights (only summarised numbers, such as average sleep), reading a Huawei sleep screenshot you upload, and reading a grocery receipt photo you scan (both read in memory and never stored):</p>
 <ul>
   <li><strong>Groq</strong> is the main AI. Chestlist's Groq account uses Zero Data Retention, so Groq does not keep the text after replying and does not use it to train models.</li>
-  <li><strong>Google Gemini</strong> is used only when Groq is unavailable.</li>
-  <li>A further backup AI provider, if one is set up, never receives diary text or screenshots; it only gets the mood, themes and a one-sentence summary.</li>
+  <li><strong>Google Gemini</strong> is used when Groq is unavailable, and for a second look at a receipt Groq could not read.</li>
+  <li>A further backup AI provider, if one is set up, never receives diary text, screenshots or receipt photos; it only gets the mood, themes and a one-sentence summary.</li>
 </ul>
 <p>Google Calendar data is never sent to any AI service.</p>
 </div>
@@ -84,7 +84,7 @@
   <li>Data is stored with Supabase (database and sign-in) and the app runs on Render. Both are service providers that store data for Chestlist only.</li>
   <li>All traffic uses HTTPS. Sensitive data (diary text, health data, calendar data and connection tokens) is encrypted at rest.</li>
   <li>Only you can see your data after you sign in. Server logs record counts and status only, never your entries, events or tokens.</li>
-  <li>So daily check-ins work without a connection, the check-ins from your last 3 days (and any saved while offline, until they sync) are kept on your own device. They are removed when you log out. Diary entries and money data are never kept on the device.</li>
+  <li>So daily check-ins work without a connection, the check-ins from your last 3 days (and any saved while offline, until they sync) are kept on your own device. They are removed when you log out. While you are logged in, the browser also keeps a copy of your money data (budget, expenses, savings and debts), and that copy is removed when you log out too. Diary entries are never kept on the device.</li>
   <li>If you turn on reminders, your phone's notification address is stored encrypted. Reminder text (for example a bill name and amount) is end-to-end encrypted and passes through your browser's push service (Google for Chrome on Android) only to reach your phone. You can turn reminders off on each device at any time.</li>
   <li>When you search for a book in Library, the words you type are sent to Open Library (Internet Archive) and Hardcover to find it, without your name or account. Opening the preview of a book you found that way asks them for its description in the same way. Book covers load from their websites.</li>
   <li>Chestlist does not sell data and does not show ads.</li>
