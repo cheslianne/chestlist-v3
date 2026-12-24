@@ -77,6 +77,7 @@ import {
 } from '../../lib/huaweiExportReader';
 import { FitnessStreakCard } from './FitnessStreakCard';
 import { MovementCard } from './MovementCard';
+import { IntervalsSyncCard } from './IntervalsSyncCard';
 import { TrackersView } from './TrackersView';
 
 interface EnergyCycleViewProps {
@@ -948,6 +949,9 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
               showToast={showToast}
             />
           )}
+
+          {/* Watch data through Intervals.icu (ADR-069) */}
+          <IntervalsSyncCard onSynced={onRefresh} showToast={showToast} />
 
           {/* Row 1a+: Today's movement from Huawei Health (ADR-047) */}
           <MovementCard date={selectedDate} refreshKey={data} />

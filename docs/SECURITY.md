@@ -42,7 +42,7 @@ Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle
 
 - **NEVER** commit real secrets, hardcode keys, or prefix private keys with `VITE_`.
 - **Public (`VITE_*`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SPOTIFY_CLIENT_ID`, `VITE_ENABLED_OAUTH_PROVIDERS`, `VITE_ENABLE_DEMO_MODE`, `VITE_SIGNUPS_OPEN` ONLY.
-- **Private (Server-Only):** `SUPABASE_SERVICE_ROLE_KEY`, `DIARY_ENCRYPTION_KEY`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `FALLBACK_LLM_API_KEY`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `HUAWEI_CLIENT_SECRET`, `LASTFM_API_KEY`, `HARDCOVER_API_TOKEN`. The cron token and push (VAPID) keys are stored in `app_secrets`.
+- **Private (Server-Only):** `SUPABASE_SERVICE_ROLE_KEY`, `DIARY_ENCRYPTION_KEY`, `HEALTH_TOKEN_ENCRYPTION_KEY`, `INTERVALS_API_KEY` (serves only the account in `INTERVALS_USER_EMAIL`, ADR-069), `GROQ_API_KEY`, `GEMINI_API_KEY`, `FALLBACK_LLM_API_KEY`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `HUAWEI_CLIENT_SECRET`, `LASTFM_API_KEY`, `HARDCOVER_API_TOKEN`. The cron token and push (VAPID) keys are stored in `app_secrets`.
 
 ---
 

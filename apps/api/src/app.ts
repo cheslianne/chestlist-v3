@@ -60,6 +60,7 @@ import type { HuaweiScreenshotExtractor } from './hono/routes/energyCycle.ts';
 import type { BookCatalog } from './services/bookSearch.ts';
 import type { ReceiptReader } from './services/receiptReader.ts';
 import type { HuaweiCloudClient } from './hono/routes/huawei.ts';
+import type { IntervalsClient } from './hono/routes/intervals.ts';
 import type { PasswordVerifier } from './hono/routes/notes.ts';
 
 export interface CreateAppOptions {
@@ -85,6 +86,7 @@ export interface CreateAppOptions {
   huaweiScreenshotExtractor?: HuaweiScreenshotExtractor;
   receiptReader?: ReceiptReader;
   huaweiCloudClient?: HuaweiCloudClient;
+  intervalsClient?: IntervalsClient;
   verifyToken?: TokenVerifier;
   verifyPassword?: PasswordVerifier;
   checkDatabase?: DatabaseReadinessCheck;
@@ -217,6 +219,7 @@ export function createApp(options: CreateAppOptions = {}): {
     huaweiScreenshotExtractor: options.huaweiScreenshotExtractor,
     receiptReader: options.receiptReader,
     huaweiCloudClient: options.huaweiCloudClient,
+    intervalsClient: options.intervalsClient,
     remindersNow: options.remindersNow,
     nowFn: options.nowFn,
     enableRateLimits: options.enableRateLimits,
