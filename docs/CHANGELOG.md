@@ -18,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Smaller items:** PIN guesses sent together still count one by one; reminders only go to real notification services; the API docs script has a fixed version and checksum; `@hono/node-server` 2.1; GitHub workflows get read-only or no permissions.
 
 ### Fixed
+- **Watch sync sleep (ADR-069):** a nap later in the day no longer raises the night's sleep, and sleep that may include naps says so. The screenshot message names the day it saved to.
 - **Huawei connection (ADR-068):** asks only for the activity data Huawei opens to individual developers (steps, distance, calories, daily summary, workouts), and never for days before connecting, which Huawei refuses. Sleep, resting heart rate and stress still come from the export ZIP; period dates from the cycle log. The Privacy Policy matches, and now says a copy of money data stays in the browser while logged in.
 - **Huawei sync while access is under review:** after Huawei refuses (403), the automatic sync waits 6 hours instead of trying on every app open. The manual sync button always tries.
 - **Filipino books come first (ADR-066):** the Library search lists them before other matches, so *Worthless* finds the one by Jonaxx. The same book no longer shows twice, and volumes of a series stay separate.

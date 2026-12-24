@@ -82,10 +82,29 @@ describe('mergeWatchDay', () => {
     ).toBeNull();
   });
 
+  it('keeps the night sleep when a nap only raises the total', () => {
+    const night = {
+      sleepMinutes: 414,
+      sleepScore: 78,
+      bedtime: null,
+      restingHr: 53,
+      steps: 3000,
+      source: 'huawei_api' as const,
+    };
+    const later = { logDate: '2026-12-23', sleepMinutes: 471, sleepScore: 78, restingHr: 53, steps: 3535 };
+    expect(mergeWatchDay(later, night)).toEqual({ steps: 3535, source: 'huawei_api' });
+    // More night sleep (she fell asleep again) changes the score too.
+    expect(mergeWatchDay({ ...later, sleepScore: 84 }, night)).toMatchObject({
+      sleepMinutes: 471,
+      sleepScore: 84,
+    });
+  });
+
   it('updates its own earlier numbers, never lowers steps, and skips unchanged days', () => {
     const own = { ...watch, bedtime: null, source: 'huawei_api' as const };
-    expect(mergeWatchDay({ ...watch, sleepMinutes: 210, steps: 100 }, own)).toEqual({
+    expect(mergeWatchDay({ ...watch, sleepMinutes: 210, sleepScore: 62, steps: 100 }, own)).toEqual({
       sleepMinutes: 210,
+      sleepScore: 62,
       source: 'huawei_api',
     });
     expect(mergeWatchDay(watch, own)).toBeNull();
