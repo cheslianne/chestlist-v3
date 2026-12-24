@@ -46,6 +46,8 @@ Every environment variable MUST be documented here and mirrored (with safe place
 | `FALLBACK_LLM_API_KEY` | Optional | — | API key for the backup provider |
 | `FALLBACK_LLM_MODELS` | Optional | — | Comma-separated model IDs, tried in order. Raw diary text is never sent to this provider, only mood, themes and the short summary |
 | `LASTFM_API_KEY` | Optional | — | Free Last.fm key. Adds real listening data (mood/language tags, tracks similar to songs you loved) as song candidates |
+| `INTERVALS_API_KEY` | Optional | — | Personal Intervals.icu key: Huawei sleep, resting heart rate, steps and workouts (`ADR-069`). Works only with `INTERVALS_USER_EMAIL` |
+| `INTERVALS_USER_EMAIL` | Optional | — | Email of the one Chestlist account that may read that data |
 | `HARDCOVER_API_TOKEN` | Optional | — | Hardcover key for the Library search (many Filipino books, `ADR-066`). Give it only `read:catalog`; replace it when it expires |
 | `AI_DAILY_CALL_CAP` | Optional | `50` | Max AI calls per user per `Asia/Manila` calendar day |
 

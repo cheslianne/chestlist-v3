@@ -268,6 +268,22 @@ export function buildOpenApiSpec() {
           responses: { '200': { description: 'Yearly bookshelf payload' } },
         },
       },
+      '/api/v1/integrations/intervals/status': {
+        get: {
+          tags: ['Integrations'],
+          summary: 'Whether Huawei watch data arrives through Intervals.icu for this account',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: '{ connected, lastSyncedAt }' } },
+        },
+      },
+      '/api/v1/integrations/intervals/sync': {
+        post: {
+          tags: ['Integrations'],
+          summary: 'Read sleep, resting heart rate, steps and workouts from Intervals.icu',
+          security: [{ bearerAuth: [] }],
+          responses: { '200': { description: '{ skipped, daysUpdated, workoutsAdded }' } },
+        },
+      },
       '/api/v1/integrations/huawei/status': {
         get: {
           tags: ['Integrations'],

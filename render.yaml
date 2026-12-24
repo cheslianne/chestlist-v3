@@ -69,3 +69,7 @@ services:
         sync: false
       - key: HARDCOVER_API_TOKEN
         sync: false
+      - key: INTERVALS_API_KEY
+        sync: false
+      - key: INTERVALS_USER_EMAIL
+        sync: false

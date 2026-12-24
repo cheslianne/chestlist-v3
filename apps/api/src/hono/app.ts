@@ -43,6 +43,7 @@ import { createHonoExtrasRouter } from './routes/extras.ts';
 import { createHonoFinancesRouter } from './routes/finances.ts';
 import { createHonoHabitsRouter } from './routes/habits.ts';
 import { createHonoHuaweiRouter, type HuaweiCloudClient } from './routes/huawei.ts';
+import { createHonoIntervalsRouter, type IntervalsClient } from './routes/intervals.ts';
 import { createHonoNotesRouter, type PasswordVerifier } from './routes/notes.ts';
 import { createHonoPlannerRouter } from './routes/planner.ts';
 import { createHonoRemindersRouter } from './routes/reminders.ts';
@@ -89,6 +90,7 @@ export interface CreateHonoAppOptions {
   /** Grocery receipt reader (ADR-063); injected in tests. */
   receiptReader?: ReceiptReader;
   huaweiCloudClient?: HuaweiCloudClient;
+  intervalsClient?: IntervalsClient;
   remindersNow?: () => Date;
   nowFn?: () => number;
   enableRateLimits?: boolean;
@@ -251,6 +253,12 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     verifyToken,
     huaweiClient: options.huaweiCloudClient,
   });
+  const intervalsRouter = createHonoIntervalsRouter({
+    config,
+    lifeStore,
+    verifyToken,
+    client: options.intervalsClient,
+  });
   const plannerRouter = createHonoPlannerRouter({
     store: lifeStore,
     verifyToken,
@@ -340,6 +348,7 @@ export function createHonoApp(options: CreateHonoAppOptions) {
     .route('/api/v1/bookshelf', bookshelfRouter)
     .route('/api/v1/energy-cycle', energyCycleRouter)
     .route('/api/v1/integrations/huawei', huaweiRouter)
+    .route('/api/v1/integrations/intervals', intervalsRouter)
     .route('/api/v1/ai', aiRouter)
     .route('/api/v1', extrasRouter)
     .route('/api/v1', pursuitsRouter)

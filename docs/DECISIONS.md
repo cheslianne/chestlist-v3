@@ -591,3 +591,14 @@ This log is the permanent record of every product and technical decision. Do not
   3. **Sleep, resting heart rate and stress** keep coming from the export ZIP, the sleep screenshot and the check-in; period dates from the cycle log.
   4. **Privacy page** lists only these scopes, and now says a copy of money data stays in the browser while logged in.
 - **Revisit** only with a verified Huawei company account.
+
+### ADR-069 — Huawei watch data through Intervals.icu
+- **Status:** Accepted (2026-12-24)
+- **Context:** Huawei gives sleep and resting heart rate only to company accounts (ADR-068). Intervals.icu has that access, is free, and gives each user a personal API key. Dec 15 in Intervals.icu matched the Huawei screenshot already in Chestlist (3h 23m, score 60).
+- **Decision:**
+  1. **Server-side read** of `wellness` and `activities` with `INTERVALS_API_KEY`, only for the account in `INTERVALS_USER_EMAIL`. Without both, the feature is off and its card is hidden.
+  2. **Merging** (`mergeWatchDay`): sleep she typed, screenshot sleep and export sleep (it has a bedtime) stay. Steps only go up. Unchanged days are not written. Workouts within 2 minutes of a saved one are the same workout.
+  3. **`daily_movement` is not written:** Intervals.icu has no active minutes or calories for the day, and the card would show false zeros.
+  4. **No migration.** Rows use the existing `huawei_api` source; the sync time lives in memory.
+- **Not included:** period dates, until a real one is seen in Intervals.icu. Bedtime, wake time, sleep stages and stress are not offered there; they come from the export ZIP, screenshot or check-in.
+- **Limits:** one person. More users would need Intervals.icu OAuth and stored tokens.

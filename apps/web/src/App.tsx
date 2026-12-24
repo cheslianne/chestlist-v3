@@ -48,6 +48,7 @@ import {
   saveDailyEnergyLog,
   type EnergyCycleDashboardPayload,
 } from './services/energyCycle';
+import { autoSyncIntervals } from './services/intervals';
 import {
   createPlannerTask,
   createTimeBlock,
@@ -516,8 +517,8 @@ function ChestlistApp() {
     void reloadCompanion();
   }, [energyData, showToast, reloadCompanion]);
 
-  // Automatic Huawei Health sync: on sign-in and whenever Chestlist comes back into view.
-  // The server skips it if a sync ran in the last 15 minutes, so this stays cheap.
+  // Automatic watch sync (Intervals.icu, then Huawei Health): on sign-in and whenever Chestlist comes back into view.
+  // The server skips each if a sync ran in the last 15 minutes, so this stays cheap.
   const selectedDateRef = useRef(selectedDate);
   useEffect(() => {
     selectedDateRef.current = selectedDate;
@@ -529,8 +530,9 @@ function ChestlistApp() {
       if (running) return;
       running = true;
       try {
-        const updatedDays = await autoSyncHuaweiHealth();
-        if (updatedDays > 0) await reloadLifeData(selectedDateRef.current);
+        // One after the other: both write the same days.
+        const updated = (await autoSyncIntervals()) + (await autoSyncHuaweiHealth());
+        if (updated > 0) await reloadLifeData(selectedDateRef.current);
       } finally {
         running = false;
       }

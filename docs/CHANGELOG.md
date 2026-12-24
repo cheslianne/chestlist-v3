@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Added
+- **Watch sync through Intervals.icu (ADR-069):** sleep, sleep score, resting heart rate, steps and workouts arrive when Chestlist opens, with a Watch sync card in Energy & Cycle. Needs `INTERVALS_API_KEY` and `INTERVALS_USER_EMAIL`.
+
 ### Security
 - **Set a new password (ADR-067):** opens from the "Forgot password" email, which had nowhere to type one, and from Settings → Change password. 12 characters minimum; other devices are logged out.
 - **Spotify sign-in** can only be finished and collected by the browser that started it.
