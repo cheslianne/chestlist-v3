@@ -11,7 +11,10 @@ import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
 const MANILA = 8 * 60 * 60 * 1000;
 const dayStartMs = (date: string) => Date.parse(`${date}T00:00:00Z`) - MANILA;
 
-async function setup(activityRecords: unknown = { activityRecord: [] }) {
+async function setup(
+  activityRecords: unknown = { activityRecord: [] },
+  connectedAt = new Date(Date.now() - 40 * 24 * 3600_000).toISOString()
+) {
   const diaryKey = crypto.randomBytes(32).toString('hex');
   const healthKey = crypto.randomBytes(32).toString('hex');
   const config = loadServerConfig({
@@ -25,16 +28,21 @@ async function setup(activityRecords: unknown = { activityRecord: [] }) {
   const lifeStore = new InMemoryLifeStore(diaryKey);
   const phaseFStore = new InMemoryPhaseFStore(healthKey);
   const fetchSamples = vi.fn(
-    async (_input: { accessToken: string; clientId: string; startMs: number; endMs: number }) => ({
-      group: [],
-    })
+    async (_input: {
+      accessToken: string;
+      clientId: string;
+      startMs: number;
+      endMs: number;
+    }): Promise<unknown> => ({ group: [] })
   );
-  const fetchActivityRecords = vi.fn(async () => activityRecords);
+  const fetchActivityRecords = vi.fn(async (_input: { startMs: number }) => activityRecords);
+  const fetchDailyStats = vi.fn(async (_input: { startDay: string }): Promise<unknown> => ({}));
   const client: HuaweiCloudClient = {
     exchangeAuthCode: vi.fn(),
     refreshAccessToken: vi.fn(),
     fetchSamples,
     fetchActivityRecords,
+    fetchDailyStats,
   };
   const { app } = createApp({
     config,
@@ -49,8 +57,9 @@ async function setup(activityRecords: unknown = { activityRecord: [] }) {
     refreshToken: 'hw-refresh',
     tokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
     scopes: [],
+    connectedAt,
   });
-  return { app, lifeStore, phaseFStore, fetchSamples, fetchActivityRecords };
+  return { app, lifeStore, phaseFStore, fetchSamples, fetchActivityRecords, fetchDailyStats };
 }
 
 const sync = (app: Parameters<typeof request>[0], body: object = {}) =>
@@ -73,7 +82,7 @@ describe('Integration: Huawei cloud catch-up sync & workouts', () => {
     // One window per day from the last imported day through today
     expect(fetchSamples).toHaveBeenCalledTimes(11);
     expect(fetchSamples.mock.calls[0][0]).toMatchObject({
-      startMs: dayStartMs(lastImported) - 6 * 60 * 60 * 1000,
+      startMs: dayStartMs(lastImported),
     });
   });
 
@@ -87,6 +96,52 @@ describe('Integration: Huawei cloud catch-up sync & workouts', () => {
     const res = await sync(app);
     expect(res.body.data.fromDate).toBe(addCalendarDays(today, -29));
     expect(fetchSamples).toHaveBeenCalledTimes(30);
+  });
+
+  it('never asks Huawei for a time before she connected, and keeps a fuller step count that day', async () => {
+    const yesterday = addCalendarDays(today, -1);
+    const connectedMs = dayStartMs(yesterday) + 15 * 3600_000; // 3:00 PM Manila
+    const { app, lifeStore, fetchSamples, fetchActivityRecords, fetchDailyStats } = await setup(
+      undefined,
+      new Date(connectedMs).toISOString()
+    );
+    // Imported earlier from the Huawei export
+    await lifeStore.upsertDailyEnergyLog('user-a', addCalendarDays(today, -10), { steps: 6000 });
+    await lifeStore.upsertDailyEnergyLog('user-a', yesterday, { steps: 9000 });
+    fetchSamples.mockImplementation(async ({ startMs }: { startMs: number }) => ({
+      group: [
+        {
+          sampleSet: [
+            {
+              samplePoints: [
+                {
+                  dataTypeName: 'com.huawei.continuous.steps.delta',
+                  startTime: startMs * 1e6,
+                  endTime: (startMs + 60_000) * 1e6,
+                  value: [{ fieldName: 'steps_delta', integerValue: 1200 }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }));
+
+    const res = await sync(app);
+    expect(res.status).toBe(200);
+    expect(res.body.data.fromDate).toBe(yesterday);
+    expect(fetchSamples.mock.calls.map(([c]) => c.startMs)).toEqual([
+      connectedMs,
+      dayStartMs(today),
+    ]);
+    expect(fetchActivityRecords.mock.calls[0][0].startMs).toBe(connectedMs);
+    expect(fetchDailyStats.mock.calls[0][0].startDay).toBe(today);
+
+    const logs = await lifeStore.listDailyEnergyLogs('user-a', yesterday, today);
+    expect(Object.fromEntries(logs.map((l) => [l.logDate, l.steps]))).toEqual({
+      [yesterday]: 9000,
+      [today]: 1200,
+    });
   });
 
   it('with no history, syncs the last 3 days; an explicit `days` is honored as-is', async () => {
@@ -171,7 +226,7 @@ describe('Integration: Huawei cloud catch-up sync & workouts', () => {
     ]);
   });
 
-  it('still syncs steps and sleep when the workouts permission is missing', async () => {
+  it('still syncs steps when the workouts permission is missing', async () => {
     const { app, fetchActivityRecords } = await setup();
     fetchActivityRecords.mockRejectedValueOnce(new Error('403 insufficient scope'));
     const res = await sync(app, { days: 1 });

@@ -25,27 +25,21 @@ export const HUAWEI_OAUTH_TOKEN_URL = 'https://oauth-login.cloud.huawei.com/oaut
 export const HUAWEI_HEALTHKIT_POLYMERIZE_URL =
   'https://health-api.cloud.huawei.com/healthkit/v1/sampleSet:polymerize';
 
-/** Health Service Kit cloud data types Chestlist reads (all covered by HUAWEI_MIN_SCOPES). */
-export const HUAWEI_CLOUD_DATA_TYPES = [
-  'com.huawei.continuous.steps.delta',
-  'com.huawei.continuous.sleep.fragment',
-  'com.huawei.instantaneous.resting_heart_rate',
-  'com.huawei.instantaneous.stress',
-] as const;
+/** Health Service Kit cloud data type read day by day (covered by HUAWEI_MIN_SCOPES). */
+export const HUAWEI_CLOUD_DATA_TYPES = ['com.huawei.continuous.steps.delta'] as const;
 
+/**
+ * ADR-068: only data Huawei opens to individual developers. Sleep, heart rate, stress and
+ * reproductive data need a company account; asking for them gets the whole application rejected.
+ */
 export const HUAWEI_MIN_SCOPES = [
-  'https://www.huawei.com/healthkit/sleep.read',
   'https://www.huawei.com/healthkit/step.read',
-  'https://www.huawei.com/healthkit/heartrate.read',
-  'https://www.huawei.com/healthkit/stress.read',
-  // Recorded workouts (walks, runs, rides) incl. their summary stats (distance, steps)
-  'https://www.huawei.com/healthkit/activityrecord.read',
-  // ADR-047: daily distance and calories, and menstrual period dates (only used with cycle consent).
-  // Active hours, intensity, daily summary, goals and achievements scopes are added once their
-  // exact URLs are confirmed from the Health Kit console.
   'https://www.huawei.com/healthkit/distance.read',
   'https://www.huawei.com/healthkit/calories.read',
-  'https://www.huawei.com/healthkit/reproductive.read',
+  // Daily totals and goals: steps, active calories, active minutes, active hours
+  'https://www.huawei.com/healthkit/dailyactivitysummary.read',
+  // Recorded workouts (walks, runs, rides) incl. their summary stats (distance, steps)
+  'https://www.huawei.com/healthkit/activityrecord.read',
 ] as const;
 
 export interface HuaweiNormalizedDayMetrics {

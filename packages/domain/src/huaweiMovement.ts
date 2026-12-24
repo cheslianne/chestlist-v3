@@ -1,35 +1,19 @@
 /**
- * Huawei Health Kit movement, goals and cycle data (ADR-047). Pure, zero I/O.
+ * Huawei Health Kit movement data and goals (ADR-047, ADR-068). Pure, zero I/O.
  *
  * Field names follow Huawei's REST data model and what other open-source Health Kit clients
  * observed live; every reader is defensive (unknown shapes yield nothing, never throw) because
  * Chestlist can only verify the exact payloads once Health Kit test rights are granted.
  */
-import { addCalendarDays, diffCalendarDays } from './dates.ts';
 import type { FitnessActivity } from './types.ts';
 
 /** Daily statistics endpoint (one data type per request). */
 export const HUAWEI_DAILY_POLYMERIZE_URL =
   'https://health-api.cloud.huawei.com/healthkit/v2/sampleSet:dailyPolymerize';
-/** Activity goals ("Querying Activity Goals"), type 9002. */
-export const HUAWEI_GOALS_URL = 'https://health-api.cloud.huawei.com/healthkit/v2/sampleConfigs';
-/** Health records (menstrual cycle). */
-export const HUAWEI_HEALTH_RECORDS_URL =
-  'https://health-api.cloud.huawei.com/healthkit/v2/healthRecords';
 
 export const HUAWEI_DAILY_SUMMARY_TYPE = 'com.huawei.daily_activity_summary';
 export const HUAWEI_DISTANCE_TYPE = 'com.huawei.continuous.distance.delta';
 export const HUAWEI_CALORIES_TYPE = 'com.huawei.continuous.calories.burnt';
-export const HUAWEI_MENSTRUAL_RECORD_TYPE = 'com.huawei.health.record.menstrual_cycle';
-
-/** Goal configuration ids documented for `sampleConfigs?type=9002&id=…`. */
-export const HUAWEI_GOAL_CONFIG_IDS = {
-  steps: '900200006',
-  activeCalories: '900200007',
-  activeMinutes: '900200008',
-  activeHours: '900200009',
-} as const;
-export type HuaweiGoalKey = keyof typeof HUAWEI_GOAL_CONFIG_IDS;
 
 export interface HuaweiMovementDay {
   logDate: string; // YYYY-MM-DD (Asia/Manila)
@@ -43,8 +27,6 @@ export interface HuaweiMovementDay {
   activeMinutesGoal: number | null;
   activeHoursGoal: number | null;
 }
-
-export type HuaweiGoals = Partial<Record<HuaweiGoalKey, number>>;
 
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -207,154 +189,6 @@ export function parseHuaweiMovementDays(payloads: unknown[]): HuaweiMovementDay[
       row.activeCalories = clampInt(s.calories, 20_000);
   }
   return [...days.values()].sort((a, b) => a.logDate.localeCompare(b.logDate));
-}
-
-/** Goals from `sampleConfigs?type=9002&id=…` responses, one per goal id. */
-export function parseHuaweiGoals(responses: Partial<Record<HuaweiGoalKey, unknown>>): HuaweiGoals {
-  const goals: HuaweiGoals = {};
-  const max: Record<HuaweiGoalKey, number> = {
-    steps: 200_000,
-    activeCalories: 20_000,
-    activeMinutes: 1440,
-    activeHours: 24,
-  };
-  for (const key of Object.keys(HUAWEI_GOAL_CONFIG_IDS) as HuaweiGoalKey[]) {
-    const value = findGoalValue(responses[key], 0);
-    const v = clampInt(value, max[key]);
-    if (v != null && v > 0) goals[key] = v;
-  }
-  return goals;
-}
-
-function findGoalValue(node: unknown, depth: number): number | null {
-  if (depth > 6 || node == null) return null;
-  if (Array.isArray(node)) {
-    for (const item of node) {
-      const v = findGoalValue(item, depth + 1);
-      if (v != null) return v;
-    }
-    return null;
-  }
-  if (typeof node !== 'object') return null;
-  const obj = node as Record<string, unknown>;
-  for (const key of ['value', 'goalValue', 'targetValue']) {
-    const v = num(obj[key]);
-    if (v != null) return v;
-  }
-  for (const key of [
-    'metricGoal',
-    'goals',
-    'goal',
-    'sampleConfig',
-    'sampleConfigs',
-    'data',
-    'configs',
-  ]) {
-    const v = findGoalValue(obj[key], depth + 1);
-    if (v != null) return v;
-  }
-  return null;
-}
-
-/** Fills each day's missing goals from the account-level goals. */
-export function applyHuaweiGoals(
-  days: HuaweiMovementDay[],
-  goals: HuaweiGoals
-): HuaweiMovementDay[] {
-  return days.map((d) => ({
-    ...d,
-    stepsGoal: d.stepsGoal ?? goals.steps ?? null,
-    activeCaloriesGoal: d.activeCaloriesGoal ?? goals.activeCalories ?? null,
-    activeMinutesGoal: d.activeMinutesGoal ?? goals.activeMinutes ?? null,
-    activeHoursGoal: d.activeHoursGoal ?? goals.activeHours ?? null,
-  }));
-}
-
-// ---------------------------------------------------------------------------------------------
-// Menstrual cycle (health records)
-// ---------------------------------------------------------------------------------------------
-
-/** Documented `status` of com.huawei.health.record.menstrual_cycle that marks a period day. */
-const PERIOD_STATUS = 1;
-
-export interface HuaweiPeriod {
-  startDate: string;
-  endDate: string;
-}
-
-/**
- * Period days (status 1) from health-record responses, grouped into periods of consecutive
- * days (a 1-day gap is tolerated). Fertile-window and other statuses are ignored.
- */
-export function parseHuaweiPeriods(payloads: unknown[]): HuaweiPeriod[] {
-  const days = new Set<string>();
-  const visit = (node: unknown, depth: number) => {
-    if (depth > 8 || node == null || typeof node !== 'object') return;
-    if (Array.isArray(node)) {
-      for (const n of node) visit(n, depth + 1);
-      return;
-    }
-    const obj = node as Record<string, unknown>;
-    const status = recordField(obj, 'status');
-    const day =
-      toIsoDay(obj.recordDay) ??
-      toIsoDay(recordFieldRaw(obj, 'recordDay')) ??
-      (toEpochMs(obj.startTime) != null ? manilaDate(toEpochMs(obj.startTime)!) : null);
-    if (status === PERIOD_STATUS && day) days.add(day);
-    for (const v of Object.values(obj)) if (v && typeof v === 'object') visit(v, depth + 1);
-  };
-  for (const p of payloads) visit(p, 0);
-
-  const sorted = [...days].sort();
-  const periods: HuaweiPeriod[] = [];
-  for (const d of sorted) {
-    const last = periods[periods.length - 1];
-    if (last && diffCalendarDays(last.endDate, d) <= 2) last.endDate = d;
-    else periods.push({ startDate: d, endDate: d });
-  }
-  return periods;
-}
-
-function recordFieldRaw(obj: Record<string, unknown>, name: string): unknown {
-  if (obj[name] != null && typeof obj[name] !== 'object') return obj[name];
-  for (const key of ['value', 'fieldValues', 'fields']) {
-    const list = obj[key];
-    if (!Array.isArray(list)) continue;
-    for (const f of list) {
-      if (f && typeof f === 'object' && (f as Record<string, unknown>).fieldName === name) {
-        const r = f as Record<string, unknown>;
-        return r.integerValue ?? r.intValue ?? r.longValue ?? r.floatValue ?? r.stringValue;
-      }
-    }
-  }
-  return null;
-}
-
-function recordField(obj: Record<string, unknown>, name: string): number | null {
-  return num(recordFieldRaw(obj, name));
-}
-
-export interface CycleLogLike {
-  periodStartDate: string;
-  periodEndDate: string | null;
-  source?: 'manual' | 'huawei_api';
-}
-
-/**
- * Which Huawei periods to save: skips any that overlap a period she logged herself (manual
- * always wins), and keeps updating periods that came from Huawei before.
- */
-export function mergeHuaweiPeriods(
-  huawei: HuaweiPeriod[],
-  existing: CycleLogLike[]
-): HuaweiPeriod[] {
-  const overlaps = (a: HuaweiPeriod, b: CycleLogLike) => {
-    const bEnd = b.periodEndDate ?? addCalendarDays(b.periodStartDate, 6);
-    return a.startDate <= bEnd && b.periodStartDate <= a.endDate;
-  };
-  return huawei.filter(
-    (p) => !existing.some((e) => (e.source ?? 'manual') === 'manual' && overlaps(p, e))
-  );
 }
 
 // ---------------------------------------------------------------------------------------------

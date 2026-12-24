@@ -78,7 +78,7 @@ flowchart TD
     Hono -->|"JWT Verify & Service Role"| SupaDB
     Hono -->|"Mint Signed URLs"| SupaStore
     Hono -->|"Categorize / Mood / Vision / Day Coach / Patterns"| Gemini
-    Hono -->|"OAuth 2.0 Sleep/HR/Stress Pull"| Huawei
+    Hono -->|"OAuth 2.0 Steps/Activity Pull"| Huawei
     Hono -->|"Catalog Lookup & Verification"| Music
     Hono -->|"Opt-in Web Push Reminders"| Email
     Cron -->|"X-Cron-Token"| Hono

@@ -900,7 +900,7 @@ export async function triggerHuaweiCloudSync(
     const state = loadDemoState();
     const existing = state.logs[targetDate] ?? null;
     const cycleStatus = computeCycleStatus(targetDate, state.cycleSettings, state.cycleLogs);
-    const sleepMinutes = 468; // 7h 48m sample Huawei watch sync
+    const sleepMinutes = existing?.sleepMinutes ?? null;
     const recommendedCapacityMinutes = computeDailyFocusCapacityMinutes({
       energyLevel: existing?.energyLevel ?? null,
       sleepMinutes,
@@ -912,12 +912,12 @@ export async function triggerHuaweiCloudSync(
       id: existing?.id || `demo-huawei-${targetDate}`,
       logDate: targetDate,
       sleepMinutes,
-      bedtime: '23:02',
-      wakeTime: '06:50',
-      sleepScore: 86,
-      sleepStages: { deepMin: 124, lightMin: 242, remMin: 102, awakeMin: 11 },
-      restingHr: 62,
-      stressScore: 29,
+      bedtime: existing?.bedtime ?? null,
+      wakeTime: existing?.wakeTime ?? null,
+      sleepScore: existing?.sleepScore ?? null,
+      sleepStages: existing?.sleepStages ?? null,
+      restingHr: existing?.restingHr ?? null,
+      stressScore: existing?.stressScore ?? null,
       steps: 7840,
       energyLevel: existing?.energyLevel ?? '50',
       recommendedCapacityMinutes,

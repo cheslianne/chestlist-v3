@@ -232,7 +232,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
       const res = await requestHuaweiAuthUrl();
       if (res.demoConnected && res.status) {
         setHuaweiCloudStatus(res.status);
-        showToast?.('Huawei Health connected! Tap Sync now to pull sample watch sleep & steps.');
+        showToast?.('Huawei Health connected! Tap Sync now to pull sample steps.');
       } else if (res.authUrl) {
         window.location.assign(res.authUrl);
       }
@@ -1332,7 +1332,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                     </span>
                   </div>
                   <p className="text-xs font-semibold text-[var(--c-muted)]">
-                    Once connected, steps, distance, active minutes, sleep, heart rate, stress, recorded walks and, with cycle consent, period dates sync each time you open Chestlist, catching up on any days you missed.
+                    Once connected, steps, distance, calories, active time, goals and workouts sync each time you open Chestlist, starting from the day you connect. Sleep, resting heart rate and stress come from your Huawei export, and period dates from your cycle log.
                   </p>
                 </div>
               </div>

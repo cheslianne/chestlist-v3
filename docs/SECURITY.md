@@ -28,7 +28,7 @@ Security and privacy are foundational product requirements — especially becaus
 
 Under the Philippine Data Privacy Act of 2012 (RA 10173), health/menstrual cycle records and smartwatch biometric data qualify as **Sensitive Personal Information (SPI)**:
 - **Explicit Opt-In Consent:** Menstrual cycle tracking (`cycle_settings.tracking_enabled`) and Huawei Health integration MUST default to OFF and record explicit `consent_accepted_at` before storing data.
-- **Data Minimization:** Only request the minimum Huawei Health Kit scopes needed (`sleep`, optional `resting_hr`/`stress`/`steps`) — never request restricted medical scopes unnecessarily.
+- **Data Minimization:** Huawei Health Kit scopes are limited to five read-only activity scopes (steps, distance, calories, daily activity summary, activity records). Sleep, heart rate, stress and reproductive data are never requested from Huawei (ADR-068).
 - **Encryption at Rest:**
   - `diary_entries.body_ciphertext` (plus diary `title`, `location`, `ai_summary`, `ai_themes`) and optional `cycle_logs.notes_ciphertext`: **AES-256-GCM** encrypted with server-managed `DIARY_ENCRYPTION_KEY` (per-row random 12-byte IV).
   - `health_integrations` Huawei OAuth access/refresh tokens: **AES-256-GCM** encrypted with `HEALTH_TOKEN_ENCRYPTION_KEY` in a service-role-only table.

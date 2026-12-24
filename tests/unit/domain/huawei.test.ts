@@ -4,6 +4,7 @@ import {
   describeHuaweiActivityPayloadShape,
   describeHuaweiCloudPayloadShape,
   inferActivityKind,
+  HUAWEI_CLOUD_DATA_TYPES,
   HUAWEI_MIN_SCOPES,
   HUAWEI_OAUTH_AUTHORIZE_URL,
   normalizeHuaweiDayMetrics,
@@ -30,6 +31,18 @@ describe('Domain: Huawei Health Kit Cloud OAuth & Metrics Normalization', () => 
     const scopes = (parsed.searchParams.get('scope') || '').split(' ');
     expect(scopes).toEqual([...HUAWEI_MIN_SCOPES]);
     expect(scopes.every((s) => s.endsWith('.read'))).toBe(true);
+  });
+
+  it('asks only for data Huawei opens to individual developers (ADR-068)', () => {
+    expect([...HUAWEI_MIN_SCOPES].map((s) => s.split('/').pop()).sort()).toEqual([
+      'activityrecord.read',
+      'calories.read',
+      'dailyactivitysummary.read',
+      'distance.read',
+      'step.read',
+    ]);
+    // One locked type in the daily request would make Huawei refuse the steps too.
+    expect([...HUAWEI_CLOUD_DATA_TYPES]).toEqual(['com.huawei.continuous.steps.delta']);
   });
 
   it('normalizes valid Huawei metrics and safely nullifies out-of-range anomalies', () => {

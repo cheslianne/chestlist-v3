@@ -465,7 +465,7 @@ function ChestlistApp() {
     const timer = window.setTimeout(() => {
       setActiveSpace('energy-cycle');
       setEnergySubTab('dashboard');
-      showToast('Huawei Health connected! Your watch data now syncs automatically.');
+      showToast('Huawei Health connected! Your steps and workouts now sync automatically.');
     }, 0);
     return () => window.clearTimeout(timer);
   }, [showToast]);

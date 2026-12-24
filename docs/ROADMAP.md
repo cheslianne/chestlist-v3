@@ -104,7 +104,7 @@ Ches starts using Chestlist daily on **January 1, 2027**; everything below "Need
 | Dec 27–28 | Add Meals, receipt scan, withdraw limits, Library, Learning and Bucket list to `docs/UAT.md` | To do |
 | Dec 29–30 | UAT on the web version with a real account (include a money test: budget, savings deposit and withdrawal, debt payment, account balance) | To do |
 | Dec 31 | Phone pass 2 (including how phones reach the three new spaces), then backup and launch check | To do |
-| Anytime | Huawei Health Kit automatic sleep sync (`ADR-018`) | Identity verified and application submitted Dec 17; waiting on Huawei's review |
+| Anytime | Huawei Health Kit automatic activity sync (`ADR-068`) | First application rejected Dec 24 (health data is for company accounts); resubmit with 5 activity scopes |
 | Optional | Photo analyzer for the Bookshelf | Optional for Jan 1 |
 | After launch | Move the rest of `apps/web/src/api.ts` (8,760 lines) into typed hooks (Phase 3) | Not needed for Jan 1 |
 

@@ -18,22 +18,13 @@ import {
 import { toManilaDate } from '@chestlist/domain/huaweiExport';
 import type { ServerConfig } from '../../config.ts';
 import {
-  applyHuaweiGoals,
   HUAWEI_CALORIES_TYPE,
   HUAWEI_DAILY_POLYMERIZE_URL,
   HUAWEI_DAILY_SUMMARY_TYPE,
   HUAWEI_DISTANCE_TYPE,
-  HUAWEI_GOAL_CONFIG_IDS,
-  HUAWEI_GOALS_URL,
-  HUAWEI_HEALTH_RECORDS_URL,
-  HUAWEI_MENSTRUAL_RECORD_TYPE,
-  mergeHuaweiPeriods,
   movementRings,
   movementYearTotals,
-  parseHuaweiGoals,
   parseHuaweiMovementDays,
-  parseHuaweiPeriods,
-  type HuaweiGoalKey,
 } from '@chestlist/domain/huaweiMovement';
 import type { TokenVerifier } from '../../middleware/authJwt.ts';
 import type { LifeStore } from '../../services/lifeStore.ts';
@@ -89,16 +80,6 @@ export interface HuaweiCloudClient {
     startMs: number;
     endMs: number;
   }): Promise<unknown>;
-  /** ADR-047: raw activity-goal (`sampleConfigs`, type 9002) response for one goal id. */
-  fetchGoal?(input: { accessToken: string; clientId: string; goalId: string }): Promise<unknown>;
-  /** ADR-047: raw `healthRecords` response for one record type. */
-  fetchHealthRecords?(input: {
-    accessToken: string;
-    clientId: string;
-    dataType: string;
-    startMs: number;
-    endMs: number;
-  }): Promise<unknown>;
 }
 
 function huaweiHeaders(accessToken: string, clientId: string): Record<string, string> {
@@ -142,8 +123,6 @@ export class HuaweiCloudAuthError extends Error {
 
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Each day's window starts 6h early so the night before (bedtime) is included. */
-const SLEEP_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_SYNC_DAYS = 3;
 const MAX_SYNC_DAYS = 7;
 /** Catch-up limit when the last sync (or the last imported day) is far back. */
@@ -341,19 +320,6 @@ function createLiveHuaweiCloudClient(): HuaweiCloudClient {
       });
       return huaweiJson(res, 'polymerize (movement)');
     },
-
-    async fetchGoal({ accessToken, clientId, goalId }) {
-      const res = await fetch(`${HUAWEI_GOALS_URL}?type=9002&id=${encodeURIComponent(goalId)}`, {
-        headers: huaweiHeaders(accessToken, clientId),
-      });
-      return huaweiJson(res, 'goals');
-    },
-
-    async fetchHealthRecords({ accessToken, clientId, dataType, startMs, endMs }) {
-      const url = `${HUAWEI_HEALTH_RECORDS_URL}?dataType=${encodeURIComponent(dataType)}&startTime=${startMs}&endTime=${endMs}`;
-      const res = await fetch(url, { headers: huaweiHeaders(accessToken, clientId) });
-      return huaweiJson(res, 'healthRecords');
-    },
   };
 }
 
@@ -397,7 +363,7 @@ export function createHonoHuaweiRouter(options: {
     startDate: string;
     endDate: string;
     nowMs: number;
-  }): Promise<{ movementDays: number; periods: number }> {
+  }): Promise<{ movementDays: number }> {
     const { userId, accessToken, startDate, endDate, nowMs } = input;
     const clientId = config.huaweiClientId;
     const payloads: unknown[] = [];
@@ -427,67 +393,15 @@ export function createHonoHuaweiRouter(options: {
       if (p) payloads.push(p);
     }
 
-    const goalResponses: Partial<Record<HuaweiGoalKey, unknown>> = {};
-    if (huaweiClient.fetchGoal) {
-      for (const key of Object.keys(HUAWEI_GOAL_CONFIG_IDS) as HuaweiGoalKey[]) {
-        goalResponses[key] = await optionalStep(`goal ${key}`, () =>
-          huaweiClient.fetchGoal!({ accessToken, clientId, goalId: HUAWEI_GOAL_CONFIG_IDS[key] })
-        );
-      }
-    }
-
     let movementDays = 0;
-    const days = applyHuaweiGoals(
-      parseHuaweiMovementDays(payloads),
-      parseHuaweiGoals(goalResponses)
-    ).filter((d) => d.logDate >= startDate && d.logDate <= endDate);
+    const days = parseHuaweiMovementDays(payloads).filter(
+      (d) => d.logDate >= startDate && d.logDate <= endDate
+    );
     if (days.length > 0) movementDays = await lifeStore.upsertMovementDays(userId, days);
 
-    let periods = 0;
-    const cycleSettings = await lifeStore.getCycleSettings(userId);
-    // Periods are imported only when cycle tracking is on and its consent was accepted.
-    if (
-      huaweiClient.fetchHealthRecords &&
-      cycleSettings.trackingEnabled &&
-      cycleSettings.consentAcceptedAt
-    ) {
-      const records = await optionalStep('menstrual cycle', () =>
-        huaweiClient.fetchHealthRecords!({
-          accessToken,
-          clientId,
-          dataType: HUAWEI_MENSTRUAL_RECORD_TYPE,
-          startMs: manilaDayStartMs(addCalendarDays(startDate, -45)),
-          endMs: Math.min(manilaDayStartMs(endDate) + DAY_MS - 1, nowMs),
-        })
-      );
-      if (records) {
-        const existing = await lifeStore.listCycleLogs(userId);
-        const toSave = mergeHuaweiPeriods(parseHuaweiPeriods([records]), existing);
-        for (const p of toSave) {
-          // A period Huawei re-dated replaces its own earlier import instead of duplicating it.
-          for (const old of existing) {
-            const oldEnd = old.periodEndDate ?? old.periodStartDate;
-            if (
-              old.source === 'huawei_api' &&
-              old.periodStartDate !== p.startDate &&
-              old.periodStartDate <= p.endDate &&
-              p.startDate <= oldEnd
-            ) {
-              await lifeStore.deleteCycleLog(userId, old.id);
-            }
-          }
-          await lifeStore.upsertCycleLog(userId, {
-            periodStartDate: p.startDate,
-            periodEndDate: p.endDate,
-            source: 'huawei_api',
-          });
-          periods += 1;
-        }
-      }
-    }
     // Counts only (SECURITY.md §7).
-    console.info(`[huawei-sync] movement days ${movementDays}, periods ${periods}`);
-    return { movementDays, periods };
+    console.info(`[huawei-sync] movement days ${movementDays}`);
+    return { movementDays };
   }
 
   return (
@@ -609,6 +523,7 @@ export function createHonoHuaweiRouter(options: {
             refreshToken: exchanged.refreshToken,
             tokenExpiresAt: expiresAt,
             scopes: exchanged.scopes,
+            connectedAt: new Date().toISOString(),
           });
 
           if (wantsJson) {
@@ -697,6 +612,14 @@ export function createHonoHuaweiRouter(options: {
             if (anchor && anchor < startDate) startDate = anchor < floor ? floor : anchor;
           }
 
+          // ADR-068: Huawei answers 403 for any time before she connected, so never ask for it.
+          const connectedMs = stored.connectedAt ? new Date(stored.connectedAt).getTime() : 0;
+          const connectedDate = toManilaDate(connectedMs);
+          if (startDate < connectedDate) startDate = connectedDate;
+          // Daily totals are asked for in whole days, so they start the day after connecting.
+          const firstFullDay =
+            startDate === connectedDate ? addCalendarDays(connectedDate, 1) : startDate;
+
           let activeAccessToken = stored.accessToken;
           const isExpired =
             stored.tokenExpiresAt != null &&
@@ -746,19 +669,19 @@ export function createHonoHuaweiRouter(options: {
             }
           }
 
-          // One request per day (each starting 6h early for the night's sleep); overlaps are
-          // deduplicated by the domain parser.
+          // One request per day.
           const payloads: unknown[] = [];
           const nowMs = Date.now();
           for (let date = startDate; date <= endDate; date = addCalendarDays(date, 1)) {
             const dayStart = manilaDayStartMs(date);
             const windowEnd = Math.min(dayStart + DAY_MS - 1, nowMs);
-            if (windowEnd <= dayStart - SLEEP_LOOKBACK_MS) continue;
+            const windowStart = Math.max(dayStart, connectedMs);
+            if (windowEnd <= windowStart) continue;
             payloads.push(
               await huaweiClient.fetchSamples({
                 accessToken: activeAccessToken,
                 clientId: config.huaweiClientId,
-                startMs: dayStart - SLEEP_LOOKBACK_MS,
+                startMs: windowStart,
                 endMs: windowEnd,
               })
             );
@@ -775,13 +698,13 @@ export function createHonoHuaweiRouter(options: {
             (d) => d.logDate >= startDate && d.logDate <= endDate
           );
 
-          // Recorded workouts. Optional: if this permission was not granted, steps & sleep still sync.
+          // Recorded workouts. Optional: if this permission was not granted, steps still sync.
           let activitiesSynced = 0;
           try {
             const activityPayload = await huaweiClient.fetchActivityRecords({
               accessToken: activeAccessToken,
               clientId: config.huaweiClientId,
-              startMs: manilaDayStartMs(startDate),
+              startMs: Math.max(manilaDayStartMs(startDate), connectedMs),
               endMs: Math.min(manilaDayStartMs(endDate) + DAY_MS - 1, nowMs),
             });
             if (!loggedActivityShape) {
@@ -822,14 +745,17 @@ export function createHonoHuaweiRouter(options: {
             console.warn('[huawei-sync] workouts skipped this run');
           }
 
-          // ADR-047: movement, goals and periods. Each is optional (scope may not be granted yet).
-          const extra = await syncHuaweiExtras({
-            userId,
-            accessToken: activeAccessToken,
-            startDate,
-            endDate,
-            nowMs,
-          });
+          // ADR-047: movement and goals. Each is optional (scope may not be granted yet).
+          const extra =
+            firstFullDay <= endDate
+              ? await syncHuaweiExtras({
+                  userId,
+                  accessToken: activeAccessToken,
+                  startDate: firstFullDay,
+                  endDate,
+                  nowMs,
+                })
+              : { movementDays: 0 };
 
           const [existingLogs, cycleSettings, cycleLogs] = await Promise.all([
             lifeStore.listDailyEnergyLogs(userId, startDate, endDate),
@@ -852,7 +778,13 @@ export function createHonoHuaweiRouter(options: {
                   sleepStages: metrics.sleepStages ?? undefined,
                   restingHr: metrics.restingHr ?? undefined,
                   stressScore: metrics.stressScore ?? undefined,
-                  steps: metrics.steps ?? undefined,
+                  // The day she connected is only partly readable; keep a fuller count.
+                  steps:
+                    metrics.steps == null
+                      ? undefined
+                      : metrics.logDate === connectedDate
+                        ? Math.max(metrics.steps, existing?.steps ?? 0)
+                        : metrics.steps,
                   recommendedCapacityMinutes: computeDailyFocusCapacityMinutes({
                     energyLevel: existing?.energyLevel ?? null,
                     sleepMinutes: metrics.sleepMinutes ?? existing?.sleepMinutes ?? null,
@@ -877,7 +809,6 @@ export function createHonoHuaweiRouter(options: {
                 syncedDates,
                 activitiesSynced,
                 movementDaysSynced: extra.movementDays,
-                periodsImported: extra.periods,
                 fromDate: startDate,
                 logDate: endDate,
                 source: 'huawei_api',
@@ -908,7 +839,7 @@ export function createHonoHuaweiRouter(options: {
                 error: {
                   code: 'HUAWEI_ACCESS_PENDING',
                   message:
-                    "Huawei hasn't approved Chestlist's Health Kit access yet. Your connection is saved; syncing starts once Huawei approves.",
+                    "Huawei hasn't approved Chestlist's Health Kit access yet. After the approval email arrives, disconnect and connect again here to start syncing.",
                 },
               },
               403

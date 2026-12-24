@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyHuaweiGoals,
-  mergeHuaweiPeriods,
   movementRings,
   movementYearTotals,
-  parseHuaweiGoals,
   parseHuaweiMovementDays,
-  parseHuaweiPeriods,
 } from '@chestlist/domain/huaweiMovement';
 
 const field = (fieldName: string, v: number) => ({ fieldName, integerValue: v });
@@ -96,75 +92,6 @@ describe('parseHuaweiMovementDays (ADR-047)', () => {
     expect(
       parseHuaweiMovementDays([null, 'x', { group: 5 }, { sampleSet: [{ samplePoints: [{}] }] }])
     ).toEqual([]);
-  });
-});
-
-describe('Huawei goals', () => {
-  it('reads goal values from sampleConfigs responses and fills missing day goals', () => {
-    const goals = parseHuaweiGoals({
-      steps: { sampleConfigs: [{ id: '900200006', goals: [{ metricGoal: { value: 8000 } }] }] },
-      activeCalories: { value: 350 },
-      activeMinutes: null,
-      activeHours: { data: [{ goalValue: 'nope' }] },
-    });
-    expect(goals).toEqual({ steps: 8000, activeCalories: 350 });
-    const [d] = applyHuaweiGoals(
-      [
-        {
-          logDate: '2026-12-16',
-          steps: 9000,
-          distanceMeters: null,
-          activeCalories: null,
-          activeMinutes: null,
-          activeHours: null,
-          stepsGoal: null,
-          activeCaloriesGoal: 500,
-          activeMinutesGoal: null,
-          activeHoursGoal: null,
-        },
-      ],
-      goals
-    );
-    expect(d.stepsGoal).toBe(8000);
-    expect(d.activeCaloriesGoal).toBe(500);
-  });
-});
-
-describe('Huawei periods', () => {
-  const rec = (day: string, status: number) => ({
-    dataType: 'com.huawei.health.record.menstrual_cycle',
-    value: [
-      { fieldName: 'recordDay', integerValue: Number(day.replaceAll('-', '')) },
-      { fieldName: 'status', integerValue: status },
-    ],
-  });
-
-  it('groups period days (status 1) and ignores fertile days', () => {
-    const payload = {
-      healthRecords: [
-        rec('2026-11-20', 1),
-        rec('2026-11-21', 1),
-        rec('2026-11-23', 1), // 1-day gap tolerated
-        rec('2026-11-30', 4), // fertile window
-        rec('2026-12-18', 1),
-      ],
-    };
-    expect(parseHuaweiPeriods([payload])).toEqual([
-      { startDate: '2026-11-20', endDate: '2026-11-23' },
-      { startDate: '2026-12-18', endDate: '2026-12-18' },
-    ]);
-  });
-
-  it('never overrides a period she logged herself', () => {
-    const huawei = [
-      { startDate: '2026-11-20', endDate: '2026-11-24' },
-      { startDate: '2026-12-18', endDate: '2026-12-22' },
-    ];
-    const kept = mergeHuaweiPeriods(huawei, [
-      { periodStartDate: '2026-11-21', periodEndDate: null, source: 'manual' },
-      { periodStartDate: '2026-12-18', periodEndDate: '2026-12-21', source: 'huawei_api' },
-    ]);
-    expect(kept).toEqual([{ startDate: '2026-12-18', endDate: '2026-12-22' }]);
   });
 });
 

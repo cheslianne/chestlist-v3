@@ -199,6 +199,7 @@ describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => 
     // 5. Force token expiry and verify /sync transparently refreshes token & persists daily_energy_logs
     if (rawCipherRow) {
       rawCipherRow.tokenExpiresAt = new Date(Date.now() - 60_000).toISOString();
+      rawCipherRow.connectedAt = '2026-12-01T00:00:00.000Z';
     }
 
     const syncRes = await request(app)
@@ -210,11 +211,11 @@ describe('Integration: Phase F — Direct Huawei Health Kit Cloud OAuth', () => 
     expect(syncRes.body.data.syncedDates).toEqual(['2026-12-09']);
     expect(syncRes.body.data.source).toBe('huawei_api');
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-    // One window per day, starting 6h early (18:00 the evening before, Manila) for the night's sleep
+    // One window per Manila day
     expect(mockFetchSamples).toHaveBeenCalledWith({
       accessToken: 'hw-refreshed-access-token-v2',
       clientId: 'hw-test-client-id',
-      startMs: Date.parse('2026-12-08T18:00:00Z') - 8 * 60 * 60 * 1000,
+      startMs: Date.parse('2026-12-09T00:00:00Z') - 8 * 60 * 60 * 1000,
       endMs: Date.parse('2026-12-10T00:00:00Z') - 8 * 60 * 60 * 1000 - 1,
     });
 
