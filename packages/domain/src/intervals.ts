@@ -110,7 +110,16 @@ export function mergeWatchDay(
   const patch: WatchDayPatch = {};
   const fromWatch = saved?.source === 'huawei_api';
   const sleepOpen = saved?.sleepMinutes == null || (fromWatch && !saved.bedtime);
-  if (sleepOpen && day.sleepMinutes != null) {
+  // Intervals.icu gives one total per day, naps included. A nap raises the total but not the
+  // night's score, so the lower number saved earlier that day is the night sleep to keep.
+  const napAdded =
+    fromWatch &&
+    saved.sleepMinutes != null &&
+    day.sleepMinutes != null &&
+    day.sleepMinutes > saved.sleepMinutes &&
+    day.sleepScore != null &&
+    day.sleepScore === saved.sleepScore;
+  if (sleepOpen && !napAdded && day.sleepMinutes != null) {
     if (day.sleepMinutes !== saved?.sleepMinutes) patch.sleepMinutes = day.sleepMinutes;
     if (day.sleepScore != null && day.sleepScore !== saved?.sleepScore)
       patch.sleepScore = day.sleepScore;
