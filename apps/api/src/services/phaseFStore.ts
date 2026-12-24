@@ -17,6 +17,8 @@ export interface StoredHuaweiTokens {
   tokenExpiresAt: string | null;
   scopes: string[];
   lastSyncedAt: string | null;
+  /** When she signed in (`created_at`). Huawei refuses requests for any earlier time (ADR-068). */
+  connectedAt: string | null;
 }
 
 export interface PhaseFStore {
@@ -29,6 +31,8 @@ export interface PhaseFStore {
       refreshToken: string | null;
       tokenExpiresAt: string;
       scopes: string[];
+      /** Set on a new sign-in, left out on a token refresh. */
+      connectedAt?: string;
     }
   ): Promise<StoredHuaweiTokens>;
   markHuaweiReconnectRequired(userId: string): Promise<void>;
@@ -109,6 +113,7 @@ export class SupabasePhaseFStore implements PhaseFStore {
       tokenExpiresAt: row.token_expires_at ? String(row.token_expires_at) : null,
       scopes: Array.isArray(row.scopes) ? (row.scopes as string[]) : [],
       lastSyncedAt: row.last_synced_at ? String(row.last_synced_at) : null,
+      connectedAt: row.created_at ? String(row.created_at) : null,
     };
   }
 
@@ -119,12 +124,16 @@ export class SupabasePhaseFStore implements PhaseFStore {
       refreshToken: string | null;
       tokenExpiresAt: string;
       scopes: string[];
+      /** Set on a new sign-in, left out on a token refresh. */
+      connectedAt?: string;
     }
   ): Promise<StoredHuaweiTokens> {
     const existing = await this.getHuaweiIntegration(userId);
     const accessCipher = encryptText(input.accessToken, this.healthKeyHex);
     const effectiveRefresh = input.refreshToken ?? existing?.refreshToken ?? null;
-    const refreshCipher = effectiveRefresh ? encryptText(effectiveRefresh, this.healthKeyHex) : null;
+    const refreshCipher = effectiveRefresh
+      ? encryptText(effectiveRefresh, this.healthKeyHex)
+      : null;
 
     const { data, error } = await this.admin
       .from('health_integrations')
@@ -138,6 +147,7 @@ export class SupabasePhaseFStore implements PhaseFStore {
           token_expires_at: input.tokenExpiresAt,
           scopes: input.scopes,
           updated_at: new Date().toISOString(),
+          ...(input.connectedAt ? { created_at: input.connectedAt } : {}),
         },
         { onConflict: 'user_id,provider' }
       )
@@ -152,6 +162,7 @@ export class SupabasePhaseFStore implements PhaseFStore {
       tokenExpiresAt: String(row.token_expires_at),
       scopes: Array.isArray(row.scopes) ? (row.scopes as string[]) : input.scopes,
       lastSyncedAt: row.last_synced_at ? String(row.last_synced_at) : null,
+      connectedAt: row.created_at ? String(row.created_at) : null,
     };
   }
 
@@ -364,6 +375,7 @@ export class InMemoryPhaseFStore implements PhaseFStore {
       tokenExpiresAt: string | null;
       scopes: string[];
       lastSyncedAt: string | null;
+      connectedAt: string | null;
     }
   >();
   private readonly companions = new Map<string, CompanionProfile>();
@@ -384,6 +396,7 @@ export class InMemoryPhaseFStore implements PhaseFStore {
       tokenExpiresAt: raw.tokenExpiresAt,
       scopes: [...raw.scopes],
       lastSyncedAt: raw.lastSyncedAt,
+      connectedAt: raw.connectedAt,
     };
   }
 
@@ -394,10 +407,13 @@ export class InMemoryPhaseFStore implements PhaseFStore {
       refreshToken: string | null;
       tokenExpiresAt: string;
       scopes: string[];
+      /** Set on a new sign-in, left out on a token refresh. */
+      connectedAt?: string;
     }
   ): Promise<StoredHuaweiTokens> {
     const prev = await this.getHuaweiIntegration(userId);
     const effectiveRefresh = input.refreshToken ?? prev?.refreshToken ?? null;
+    const connectedAt = input.connectedAt ?? prev?.connectedAt ?? new Date().toISOString();
     this.rawHuaweiCiphertexts.set(userId, {
       status: 'connected',
       accessCipher: encryptText(input.accessToken, this.healthKeyHex),
@@ -405,6 +421,7 @@ export class InMemoryPhaseFStore implements PhaseFStore {
       tokenExpiresAt: input.tokenExpiresAt,
       scopes: [...input.scopes],
       lastSyncedAt: prev?.lastSyncedAt ?? null,
+      connectedAt,
     });
     return {
       status: 'connected',
@@ -413,6 +430,7 @@ export class InMemoryPhaseFStore implements PhaseFStore {
       tokenExpiresAt: input.tokenExpiresAt,
       scopes: [...input.scopes],
       lastSyncedAt: prev?.lastSyncedAt ?? null,
+      connectedAt,
     };
   }
 
@@ -436,6 +454,7 @@ export class InMemoryPhaseFStore implements PhaseFStore {
       tokenExpiresAt: null,
       scopes: [],
       lastSyncedAt: null,
+      connectedAt: null,
     });
   }
 

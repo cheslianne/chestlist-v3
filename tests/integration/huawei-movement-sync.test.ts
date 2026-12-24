@@ -6,13 +6,13 @@ import { loadServerConfig } from '../../apps/api/src/config';
 import { InMemoryLifeStore } from '../../apps/api/src/services/lifeStore';
 import { InMemoryPhaseFStore } from '../../apps/api/src/services/phaseFStore';
 import type { HuaweiCloudClient } from '../../apps/api/src/hono/routes/huawei';
-import { addCalendarDays, getManilaDateString } from '@chestlist/domain/dates';
+import { getManilaDateString } from '@chestlist/domain/dates';
 
 const today = getManilaDateString();
 const yyyymmdd = (d: string) => Number(d.replaceAll('-', ''));
 const f = (fieldName: string, integerValue: number) => ({ fieldName, integerValue });
 
-async function setup(opts: { cycleOn?: boolean; failGoals?: boolean } = {}) {
+async function setup(opts: { failSummary?: boolean } = {}) {
   const diaryKey = crypto.randomBytes(32).toString('hex');
   const healthKey = crypto.randomBytes(32).toString('hex');
   const config = loadServerConfig({
@@ -25,45 +25,39 @@ async function setup(opts: { cycleOn?: boolean; failGoals?: boolean } = {}) {
   });
   const lifeStore = new InMemoryLifeStore(diaryKey);
   const phaseFStore = new InMemoryPhaseFStore(healthKey);
-  const periodStart = addCalendarDays(today, -10);
   const client: HuaweiCloudClient = {
     exchangeAuthCode: vi.fn(),
     refreshAccessToken: vi.fn(),
     fetchSamples: vi.fn(async () => ({ group: [] })),
     fetchActivityRecords: vi.fn(async () => ({ activityRecord: [] })),
-    fetchDailyStats: vi.fn(async () => ({
-      group: [
-        {
-          sampleSet: [
-            {
-              samplePoints: [
-                {
-                  dataTypeName: 'com.huawei.daily_activity_summary',
-                  day: yyyymmdd(today),
-                  value: [
-                    f('steps', 7400),
-                    f('activeCalories', 260),
-                    f('exerciseTime', 35),
-                    f('activeHours', 8),
-                    f('stepsGoal', 8000),
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    })),
-    fetchSampleTypes: vi.fn(async () => ({ sampleSet: [] })),
-    fetchGoal: vi.fn(async () => {
-      if (opts.failGoals) throw new Error('403');
-      return { sampleConfigs: [{ goals: [{ metricGoal: { value: 30 } }] }] };
+    fetchDailyStats: vi.fn(async () => {
+      if (opts.failSummary) throw new Error('403');
+      return {
+        group: [
+          {
+            sampleSet: [
+              {
+                samplePoints: [
+                  {
+                    dataTypeName: 'com.huawei.daily_activity_summary',
+                    day: yyyymmdd(today),
+                    value: [
+                      f('steps', 7400),
+                      f('activeCalories', 260),
+                      f('exerciseTime', 35),
+                      f('activeHours', 8),
+                      f('stepsGoal', 8000),
+                      f('exerciseTimeGoal', 30),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
     }),
-    fetchHealthRecords: vi.fn(async () => ({
-      healthRecords: [0, 1, 2, 3].map((i) => ({
-        value: [f('recordDay', yyyymmdd(addCalendarDays(periodStart, i))), f('status', 1)],
-      })),
-    })),
+    fetchSampleTypes: vi.fn(async () => ({ sampleSet: [] })),
   };
   const { app } = createApp({
     config,
@@ -78,21 +72,14 @@ async function setup(opts: { cycleOn?: boolean; failGoals?: boolean } = {}) {
     refreshToken: 'hw-refresh',
     tokenExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
     scopes: [],
+    connectedAt: new Date(Date.now() - 40 * 24 * 3600_000).toISOString(),
   });
-  if (opts.cycleOn) {
-    await lifeStore.upsertCycleSettings('user-a', {
-      trackingEnabled: true,
-      avgCycleLength: 28,
-      avgPeriodLength: 5,
-      consentAcceptedAt: new Date().toISOString(),
-    });
-  }
-  return { app, lifeStore, client, periodStart };
+  return { app, lifeStore, client };
 }
 
 const auth = { Authorization: 'Bearer t' };
 
-describe('Integration: Huawei movement, goals and periods (ADR-047)', () => {
+describe('Integration: Huawei movement and goals (ADR-047)', () => {
   it('saves the daily movement with goals and serves the Today’s movement card', async () => {
     const { app } = await setup();
     const res = await request(app)
@@ -116,43 +103,14 @@ describe('Integration: Huawei movement, goals and periods (ADR-047)', () => {
     expect(card.body.data.year.totalSteps).toBe(7400);
   });
 
-  it('keeps syncing when goals are refused', async () => {
-    const { app } = await setup({ failGoals: true });
+  it('keeps syncing when the daily summary is refused', async () => {
+    const { app } = await setup({ failSummary: true });
     const res = await request(app)
       .post('/api/v1/integrations/huawei/sync')
       .set(auth)
       .send({ days: 1 });
     expect(res.status).toBe(200);
-    expect(res.body.data.movementDaysSynced).toBe(1);
-  });
-
-  it('imports periods only with cycle tracking consent, and never over her own entries', async () => {
-    const off = await setup();
-    await request(off.app).post('/api/v1/integrations/huawei/sync').set(auth).send({ days: 1 });
-    expect(off.client.fetchHealthRecords).not.toHaveBeenCalled();
-    expect(await off.lifeStore.listCycleLogs('user-a')).toHaveLength(0);
-
-    const on = await setup({ cycleOn: true });
-    const res = await request(on.app)
-      .post('/api/v1/integrations/huawei/sync')
-      .set(auth)
-      .send({ days: 1 });
-    expect(res.body.data.periodsImported).toBe(1);
-    const logs = await on.lifeStore.listCycleLogs('user-a');
-    expect(logs[0]).toMatchObject({
-      periodStartDate: on.periodStart,
-      periodEndDate: addCalendarDays(on.periodStart, 3),
-      source: 'huawei_api',
-    });
-
-    const mine = await setup({ cycleOn: true });
-    await mine.lifeStore.upsertCycleLog('user-a', {
-      periodStartDate: addCalendarDays(mine.periodStart, 1),
-    });
-    await request(mine.app).post('/api/v1/integrations/huawei/sync').set(auth).send({ days: 1 });
-    const kept = await mine.lifeStore.listCycleLogs('user-a');
-    expect(kept).toHaveLength(1);
-    expect(kept[0].source).toBe('manual');
+    expect(res.body.data.movementDaysSynced).toBe(0);
   });
 });
 

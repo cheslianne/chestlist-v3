@@ -24,7 +24,7 @@
 <header><a href="/">Chestlist</a></header>
 
 <h1>Privacy Policy</h1>
-<p class="muted">Last updated: December 22, 2026</p>
+<p class="muted">Last updated: December 24, 2026</p>
 
 <p>Chestlist (<a href="https://chestlist.onrender.com">chestlist.onrender.com</a>) is a personal life and finance app: a budget, expense, savings and debt tracker, a planner, a password-protected diary, and an energy and fitness log. This policy explains what data Chestlist collects, why, how it is protected, and how you can delete it. Chestlist follows the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
 
@@ -57,16 +57,14 @@
 <h2>3. Data from Huawei Health</h2>
 <p>If you choose <strong>Connect</strong> in Energy &amp; Cycle and sign in with your HUAWEI ID, Chestlist asks Huawei Health Kit for <strong>read-only</strong> access to:</p>
 <ul>
-  <li><strong>Activity:</strong> steps, distance (with ascent and altitude), calories burned, medium- and high-intensity minutes, active hours and the daily activity summary, shown in Energy &amp; Cycle, Stats and your year-in-review.</li>
-  <li><strong>Exercise goals:</strong> your own daily goals set in Huawei Health, shown as progress rings and counted as goal days in your year-in-review.</li>
-  <li><strong>Sport achievements:</strong> medals earned in Huawei Health, shown in Keepsakes › Achievements and counted in your year-in-review.</li>
+  <li><strong>Steps</strong>, <strong>distance, ascent and altitude</strong>, and <strong>calories</strong>: your daily steps, distance and calories burned, shown in Energy &amp; Cycle, Stats and your year-in-review. Ascent and altitude come with Huawei's distance permission; Chestlist does not read or store them.</li>
+  <li><strong>Daily activity summary:</strong> your daily totals and your own daily goals for steps, active calories, active minutes and active hours, shown as progress rings and counted in your year-in-review.</li>
   <li><strong>Activity records:</strong> recorded walks, runs and other workouts (type, start time, duration, distance and steps). No GPS location or route is requested or stored.</li>
-  <li><strong>Heart rate, stress and sleep:</strong> resting heart rate, daily stress level, and sleep duration, bedtime and wake time, shown in your daily energy check-in.</li>
-  <li><strong>Reproductive:</strong> menstrual period dates, added to your private cycle log only if you have turned on cycle tracking and accepted its consent. Periods you logged yourself are never overwritten.</li>
 </ul>
-<p>Chestlist never writes anything to Huawei Health and reads only data from the day you connect onward. Health views are for personal pattern awareness and calm scheduling only, not medical advice, diagnosis or contraception.</p>
-<p><strong>Storage and sharing:</strong> the Huawei access token is encrypted (AES-256-GCM) and kept server-only; imported data is stored in your private account and is visible only to you. Huawei Health data is not sold, not shared with anyone, and not used for advertising or to train AI models. Raw Huawei records are never sent to an AI service; only when you use pattern insights do summarised numbers (such as your average sleep) go to the AI service described in section 4. Server logs record counts only.</p>
-<p><strong>Removing access:</strong> choose <strong>Disconnect</strong> in Energy &amp; Cycle. Chestlist deletes the token, stops syncing and lets you delete the imported data. You can also turn off HUAWEI Health Kit for Chestlist in the Huawei Health app (Me › Privacy management).</p>
+<p>Chestlist never writes anything to Huawei Health and reads only data recorded after you connect. It does not ask Huawei Health Kit for sleep, heart rate, stress or menstrual cycle data. Health views are for personal pattern awareness and calm scheduling only, not medical advice, diagnosis or contraception.</p>
+<p><strong>Storage and sharing:</strong> the Huawei access token is encrypted (AES-256-GCM) and kept server-only; imported data is stored in your private account and is visible only to you. Huawei Health data is not sold, not shared with anyone, and not used for advertising or to train AI models. Data read through this connection is never sent to an AI service. Server logs record counts only.</p>
+<p><strong>Files you choose yourself:</strong> separately from this connection, you can import your own Huawei Health export or a sleep screenshot. The export is opened on your device and only a daily summary (such as steps, sleep, resting heart rate, stress and workouts) is uploaded to your account.</p>
+<p><strong>Removing access:</strong> choose <strong>Disconnect</strong> in Energy &amp; Cycle. Chestlist deletes the token and stops syncing. Data already imported stays in your account until you ask for it to be deleted (see section 6). You can also turn off HUAWEI Health Kit for Chestlist in the Huawei Health app (Me › Privacy management).</p>
 
 <h2>4. AI features</h2>
 <p>Some features send what you choose to an AI service to create a reply: a diary mood reading, song suggestions, Plan My Day and pattern insights (only summarised numbers, such as average sleep), and reading a Huawei sleep screenshot you upload (read in memory and never stored):</p>
@@ -84,7 +82,7 @@
   <li>Data is stored with Supabase (database and sign-in) and the app runs on Render. Both are service providers that store data for Chestlist only.</li>
   <li>All traffic uses HTTPS. Sensitive data (diary text, health data, calendar data and connection tokens) is encrypted at rest.</li>
   <li>Only you can see your data after you sign in. Server logs record counts and status only, never your entries, events or tokens.</li>
-  <li>So daily check-ins work without a connection, the check-ins from your last 3 days (and any saved while offline, until they sync) are kept on your own device. They are removed when you log out. Diary entries and money data are never kept on the device.</li>
+  <li>So daily check-ins work without a connection, the check-ins from your last 3 days (and any saved while offline, until they sync) are kept on your own device. A copy of your money data and settings is also kept in your browser while you are logged in, so pages open faster. All of these are removed when you log out. Diary entries are never kept on the device.</li>
   <li>If you turn on reminders, your phone's notification address is stored encrypted. Reminder text (for example a bill name and amount) is end-to-end encrypted and passes through your browser's push service (Google for Chrome on Android) only to reach your phone. You can turn reminders off on each device at any time.</li>
   <li>When you search for a book in Library, the words you type are sent to Open Library (Internet Archive) and Hardcover to find it, without your name or account. Opening the preview of a book you found that way asks them for its description in the same way. Book covers load from their websites.</li>
   <li>Chestlist does not sell data and does not show ads.</li>

@@ -380,7 +380,7 @@ This log is the permanent record of every product and technical decision. Do not
   5. Existing `checklist_items` rows are copied into `tasks` once (category, status, due date kept); the old table is left in place as a backup.
 
 ### ADR-047 — Huawei Health Kit: movement, goals and period import
-- **Status:** Accepted (2026-12-17)
+- **Status:** Accepted (2026-12-17); scopes, separate goals request and period import superseded by ADR-068
 - **Context:** Chestlist applied for 13 read-only Health Kit scopes (step, distance, calories, medium/high intensity, active hours, daily activity summary, exercise goals, sport achievement, activity record, heart rate, stress, sleep, reproductive). The existing sync read only steps, sleep, resting heart rate, stress and workouts.
 - **Decision:**
   1. **Pure readers** (`packages/domain/src/huaweiMovement.ts`): `parseHuaweiMovementDays` (daily activity summary via `sampleSet:dailyPolymerize`, distance and calories via `polymerize`), `parseHuaweiGoals` (`sampleConfigs?type=9002`, ids 900200006–9), `parseHuaweiPeriods` (`healthRecords`, `com.huawei.health.record.menstrual_cycle`, status 1 = period day), `mergeHuaweiPeriods` (manual periods always win), `movementRings`, `movementYearTotals` (Wrapped: total steps and km, walking vs running km, goal days, best step day, longest walk). Every reader is defensive; exact payloads are verified once test rights are granted.
@@ -581,3 +581,13 @@ This log is the permanent record of every product and technical decision. Do not
   5. **PIN tries** for one account run one at a time, so guesses sent together still count toward the lockout. This lives in memory and assumes one server.
   6. **Reminders** may only be sent to the browsers' own notification services.
   7. **API docs** load one fixed version of the Scalar script with a checksum. When updating it, update both.
+
+### ADR-068 — Huawei Health Kit: activity data only
+- **Status:** Accepted (2026-12-24)
+- **Context:** Huawei rejected the Dec 17 application: individual developers cannot apply for health data. Its Open Data Overview limits heart rate, stress, sleep and reproductive data to company accounts. Huawei also answers 403 for any time before the user connected, so the old catch-up would have failed even after approval.
+- **Decision:**
+  1. **Five read-only scopes:** step, distance, calories, daily activity summary, activity record. The summary already holds active minutes, active hours and all goals, so the intensity, active hours and goals scopes are not requested. Sport achievement is dropped.
+  2. **Sync reads steps, daily totals and workouts only.** The sleep, resting heart rate, stress, separate goals and period requests are removed. A sync never asks for a time before `health_integrations.created_at`, which each new sign-in resets; whole-day totals start the day after.
+  3. **Sleep, resting heart rate and stress** keep coming from the export ZIP, the sleep screenshot and the check-in; period dates from the cycle log.
+  4. **Privacy page** lists only these scopes, and now says a copy of money data stays in the browser while logged in.
+- **Revisit** only with a verified Huawei company account.
