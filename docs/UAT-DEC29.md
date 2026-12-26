@@ -52,7 +52,7 @@ About 9 short batches. Mark each line `[✓]` pass, `[✗]` fail (write what hap
 | C1 | Do the morning check-in with moods, sleep, energy and Top 3. | The summary shows mood stickers, sleep and energy as dots, and the Top 3 as a numbered list. | `[ ]` |
 | C2 | Tick two tasks in Your day. | They fold into **Done (2)**; the next task moves up with the **Next** tag. | `[ ]` |
 | C3 | Type in a Top 3 box. | No old browser suggestions pop up. | `[ ]` |
-| C4 | Open Sunday Reset (Sunday Jan 3, or from Overview). | "Your week, wrapped" shows tasks done, top category, spending vs budget, sleep, habits and top mood. | `[ ]` |
+| C4 | Open Sunday Reset on Sunday, Jan 3. | "Your week, wrapped" shows tasks done, top category, spending vs budget, sleep, habits and top mood. | `[ ]` |
 | C5 | In Planner › Goals, add a project and pick the goal it serves. | The project card says which goal; that goal lists the project with its tasks done. | `[ ]` |
 | C6 | Look at the Life Compass and Your year by month. | Pastel area boxes; 12 month boxes, darker as more of that month's goals are done. | `[ ]` |
 
