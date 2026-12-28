@@ -598,6 +598,7 @@ This log is the permanent record of every product and technical decision. Do not
 - **Decision:**
   1. **Server-side read** of `wellness` and `activities` with `INTERVALS_API_KEY`, only for the account in `INTERVALS_USER_EMAIL`. Without both, the feature is off and its card is hidden.
   2. **Merging** (`mergeWatchDay`): sleep she typed, screenshot sleep and export sleep (it has a bedtime) stay. Steps only go up. Unchanged days are not written. Workouts within 2 minutes of a saved one are the same workout.
+     Intervals.icu gives one sleep total that seems to include naps (Dec 23: 7h 51m there, 6h 54m night sleep in Huawei Health, same score). When only the total rises and the score does not, the lower number saved earlier that day stays. Sleep without a bedtime is marked as possibly including naps; a screenshot or the export replaces it with the night sleep.
   3. **`daily_movement` is not written:** Intervals.icu has no active minutes or calories for the day, and the card would show false zeros.
   4. **No migration.** Rows use the existing `huawei_api` source; the sync time lives in memory.
 - **Not included:** period dates, until a real one is seen in Intervals.icu. Bedtime, wake time, sleep stages and stress are not offered there; they come from the export ZIP, screenshot or check-in.

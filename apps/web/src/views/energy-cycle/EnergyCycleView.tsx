@@ -427,7 +427,7 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
       });
       setHuaweiProposal(null);
       await onRefresh();
-      showToast?.('Huawei Health sleep summary saved to today!');
+      showToast?.(`Huawei Health sleep saved to ${selectedDate}.`);
     } catch (err) {
       showToast?.(err instanceof Error ? err.message : 'Could not save imported sleep.');
     } finally {
@@ -798,6 +798,14 @@ export const EnergyCycleView: React.FC<EnergyCycleViewProps> = ({
                   {sleepQuality?.hoursFormatted || '—'}
                 </span>
               </div>
+              {data?.dailyLog?.source === 'huawei_api' &&
+                data.dailyLog.sleepMinutes != null &&
+                !data.dailyLog.bedtime && (
+                  <p className="text-[12px] font-semibold text-[var(--c-muted)]">
+                    From your watch sync, which may include naps. For the exact night sleep, add this
+                    day&rsquo;s Huawei Screenshot or your Huawei Export.
+                  </p>
+                )}
                 </div>
               </div>
 
