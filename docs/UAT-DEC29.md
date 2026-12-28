@@ -6,7 +6,8 @@ About 9 short batches. Mark each line `[✓]` pass, `[✗]` fail (write what hap
 **Before you start**
 - Use Chrome on your laptop. For the phone lines, use your phone or Chrome's phone view (`390×844`).
 - If a page still looks old, close the tab and open it again.
-- Not live yet when this was written: the night sleep fix for naps (pull request 33). Batch G notes where it matters.
+- This checks the live app on chestlist.onrender.com, built from `chestlist-v3`. The new `chestlist-v4` work (new design, phone space menu, Dart engine) isn't deployed anywhere yet, so it isn't covered here.
+- The night sleep fix for naps (pull request 33) went live on Dec 28, so G2 should now match even on days you napped.
 
 | Batch | What it covers | Lines | Status |
 | :---: | :--- | :---: | :---: |
@@ -96,7 +97,7 @@ About 9 short batches. Mark each line `[✓]` pass, `[✗]` fail (write what hap
 | ID | Do this | You should see | Status |
 | :--- | :--- | :--- | :---: |
 | G1 | Open Energy & Cycle and find **Watch sync**. Press **Sync now**. | "Synced … from your watch" or "Everything from your watch is already here"; a Last sync time. | `[ ]` |
-| G2 | Compare last night's sleep and steps with the Huawei Health app. | Same hours and steps. If you napped, the total may include the nap until pull request 33 is live. | `[ ]` |
+| G2 | Compare last night's sleep and steps with the Huawei Health app, including a day you napped. | Same night sleep and steps; a nap doesn't replace the night. | `[ ]` |
 | G3 | Type a sleep time yourself for one day, then sync again. | Your typed sleep stays. | `[ ]` |
 | G4 | Import a Huawei sleep screenshot. | It reads the hours and score, and you confirm before it saves. | `[ ]` |
 | G5 | Import the Huawei export ZIP (planned for Dec 31). | Sleep with bedtime and wake time fills in; nothing you typed is replaced. | `[–]` |
