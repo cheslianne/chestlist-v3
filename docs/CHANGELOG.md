@@ -18,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 - **Smaller items:** PIN guesses sent together still count one by one; reminders only go to real notification services; the API docs script has a fixed version and checksum; `@hono/node-server` 2.1; GitHub workflows get read-only or no permissions.
 
 ### Fixed
+- **Weekly budget resets on Monday:** the allowance, category limits, receipt and charts added up every expense ever logged. They now count only the current Monday to Sunday week (Manila time), also when the app is left open overnight. Past weeks lists your own totals instead of sample figures, and opening a week shows its expenses.
 - **Watch sync sleep (ADR-069):** a nap later in the day no longer raises the night's sleep, and sleep that may include naps says so. The screenshot message names the day it saved to.
 - **Huawei connection (ADR-068):** asks only for the activity data Huawei opens to individual developers (steps, distance, calories, daily summary, workouts), and never for days before connecting, which Huawei refuses. Sleep, resting heart rate and stress still come from the export ZIP; period dates from the cycle log. The Privacy Policy matches, and now says a copy of money data stays in the browser while logged in.
 - **Huawei sync while access is under review:** after Huawei refuses (403), the automatic sync waits 6 hours instead of trying on every app open. The manual sync button always tries.

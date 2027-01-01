@@ -76,3 +76,22 @@ export function getManilaHour(date: Date = new Date()): number {
     }).format(date)
   );
 }
+
+/**
+ * A `YYYY-MM-DD` date the way people say it: "Wednesday, December 16".
+ * `short` gives "Wed, Dec 16". The year shows only when it is not this year. Other text comes back unchanged.
+ */
+export function friendlyDate(
+  dateStr: string,
+  style: 'long' | 'short' = 'long',
+  today: string = getManilaDateString()
+): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  return parseCalendarDate(dateStr).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    weekday: style,
+    month: style,
+    day: 'numeric',
+    ...(dateStr.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' as const }),
+  });
+}

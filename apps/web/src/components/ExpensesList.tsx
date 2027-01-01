@@ -12,6 +12,8 @@ import { Pencil, Trash2, Calendar, Coffee, AlertCircle, Search, X } from 'lucide
 
 interface ExpensesListProps {
   expenses: Expense[];
+  /** Which week the list shows, for the empty and search text. */
+  weekLabel?: 'this week' | 'that week';
   categories?: ExpenseCategory[];
   useSubcategories?: boolean;
   accounts?: AccountWallet[];
@@ -24,6 +26,7 @@ interface ExpensesListProps {
 
 export const ExpensesList: React.FC<ExpensesListProps> = ({
   expenses,
+  weekLabel = 'this week',
   categories = DEFAULT_CATEGORIES,
   useSubcategories = true,
   accounts = [],
@@ -147,7 +150,8 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
       }
     });
 
-    return result;
+    // The list arrives in the order it was typed in, so a backdated expense must move to its own day.
+    return result.sort((a, b) => b.date.localeCompare(a.date));
   }, [filteredExpenses, todayStr, yesterdayStr]);
 
   const hasActiveFilters = Boolean(normalizedQuery || activeCategoryFilter);
@@ -162,7 +166,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
           <Coffee className="w-5 h-5" strokeWidth={1.75} />
         </div>
         <h3 className="text-base font-bold text-[var(--color-text)]">
-          No expenses logged this week
+          No expenses logged {weekLabel}
         </h3>
         <p className="text-xs text-[var(--color-muted)] max-w-sm mt-1">
           Add your first purchase, meal, or commute in the form above to see your daily breakdown here.
@@ -177,7 +181,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
         <div className="relative flex-1 min-w-0">
           <label htmlFor="expenses-search" className="sr-only">
-            Search this week&apos;s expenses
+            Search expenses from {weekLabel}
           </label>
           <Search
             className="w-4 h-4 text-[var(--color-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -253,7 +257,7 @@ export const ExpensesList: React.FC<ExpensesListProps> = ({
               ? `Nothing in ${activeCategoryFilter.label} matches "${searchQuery.trim()}".`
               : normalizedQuery
               ? `No expenses match "${searchQuery.trim()}".`
-              : `No expenses logged under ${activeCategoryFilter?.label} this week.`}
+              : `No expenses logged under ${activeCategoryFilter?.label} ${weekLabel}.`}
           </p>
           <button
             type="button"

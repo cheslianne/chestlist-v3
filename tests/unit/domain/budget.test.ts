@@ -5,6 +5,8 @@ import {
   WEEKLY_ALLOWANCE_PRESETS_CENTAVOS,
   computeCategoryLimitUsage,
   computeWeeklyBudgetSummary,
+  expensesInWeek,
+  summarizeOtherWeeks,
   isCategoryNearOrOverLimit,
   sanitizeWeeklyAllowanceCentavos,
 } from '@chestlist/domain/budget';
@@ -63,5 +65,36 @@ describe('src/domain/budget (ADR-003 unified 80%/100% limits)', () => {
     expect(sanitizeWeeklyAllowanceCentavos(MAX_WEEKLY_ALLOWANCE_CENTAVOS + 99999)).toBe(
       MAX_WEEKLY_ALLOWANCE_CENTAVOS
     );
+  });
+});
+
+describe('weekly budget only counts its own Monday to Sunday week', () => {
+  const expenses = [
+    { date: '2026-12-29', amountCentavos: 12050 },
+    { date: '2026-12-27', amountCentavos: 2000 }, // Sunday before
+    { date: '2026-12-28', amountCentavos: 5000 }, // Monday
+    { date: '2027-01-03', amountCentavos: 700 }, // Sunday, next year
+    { date: '2027-01-04', amountCentavos: 900 }, // Monday after
+    { date: '2026-12-15', amountCentavos: 30000 },
+    { date: '2026-12-21', amountCentavos: 1000 },
+  ];
+
+  it('keeps Monday through Sunday, across the new year', () => {
+    for (const day of ['2026-12-28', '2026-12-31', '2027-01-01', '2027-01-03']) {
+      expect(expensesInWeek(expenses, day).map((e) => e.amountCentavos)).toEqual([12050, 5000, 700]);
+    }
+  });
+
+  it('starts from zero on Monday', () => {
+    expect(expensesInWeek(expenses, '2027-01-11')).toEqual([]);
+  });
+
+  it('totals every other week from real expenses, newest first', () => {
+    expect(summarizeOtherWeeks(expenses, '2026-12-29')).toEqual([
+      { weekStart: '2027-01-04', weekEnd: '2027-01-10', spentCentavos: 900, count: 1 },
+      { weekStart: '2026-12-21', weekEnd: '2026-12-27', spentCentavos: 3000, count: 2 },
+      { weekStart: '2026-12-14', weekEnd: '2026-12-20', spentCentavos: 30000, count: 1 },
+    ]);
+    expect(summarizeOtherWeeks([], '2026-12-29')).toEqual([]);
   });
 });

@@ -2,6 +2,8 @@
  * Pure weekly budget and unified 80%/100% category alert calculators (ADR-003, R-6 to R-11).
  */
 
+import { getManilaWeekBounds } from './dates';
+
 export const CATEGORY_WARNING_THRESHOLD_PERCENT = 80;
 export const CATEGORY_OVER_THRESHOLD_PERCENT = 100;
 export const MAX_WEEKLY_ALLOWANCE_CENTAVOS = 10_000_000_000; // ₱100,000,000 safety ceiling
@@ -76,4 +78,40 @@ export function computeWeeklyBudgetSummary(
     percentUsed,
     isOverBudget: leftCentavos < 0,
   };
+}
+
+interface DatedAmount {
+  date: string; // YYYY-MM-DD, Asia/Manila
+  amountCentavos: number;
+}
+
+/** Expenses in the Monday–Sunday week that holds `day`. The weekly budget counts only these (R-6). */
+export function expensesInWeek<T extends DatedAmount>(expenses: readonly T[], day: string): T[] {
+  const { weekStart, weekEnd } = getManilaWeekBounds(day);
+  return expenses.filter((e) => e.date >= weekStart && e.date <= weekEnd);
+}
+
+export interface WeekSpending {
+  weekStart: string;
+  weekEnd: string;
+  spentCentavos: number;
+  count: number;
+}
+
+/** Totals for every week with expenses except the one that holds `today`, newest first. */
+export function summarizeOtherWeeks(
+  expenses: readonly DatedAmount[],
+  today: string
+): WeekSpending[] {
+  const currentWeekStart = getManilaWeekBounds(today).weekStart;
+  const weeks = new Map<string, WeekSpending>();
+  for (const e of expenses) {
+    const { weekStart, weekEnd } = getManilaWeekBounds(e.date);
+    if (weekStart === currentWeekStart) continue;
+    const week = weeks.get(weekStart) ?? { weekStart, weekEnd, spentCentavos: 0, count: 0 };
+    week.spentCentavos += e.amountCentavos;
+    week.count += 1;
+    weeks.set(weekStart, week);
+  }
+  return [...weeks.values()].sort((a, b) => b.weekStart.localeCompare(a.weekStart));
 }

@@ -1,6 +1,8 @@
 import React from 'react';
 import { formatPHP } from '../api';
 import { X, Sparkles, Calendar, ArrowRight } from 'lucide-react';
+import type { WeekSpending } from '@chestlist/domain/budget';
+import { friendlyDate } from '@chestlist/domain/dates';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface WeeklyRecapModalProps {
@@ -10,6 +12,8 @@ interface WeeklyRecapModalProps {
   allAccountsTotalCentavos: number;
   weeklyBudgetCentavos: number;
   weekRangeLabel: string;
+  otherWeeks: WeekSpending[];
+  onOpenWeek: (week: WeekSpending) => void;
 }
 
 export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
@@ -19,11 +23,12 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
   allAccountsTotalCentavos,
   weeklyBudgetCentavos,
   weekRangeLabel,
+  otherWeeks,
+  onOpenWeek,
 }) => {
   const dialogRef = useDialogA11y(isOpen, onClose);
   if (!isOpen) return null;
 
-  const budgetLeftCentavos = Math.max(0, weeklyBudgetCentavos - totalSpentCentavos);
   const spentPercent =
     weeklyBudgetCentavos > 0
       ? Math.round((totalSpentCentavos / weeklyBudgetCentavos) * 100)
@@ -31,7 +36,7 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
-      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200 relative overflow-hidden">
+      <div ref={dialogRef} className="bg-[var(--c-card-pure)] rounded-[24px] max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:p-7 shadow-2xl border border-[var(--color-border)] animate-in zoom-in-95 duration-200 relative">
         {/* Soft pastel decorative header banner */}
         <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2.5">
@@ -64,11 +69,13 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
                 Weekly Spending
               </span>
               <span className="text-xs font-medium text-[var(--color-muted)]">
-                {spentPercent}% of {formatPHP(weeklyBudgetCentavos)} budget
+                {weeklyBudgetCentavos > 0
+                  ? `${spentPercent}% of ${formatPHP(weeklyBudgetCentavos)} budget`
+                  : 'No allowance set'}
               </span>
             </div>
             <p className="text-xl font-bold text-[var(--color-text)]">
-              The total you have spent is{' '}
+              The total you have spent this week is{' '}
               <span className="text-[var(--c-alert)] tabular-numbers">{formatPHP(totalSpentCentavos)}</span>
             </p>
           </div>
@@ -95,24 +102,38 @@ export const WeeklyRecapModal: React.FC<WeeklyRecapModalProps> = ({
           {/* Past weeks archive records */}
           <div className="pt-2">
             <h4 className="text-xs font-bold text-[var(--color-muted)] mb-2.5">
-              Archive & Historical Weeks
+              Other weeks
             </h4>
-            <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-[var(--c-card-pure)]">
-                <div>
-                  <span className="font-semibold text-[var(--color-text)]">Mon Nov 2 – Sun Nov 8, 2026</span>
-                  <p className="text-[12px] text-[var(--color-muted)]">Spent ₱4,120 · Leftover ₱880</p>
-                </div>
-                <span className="font-semibold text-emerald-700">Under budget</span>
-              </div>
-              <div className="p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between bg-[var(--c-card-pure)]">
-                <div>
-                  <span className="font-semibold text-[var(--color-text)]">Mon Oct 26 – Sun Nov 1, 2026</span>
-                  <p className="text-[12px] text-[var(--color-muted)]">Spent ₱4,940 · Leftover ₱60</p>
-                </div>
-                <span className="font-semibold text-emerald-700">On target</span>
-              </div>
-            </div>
+            {otherWeeks.length === 0 ? (
+              <p className="text-xs text-[var(--color-muted)]">
+                No other weeks yet. Each week shows up here once it has an expense.
+              </p>
+            ) : (
+              <ul className="space-y-2 text-xs">
+                {otherWeeks.map((week) => (
+                  <li key={week.weekStart}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenWeek(week)}
+                      className="w-full min-h-11 p-2.5 rounded-[12px] border border-[var(--color-border)] flex items-center justify-between gap-3 text-left bg-[var(--c-card-pure)] hover:bg-[var(--c-soft)] cursor-pointer"
+                    >
+                      <span>
+                        <span className="block font-semibold text-[var(--color-text)]">
+                          {friendlyDate(week.weekStart, 'short')} to{' '}
+                          {friendlyDate(week.weekEnd, 'short')}
+                        </span>
+                        <span className="block text-[12px] text-[var(--color-muted)]">
+                          {week.count} {week.count === 1 ? 'expense' : 'expenses'}
+                        </span>
+                      </span>
+                      <span className="font-semibold text-[var(--color-text)] tabular-numbers">
+                        {formatPHP(week.spentCentavos)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 

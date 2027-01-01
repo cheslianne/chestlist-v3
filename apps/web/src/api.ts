@@ -42,7 +42,7 @@ import {
   type LearnedPrediction,
   type LearningHistoryItem,
 } from '@chestlist/domain/categoryLearning';
-import { sanitizeWeeklyAllowanceCentavos } from '@chestlist/domain/budget';
+import { expensesInWeek, sanitizeWeeklyAllowanceCentavos } from '@chestlist/domain/budget';
 import {
   normalizeDebtType,
   pickLatestConfirmationDate,
@@ -4224,7 +4224,10 @@ export async function removeCategoryLimit(categoryIdOrKey: string): Promise<void
 export async function getFinancialHealth(): Promise<FinancialHealthOverview> {
   await ensureStateLoaded();
   // Only transactions of type "expense" (stored in state.expenses) count toward weekly budget
-  const totalSpentCentavos = state.expenses.reduce((sum, e) => sum + e.amountCentavos, 0);
+  const totalSpentCentavos = expensesInWeek(state.expenses, getManilaDateString()).reduce(
+    (sum, e) => sum + e.amountCentavos,
+    0
+  );
   const budgetLeftCentavos = Math.max(0, state.weeklyBudgetCentavos - totalSpentCentavos);
 
   const computedGoals = state.savingsGoals.map(computeGoalMetrics);
@@ -4627,7 +4630,7 @@ export async function getCategoryLimits(): Promise<
   const spendingByKey: Record<string, number> = {};
 
   // Only transactions of type "expense" (stored in state.expenses) count toward category limits
-  for (const exp of state.expenses) {
+  for (const exp of expensesInWeek(state.expenses, getManilaDateString())) {
     const resolved = resolveExpenseCategoryWithPool(state.categories, exp.category, exp.categoryId);
     spendingByKey[resolved.key] = (spendingByKey[resolved.key] || 0) + exp.amountCentavos;
   }

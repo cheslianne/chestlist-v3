@@ -35,6 +35,7 @@ import { SetPasswordDialog } from './components/SetPasswordDialog';
 import { disconnectSpotify } from './services/spotify';
 import { DEFAULT_THEME, normalizeThemeName } from './lib/themes';
 import { getManilaDateString } from '@chestlist/domain/dates';
+import { expensesInWeek } from '@chestlist/domain/budget';
 import { PRIORITY_META } from '@chestlist/domain/planner';
 import type { DayPlanProposal } from '@chestlist/domain/energy';
 import type { YearlyHabitDashboard } from '@chestlist/domain/habits';
@@ -74,6 +75,7 @@ import {
 import { requestNightCheckin } from './services/checkins';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { LoadingScreen } from './components/LoadingScreen';
+import { useManilaToday } from './hooks/useManilaToday';
 import { useSpaceRoute } from './hooks/useSpaceRoute';
 import { parseSpaceRoute } from './lib/spaceRoutes';
 import { QuickActionsButton } from './components/QuickActionsButton';
@@ -401,6 +403,15 @@ function ChestlistApp() {
     goalsYear,
     queryClient,
   ]);
+
+  // Left open past midnight: reload, so the weekly budget starts over on Monday without a refresh.
+  const today = useManilaToday();
+  const loadedDayRef = useRef(today);
+  useEffect(() => {
+    if (loadedDayRef.current === today) return;
+    loadedDayRef.current = today;
+    if (isAuthenticated) void reloadData();
+  }, [today, isAuthenticated, reloadData]);
 
   // Home-screen shortcuts and the "+" button (ADR-037, ADR-038)
   const runQuickAction = useCallback((target: string) => {
@@ -758,7 +769,10 @@ function ChestlistApp() {
   const handleAddExpense = async (expenseData: Parameters<typeof api.addExpense>[0]) => {
     await api.addExpense(expenseData);
     await reloadData();
-    showToast('Expense added.');
+    const isThisWeek = expensesInWeek([expenseData], getManilaDateString()).length > 0;
+    showToast(
+      isThisWeek ? 'Expense added.' : 'Expense added to its own week. Open Past weeks to see it.'
+    );
   };
 
   const handleUpdateExpense = async (id: string, updates: Partial<Expense>) => {

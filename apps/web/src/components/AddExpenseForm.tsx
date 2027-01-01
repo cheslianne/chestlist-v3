@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useManilaToday } from '../hooks/useManilaToday';
 import {
   CATEGORY_PRIVACY_TEXT,
   DEFAULT_CATEGORIES,
@@ -109,7 +110,14 @@ export const AddExpenseForm: React.FC<AddExpenseFormProps> = ({
   const [isCreatingSub, setIsCreatingSub] = useState(false);
   const [subCreateError, setSubCreateError] = useState<string | null>(null);
 
-  const [date, setDate] = useState(() => getManilaDateString());
+  const today = useManilaToday();
+  const [date, setDate] = useState(today);
+  // Left open past midnight: a new expense should land on the new day unless a date was picked.
+  const [formDay, setFormDay] = useState(today);
+  if (formDay !== today) {
+    setFormDay(today);
+    if (date === formDay) setDate(today);
+  }
   const [account, setAccount] = useState(() => activeAccounts[0]?.name || defaultAccount);
 
   const [isLoading, setIsLoading] = useState(false);

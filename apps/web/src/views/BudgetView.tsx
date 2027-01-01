@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AccountWallet,
   CategoryConfig,
@@ -22,7 +22,13 @@ import {
   getCurrentWeekRange,
   resolveExpenseCategory,
 } from '../api';
-import { WEEKLY_ALLOWANCE_PRESETS_CENTAVOS } from '@chestlist/domain/budget';
+import {
+  WEEKLY_ALLOWANCE_PRESETS_CENTAVOS,
+  expensesInWeek,
+  summarizeOtherWeeks,
+  type WeekSpending,
+} from '@chestlist/domain/budget';
+import { friendlyDate } from '@chestlist/domain/dates';
 import { parsePesoToCentavos } from '@chestlist/domain/money';
 import { Calendar, Check, History, Pencil, Sparkles, X } from 'lucide-react';
 
@@ -63,7 +69,7 @@ interface BudgetViewProps {
 
 export const BudgetView: React.FC<BudgetViewProps> = ({
   financialHealth,
-  expenses,
+  expenses: allExpenses,
   categories = DEFAULT_CATEGORIES,
   useSubcategories = true,
   categoryLimits,
@@ -79,6 +85,16 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   showToast,
 }) => {
   const [isRecapOpen, setIsRecapOpen] = useState(false);
+  // Everything on this page is about the current week; Past weeks can open an older one in the list.
+  const [openedWeek, setOpenedWeek] = useState<WeekSpending | null>(null);
+  const recentHeadingRef = useRef<HTMLHeadingElement>(null);
+  const today = formatManilaDateOffset(0);
+  const expenses = useMemo(() => expensesInWeek(allExpenses, today), [allExpenses, today]);
+  const otherWeeks = useMemo(() => summarizeOtherWeeks(allExpenses, today), [allExpenses, today]);
+  const listedExpenses = useMemo(
+    () => (openedWeek ? expensesInWeek(allExpenses, openedWeek.weekStart) : expenses),
+    [allExpenses, expenses, openedWeek]
+  );
   const [chartViewMode, setChartViewMode] = useState<'category' | 'subcategory'>('category');
   const [selectedBreakdownCatId, setSelectedBreakdownCatId] = useState<string>('');
   const [selectedCategoryFilterId, setSelectedCategoryFilterId] = useState<string | null>(null);
@@ -301,9 +317,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     const overAmt = over ? Math.max(0, spent - budget) : 0;
 
     // Days left in the current Mon–Sun week (inclusive of today)
-    const todayStr = formatManilaDateOffset(0);
     const weekDays = getCurrentWeekRange().days;
-    const todayIdx = weekDays.findIndex((d) => d.dateStr === todayStr);
+    const todayIdx = weekDays.findIndex((d) => d.dateStr === today);
     const daysLeft = todayIdx >= 0 ? Math.max(1, 7 - todayIdx) : 1;
     const safePerDay = hasBudget && left > 0 ? Math.floor(left / daysLeft) : 0;
 
@@ -321,6 +336,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     financialHealth.weeklyBudgetCentavos,
     financialHealth.budgetSpentCentavos,
     financialHealth.budgetLeftCentavos,
+    today,
   ]);
 
   const previewAllowanceCentavos = useMemo(() => {
@@ -563,18 +579,34 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
               <div>
                 <h2
                   id="recent-expenses-heading"
-                  className="text-base font-bold text-[var(--color-text)]"
+                  ref={recentHeadingRef}
+                  tabIndex={-1}
+                  className="scroll-mt-20 text-base font-bold text-[var(--color-text)] outline-none"
                 >
-                  Recent expenses
+                  {openedWeek
+                    ? `${friendlyDate(openedWeek.weekStart, 'short')} to ${friendlyDate(openedWeek.weekEnd, 'short')}`
+                    : 'Recent expenses'}
                 </h2>
               </div>
               <span className="text-xs text-[var(--color-muted)] font-medium tabular-numbers">
-                {expenses.length} {expenses.length === 1 ? 'record' : 'records'} this week
+                {listedExpenses.length} {listedExpenses.length === 1 ? 'record' : 'records'}{' '}
+                {openedWeek ? 'that week' : 'this week'}
               </span>
+              {openedWeek && (
+                <button
+                  type="button"
+                  onClick={() => setOpenedWeek(null)}
+                  className="chest-button-secondary px-3.5 py-2 min-h-[40px] pointer-coarse:min-h-11 text-xs font-semibold cursor-pointer"
+                >
+                  Back to this week
+                </button>
+              )}
             </div>
 
             <ExpensesList
-              expenses={expenses}
+              key={openedWeek?.weekStart ?? 'this-week'}
+              expenses={listedExpenses}
+              weekLabel={openedWeek ? 'that week' : 'this week'}
               categories={categories}
               useSubcategories={useSubcategories}
               accounts={accounts}
@@ -656,6 +688,16 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         allAccountsTotalCentavos={financialHealth.allAccountsTotalCentavos}
         weeklyBudgetCentavos={financialHealth.weeklyBudgetCentavos}
         weekRangeLabel={financialHealth.weekRangeLabel}
+        otherWeeks={otherWeeks}
+        onOpenWeek={(week) => {
+          setIsRecapOpen(false);
+          setSelectedCategoryFilterId(null);
+          setOpenedWeek(week);
+          window.setTimeout(() => {
+            recentHeadingRef.current?.scrollIntoView({ block: 'start' });
+            recentHeadingRef.current?.focus({ preventScroll: true });
+          }, 0);
+        }}
       />
     </div>
   );
